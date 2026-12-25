@@ -971,7 +971,8 @@ impl Stage<'_> {
                 None => twice,
             };
             let faint = if self.lamp().is_some() && self.hour != Hour::Bright && crate::sets::all().iter().any(|s| s.name == name && s.joints.iter().any(|j| j.0 == "light")) { if name == "street" { " light=\"0.15\"" } else { " light=\"0.1\"" } } else { "" };
-            put(format!("<set name=\"{name}\"{twice}{tones}{faint}{away}{} avoid=\"words\"/>", if scale == 1.0 { String::new() } else { format!(" scale=\"{}\"", num(scale)) }));
+            let matte = if name == "stage" && self.lamp().is_some_and(|i| self.cast[i].kind == "desk-lamp") { " polish=\"0.15\"" } else { "" };
+            put(format!("<set name=\"{name}\"{twice}{tones}{faint}{matte}{away}{} avoid=\"words\"/>", if scale == 1.0 { String::new() } else { format!(" scale=\"{}\"", num(scale)) }));
             return out;
         }
         match self.place {
