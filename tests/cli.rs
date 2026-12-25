@@ -15263,9 +15263,19 @@ fn a_draft_stands_a_thing_on_the_table_the_brief_names() {
     assert!(film.lines().find(|l| l.contains("<shot")).is_some_and(|l| l.contains("armchair") && l.contains("table")), "the first shot holds what stands beside: {film}");
     let film = write("A table with a candle stands on a rooftop terrace at night. The camera circles it and holds for the close.");
     let (candle, small) = (three(&film, "candle", "pos").unwrap(), three(&film, "candle", "scale").unwrap());
-    assert!((candle[1] - 1.2).abs() < 0.02 && candle[0].abs() < 0.1 && small[0] < 0.6, "the candle on the table, smaller than it: {film}");
+    let top = 1.2 * three(&film, "table", "scale").map_or(1.0, |k| k[0]);
+    assert!((candle[1] - top).abs() < 0.02 && candle[0].abs() < 0.1 && small[0] < 0.9, "the candle on the table, smaller than it: {film}");
     let table = film.lines().find(|l| l.contains(" id=\"table\"")).unwrap();
     assert!(!table.contains("turn=") && !table.contains("put_down"), "what carries something stands still: {table}");
+    std::fs::write(d.join("tall.md"), "# Lumen\n- **Shape:** Tall (1080x1920). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look here\" / \"Lumen\"\n- **Colours:** Red (#D8432F), cream (#F7F1E3), ink (#1F2530)\n- **What is seen and moves:** A real 3D scene. A table with a candle stands on a rooftop terrace at night. The camera circles it and holds for the close.\n").unwrap();
+    let (code, said) = run(&["start", d.join("tall.md").to_str().unwrap(), "-o", d.join("tall.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let film = std::fs::read_to_string(d.join("tall.html")).unwrap();
+    let on: Vec<&str> = film.lines().filter(|l| l.contains("<shot")).map(|l| l.split(" on=\"").nth(1).unwrap().split('"').next().unwrap()).collect();
+    assert!(on[0] == "candle" && on[1].contains("table"), "the film opens on the candle and widens: {film}");
+    assert!(film.contains("color: #f7f1e3\">Look here"), "light words on a deck in the dark: {film}");
+    let out = run(&["check", d.join("tall.html").to_str().unwrap()]).1;
+    assert!(out.contains("0 errors") && !out.contains("cut-3d"), "{out}\n{film}");
     let film = write("An armchair stands in a living room. A ball rolls under the table.");
     assert!(three(&film, "ball", "pos").is_none_or(|p| p[1] < 0.5), "{film}");
     std::fs::remove_dir_all(d).unwrap();
@@ -15313,15 +15323,20 @@ fn a_tall_draft_keeps_two_small_things_large_and_whole() {
     assert!(at[2] < -0.5 && at[0] >= -at[2] - 0.02, "the second cup stands behind and is not hidden: {film}");
     assert_eq!(shots(&film)[0].split(' ').count(), 1, "the first shot is on one cup: {film}");
     let film = write("1080x1920", "A gift stands on a table. Then a second gift drops beside it.");
-    assert_eq!(shots(&film)[0], "gift gift2", "both are there from the start: {film}");
+    assert_eq!(shots(&film)[0], "gift", "the film opens on the first gift alone: {film}");
+    let lands = |film: &str, id: &str| -> f64 { film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap().split(" lands=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
+    let when = |film: &str, k: usize| -> f64 { film.lines().filter(|l| l.contains("<shot")).nth(k).unwrap().split(" at=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
+    assert!(lands(&film, "gift2") >= 1.5 && shots(&film)[1] == "gift gift2" && when(&film, 1) < lands(&film, "gift2"), "the camera widens just before the second one lands: {film}");
     let film = write("1080x1920", "A pizza box opens. A slice lifts out. Then a second pizza drops beside it.");
     let at = pos(&film, "pizza2");
-    assert!(at[2] < -at[0], "{film}");
-    assert!(shots(&film).last().unwrap().contains("pizzabox"), "the close holds the whole box: {film}");
+    assert!(at[2] > at[0] && at[0] > 0.0, "the second pizza lies in front, the lid opens to the back: {film}");
+    assert!(shots(&film).iter().all(|s| s.contains("pizzabox")), "every shot holds the whole box: {film}");
     let film = write("1920x1080", "Box after box lands on the floor. A lamp switches on.");
     let lamp = pos(&film, "lamp");
     let boxes: Vec<Vec<f64>> = film.lines().filter(|l| l.contains("name=\"cardboard-box\"")).map(|l| l.split(" pos=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect()).collect();
     assert!(boxes.len() > 1 && boxes.iter().all(|b| lamp[2] <= b[2] + 0.4 || (lamp[0] - b[0]).abs() > 0.9), "the lamp stands in front of no box: {film}");
+    assert!(lamp[2] < -0.5 && shots(&film).iter().all(|s| !s.contains("lamp")), "the lamp stands behind and the camera frames the boxes: {film}");
+    assert!(shots(&film)[0] == "box" && shots(&film)[1].contains("box2") && when(&film, 1) < lands(&film, "box2"), "the film opens on the first box: {film}");
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -15344,5 +15359,31 @@ fn facts_know_a_box_that_is_the_floor() {
     }
     let said = tell("");
     assert!(!said.contains("touches nothing"), "a scene without a floor may float: {said}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn trial_prints_the_drafts_for_the_sheets() {
+    let d = temp("trial-sheets");
+    let small = "- **Colours:** cream #f6ead8, navy #17324d, red #c13724\n- **On-screen words, in order:** \"Look at this\" \"Two for one\"";
+    for (name, size, seen) in [
+        ("slice", "1080x1920", "A pizza box opens. A slice lifts out. Then a second pizza drops beside it."),
+        ("gift", "1080x1920", "A gift stands on a table. Then a second gift drops beside it."),
+        ("boxes", "1920x1080", "Box after box lands on the floor. A lamp switches on."),
+        ("cups", "1080x1920", "Two cups drop onto a table. Steam rises."),
+        ("book", "1080x1920", "A book falls onto a table. Then a cup drops beside it."),
+        ("sport", "1920x1080", "A basketball drops and bounces. Then a football falls beside it."),
+        ("livingw", "Wide (1920x1080)", "An armchair stands in a living room and a cup stands beside it on a table."),
+        ("terrace", "Tall (1080x1920)", "A table with a candle stands on a rooftop terrace at night. The camera circles it and holds for the close."),
+    ] {
+        let (b, f) = (d.join(format!("{name}.md")), d.join(format!("{name}.html")));
+        let title = name[..1].to_uppercase() + &name[1..];
+        let text = if size.contains('(') { format!("# Lumen\n- **Shape:** {size}. **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look here\" / \"Lumen\"\n- **Colours:** Red (#D8432F), cream (#F7F1E3), ink (#1F2530)\n- **What is seen and moves:** A real 3D scene. {seen}\n") } else { format!("# {title}\n\n- **Size:** {size}, 8 seconds\n{small}\n- **What is seen and moves:** A 3D film in a real 3D world. {seen}\n- **Close:** \"{title}\"\n") };
+        std::fs::write(&b, text).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        println!("DRAFT-BEGIN {name}\n{}\nDRAFT-END", std::fs::read_to_string(&f).unwrap());
+        println!("CHECK {name}\n{}", run(&["check", f.to_str().unwrap()]).1);
+    }
     std::fs::remove_dir_all(d).unwrap();
 }
