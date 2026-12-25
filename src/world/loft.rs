@@ -158,7 +158,7 @@ impl World {
         Some((down, ((down + more) * 10.0).ceil() / 10.0))
     }
 
-    pub fn carries(&self) -> Vec<(usize, f64, f64)> {
+    pub fn upholds(&self) -> Vec<(usize, f64, f64)> {
         let mut out = vec![];
         for (k, s) in self.shots.iter().enumerate() {
             let t = s.at + s.time + 0.01;

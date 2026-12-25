@@ -719,7 +719,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                     let share = crate::tell::share(*full, *seen, w, h);
                     if share > 0.2 && share < 0.9 && area(*full) < w * h * 1.5 {
                         let now = m.t - film.scenes[f.scene].start;
-                        let list = borne.entry((f.scene, f.node)).or_insert_with(|| s.world.get().as_ref().as_ref().map_or(vec![], |x| x.carries()));
+                        let list = borne.entry((f.scene, f.node)).or_insert_with(|| s.world.get().as_ref().as_ref().map_or(vec![], |x| x.upholds()));
                         if list.iter().any(|x| x.0 == *i && now >= x.1 && now < x.2) {
                             continue;
                         }
