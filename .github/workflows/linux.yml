@@ -60,8 +60,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: All tests on Debian 12
+      - name: All tests on Debian 12, but two whose recordings its ffmpeg 5.1 cannot make
         run: |
           printf '%s\n' 'FROM rust:1-bookworm' 'RUN apt-get update && apt-get install -y ffmpeg procps && rustup target add wasm32-unknown-unknown && chmod -R a+w /usr/local/rustup' | docker build -t debian12 -
-          docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src debian12 sh -c \
-            "cargo build --release --locked --lib --target wasm32-unknown-unknown && cargo test --release --locked --no-fail-fast"
+          docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp -v "$PWD:/src" -w /src debian12 sh -c \
+            "cargo build --release --locked --lib --target wasm32-unknown-unknown && cargo test --release --locked --no-fail-fast -- --skip footage_has_its_own_colours_and_shape --skip footage_keeps_picture_and_sound_together_whatever_the_camera_wrote"

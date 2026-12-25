@@ -94,6 +94,6 @@ RUN npm ci --omit=dev
 - Still from the system: `ffmpeg` for sound, video clips, `.webm` and `.mov`; `libfontconfig1`; `ca-certificates` for downloads such as voices and `codec get`. Fonts for scripts that the four built-in fonts do not have, and for emoji.
 - The image must be x64: on an Apple computer build with `--platform linux/amd64`. There is no program for Linux on ARM or for Alpine.
 - The lock file must name all four program packages. When it does not, make it again without `node_modules`.
-- A 3D film without a graphics chip is drawn by the processor.
+- A 3D film without a graphics chip is drawn by the processor. When the image holds `mesa-vulkan-drivers`, which `ffmpeg` brings when it is installed without `--no-install-recommends`, looking for the chip writes "XDG_RUNTIME_DIR is invalid or not set" to stderr. `ENV XDG_RUNTIME_DIR=/tmp` should end it.
 - The folder of the film must be writable: `.postyframes` is made beside it.
 - A server should start the program itself, without the starter: `spawn(require("postyframes").program(), [...])`.

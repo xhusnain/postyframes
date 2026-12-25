@@ -13795,9 +13795,9 @@ fn a_live_page_brings_the_licences_of_its_engine() {
     };
     let (text, none) = go("without");
     assert!(none.is_none() && text.contains("warning: the licences of the libraries"), "{text}");
-    for (beside, words) in [("THIRD-PARTY.txt", "from the archive"), ("postyframes-licenses.txt", "from the install")] {
+    for (beside, words, to) in [("THIRD-PARTY.txt", "from the archive", "archive"), ("postyframes-licenses.txt", "from the install", "install")] {
         std::fs::write(bin.join(beside), words).unwrap();
-        let (text, found) = go(beside);
+        let (text, found) = go(to);
         assert!(found.as_deref() == Some(words) && !text.contains("warning: the licences"), "{text}");
     }
     let _ = std::fs::remove_dir_all(d);
