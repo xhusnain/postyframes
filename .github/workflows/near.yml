@@ -1,63 +1,65 @@
 name: near
-run-name: near ${{ inputs.tests || 'check' }} on ${{ github.ref_name }}
+run-name: chip proof on ${{ github.ref_name }}
 on:
   workflow_dispatch:
-    inputs:
-      tests:
-        description: "Parts of test names, separated by spaces. Empty: only the type check"
-        default: ""
-      film:
-        description: "A film in the repository to check and draw, for example examples/kite.html"
-        default: ""
-      browser:
-        description: "yes: also build the version for the browser"
-        default: "no"
 permissions:
   contents: read
-concurrency:
-  group: near-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   near:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            chip: ""
+          - os: ubuntu-latest
+            chip: vulkan software
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
+      PF_CHIP: ${{ matrix.chip }}
+      PF_CHIP_WAIT: "300"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
-            near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
+          fetch-depth: 0
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config mesa-vulkan-drivers libvulkan1
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: |
           cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
+          cp target/release/postyframes cured
+          git diff --stat 3aebe6631d087e5205227a5f0dff4b65116886ea HEAD -- src Cargo.toml Cargo.lock assets
+          git checkout -q origin/stand37 -- src
+          cargo build --release --locked --bin postyframes
+          cp target/release/postyframes crashing
+      - run: |
+          root=$PWD
+          say() { echo "PROOF $*" | tee -a "$root/proof.txt"; }
+          one() {
+            rm -rf "$root/run" && mkdir "$root/run" && cp "$root/trial/$3.html" "$root/run/film.html" && cd "$root/run"
+            if [ "$2" = processor ]; then export PF_DRAW=processor; else unset PF_DRAW; fi
+            code=0; "$root/$1" render film.html -o film.mp4 > out.txt 2>&1 || code=$?
+            say "$1 $2 $3 exit $code: $(grep -E 'drew [0-9]+ of|panicked|index out|chip stopped|rror' out.txt | tr '\n' ' ' | cut -c1-400)"
+            [ -f film.mp4 ] && mv film.mp4 "$root/$1-$2-$3.mp4" || true
+            unset PF_DRAW; cd "$root"
+          }
+          ./cured chip 2>&1 | head -12 | while read -r l; do say "$l"; done
+          for f in perfume drinking turning moving both; do
+            one cured own $f; one cured processor $f
+            ffmpeg -hide_banner -nostats -i cured-own-$f.mp4 -i cured-processor-$f.mp4 -lavfi psnr -f null - 2>&1 | grep -oE 'PSNR.*' | while read -r l; do say "$f own against processor $l"; done || true
+          done
+          for f in turning moving both; do one crashing own $f; done
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: seen
-          path: seen
-          retention-days: 5
+          name: proof-${{ matrix.os }}
+          path: proof.txt
