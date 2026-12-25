@@ -288,6 +288,7 @@ impl Flight {
 pub enum Aim {
     Spot(f64, f64),
     Node(usize),
+    Part(usize, usize, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -1136,6 +1137,14 @@ impl Loader<'_> {
         }
     }
 
+    fn near(&mut self, name: &str, r: Rect, zoom: Option<f64>, bad: &impl Fn(&mut Self, String)) -> Option<f64> {
+        let most = (self.w / r.width().max(1.0)).min(self.h / r.height().max(1.0));
+        if let Some(z) = zoom.filter(|z| *z > most * 1.02) {
+            bad(self, format!("{name} is {:.0}×{:.0} px, so at zoom {z} it does not fit in the frame. Use zoom up to {:.1}, or leave zoom out", r.width(), r.height(), (most * 10.0).floor() / 10.0));
+        }
+        zoom.or(Some((most * 0.8).clamp(1.0, 4.0)))
+    }
+
     fn camera(&mut self, e: ElementRef, place: &str, dur: f64) -> (f64, Vec<Look>) {
         let drift = match e.value().attr("camera").map(str::parse::<f64>) {
             None => 1.0,
@@ -1209,15 +1218,18 @@ impl Loader<'_> {
                     (aim, zoom) = (Some(Aim::Spot(self.w * spot[0] / 100.0, self.h * spot[1] / 100.0)), Some(zoom.unwrap_or(1.5)));
                 } else if let Some(i) = self.named.iter().find(|n| n.0 == v).map(|n| n.1) {
                     let r = self.nodes[i].rect;
-                    let most = (self.w / r.width().max(1.0)).min(self.h / r.height().max(1.0));
-                    match zoom {
-                        Some(z) if z > most * 1.02 => bad(self, format!("{v} is {:.0}×{:.0} px, so at zoom {z} it does not fit in the frame. Use zoom up to {:.1}, or leave zoom out", r.width(), r.height(), (most * 10.0).floor() / 10.0)),
-                        None => zoom = Some((most * 0.8).clamp(1.0, 4.0)),
-                        _ => {}
-                    }
+                    zoom = self.near(v, r, zoom, &bad);
                     aim = Some(if follow.is_some() { Aim::Node(i) } else { Aim::Spot(r.center().x, r.center().y) });
+                } else if let Some((i, a, b)) = self.nodes.iter().enumerate().find_map(|(i, n)| if let Kind::Drawing(d) = &n.kind { d.parts.iter().find(|p| p.0 == v).map(|p| (i, p.1, p.2)) } else { None }) {
+                    let Some(r) = crate::draw::figure(&self.nodes[i], (a, b), (at + time).min(dur)).filter(|r| r.width() + r.height() > 0.5) else {
+                        bad(self, format!("{v} in {} has no size when the camera arrives at {:.1} s. Go there later, or name another shape", self.nodes[i].label, at + time));
+                        continue;
+                    };
+                    zoom = self.near(v, r, zoom, &bad);
+                    aim = Some(if follow.is_some() { Aim::Part(i, a, b) } else { Aim::Spot(r.center().x, r.center().y) });
                 } else {
-                    let known: Vec<&str> = self.named.iter().filter(|n| n.1 > 0 && n.0.starts_with('#')).map(|n| n.0.as_str()).take(8).collect();
+                    let shapes = self.nodes.iter().filter_map(|n| if let Kind::Drawing(d) = &n.kind { Some(&d.parts) } else { None }).flatten().map(|p| p.0.as_str());
+                    let known: Vec<&str> = self.named.iter().filter(|n| n.1 > 0).map(|n| n.0.as_str()).chain(shapes).filter(|n| n.starts_with('#')).take(8).collect();
                     bad(self, format!("\"{v}\" is not in this scene. Use all, a place like \"50% 30%\", or the #id or .class of an element{}", if known.is_empty() { String::new() } else { format!(": {}", known.join(", ")) }));
                     continue;
                 }

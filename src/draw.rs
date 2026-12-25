@@ -164,9 +164,25 @@ pub fn carried(n: &Node, t: f64) -> Affine {
     Affine::translate((x - c.x, y - c.y)) * if f.turn { Affine::rotate_about(turn.to_radians(), c) } else { Affine::IDENTITY }
 }
 
-fn spot(s: &Scene, i: usize, t: f64) -> Point {
+pub fn figure(n: &Node, (a, b): (usize, usize), t: f64) -> Option<Rect> {
+    let Kind::Drawing(d) = &n.kind else { return None };
+    let into = d.place(area(n, t), &n.look(t));
+    let slots = d.slots(t - n.since);
+    let now = Now { t, u: 0.0, slots: &slots };
+    let one = |x: &crate::vector::Piece| {
+        let path = x.live.as_ref().and_then(|l| l.path(t, &slots, &now).ok()).unwrap_or_else(|| x.path.clone());
+        let at = x.groups.iter().map(|g| &d.groups[*g]).fold(into, |m, g| {
+            let moved = g.live.as_ref().and_then(|l| crate::vector::transform(l.at(&now).get("transform")?).ok());
+            m * moved.unwrap_or(g.place) * pose(g.look(t), &g.moves, t, g.area).at
+        });
+        (path.elements().len() > 1).then(|| at.transform_rect_bbox(path.bounding_box()))
+    };
+    d.pieces.get(a..b)?.iter().filter_map(one).reduce(|a, b| a.union(b)).filter(|r| r.is_finite())
+}
+
+fn spot(s: &Scene, i: usize, own: Option<Rect>, t: f64) -> Point {
     let n = &s.nodes[i];
-    n.parents.iter().chain([&i]).fold(Affine::IDENTITY, |m, p| m * carried(&s.nodes[*p], t) * pose(&s.nodes[*p].look(t), &s.nodes[*p].moves, t, area(&s.nodes[*p], t)).at) * area(n, t).center()
+    n.parents.iter().chain([&i]).fold(Affine::IDENTITY, |m, p| m * carried(&s.nodes[*p], t) * pose(&s.nodes[*p].look(t), &s.nodes[*p].moves, t, area(&s.nodes[*p], t)).at) * own.unwrap_or_else(|| area(n, t)).center()
 }
 
 pub fn lens(s: &Scene, t: f64, (w, h): (f64, f64)) -> Option<(f64, Point)> {
@@ -185,7 +201,8 @@ pub fn lens(s: &Scene, t: f64, (w, h): (f64, f64)) -> Option<(f64, Point)> {
         if let Some(a) = k.aim {
             let to = match a {
                 Aim::Spot(x, y) => Point::new(x, y),
-                Aim::Node(i) => spot(s, i, t),
+                Aim::Node(i) => spot(s, i, None, t),
+                Aim::Part(i, a, b) => spot(s, i, figure(&s.nodes[i], (a, b), t), t),
             };
             f += (to - f) * p;
         }
