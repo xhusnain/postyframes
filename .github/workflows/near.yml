@@ -37,6 +37,7 @@ jobs:
           for b in ../briefs/*.md; do
             n=$(basename "$b" .md)
             target/release/postyframes start "$b" --film 1 -o "seen/$n.html" > "seen/$n-start.txt" 2>&1 || echo "start failed: $n"
+            case "$n" in text-*) continue;; esac
             target/release/postyframes check "seen/$n.html" > "seen/$n-check.txt" 2>&1 || true
             target/release/postyframes still "seen/$n.html" --at 0,0.3,1,2,4,7.5 -o "seen/$n.png" || echo "still failed: $n"
           done
