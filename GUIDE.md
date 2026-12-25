@@ -304,7 +304,7 @@ A time can be an event of something else. It works wherever a time does: `at`, `
 - `starts`, `lands` (first contact, before a bounce settles), `ends` (at rest, the last bit of a soft stop too), `leaves` (gone), `#a meets #b` (they touch). `#ball lands 2` is the second one. Add or take time: `#steam ends + 0.3s`.
 - What falls (`falls`, `lands=`) gives its exact contacts, and `#all ends` is when everything that fell is still.
 - `<scene duration="#name ends + 2s">` grows with what is in it.
-- In a formula, name the moment: `<let touch="#ball meets #cup" tip="ramp(t, touch, touch + 0.5)"/>`.
+- In a formula, name the moment: `<let touch="#ball meets #cup" tip="ramp(t, touch, touch + 0.5)"/>`. `<let jump="said now it"/>` is the second the `<voice>` says "now it". In a `<world>`, `from` and `to` take spoken words too.
 - `motion` and `facts` print each second with its cause.
 
 `<expect>` lines, in the scene they are about, say what must stay true. They draw nothing. `check` answers each with `kept` or `broken`, the numbers and what would fix it:
@@ -408,6 +408,7 @@ A product shot that judges rate well: a light mood, a floor for the shadow, a pr
   <shot on="king" height="low" angle="{30 - t*3}" clear="top 30%"/>            the king, words above
   <shot at="2.4s" on="queen king" angle="10" clear="left 45%"/>                 glides over in 1.2 s to hold both, words on the left
   <shot at="6s" time="0" on="king" height="high" push="1.1"/>                   a cut, looking down, slowly closer
+  <shot at="now it falls" time="0" on="king"/>       a cut on words of the `<voice>`; `<mood>`, `<morph>`, `<coat>` can too
   ```
 
   `on` lists the ids of meshes, models or groups (leave it out for everything but the floor). `angle` is where the camera stands in degrees around them (0 in front, 90 on the right), `height` is `low`, `eye`, `high`, `top` or degrees; both take formulas, for a slow turn. `clear` keeps a side free for words (`top 30%`, or two sides: `top 20% left 40%`). `clear="top"` without a number measures the words itself, `clear="words"` also finds their side. Where something large still comes into the words (an arm that swings up, a tower the camera passes, the glide to the next shot), the camera keeps back just as far as needed and comes closer again after it. `fill` (default 0.95) is how much of the free part they take, above 1 crops in for a close-up. `time` is the travel from the shot before, `push` the zoom by the end, `still` holds one place instead of following. With a `<shot>` the world's `camera`, `look` and `orbit` are not used.
