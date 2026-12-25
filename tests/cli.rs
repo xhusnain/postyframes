@@ -13804,3 +13804,8 @@ fn start_never_puts_a_date_beside_the_label_of_its_neighbour() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_trial_that_has_to_fail() {
+    assert_eq!(1, 2);
+}
