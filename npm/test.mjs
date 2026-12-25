@@ -105,7 +105,8 @@ async function works() {
 
   const films = path.join(folder, "my films");
   fs.mkdirSync(films);
-  fs.writeFileSync(path.join(films, "my film.html"), film(2));
+  const manual = fs.readFileSync(path.join(folder, "node_modules/postyframes/README.md"), "utf8");
+  fs.writeFileSync(path.join(films, "my film.html"), manual.match(/```html\r?\n([^]*?)```/)[1]);
   fs.writeFileSync(path.join(films, "broken.html"), "<film><scene><nonsense");
   const good = await run("npx", ["postyframes", "check", "my films/my film.html"], folder);
   assert.equal(good.code, 0, good.text);
@@ -123,7 +124,7 @@ async function works() {
   const made = await run("npx", ["postyframes", "render", "my films/my film.html", "-o", "my films/my film.mp4"], folder);
   assert.equal(made.code, 0, made.text);
   assert.ok(fs.statSync(path.join(films, "my film.mp4")).size > 1000);
-  passed("render writes an .mp4, in folders with spaces");
+  passed("render writes an .mp4 of the film in the README, in folders with spaces");
 
   const answer = await render("my film.html", { output: "from node.mp4", cwd: films, env: { ...env } });
   assert.ok(fs.statSync(answer.output).size > 1000 && answer.text);

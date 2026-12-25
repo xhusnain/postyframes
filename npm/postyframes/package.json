@@ -2,8 +2,9 @@
   "name": "postyframes",
   "version": "0.0.0",
   "private": true,
-  "description": "A video engine for AI agents: one HTML file becomes one video. Command line, MCP server and a render function.",
-  "keywords": ["video", "html-to-video", "mp4", "render", "animation", "mcp", "ai-agents"],
+  "description": "HTML to video (MP4) for AI agents: one HTML and CSS file becomes one video, without a browser. Command line, MCP server and a render function.",
+  "mcpName": "io.github.xhusnain/postyframes",
+  "keywords": ["html-to-video", "video", "mp4", "video-generation", "motion-graphics", "animation", "render", "cli", "ai-agents", "mcp", "mcp-server", "claude-code", "codex"],
   "homepage": "https://postyframes.inposty.com",
   "bugs": "https://github.com/xhusnain/postyframes/issues",
   "repository": {
