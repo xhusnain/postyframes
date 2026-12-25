@@ -443,9 +443,29 @@
         return [g, (pic ? entire(p, y, pic, long, 0.1, "drop") : tile ? sign((W - tile) / 2, y, tile, g) : "") + (t => t.out + (host || b ? "" : t.bar(0.9, long, mark(g))))(lines(page.name, M, ty, W - 2 * M, s.high + 1, on(g), { most: s.size, centre: true, move: "reveal", from: 0.05 })) + foot(M, ty + s.high + 100, W - 2 * M, g, true).out];
       },
     };
-    const pick = p && !p.clear ? (tall(p) ? "full" : "band") : !p && l && l.w >= l.h * 1.4 ? "panel" : "name";
+    const key = t => t.toLowerCase().replace(/[^\p{L}\d]/gu, ""), mine = key(page.name), says = t => key(t).includes(mine);
+    const nameless = t => {
+      const w = bits(t), n = w.length, i = w.findIndex((_, i) => key(w.slice(0, i + 1).join("")) === mine), j = w.findIndex((_, i) => key(w.slice(i).join("")) === mine);
+      const left = i >= 0 ? w.slice(i + 1).join("").replace(/^[-–—|:·,\s]+/, "").replace(/^is (?=(an?|the) )/i, "") : j > 1 ? w.slice(0, j).join("").replace(/[-–—|:·,\s]+$/, "") : t;
+      return left.trim() && !(i >= 0 && /^(is|are|was|has|can|will|ist|est|es)\s/i.test(left)) ? left[0].toUpperCase() + left.trimEnd().slice(1) : "";
+    };
+    const brief = (t, most) => t && !says(t) && (plain(t) || back(t) ? size(t) <= most && t.length <= most * 8 : t.replace(/\u200b/g, "").length <= most * 2.5);
+    const again = () => {
+      const all = page.reasons.map(guess), own = nameless(page.promise), claims = all.filter(r => r.kind === "claim" && !r.thing).map(r => r.words), f = all.find(r => r.kind === "figure"), t = all.find(r => r.thing), li = all.find(r => r.kind === "list" && r.items.length > 2);
+      return t ? { thing: t.thing } : f ? { figure: f.figure, label: [f.unit, f.label].filter(Boolean).join(" ") } : brief(own, 8) ? { line: own } : li ? { items: li.items } : claims.slice(0, -1).concat(claims.slice(-1)).filter(c => brief(c, 7)).map(line => ({ line }))[0] || (brief(own, 14) ? { line: own } : null);
+    };
+    ends.back = g => {
+      g = ground(brand);
+      const b = again(), c = [second, pale, dark, brand].find(c => c !== g && apart(c, g) >= 1.7) || on(g), s = even(page.name, W - 2 * M, 460, 300), f = foot(M, 0, W - 2 * M, g).high, high = Math.max(820, Math.min(1220, H - 130 - f - 70 - s.high - 110)), y = high + 110 + Math.max(0, H - 130 - high - 110 - s.high - 70 - f) * 0.4, room = high - 130 - 110;
+      const inner = b.line ? lines(b.line, M, 130, W - 2 * M, room, on(c), { most: Math.min(170, s.size * 0.86), mid: true, still: true }).out
+        : b.items ? (z => b.items.map((x, i, a) => lines(x, M, 130 + i * room / a.length, W - 2 * M, room / a.length - 24, on(c), { most: z, mid: true, still: true }).out + (i ? box(M, 130 + i * room / a.length - 15, W - 2 * M, 6, mix(c, on(c), 0.45)) : "")).join(""))(Math.min(150, ...b.items.map(x => even(x, W - 2 * M, room / b.items.length * 0.7, 150).size)))
+        : b.figure ? (z => `<h1 class="row" style="left: ${M}px; top: ${(130 + z * (UP - BASE)).toFixed(0)}px; font-size: ${z.toFixed(0)}px; color: ${mark(c)}">${esc(b.figure)}</h1>` + lines(b.label, M, 130 + z * UP + 70, W - 2 * M, room - z * UP - 70, on(c), { most: 150, still: true }).out)(Math.min(480, (W - 2 * M) / unit(b.figure)))
+        : `<svg viewBox="0 0 1080 1000" style="position: absolute; left: ${(W - high) / 2}px; top: 0px; width: ${high.toFixed(0)}px; height: ${(high * 0.926).toFixed(0)}px"><thing name="${b.thing}" x="540" y="540" size="820" colors="${on(c)} ${g} ${pale} ${dark}" style="transform-origin: 540px 900px; animation: rock ${long.toFixed(2)}s soft both"/></svg>`;
+      return [g, box(0, 0, W, high, c, "animation: falls 0.45s soft both", inner) + (t => t.out + (host || page.button ? "" : t.bar(0.9, long, mark(g))))(lines(page.name, M, y, W - 2 * M, s.high + 1, on(g), { most: s.size, move: "reveal", from: 0.2 })) + foot(M, y + s.high + 70, W - 2 * M, g).out];
+    };
+    const pick = p && !p.clear ? (tall(p) ? "full" : "band") : !p && l && l.w >= l.h * 1.4 ? "panel" : !p && !l && again() ? "back" : "name";
     const made = ends[pick]();
-    hear("ding", { panel: 0.2 }[pick] ?? 0.05, crowned ? 0.125 : 0.26, true);
+    hear("ding", { panel: 0.2, back: 0.2 }[pick] ?? 0.05, crowned ? 0.125 : 0.26, true);
     if (b) hear("click", 1.95, 0.2);
     add("close", long, made[0], arrive("close"), made[1]);
   }
