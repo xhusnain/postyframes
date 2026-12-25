@@ -734,7 +734,17 @@ impl Stage<'_> {
             }
         }
         let aside = self.aside();
-        for j in (0..self.cast.len()).filter(|j| *j != self.hero) {
+        let [x, _, z] = self.cast[self.hero].at;
+        let next = self.cast.iter().filter(|a| a.fall.is_some() && a.at[0] > x + 0.5).min_by(|a, b| a.at[0].total_cmp(&b.at[0])).map(|a| [a.at[0], a.at[2]]);
+        let between = aside.zip(next);
+        if let Some((j, to)) = between {
+            self.cast[j].k = 1.15;
+            let taken: Vec<([f64; 2], f64)> = self.cast.iter().enumerate().filter(|(i, a)| *i != j && apart(a, &self.cast[j])).map(|(_, a)| ([a.at[0], a.at[2]], need(a, &self.cast[j]))).collect();
+            let (mid, back) = ((x + to[0]) / 2.0, z.min(to[1]) - 1.25);
+            let back = (0..12).map(|k| back - k as f64 * 0.2).find(|b| taken.iter().all(|(at, r)| (mid - at[0]).hypot(b - at[1]) >= *r)).unwrap_or(back);
+            (self.cast[j].at[0], self.cast[j].at[2]) = ((mid * 100.0).round() / 100.0, (back * 100.0).round() / 100.0);
+        }
+        for j in (0..self.cast.len()).filter(|j| *j != self.hero && between.is_none_or(|b| b.0 != *j)) {
             let b = &self.cast[j];
             let taken: Vec<([f64; 2], f64)> = self.cast.iter().enumerate().filter(|(i, a)| *i != j && apart(a, b)).map(|(_, a)| ([a.at[0], a.at[2]], need(a, b))).collect();
             let gap = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).hypot(p[1] - q[1]);
@@ -1893,7 +1903,7 @@ pub fn build(ask: &Ask) -> Made {
     }
     if let Some((_, at)) = second.as_ref().filter(|b| shots.len() == 2 && b.1 >= 1.1 && b.1 < shots[1].at && !s.low() && !boxed_in) {
         (shots[1].at, shots[1].time) = (((at - 0.3) * 100.0).round() / 100.0, 0.7);
-        shots[1].angle = 4.0;
+        shots[1].angle = -7.0;
     }
     if next && opening.is_some() {
         let all: Vec<usize> = (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].fall.is_some()).collect();
