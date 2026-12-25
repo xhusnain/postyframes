@@ -16,7 +16,7 @@ jobs:
           - name: today
             ref: 159c1c1
           - name: repaired
-            ref: 8cc24bf59b665c27bdd918921408121ba2db8d20
+            ref: ebdb9ad8053e1ef72ea382fa0c9a6aee884e2671
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -39,6 +39,7 @@ jobs:
             target/release/postyframes start "$b" --film 1 -o "seen/$n.html" > "seen/$n-start.txt" 2>&1 || echo "start failed: $n"
             case "$n" in text-*) continue;; esac
             target/release/postyframes check "seen/$n.html" > "seen/$n-check.txt" 2>&1 || true
+            target/release/postyframes facts "seen/$n.html" > "seen/$n-facts.txt" 2>&1 || true
             target/release/postyframes still "seen/$n.html" --at 0,0.3,1,2,4,7.5 -o "seen/$n.png" || echo "still failed: $n"
           done
       - uses: actions/upload-artifact@v4
