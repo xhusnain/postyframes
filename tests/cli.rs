@@ -15958,8 +15958,11 @@ fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
         let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
         let (code, checked) = run(&["check", out.to_str().unwrap()]);
-        let blank = checked.lines().filter(|l| l.starts_with("error")).all(|l| l.contains("no-sign"));
-        assert!((code == 0 || blank) && !checked.contains("full-ending"), "{checked}");
+        if checked.contains("no font on this computer has") {
+            println!("SKIPPED: check of this page, because this computer has no font for its script");
+        } else {
+            assert!(code == 0 && !checked.contains("full-ending"), "{checked}");
+        }
         let film = std::fs::read_to_string(&out).unwrap();
         let page = film.split("\n  };").next().unwrap().to_string();
         println!("{said}\nPAGE{}\n}}END", page.split("const page = ").nth(1).unwrap());
