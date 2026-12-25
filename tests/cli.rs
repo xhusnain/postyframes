@@ -4981,8 +4981,7 @@ fn check_asks_about_every_picture_that_rests_cut_at_an_edge() {
     assert!(said[1].contains("#second rests with 15% of it past the left edge (2.0\u{2013}"), "{said:?}");
     let said = ask(&scene("s", &one("corner", 580, 780)));
     assert!(said.len() == 1 && said[0].contains("past the bottom and right edges"), "{said:?}");
-    let said = ask(&scene("s", &one("low", 200, 800)));
-    assert!(said.len() == 1 && said[0].contains("past the bottom edge") && !said[0].contains("words"), "{said:?}");
+    assert!(ask(&scene("s", &one("low", 200, 800))).is_empty() && ask(&scene("s", &one("high", 200, -80))).is_empty());
     assert!(ask(&scene("s", &one("whole", 200, 300))).is_empty());
     let four: String = (0..4).map(|i| scene(&format!("s{i}"), &one(&format!("p{i}"), 600, 300))).collect();
     let said = ask(&four);

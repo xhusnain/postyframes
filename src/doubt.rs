@@ -322,12 +322,13 @@ fn cuts(s: &Story, out: &mut Vec<Doubt>) -> Vec<Doubt> {
     let ask = |e: &Edge| {
         let who = named(film, e.body);
         let picture = matches!(film.scenes[e.body.0].nodes[e.body.1].kind, Kind::Image(..) | Kind::Clip(_));
-        let words = if picture && e.sides.iter().any(|x| ["left", "right"].contains(x)) { " If there are words at that edge, they are cut" } else { "" };
+        let words = if picture { " If there are words at that edge, they are cut" } else { "" };
         let ask = format!("{who} rests with {:.0}% of it past the {} ({:.1}\u{2013}{:.1} s): is it meant to be cut?{words}", e.share * 100.0, both(&e.sides), e.at, e.to);
         Doubt { t: e.t, who, ask, r: e.r, more: vec![], kind: "cut", sign: format!("{} {:.0}", e.sides.join(" "), e.share * 20.0), weight: 0.62 }
     };
     let (drawn, mut whole): (Vec<Edge>, Vec<Edge>) = edges(s).into_iter().partition(|e| e.body.2.is_some());
     out.extend(drawn.iter().max_by(|a, b| (a.long * a.share).total_cmp(&(b.long * b.share))).map(ask));
+    whole.retain(|e| e.sides.iter().any(|x| ["left", "right"].contains(x)));
     let have: Vec<(usize, usize)> = whole.iter().map(|e| (e.body.0, e.body.1)).collect();
     whole.retain(|e| !film.scenes[e.body.0].nodes[e.body.1].parents.iter().any(|p| have.contains(&(e.body.0, *p))));
     if whole.len() <= 3 {
