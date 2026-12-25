@@ -159,9 +159,8 @@ pub fn back(file: &Path, size: Size, n: usize, who: Option<&str>) -> Result<Stri
         None => {
             new = old.clone();
             for f in past::data(&old) {
-                let here = || std::fs::read_to_string(file.parent().unwrap_or(Path::new("")).join(&f)).ok();
-                match now.parts.get(&f).cloned().or_else(here) {
-                    Some(t) => drop(new.parts.insert(f, t)),
+                match now.parts.get(&f) {
+                    Some(t) => drop(new.parts.insert(f, t.clone())),
                     None => drop(new.parts.remove(&f)),
                 }
             }
