@@ -68,7 +68,7 @@
     return best;
   }
   const rule = (text, x, base, size, side, at, long, c) => { const k = unit(text) * size; return marker(x - k * side, base + size * (deep(text) + 0.1), k, Math.max(8, size * 0.06), c, `border-radius: 8px; transform-origin: ${side === 1 ? 100 : 0}% 50%; animation: sweep ${(long - at - 0.5).toFixed(2)}s ${at.toFixed(2)}s soft both`); };
-  const SLOW = 2.9;
+  const SLOW = 3.05;
   function words(text, x, y, w, h, colour, from, o = {}) {
     const s = stack(text, w, h, o.most, o.one), heavy = s.all.map((r, i) => /^(after|before|never|more|without|from|every|each|until|when|while|into|over|than|their|have|does|will|still)$|^\S{1,2}$/i.test(r) || filler(r) ? s.sizes[i] * 0.3 : s.sizes[i]), top = y + (o.low ? h - s.high : o.mid ? (h - s.high) / 2 : 0), key = heavy.indexOf(Math.max(...heavy));
     const out = s.all.map((r, i) => {

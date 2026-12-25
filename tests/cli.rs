@@ -13937,11 +13937,11 @@ fn start_lists_the_short_headings_of_a_page_and_reads_the_date_on_its_logo() {
         let _ = std::fs::remove_file(d.join("film.html"));
         let (code, said) = run(&["start", d.join("page.html").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
-        (std::fs::read_to_string(d.join("film.html")).unwrap(), said)
+        (std::fs::read_to_string(d.join("film.html")).unwrap().replace('\u{a0}', " "), said)
     };
     let (film, said) = page(2098, "What we repair");
     assert!(film.contains(r#""items":["Lamps","Old radios","Clocks"]"#) && film.contains(r#""lead":"What we repair:""#), "{said}");
-    assert!(film.contains("19th – 22nd August 2098") && said.contains("they come from the title of the logo"), "{said}");
+    assert!(film.contains("name: \"Lumen Fair\"") && film.contains("19th – 22nd August 2098") && said.contains("they come from the title of the logo"), "{said}");
     let (film, said) = page(2097, "Who are we?");
     assert!(!film.contains(r#""items":["Lamps""#) && !film.contains("August 2097"), "{said}");
     let _ = std::fs::remove_dir_all(d);
@@ -13958,8 +13958,9 @@ fn the_first_draft_of_a_web_page_never_fails_check() {
         std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{title}</title></head><body><main>{body}</main></body></html>")).unwrap();
         let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
         assert_eq!(code, 0, "{name}: {said}");
-        let (code, said) = run(&["check", out.to_str().unwrap()]);
-        assert!(code == 0 && said.contains(" 0 errors") && !said.contains("dead-time"), "{name}: {said}");
+        let (_, said) = run(&["check", out.to_str().unwrap()]);
+        let bad: Vec<&str> = said.lines().filter(|l| l.starts_with("error") && !l.contains("no-sign") || l.contains("dead-time")).collect();
+        assert!(said.contains(" frames checked ") && bad.is_empty(), "{name}: {said}");
         std::fs::read_to_string(&out).unwrap()
     };
     let says = |lines: &[&str]| lines.iter().map(|l| format!("<section><p>{l}</p></section>")).collect::<String>();

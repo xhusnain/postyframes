@@ -676,7 +676,9 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         }).map(|b| (b.to_string(), "the title")))
         .or(bits.iter().filter(|b| long(b) <= 3 && (bits.len() > 1 || long(b) <= 2 || title != full_title)).min_by_key(|b| long(b)).map(|b| (b.to_string(), "the title")))
         .or(host.as_ref().and_then(|h| { let own = plain(h); bits.iter().filter_map(|b| b.split(',').next()).find(|b| long(b) <= 4 && plain(b).len() > 3 && own.contains(&plain(b))).map(|b| (b.trim().to_string(), "the title")) }))
-        .or(host.as_ref().map(|h| (h.rsplit_once('.').map_or(h.as_str(), |x| x.0).split('.').max_by_key(|l| l.len()).unwrap_or(h).to_string(), "the address"))).unwrap_or_default();
+        .or(host.as_ref().map(|h| (h.rsplit_once('.').map_or(h.as_str(), |x| x.0).split('.').max_by_key(|l| l.len()).unwrap_or(h).to_string(), "the address")))
+        .or((!head.is_empty() && long(&head) <= 4 && thoughts::named(&head) && plain(&title).contains(&plain(&head))).then(|| (head.clone(), "the main heading")))
+        .or(bits.iter().filter(|b| long(b) <= 5 && thoughts::named(b)).min_by_key(|b| long(b)).map(|b| (b.to_string(), "the title"))).unwrap_or_default();
     let folded = |s: &str| plain(s).replace('ä', "ae").replace('ö', "oe").replace('ü', "ue").replace('ß', "ss").replace(['é', 'è', 'ê'], "e").replace('à', "a").replace('ç', "c");
     let stem = host.as_deref().and_then(|h| h.rsplit_once('.')).map(|x| plain(x.0)).unwrap_or_default();
     let address = host.as_deref().is_some_and(|h| plain(h) == plain(&name));
@@ -706,7 +708,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     }
     let mut on_logo = false;
     if page.when.is_none() {
-        let says = |e: &ElementRef| [e.value().attr("alt"), e.value().attr("aria-label"), e.value().attr("title")].into_iter().flatten().map(str::to_string).chain(e.descendants().filter_map(ElementRef::wrap).filter(|x| x.value().name() == "title").map(|x| words(&x))).collect::<Vec<_>>();
+        let says = |e: &ElementRef| [e.value().attr("alt"), e.value().attr("aria-label"), e.value().attr("title")].into_iter().flatten().map(str::to_string).chain(e.descendants().filter_map(ElementRef::wrap).filter(|x| x.value().name() == "title").map(|x| x.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" "))).collect::<Vec<_>>();
         page.when = every(&all, "svg, img").iter().filter(|e| of_the_site(e, &all, host.as_deref().unwrap_or(""))).flat_map(says).find_map(|s| thoughts::logo_date(&s, &full_title, &page.text, thoughts::today()));
         on_logo = page.when.is_some();
     }
