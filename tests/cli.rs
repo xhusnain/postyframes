@@ -13804,3 +13804,27 @@ fn start_never_puts_a_date_beside_the_label_of_its_neighbour() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn on_is_refused_by_commands_that_cannot_use_it() {
+    let d = temp("on-refused");
+    let f = d.join("a.html");
+    std::fs::write(&f, "<film width=\"640\" height=\"360\" fps=\"30\"><scene duration=\"2s\" camera=\"1.06\"><h1 id=\"t\">Hello there</h1></scene></film>").unwrap();
+    let file = f.to_str().unwrap();
+    for cmd in ["facts", "motion", "read", "glance", "sheet", "look", "check", "why"] {
+        let args = if cmd == "why" { vec![cmd, file, "t", "--on", "#nope"] } else { vec![cmd, file, "--on", "#nope"] };
+        let (code, text) = run(&args);
+        assert_eq!(code, 2, "{cmd}: {text}");
+        assert!(text.contains("--on works with") && text.contains(cmd), "{cmd}: {text}");
+    }
+    let (code, text) = run(&["still", file, "--on", "#nope", "-o", d.join("bad.png").to_str().unwrap()]);
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("nothing called #nope"), "{text}");
+    let ok_still = d.join("ok.png");
+    let (code, text) = run(&["still", file, "--on", "#t", "-o", ok_still.to_str().unwrap()]);
+    assert!(code == 0 && ok_still.is_file(), "{text}");
+    let ok_sheet = d.join("around.png");
+    let (code, text) = run(&["sheet", file, "--around", "1", "--on", "#t", "-o", ok_sheet.to_str().unwrap()]);
+    assert!(code == 0 && ok_sheet.is_file(), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}

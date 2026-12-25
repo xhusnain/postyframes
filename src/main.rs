@@ -1365,6 +1365,9 @@ fn run() -> Result<bool, String> {
     if let Some(done) = farm::command(&command, &a)? {
         return Ok(done);
     }
+    if a.on.is_some() && !matches!(command.as_str(), "still" | "render" | "machines") && !(command == "sheet" && a.around.is_some()) {
+        return Err(format!("--on works with still, sheet --around, render and machines, not with {command}"));
+    }
     if command == "codec" {
         let said = match a.files.first().map(String::as_str) {
             None | Some("status") => h264::status(),
