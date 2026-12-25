@@ -4434,10 +4434,10 @@ pub fn load(path: &Path, shape: Option<(u32, u32)>) -> Result<(Film, Vec<Problem
     read(&source(path, shape)?, path)
 }
 
-const WHEN: [&str; 8] = ["dead-time", "drawing-still", "flash", "never-plays", "blank", "overlap", "covered", "broken"];
+const WHEN: [&str; 9] = ["dead-time", "never-seen", "drawing-still", "flash", "never-plays", "blank", "overlap", "covered", "broken"];
 
 pub fn guessed(list: &mut [Problem]) {
-    let late = |p: &Problem| ["scene ends at", "but the scene only"].iter().any(|w| p.text.contains(w));
+    let late = |p: &Problem| ["scene ends at", "but the scene only", "is never on screen"].iter().any(|w| p.text.contains(w));
     for p in list.iter_mut().filter(|p| p.error && (WHEN.contains(&p.code) || late(p))) {
         p.error = false;
         p.text += ". This time is estimated, because the words of the voice are not here";
