@@ -3064,6 +3064,8 @@ fn the_plugin_and_the_registry_entry_have_the_version_of_the_program() {
     }
     assert_eq!(read(".claude-plugin/marketplace.json")["plugins"][0]["name"], read(".claude-plugin/plugin.json")["name"]);
     assert!(read("server.json")["description"].as_str().unwrap().len() <= 100);
+    assert_eq!(read("server.json")["packages"][0]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(read("server.json")["name"], read("npm/postyframes/package.json")["mcpName"]);
 }
 
 #[cfg(unix)]

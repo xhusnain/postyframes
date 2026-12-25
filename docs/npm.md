@@ -32,6 +32,7 @@ State on 25 December 2026: prepared, nothing published. The switch for publishin
 | `npm trust` needs npm 11.15.0, two-factor authentication and a package that already exists | [npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust) |
 | `npm stage publish` puts a version up for approval; a maintainer approves it with two-factor authentication. npm recommends to allow a trusted publisher only this | [staged publishing](https://docs.npmjs.com/staged-publishing), [npm stage](https://docs.npmjs.com/cli/v11/commands/npm-stage) |
 | Staging a package that is new makes a public placeholder `0.0.0-stage` | [staged publishing](https://docs.npmjs.com/staged-publishing) |
+| The MCP registry takes an npm package only when `mcpName` in the published package is the name in `server.json`. It holds no programs, so the package has to be on npm first | [package types](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/package-types.mdx), [quickstart](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx) |
 | A workflow started with `GITHUB_TOKEN` starts others only through `workflow_dispatch` and `repository_dispatch`. So `release.yml` starts `npm.yml` that way | [GitHub](https://docs.github.com/en/actions/using-workflows/triggering-a-workflow) |
 | On Windows a signal sent with `kill` ends the child at once, and Ctrl-C reaches every program of the console window. So the starter sends no signals there | [child processes](https://nodejs.org/api/child_process.html), [signals](https://nodejs.org/api/process.html#signal-events) |
 
@@ -65,6 +66,8 @@ npm publish ./postyframes-0.9.34.tgz --access public
 ```
 
 The program packages go first, so that nobody installs a starter without its program.
+
+`server.json` names the npm package. Give it to the MCP registry only after this publish.
 
 ## After that, from GitHub
 
