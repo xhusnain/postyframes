@@ -1152,7 +1152,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         bare(&promise).map(|t| (t, "the line it opens with"))
             .or_else(|| bits.iter().filter(|b| b.split(' ').count() > 1 && b.ends_with(['.', '!', '。', '！'])).find_map(|b| bare(b)).map(|t| (t, "the title")))
             .or_else(|| spoken_of(&full_title).map(|t| (t, "the title")))
-            .or_else(|| about.as_deref().map(sentences).unwrap_or_default().iter().find_map(|s| bare(s)).map(|t| (t, "the description")))
+            .or_else(|| about.as_deref().map(sentences).unwrap_or_default().iter().filter(|s| plain(&page.text).contains(&plain(s))).find_map(|s| bare(s)).map(|t| (t, "the description")))
     };
     let of = |k: &str| kinds.iter().find(|v| v["kind"] == k);
     let again: Option<(Value, &str)> = if !shots.is_empty() || logo.is_some() {
