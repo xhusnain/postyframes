@@ -2042,10 +2042,11 @@ impl Loader<'_> {
         let pauses = own("pauses").and_then(longest_pause);
         let start = attr_seconds(e, "start").ok().flatten().unwrap_or(0.0);
         let made = inside(self.dir, src).map_err(|m| format!("the video {m}")).and_then(|file| {
-            let needs = own("keep").is_some() || own("drop").is_some();
+            let away = own("words").is_none() && self.unheard(src, &self.dir.join(".postyframes"));
+            let needs = !away && (own("keep").is_some() || own("drop").is_some());
             let words = match own("words") {
+                None if away => vec![],
                 Some(w) => sound::words(self.dir, w)?.words,
-                None if self.unheard(src, &self.dir.join(".postyframes")) => return crate::trim::plan(&[], &crate::trim::loud(&file, &[])?, &crate::trim::Ask { name: src, keep: None, drop: None, pauses: if needs { None } else { pauses }, fps: self.fps as f64 }).and_then(|p| Ok((p, crate::trim::loud(&file, &[])?))),
                 None => match sound::heard(self.dir, &self.dir.join(".postyframes"), src) {
                     Ok(s) => s.words,
                     Err(m) if needs => return Err(m),
@@ -2053,7 +2054,7 @@ impl Loader<'_> {
                 },
             };
             let loud = crate::trim::loud(&file, &words)?;
-            crate::trim::plan(&words, &loud, &crate::trim::Ask { name: src, keep: own("keep"), drop: own("drop"), pauses, fps: self.fps as f64 }).map(|p| (p, loud))
+            crate::trim::plan(&words, &loud, &crate::trim::Ask { name: src, keep: own("keep").filter(|_| !away), drop: own("drop").filter(|_| !away), pauses, fps: self.fps as f64 }).map(|p| (p, loud))
         });
         match made {
             Ok((plan, loud)) => Some(Trim { node: e.id(), src: src.to_string(), start, plan: Arc::new(plan), loud }),

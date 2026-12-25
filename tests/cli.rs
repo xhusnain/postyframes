@@ -5486,6 +5486,11 @@ fn a_recording_nobody_has_heard_is_named_and_nothing_is_downloaded() {
     let (code, text) = see(&["check", f.to_str().unwrap()]);
     assert!(code == 0 && text.contains("voice-away") && text.contains("postyframes fetch voice hearing`") && text.contains("400 MB"), "{text}");
     assert!(!text.contains("never says") && !text.contains("no words to show") && !text.contains("needs a <voice>"), "{text}");
+    let made = Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=3", "-f", "lavfi", "-i", "sine=f=500:d=3:r=48000", "-pix_fmt", "yuv420p"]).arg(d.join("me.mp4")).status().unwrap();
+    assert!(made.success());
+    std::fs::write(&f, r##"<film width="640" height="480" fps="30"><scene duration="video"><video src="me.mp4" keep="Radio" style="position: absolute; inset: 0px"/><captions src="me.mp4"/></scene></film>"##).unwrap();
+    let (_, text) = see(&["check", f.to_str().unwrap()]);
+    assert!(text.contains("film length 3.00 s") && text.matches("voice-away").count() == 1 && !text.contains("error cut") && !text.contains("error captions"), "{text}");
     let list = d.join("me.json");
     std::fs::write(&list, "old").unwrap();
     let (code, text) = see(&["hear", d.join("me.wav").to_str().unwrap(), "-o", list.to_str().unwrap()]);
