@@ -1,0 +1,53 @@
+= perfume | $d $c,$b 390 124
+<mesh shape="cut" d="M11 0 H69 C75.1 0 80 5 80 11 V87 C80 93 75.1 98 69 98 H11 C5 98 0 93 0 87 V11 C0 5 5 0 11 0 Z M11.1 5 C6.4 5 2.6 8.8 2.6 13.5 V84 C2.6 88.7 6.4 92.5 11.1 92.5 H68.9 C73.6 92.5 77.4 88.7 77.4 84 V13.5 C77.4 8.8 73.6 5 68.9 5 Z" size="0.8 0.98 0.42" pos="0 0 0" color="color-mix(in srgb, $a 55%, $b)" opacity="0.3" shine="0.6"/>
+<mesh shape="box" size="0.750 0.877 0.4" pos="0 0.4875 0" color="$a" round="0.02" opacity="0.16" shine="0.55" shadow="off"/>
+<mesh shape="box" size="0.7 0.038 0.36" pos="0 0.0280 0" color="color-mix(in srgb, $b 60%, $a)" round="0.015" opacity="0.85" shine="0.3" shadow="off"/>
+<group pos="0 0.05 0.19" turn="-90 0 0" opacity="{@fill > 0.001}"><mesh shape="cut" d="M8.5 0 H65.9 C70.6 0 74.4 3.8 74.4 8.5 V29.5 C74.4 34.2 70.6 38 65.9 38 H8.5 C3.8 38 0 34.2 0 29.5 V8.5 C0 3.8 3.8 0 8.5 0 Z" size="0.744 0.38 {0.843*max(0.001, @fill)}" pos="0 0 {0.4215*max(0.001, @fill)}" color="$b" shine="0.35"/></group>
+<group pos="0 {0.05 + 0.843*@fill} 0.19" turn="-90 0 0" opacity="{@fill > 0.001}"><mesh shape="cut" d="M8.5 0 H65.9 C70.6 0 74.4 3.8 74.4 8.5 V29.5 C74.4 34.2 70.6 38 65.9 38 H8.5 C3.8 38 0 34.2 0 29.5 V8.5 C0 3.8 3.8 0 8.5 0 Z" size="0.744 0.38 0.007" pos="0 0 0.0035" color="color-mix(in srgb, $b 20%, #ffffff)" shine="0.9"/></group>
+<group pos="0 {0.057 + 0.843*@fill} 0.18" turn="-90 0 0" opacity="{@fill > 0.001}"><mesh shape="cut" d="M8 0 H64.4 C68.8 0 72.4 3.6 72.4 8 V28 C72.4 32.4 68.8 36 64.4 36 H8 C3.6 36 0 32.4 0 28 V8 C0 3.6 3.6 0 8 0 Z" size="0.724 0.360 0.002" pos="0 0 0.001" color="color-mix(in srgb, $b 82%, #ffffff)" shine="0.6"/></group>
+<mesh shape="pipe" color="#ffffff" tube="0.012" path="0.02 0.12 0, 0 0.6 0, 0 1.0 0" shine="0.6" opacity="0.6"/>
+<mesh shape="lathe" color="#c9a86a" profile="0 0.96, 0.15 0.96, 0.165 0.975, 0.165 1.045, 0.15 1.06, 0 1.06" metal="0.9" shine="0.85" detail="56"/>
+<keep id="nozzle"/>
+<keep id="mist"/>
+<group id="cap" pos="{0.72*@open^2 + 0.02*@open} {1.07 + 1.05*sin(3.1416*min(1, @open)) - 1.07*@open^3} 0">
+<mesh shape="lathe" color="$c" profile="0 0, 0.175 0, 0.19 0.015, 0.198 0.05, 0.2 0.23, 0.19 0.35, 0.15 0.415, 0.08 0.43, 0 0.43" shine="0.8" metal="0.15" detail="64"/>
+<mesh shape="lathe" color="#c9a86a" profile="0.196 0.03, 0.203 0.035, 0.203 0.055, 0.198 0.06" metal="0.9" shine="0.85" detail="64"/>
+</group>
+<mesh shape="cut" d="M0 62 V23 C0 9 11 0 23 0 C35 0 46 9 46 23 V62 Z" size="0.46 0.44 0.008" pos="0 0.25 0.2115" color="$d" shine="0.25"><skin width="460" height="440">
+<div style="position:absolute; inset:0px; background:$d"></div>
+<div style="position:absolute; left:0px; right:0px; top:138px; height:140px; line-height:140px; white-space:nowrap; text-align:center; font-size:$sizepx; font-weight:700; letter-spacing:-0.01em; color:$ink">$label</div>
+<div style="position:absolute; left:150px; top:306px; width:160px; height:6px; background:#c9a86a"></div>
+</skin></mesh>
+= phone | $d $c,$b 340 118
+<mesh shape="cut" d="M11.0 0 H53.0 C59.0 0 64.0 5.0 64.0 11.0 V119.0 C64.0 125.0 59.0 130.0 53.0 130.0 H11.0 C5.0 130.0 0 125.0 0 119.0 V11.0 C0 5.0 5.0 0 11.0 0 Z" size="0.64 1.3 0.075" pos="0 0 0" color="$a" metal="0.7" shine="0.7"/>
+<mesh shape="cut" d="M9.7 0 H51.5 C56.8 0 61.2 4.4 61.2 9.7 V117.5 C61.2 122.8 56.8 127.2 51.5 127.2 H9.7 C4.4 127.2 0 122.8 0 117.5 V9.7 C0 4.4 4.4 0 9.7 0 Z" size="0.612 1.272 0.004" pos="0 0.014 0.039" color="#101115" shine="0.9"/>
+<mesh shape="box" size="0.02 0.17 0.035" round="0.008" pos="0.322 0.89 0" color="$a" metal="0.7" shine="0.7"/>
+<mesh shape="box" size="0.02 0.1 0.035" round="0.008" pos="-0.322 1.0 0" color="$a" metal="0.7" shine="0.7"/>
+<mesh shape="box" size="0.02 0.1 0.035" round="0.008" pos="-0.322 0.87 0" color="$a" metal="0.7" shine="0.7"/>
+<screen>
+<div style="position:absolute; inset:0px; background:$b"></div>
+<div style="position:absolute; left:0px; top:0px; width:390px; height:470px; background:$d"></div>
+<div style="position:absolute; left:-70px; top:300px; width:530px; height:340px; border-radius:50%; background:$b"></div>
+<div style="position:absolute; left:20px; top:146px; width:350px; height:140px; line-height:140px; white-space:nowrap; text-align:center; font-size:$sizepx; font-weight:800; letter-spacing:-0.03em; color:$ink">$label</div>
+<div style="position:absolute; left:28px; top:396px; width:334px; height:168px; border-radius:30px; background:$c"></div>
+<div style="position:absolute; left:52px; top:502px; width:26px; height:38px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:92px; top:478px; width:26px; height:62px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:132px; top:490px; width:26px; height:50px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:172px; top:456px; width:26px; height:84px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:212px; top:470px; width:26px; height:70px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:252px; top:428px; width:26px; height:112px; border-radius:9px; background:$d"></div>
+<div style="position:absolute; left:292px; top:448px; width:26px; height:92px; border-radius:9px; background:$a"></div>
+<div style="position:absolute; left:28px; top:584px; width:158px; height:128px; border-radius:30px; background:$a"></div>
+<svg style="position:absolute; left:28px; top:584px" width="158" height="128" viewBox="0 0 158 128"><circle cx="79" cy="64" r="36" fill="none" stroke="$c" stroke-opacity="0.35" stroke-width="13"/><path d="M79 28 A36 36 0 1 1 44.8 52.9" fill="none" stroke="$c" stroke-width="13" stroke-linecap="round"/></svg>
+<div style="position:absolute; left:204px; top:584px; width:158px; height:128px; border-radius:30px; background:$c"></div>
+<svg style="position:absolute; left:204px; top:584px" width="158" height="128" viewBox="0 0 158 128"><path d="M22 88 C40 84 46 52 64 58 C82 64 88 82 104 62 C114 48 122 40 136 36" fill="none" stroke="$d" stroke-width="9" stroke-linecap="round"/><circle cx="136" cy="36" r="10" fill="$d"/></svg>
+<div style="position:absolute; left:28px; top:734px; width:334px; height:70px; border-radius:35px; background:$d"></div>
+<svg style="position:absolute; left:165px; top:739px" width="60" height="60" viewBox="0 0 60 60"><path d="M12 30 H46 M33 17 L46 30 L33 43" fill="none" stroke="$c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="position:absolute; left:180px; top:22px; width:30px; height:30px; border-radius:15px; background:#101115"></div>
+</screen>
+<mesh shape="cut" d="M7 0 H37 C41 0 44 3 44 7 V8 C44 12 41 15 37 15 H7 C3 15 0 12 0 8 V7 C0 3 3 0 7 0 Z" size="0.44 0.15 0.03" pos="0 1.06 -0.05" color="$a" metal="0.5" shine="0.5"/>
+<mesh shape="cylinder" size="0.11 0.03 0.11" pos="-0.14 1.135 -0.07" turn="90 0 0" color="#c9ccd2" metal="1" shine="0.8"/>
+<mesh shape="sphere" size="0.07 0.07 0.03" pos="-0.14 1.135 -0.085" color="#101522" shine="1"/>
+<mesh shape="cylinder" size="0.11 0.03 0.11" pos="0.0 1.135 -0.07" turn="90 0 0" color="#c9ccd2" metal="1" shine="0.8"/>
+<mesh shape="sphere" size="0.07 0.07 0.03" pos="0.0 1.135 -0.085" color="#101522" shine="1"/>
+<mesh shape="cylinder" size="0.05 0.02 0.05" pos="0.14 1.135 -0.068" turn="90 0 0" color="#fff3d6" shine="0.6"/>

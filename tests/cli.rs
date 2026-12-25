@@ -16171,3 +16171,36 @@ fn glass_that_moves_or_turns_under_focus_is_drawn_alike_by_the_chip_and_the_proc
     assert!(far < 0.005, "{far}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_label_is_printed_on_the_object_and_a_film_without_it_keeps_the_old_look() {
+    let d = temp("label");
+    let f = d.join("film.html");
+    let draw = |thing: &str, name: &str| {
+        std::fs::write(&f, format!(r##"<film width="480" height="480" fps="30"><scene id="s" duration="2s" style="padding:0px"><world light="soft" background="#f3ead9" fov="34" style="position:absolute;inset:0px"><mesh shape="plane" size="60 1 60" color="#e9dcc6"/>{thing}<shot on="it" height="6" fill="0.9"/></world></scene></film>"##)).unwrap();
+        let o = d.join(name);
+        let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PF_DRAW", "processor").args(["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]).output().unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout), image::open(&o).map(|i| i.to_rgb8().into_raw()).unwrap_or_default())
+    };
+    let far = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(a, b)| a.abs_diff(**b) > 40).count();
+    for kind in ["perfume", "phone"] {
+        let one = draw(&format!(r#"<thing name="{kind}" id="it" label="Bloom"/>"#), &format!("{kind}1.png"));
+        let two = draw(&format!(r#"<thing name="{kind}" id="it" label="Wim"/>"#), &format!("{kind}2.png"));
+        let old = draw(&format!(r#"<thing name="{kind}" id="it"/>"#), &format!("{kind}3.png"));
+        assert!(one.0 && two.0 && old.0, "{} {} {}", one.1, two.1, old.1);
+        assert!(far(&one.2, &two.2) > 600, "{kind}: another word is not another picture: {}", far(&one.2, &two.2));
+        assert!(far(&one.2, &old.2) > 3000, "{kind}: {}", far(&one.2, &old.2));
+    }
+    let shown = draw(r##"<thing name="phone" id="it" label="Bloom"><skin><div style="position:absolute;inset:0px;background:#00ff00"></div></skin></thing>"##, "own.png");
+    assert!(shown.0 && shown.2.chunks(3).filter(|p| p[1] > 200 && p[0] < 60 && p[2] < 60).count() > 8000, "{}", shown.1);
+    let none = draw(r#"<thing name="teapot" id="it" label="Bloom"/>"#, "none.png");
+    assert!(none.1.contains("has no label"), "{}", none.1);
+    let long = draw(r#"<thing name="perfume" id="it" label="A word that is far too long to print"/>"#, "long.png");
+    assert!(long.1.contains("1 to 24 letters"), "{}", long.1);
+    let brief = d.join("brief.md");
+    std::fs::write(&brief, "A 3D film, 8 seconds, 1080x1080. Brand: Bloom. A perfume bottle turns slowly on a stage. Words: One drop of spring. Colours: #8a3f5c, #fbe9e7, #5b2c46.").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["start", brief.to_str().unwrap(), "-o", f.to_str().unwrap()]).output().unwrap();
+    let film = std::fs::read_to_string(&f).unwrap();
+    assert!(film.contains("name=\"perfume\"") && film.contains("label=\"Bloom\""), "{}\n{film}", String::from_utf8_lossy(&out.stderr));
+    let _ = std::fs::remove_dir_all(d);
+}

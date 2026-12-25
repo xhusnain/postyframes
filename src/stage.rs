@@ -3,6 +3,7 @@ use crate::things::Solid;
 pub struct Ask<'a> {
     pub seen: &'a str,
     pub head: &'a str,
+    pub brand: &'a str,
     pub size: (f64, f64),
     pub main: f64,
     pub hues: &'a [(String, String)],
@@ -1521,7 +1522,8 @@ impl Stage<'_> {
                 None => {
                     let plain = crate::things::solids().into_iter().find(|s| s.name == a.kind);
                     let joints: String = a.joints.iter().filter(|(j, v)| plain.as_ref().is_none_or(|s| s.joints.iter().all(|d| d.0 != j || d.1 != v))).map(|(j, v)| format!(" {j}=\"{}\"", live(v))).collect();
-                    out += &format!("    <thing name=\"{}\"{attrs} colors=\"{}\"{joints}/>\n", a.kind, a.colors.iter().map(|c| format!("#{c}")).collect::<Vec<_>>().join(" "));
+                    let label = if crate::things::takes_label(&a.kind) { format!(" label=\"{}\"", self.ask.brand) } else { String::new() };
+                    out += &format!("    <thing name=\"{}\"{attrs}{label} colors=\"{}\"{joints}/>\n", a.kind, a.colors.iter().map(|c| format!("#{c}")).collect::<Vec<_>>().join(" "));
                     out += &lit::pool(a, &attrs);
                     if let Some((i, lamp)) = self.edge.filter(|e| std::ptr::eq(&self.cast[e.0], a)) {
                         out += &lit::edge(&self.cast[i], &pos, lamp);

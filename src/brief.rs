@@ -801,7 +801,12 @@ fn world_start(part: &str, brand: &str, (w, h): (f64, f64), dur: f64, close: f64
     let library = ready.first().is_some_and(|(_, s)| hero.contains(&format!("name=\"{}\"", s.name)));
     let main = dur - close;
     let head = part.lines().take(4).filter(|l| l.starts_with("## ") || l.to_lowercase().contains("purpose")).collect::<Vec<_>>().join(" ");
-    let made = crate::stage::build(&crate::stage::Ask { seen, head: &head, size: (w, h), main, hues: &named, body, fresh: has(mood, &["bright", "fresh"]), raw: (!library).then_some((hero, what.clone())), light: mood_word, floor, back: ground.clone() });
+    let printed = match brand {
+        "Your name" => "Sorelin".to_string(),
+        _ if brand.chars().count() <= 24 => safe(brand),
+        _ => brand.split_whitespace().next().filter(|w| w.chars().count() <= 24).map_or("Sorelin".to_string(), &safe),
+    };
+    let made = crate::stage::build(&crate::stage::Ask { seen, head: &head, brand: &printed, size: (w, h), main, hues: &named, body, fresh: has(mood, &["bright", "fresh"]), raw: (!library).then_some((hero, what.clone())), light: mood_word, floor, back: ground.clone() });
     let (ink, second) = (made.ink, made.second);
     let mut plot = made.plot;
     plot.title = "#name".into();

@@ -1384,6 +1384,10 @@ fn run() -> Result<bool, String> {
                 if screens {
                     println!("On the screen of the {}: screen=\"app.mp4\" or screen=\"app.png\" instead of the sample app, or your own HTML in a <skin> inside the <thing>. It fills the screen from the middle (screen-fit=\"contain\" keeps all of it) and shines by itself. For a video: screen-start (when it runs), screen-skip, screen-loop, screen-volume (silent without it). screen-glare=\"0.3\" adds a reflection. The plain words loop, volume and sound mean the thing itself. HTML has 390 x 838 px on the phone and 1280 x 780 on the laptop. What moves in it moves on the screen: animations, formulas in an <svg>, a <story> with tap, type and mark. Ready to copy, an app that is tapped and scrolls:\n{}", things::with_screens(), things::APP);
                 }
+                let written: Vec<&str> = things::labels().iter().map(|l| l.name).filter(|n| things::find_solids(&words).iter().any(|s| s.name == *n)).collect();
+                if !written.is_empty() {
+                    println!("label=\"Bloom\" prints that word on the {} and gives it its finer look. Without label it stays as it was.", written.join(" and the "));
+                }
                 more.iter().for_each(|m| print!("{m}"));
                 return Ok(true);
             }

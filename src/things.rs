@@ -1,5 +1,6 @@
 const ALL: &str = include_str!("../assets/things.txt");
 const SOLID: &str = include_str!("../assets/solids.txt");
+const LABELS: &str = include_str!("../assets/labels.txt");
 const PAIRED: [&str; 15] = ["traffic-light", "diamond-ring", "printing-press", "marble-run", "food-truck", "paint-tin", "brick-oven", "price-tag", "barber-pole", "menu-board", "pottery-wheel", "bird-feeder", "ice-lolly", "sewing-machine", "t-shirt"];
 const USUAL: [&str; 4] = ["#e4572e", "#f5b841", "#fff4e0", "#2a1c14"];
 
@@ -69,6 +70,11 @@ impl Screen {
         Some(Screen { from: from.parse().ok()?, to: to.parse().ok()?, wide: wide.parse().ok()?, face })
     }
 
+    fn high(&self) -> u32 {
+        let size: Vec<f64> = value(self.face, "size").unwrap_or("").split(' ').filter_map(|v| v.parse().ok()).collect();
+        size.get(1).zip(size.first()).map_or(self.wide, |(h, w)| (self.wide as f64 * h / w).ceil() as u32)
+    }
+
     fn put(&self, body: &str, mesh: &str) -> String {
         let mut out = String::with_capacity(body.len() + mesh.len());
         for (i, line) in body.lines().enumerate().filter(|(i, _)| *i + 1 <= self.from || *i + 1 > self.to) {
@@ -76,6 +82,66 @@ impl Screen {
             out.push('\n');
         }
         out
+    }
+}
+
+pub struct Label {
+    pub name: &'static str,
+    ground: &'static str,
+    inks: &'static str,
+    wide: f64,
+    most: f64,
+    body: &'static str,
+}
+
+pub fn labels() -> Vec<Label> {
+    list(LABELS)
+        .into_iter()
+        .filter_map(|(name, how, body)| {
+            let [ground, inks, wide, most] = how.split(' ').collect::<Vec<_>>()[..] else { return None };
+            Some(Label { name, ground, inks, wide: wide.parse().ok()?, most: most.parse().ok()?, body })
+        })
+        .collect()
+}
+
+pub fn takes_label(name: &str) -> bool {
+    labels().iter().any(|l| l.name == name)
+}
+
+impl Label {
+    fn put(&self, plain: &str, screen: Option<Screen>, shows: bool) -> String {
+        let part = |id: &str| plain.find(&format!("<group id=\"{id}\"")).and_then(|i| Some(&plain[i..i + plain[i..].find("\n</group>")? + 9])).unwrap_or("");
+        let mut out = String::with_capacity(plain.len());
+        let mut inside = false;
+        for line in self.body.lines() {
+            match line {
+                "<screen>" if shows => {
+                    out += "<screen>\n";
+                    inside = true;
+                }
+                "<screen>" => out += &screen.map_or(String::new(), |s| format!("{} color=\"#000000\" glow=\"1\"><skin width=\"{}\" height=\"{}\">\n", s.face, s.wide, s.high())),
+                "</screen>" if shows => inside = false,
+                "</screen>" => out += "</skin></mesh>\n",
+                _ if inside => {}
+                _ => {
+                    out += line.strip_prefix("<keep id=\"").and_then(|l| l.strip_suffix("\"/>")).map_or(line, part);
+                    out.push('\n');
+                }
+            }
+        }
+        out
+    }
+
+    fn write(&self, body: &str, word: &str, colour: impl Fn(&str) -> String) -> String {
+        let light = |c: &str| crate::style::color(c).map_or(0.0, |c| crate::check::luminance([0, 1, 2].map(|i| c.components[i] as f64)));
+        let ground = light(&colour(self.ground));
+        let clear = |c: &String| {
+            let l = light(c);
+            (l.max(ground) + 0.05) / (l.min(ground) + 0.05) >= 4.5
+        };
+        let ink = self.inks.split(',').map(&colour).find(clear).unwrap_or_else(|| if ground > 0.18 { "#1c1a20" } else { "#ffffff" }.to_string());
+        let size = (self.wide / (0.62 * word.chars().count() as f64)).min(self.most);
+        body.replace("$ink", &ink).replace("$size", &format!("{size:.0}")).replace("$label", &word.replace('<', "&lt;"))
     }
 }
 
@@ -195,6 +261,17 @@ pub fn zero_to_one(thing: &str, joint: &str) -> bool {
 fn solid(name: &str, attrs: &str, skin: Option<&str>, bad: &mut Vec<(String, String)>) -> Result<String, String> {
     let found = solids().into_iter().find(|s| s.name == name);
     let screen = shown(name, found.as_ref().and_then(|s| s.screen), attrs, skin)?;
+    let word = value(attrs, "label").map(str::trim);
+    let label = labels().into_iter().find(|l| l.name == name).filter(|_| word.is_some());
+    if word.is_some() || bare(attrs, "label") {
+        let having = || labels().iter().map(|l| l.name).collect::<Vec<_>>().join(" and ");
+        if !takes_label(name) {
+            return Err(format!("<thing name=\"{name}\"> has no label to write on. These have one: {}", having()));
+        }
+        if !word.is_some_and(|w| (1..=24).contains(&w.chars().count())) {
+            return Err(format!("<thing name=\"{name}\"> label=\"{}\" is the word printed on it, 1 to 24 letters, like label=\"Bloom\"", word.unwrap_or("")));
+        }
+    }
     let Some(s) = found else {
         if let Some(tag) = crate::objects::thing(name, attrs) {
             return Ok(tag);
@@ -205,12 +282,14 @@ fn solid(name: &str, attrs: &str, skin: Option<&str>, bad: &mut Vec<(String, Str
     let joints: Vec<&str> = s.joints.iter().map(|j| j.0).collect();
     bad.extend(crate::known::ready("thing", name, &crate::known::THING[if s.screen.is_some() { 0 } else { SHOWS.len() }..], &joints, attrs).into_iter().map(|m| ("<thing>".to_string(), m)));
     let given: Vec<&str> = value(attrs, "colors").unwrap_or("").split_whitespace().collect();
-    let mut body = match s.screen.zip(screen.as_ref()) {
-        Some((at, _)) => at.put(s.body, "<screen>"),
-        None => s.body.to_string(),
+    let mut body = match (&label, s.screen.zip(screen.as_ref())) {
+        (Some(l), shows) => l.put(s.body, s.screen, shows.is_some()),
+        (None, Some((at, _))) => at.put(s.body, "<screen>"),
+        (None, None) => s.body.to_string(),
     };
-    for (i, key) in ["$a", "$b", "$c", "$d"].iter().enumerate() {
-        body = body.replace(key, given.get(i).or(s.colors.get(i)).copied().unwrap_or("#888888"));
+    let colour = |key: &str| ["$a", "$b", "$c", "$d"].iter().position(|k| *k == key).and_then(|i| given.get(i).or(s.colors.get(i)).copied()).unwrap_or("#888888").to_string();
+    for key in ["$a", "$b", "$c", "$d"] {
+        body = body.replace(key, &colour(key));
     }
     let mut steam = s.steam.map_or(String::new(), |p| format!(" data-steam=\"{p}\""));
     let mut joints = s.joints.clone();
@@ -231,9 +310,10 @@ fn solid(name: &str, attrs: &str, skin: Option<&str>, bad: &mut Vec<(String, Str
     } else {
         body = body.replace(" id=\"", " data-part=\"");
     }
-    let kept = kept(attrs, crate::known::THING[SHOWS.len()..].iter().copied().filter(|k| !["name", "colors"].contains(k)));
+    let kept = kept(attrs, crate::known::THING[SHOWS.len()..].iter().copied().filter(|k| !["name", "colors", "label"].contains(k)));
     let shows = value(attrs, "screen").filter(|f| screen.is_some() && crate::sound::moving(f)).map_or("", |_| " data-shows=\"video\"");
     let body = crate::formula::repeat(&body, &crate::formula::Names::new(), &mut 200_000)?;
+    let body = label.zip(word).map_or(body.clone(), |(l, w)| l.write(&body, w, colour));
     let body = screen.map_or(body.clone(), |m| body.replacen("<screen>", &m, 1));
     let made = crate::stuff::of_thing(name).map_or(String::new(), |m| format!(" data-made=\"{m}\""));
     let front = if value(attrs, "path").is_some() && s.front != "+x" { format!(" data-front=\"{}\"", s.front) } else { String::new() };
