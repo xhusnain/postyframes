@@ -1,0 +1,42 @@
+<film width="1080" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #f6ebdb; color: #2f4a3c }
+    .word { position: absolute; left: 80px; top: 54px; width: 920px; height: 281px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="8.0s" style="padding: 0px">
+  <world light="soft" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="kitchen" avoid="words"/>
+    <group id="kettle" pos="0 0 0" turn="0 {-12 + 4*t} 0"><mesh shape="lathe" profile="0 0, 0.46 0, 0.48 0.01, 0.485 0.07, 0.47 0.085" color="#2f4a3c" shine="0.45"/>
+<mesh shape="lathe" profile="0 0.08, 0.475 0.08, 0.49 0.11, 0.47 0.36, 0.41 0.62, 0.34 0.76, 0.3 0.79, 0 0.8" color="#b8693d" shine="0.75"/>
+<mesh shape="lathe" profile="0.305 0.775, 0.31 0.8, 0.3 0.815, 0.22 0.855, 0.1 0.88, 0 0.885" color="#b8693d" shine="0.75"/>
+<mesh shape="torus" size="0.63" tube="0.022" pos="0 0.79 0" color="#c9ccd2" metal="1" shine="0.8"/>
+<mesh shape="lathe" profile="0 0.87, 0.05 0.875, 0.04 0.92, 0.085 0.95, 0.09 0.99, 0.06 1.02, 0 1.025" color="#f6ebdb" shine="0.4" surface="wood"/>
+<mesh shape="pipe" tube="0.055" path="0.4 0.22 0, 0.6 0.23 0, 0.69 0.34 0, 0.72 0.52 0, 0.73 0.68 0, 0.8 0.81 0, 0.9 0.84 0, 0.99 0.8 0" color="#b8693d" shine="0.75"/>
+<mesh shape="lathe" profile="0.47 0.125, 0.496 0.125, 0.49 0.175, 0.465 0.175" color="#f6ebdb" shine="0.6"/>
+<group id="dial" pos="0 0.44 0.446" turn="-13 0 0">
+<mesh shape="cylinder" size="0.27 0.05 0.27" turn="90 0 0" color="#c9ccd2" metal="1" shine="0.8"/>
+<mesh shape="cylinder" size="0.23 0.056 0.23" turn="90 0 0" color="#fbf8ef" shine="0.5"/>
+<mesh shape="box" size="0.01 0.024 0.006" pos="-0.071 -0.041 0.029" turn="0 0 120" color="#2f4a3c"/>
+<mesh shape="box" size="0.01 0.024 0.006" pos="-0.071 0.041 0.029" turn="0 0 60" color="#2f4a3c"/>
+<mesh shape="box" size="0.01 0.024 0.006" pos="0.000 0.082 0.029" turn="0 0 0" color="#2f4a3c"/>
+<mesh shape="box" size="0.01 0.024 0.006" pos="0.071 0.041 0.029" turn="0 0 -60" color="#2f4a3c"/>
+<mesh shape="box" size="0.01 0.024 0.006" pos="0.071 -0.041 0.029" turn="0 0 -120" color="#2f4a3c"/>
+<mesh shape="box" size="0.013 0.085 0.006" pos="0.024 0.024 0.031" turn="0 0 -45" color="#d8432f"/>
+<mesh shape="cylinder" size="0.03 0.066 0.03" turn="90 0 0" color="#2f4a3c"/>
+</group>
+<mesh shape="sphere" size="0.17" pos="0.43 0.22 0" color="#b8693d" shine="0.75"/>
+<mesh shape="pipe" tube="0.04" path="-0.29 0.74 0, -0.48 0.88 0, -0.66 0.86 0" color="#2f4a3c" shine="0.45"/>
+<mesh shape="pipe" tube="0.07" path="-0.63 0.87 0, -0.73 0.78 0, -0.74 0.55 0, -0.68 0.36 0" color="#f6ebdb" shine="0.35"/>
+<mesh shape="pipe" tube="0.038" path="-0.69 0.38 0, -0.62 0.27 0, -0.43 0.24 0" color="#2f4a3c" shine="0.45"/>
+</group>
+    <shot on="kettle" move="approach" by="34" angle="-28" height="4" clear="top 33%" fill="0.95"/>
+    <shot at="2.5s" time="1.3" on="kettle" move="orbit" by="-33" angle="20" height="14" clear="top 33%" fill="0.95"/>
+    <shot at="4.7s" time="1.5" on="kettle" move="approach" by="31" over="2.4s" angle="-18" height="4" clear="top 33%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="5.6s">Tea is ready</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Copperpot</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#kettle" fills="34%" at="4s"/>
+    <expect what="#kettle" stays="in frame"/>
+  </scene>
+</film>
