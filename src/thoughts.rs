@@ -485,7 +485,7 @@ pub fn nameless(says: &str, name: &str) -> Option<String> {
 pub fn passing(s: &str) -> bool {
     let low = s.to_lowercase();
     let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).collect();
-    ["展", "公演", "催し", "イベント"].iter().any(|k| low.contains(k)) || date(s).is_some() || words.iter().any(|w| matches!(*w, "exhibition" | "ausstellung" | "sonderausstellung" | "exposition" | "exposición" | "mostra" | "tentoonstelling" | "workshop" | "concert" | "konzert" | "tickets" | "closed" | "geschlossen" | "moving" | "sale" | "new" | "neu" | "neue"))
+    ["展", "公演", "催し", "イベント"].iter().any(|k| low.contains(k)) || date(s).is_some() || words.iter().any(|w| matches!(*w, "exhibition" | "ausstellung" | "sonderausstellung" | "exposition" | "exposición" | "mostra" | "tentoonstelling" | "workshop" | "concert" | "konzert" | "tickets" | "closed" | "geschlossen" | "moving" | "sale")) || matches!(words.first(), Some(&("new" | "neu" | "neue" | "nouveau" | "nuevo" | "nuovo")))
 }
 
 fn spoken(blocks: &[&str]) -> Vec<String> {
@@ -1377,7 +1377,7 @@ mod tests {
             assert_eq!(doubtful(says, &page(&[says, other]), 2098), doubt, "{says} / {other}");
         }
         assert_eq!(spoken(&["14,000", "lamps burning"]).last().unwrap(), "14,000 lamps burning");
-        assert!(passing("Exhibition of old lamps") && !passing("Old lamps burn again"));
+        assert!(passing("Exhibition of old lamps") && !passing("Old lamps and new light") && passing("New lamps in the shop"));
     }
 
     fn read(body: &str) -> Page {

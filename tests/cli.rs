@@ -15964,36 +15964,38 @@ fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
         println!("{said}\nPAGE{}\n}}END", page.split("const page = ").nth(1).unwrap());
         (said, page)
     };
+    let mut faults: Vec<u32> = vec![];
     let home = "<link rel=\"canonical\" href=\"https://www.lumo-museum.example/\">";
     let (said, page) = start(&format!("<title>Old glass and new light</title>{home}"), "<main><h1>Old glass and new light</h1><h2>Welcome to the Lumo Museum</h2><p>Every tile in the house is still in place.</p></main>");
-    assert!(page.contains("name: \"Lumo Museum\"") && said.contains("name \"Lumo Museum\" (a heading)"), "{said}{page}");
-    assert!(page.contains("again: {\"line\":") && said.contains("the close shows again: "), "{said}{page}");
+    if !(page.contains("name: \"Lumo Museum\"") && said.contains("name \"Lumo Museum\" (a heading)")) { faults.push(line!()) }
+    if !(page.contains("again: {\"line\":") && said.contains("the close shows again: ")) { faults.push(line!()) }
     let (said, page) = start(&format!("<title>Old glass and new light</title>{home}"), "<main><h1>Old glass and new light</h1><p>Every tile in the house is still in place.</p></main>");
-    assert!(page.contains("name: \"lumo-museum\"") && said.contains("(the address)"), "{said}{page}");
+    if !(page.contains("name: \"lumo-museum\"") && said.contains("(the address)")) { faults.push(line!()) }
     let away = "<html lang=\"en\"><title>Lumo</title><link rel=\"alternate\" hreflang=\"de\" href=\"https://www.lumo.example/de/\">";
     let twelve = ["Codebook", "Wires", "Settings", "Oil", "Glass", "Wicks", "Hooks", "Shades", "Chains", "Bulbs", "Stands", "Switches"];
     let list = format!("<main><h1>Lumo</h1><h2>The Twelve Parts</h2>{}</main>", twelve.iter().enumerate().map(|(i, t)| format!("<h3>{}. {t}</h3><p>It keeps the light of the house in one place.</p>", i + 1)).collect::<String>());
     let (said, page) = start(away, &list);
-    assert!(page.contains("host: \"lumo.example\"") && said.contains("address lumo.example from its links to other languages"), "{said}{page}");
-    assert!(!page.contains("\"Glass\"") && page.matches("\"part\":\"4 of 12\"").count() == 2, "{said}{page}");
+    if !(page.contains("host: \"lumo.example\"") && said.contains("address lumo.example from its links to other languages")) { faults.push(line!()) }
+    if !(!page.contains("\"Glass\"") && page.matches("\"part\":\"4 of 12\"").count() == 2) { faults.push(line!()) }
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 tiles painted</h2><h2>Under 5 minutes to light</h2></main>");
     let again = page.split("again: ").nth(1).unwrap().lines().next().unwrap().to_string();
-    assert!(again.contains("\"14,000\"") && again.contains("tiles painted") && page.split("reasons: ").nth(1).unwrap().split("again: ").next().unwrap().contains("\"figure\":\"14,000\""), "{said}{page}");
+    if !(again.contains("\"14,000\"") && again.contains("tiles painted") && page.split("reasons: ").nth(1).unwrap().split("again: ").next().unwrap().contains("\"figure\":\"14,000\"")) { faults.push(line!()) }
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 tiles painted</h2><h2>Every tile is painted by hand</h2><p>We look after 12,000 tiles painted in the old town.</p></main>");
-    assert!(!page.contains("14,000") && !page.contains("12,000") && said.contains("the page gives another number for the same thing"), "{said}{page}");
+    if !(!page.contains("14,000") && !page.contains("12,000") && said.contains("the page gives another number for the same thing")) { faults.push(line!()) }
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 tiles painted</h2><h2>Every tile is painted by hand</h2><p>In 2019 we had 12,000 tiles painted.</p></main>");
-    assert!(page.contains("\"14,000\"") && !page.contains("12,000"), "{said}{page}");
+    if !(page.contains("\"14,000\"") && !page.contains("12,000")) { faults.push(line!()) }
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>Under 5 minutes to light</h2></main>");
-    assert!(!page.split("again: ").nth(1).unwrap().lines().next().unwrap().contains("figure"), "{said}{page}");
+    if !(!page.split("again: ").nth(1).unwrap().lines().next().unwrap().contains("figure")) { faults.push(line!()) }
     let (said, page) = start("<html lang=\"ja\"><title>灯町照明商店オンラインショップ｜日本の灯りを元気にする！</title><link rel=\"alternate\" hreflang=\"en\" href=\"https://lumo.example/en/\">", "<main><h1>灯町照明商店オンラインショップ</h1><h2>すべての灯りを手でつくります</h2></main>");
     let line = |page: &str, key: &str| page.lines().find(|l| l.trim_start().starts_with(key)).unwrap().replace('\u{200b}', "");
-    assert!(page.lines().any(|l| l.contains("name: ") && l.contains('\u{200b}')) && line(&page, "again:").contains("日本の灯りを元気にする！"), "{said}{page}");
+    if !(page.lines().any(|l| l.contains("name: ") && l.contains('\u{200b}')) && line(&page, "again:").contains("日本の灯りを元気にする！")) { faults.push(line!()) }
     let (said, page) = start("<html lang=\"de\"><title>Altes Licht neu erleben</title><link rel=\"canonical\" href=\"https://www.lampen-museum.example/\"><meta name=\"theme-color\" content=\"#7a1f3d\">", "<header><a href=\"/\"><img src=\"none.svg\" alt=\"Lampen Museum\"></a></header><main><h1>Altes Licht neu erleben</h1><h2>Sonderausstellung Glas und Draht</h2><h2>Jede Lampe im Haus brennt noch</h2></main>");
-    assert!(page.contains("name: \"Lampen Museum\"") && page.contains("#7a1f3d") && !line(&page, "again:").contains("Sonderausstellung"), "{said}{page}");
+    if !(page.contains("name: \"Lampen Museum\"") && page.contains("#7a1f3d") && !line(&page, "again:").contains("Sonderausstellung")) { faults.push(line!()) }
     let ground = |page: &str| page.split("colours: ").nth(1).unwrap().split(']').next().unwrap().to_string();
     let one = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);
     let same = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);
     let code = ground(&start("<title>Lumo Code</title>", "<main><h1>An app for your terminal</h1></main>").1);
-    assert!(one == same && one != code, "{one} {code}");
+    if !(one == same && one != code) { faults.push(line!()) }
+    assert!(faults.is_empty(), "wrong at the lines {faults:?}");
     let _ = std::fs::remove_dir_all(d);
 }
