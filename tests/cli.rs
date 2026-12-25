@@ -16195,3 +16195,21 @@ fn a_chip_that_did_not_get_ready_is_left_alone_by_the_next_render() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_draft_shows_as_many_things_as_its_words_say() {
+    let d = temp("as-many");
+    let (b, f) = (d.join("b.md"), d.join("f.html"));
+    let boxes = |words: &str, seen: &str| {
+        std::fs::write(&b, format!("# Brief\nEach film is a real 3D scene.\n\n## 1. Boxes\n- **Shape:** Wide (1920x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look at this\" / \"{words}\" / \"Boxes\"\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, text) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        std::fs::read_to_string(&f).unwrap().matches("<thing name=\"cardboard-box\"").count()
+    };
+    assert_eq!(boxes("Two for one", "Box after box lands on the floor."), 2);
+    assert_eq!(boxes("Four boxes", "Boxes land on the floor."), 4);
+    assert_eq!(boxes("Two months free", "Box after box lands on the floor."), 3);
+    assert_eq!(boxes("Two for one", "Three boxes land on the floor."), 3);
+    assert_eq!(boxes("Here they are", "2 boxes land on the floor."), 2);
+    let _ = std::fs::remove_dir_all(d);
+}
