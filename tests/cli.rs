@@ -13826,3 +13826,22 @@ fn a_date_in_a_web_film_is_right_as_soon_as_its_label_can_be_read() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn start_shows_the_whole_address_and_takes_no_price_from_a_button() {
+    let d = temp("wholeaddress");
+    let talk: String = ["Every lamp is made by hand in our own workshop.", "Bring your old lamp and we repair it with you.", "Not supported by all sockets or cables."].iter().map(|t| format!("<section><h2>{t}</h2></section>")).collect();
+    let film = |url: &str, cost: &str| {
+        std::fs::write(d.join("page.html"), format!("<html lang=\"en\"><head><title>Lumen Workshop</title><link rel=\"canonical\" href=\"{url}\"><meta name=\"description\" content=\"Lumen Workshop is a place for people who build small lamps.\"></head><body><main><h1>Lumen Workshop</h1>{talk}{cost}</main></body></html>")).unwrap();
+        let _ = std::fs::remove_file(d.join("film.html"));
+        let (code, said) = run(&["start", d.join("page.html").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(d.join("film.html")).unwrap().replace('\u{a0}', " ")
+    };
+    let gift = film("https://www.lumen.example/lamps/2098/", "<div><h3>Help the workshop</h3><button>£10 | Donate</button></div>");
+    assert!(gift.contains("host: \"lumen.example/lamps/2098\"") && gift.contains("price: null"), "{gift}");
+    assert!(!gift.contains("Not supported by"), "{gift}");
+    let sold = film("https://www.lumen.example/en/", "<div><h3>One small lamp</h3><p>£10</p></div>");
+    assert!(sold.contains("host: \"lumen.example\"") && sold.contains("price: \"£10\""), "{sold}");
+    let _ = std::fs::remove_dir_all(d);
+}

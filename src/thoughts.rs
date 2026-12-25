@@ -253,7 +253,22 @@ pub fn known(page: &str, now: i64) -> Known {
     Known { edition: editions(page).into_iter().max().unwrap_or(0), coming }
 }
 
+fn denies(s: &str) -> bool {
+    let words = split(s);
+    let (Some(first), Some(second)) = (words.first(), words.get(1)) else { return false };
+    let goes_on = ["just", "only", "a", "an", "the", "one", "your", "another", "every", "everyone", "everything", "everybody", "all", "many", "much", "sure", "even", "long", "nur", "alle", "alles", "jeder", "jede", "jedes", "ein", "eine", "einer", "irgendein", "irgendeine"];
+    let lacks = ["disponible", "disponibles", "compris", "comprise", "inclus", "incluse", "disponibile", "disponibili", "incluso", "inclusa", "incluido", "incluida", "compatible", "compatibile"];
+    match first.as_str() {
+        "not" | "nicht" => !goes_on.contains(&second.as_str()),
+        "non" | "no" => lacks.contains(&second.as_str()),
+        _ => false,
+    }
+}
+
 pub fn leftover(s: &str, name: &str, page: &Known, now: i64) -> Option<&'static str> {
+    if denies(s) {
+        return Some("it says what is not so, without saying of what");
+    }
     let words = split(s);
     let low = s.to_lowercase();
     let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
@@ -1187,6 +1202,16 @@ mod tests {
         let got: Vec<(&str, &str)> = page.list.iter().map(|s| (s.text.as_str(), s.date.as_str())).collect();
         assert!(got.contains(&("The less you light, the more you see at night.", "2098-11-30")), "{got:?}");
         assert!(got.iter().all(|g| !g.0.starts_with("Harbour hall")), "{got:?}");
+    }
+
+    #[test]
+    fn a_denial_without_a_subject_does_not_stand_alone() {
+        for s in ["Not supported by all lamps or sockets.", "Not available in every shop.", "Nicht für Kinder geeignet.", "Non compris dans le prix."] {
+            assert!(denies(s), "{s}");
+        }
+        for s in ["Not just a lamp.", "Not every lamp is the same.", "Nicht nur eine Lampe.", "No ads, no tracking.", "Never miss a lamp again!", "Our lamps do not break."] {
+            assert!(!denies(s), "{s}");
+        }
     }
 
     #[test]

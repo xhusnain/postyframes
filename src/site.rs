@@ -434,6 +434,14 @@ fn of_the_site(e: &ElementRef, all: &Html, host: &str) -> bool {
     named && sign || first && !house && (named || top && (sign || !icon))
 }
 
+fn address(host: &str, url: &str) -> String {
+    let path = url.split("//").nth(1).and_then(|u| u.split_once('/')).map_or("", |x| x.1).split(['?', '#']).next().unwrap_or("").trim_matches('/');
+    let language = path.split(['-', '_']).all(|b| b.len() == 2 && b.chars().all(|c| c.is_ascii_alphabetic()));
+    let index = path.rsplit('/').next().is_some_and(|f| f.starts_with("index.") || f.starts_with("default."));
+    let path = if index { path.rsplit_once('/').map_or("", |x| x.0) } else { path };
+    if path.is_empty() || language || path.contains('%') || host.len() + path.len() > 40 { host.to_string() } else { format!("{host}/{path}") }
+}
+
 fn marks(all: &Html, ld: &[Value], host: &str) -> Vec<String> {
     let mark = every(all, "img").into_iter().filter(|i| of_the_site(i, all, host)).find_map(|i| sources(&i).into_iter().next());
     let own = letters(host.rsplit_once('.').and_then(|h| h.0.split('.').max_by_key(|l| l.len())).unwrap_or(""));
@@ -612,7 +620,9 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let told = |e: &ElementRef| words(e);
     let is = |e: &ElementRef, tags: &[&str]| tags.contains(&e.value().name());
     let about = meta("description").or(meta("og:description"));
-    let host = every(&all, "link[rel=canonical]").first().and_then(|l| l.value().attr("href").map(str::to_string)).or(meta("og:url")).or(links.get("").cloned()).and_then(|u| u.split("//").nth(1).map(|h| h.split(['/', '?', ':']).next().unwrap_or("").trim_start_matches("www.").to_string())).filter(|h| h.contains('.') && !h.ends_with(".local") && !h.chars().all(|c| c.is_ascii_digit() || c == '.'));
+    let from = every(&all, "link[rel=canonical]").first().and_then(|l| l.value().attr("href").map(str::to_string)).or(meta("og:url")).or(links.get("").cloned());
+    let host = from.as_ref().and_then(|u| u.split("//").nth(1).map(|h| h.split(['/', '?', ':']).next().unwrap_or("").trim_start_matches("www.").to_string())).filter(|h| h.contains('.') && !h.ends_with(".local") && !h.chars().all(|c| c.is_ascii_digit() || c == '.'));
+    let address_of = host.as_ref().map(|h| address(h, from.as_deref().unwrap_or("")));
     let head = parts.iter().find(|e| is(e, &["h1"])).map(told).unwrap_or_default();
     let top = format!("{title} {head}").to_lowercase();
     let gate = ["no existe", "no encontrada", "nicht gefunden", "introuvable", "non trovata", "não encontrada", "niet gevonden", "見つかりません", "نہیں ملا", "غير موجودة"].iter().any(|k| top.contains(k));
@@ -866,7 +876,11 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         Some((bits[from..=to].join(" "), [&bits[..from], &bits[to + 1..]].concat().join(" ")))
     };
     let span = |s: &str| long(s) < 4 && ["a ", "per ", "/", "each ", "every "].iter().any(|k| s.to_lowercase().starts_with(k));
-    let single = if costs.len() == 1 { costs.first().and_then(|(w, e)| {
+    let pressed = |e: &ElementRef| {
+        let button = |x: &ElementRef| x.value().name() == "button" || x.value().attr("role") == Some("button");
+        e.ancestors().chain([**e]).filter_map(ElementRef::wrap).any(|x| button(&x)) || e.descendants().filter_map(ElementRef::wrap).any(|x| button(&x) && price(&words(&x)))
+    };
+    let single = if costs.len() == 1 { costs.first().filter(|c| !pressed(&c.1)).and_then(|(w, e)| {
         let (n, mut about) = token(w)?;
         let sum = n.to_lowercase();
         if ["bn", "m", "mn", "k", "million", "billion", "mio", "mrd"].iter().any(|k| sum.trim_end_matches('.').strip_suffix(k).is_some_and(|b| b.trim_end().ends_with(|c: char| c.is_ascii_digit()))) || ["of ", "million", "billion", "bn "].iter().any(|k| about.to_lowercase().starts_with(k)) { return None }
@@ -1014,7 +1028,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         }).collect::<Vec<_>>(),
         "command": code.as_ref().map(|c| &c.0), "answer": code.as_ref().map(|c| c.1.clone()).unwrap_or_default(),
         "price": single.as_ref().map(|p| &p.0), "price_words": single.as_ref().map(|p| &p.1),
-        "button": call, "host": host, "close_picture": shot(&last),
+        "button": call, "host": address_of, "close_picture": shot(&last),
         "logo": logo.as_ref().map(|(l, _, s)| json!({"src": l, "w": s.0, "h": s.1, "pale": logo_pale})),
         "music": null, "colours": colours, "dark": dark, "pale": pale, "font": font, "weight": weight,
     });
