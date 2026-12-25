@@ -136,8 +136,8 @@ pub enum Cut {
 #[derive(Clone, Debug)]
 pub struct Style {
     pub color: Color,
-    pub hues: Vec<Move>,
-    pub tints: Vec<Move>,
+    pub hues: Vec<(usize, Move)>,
+    pub tints: Vec<(usize, Move)>,
     pub fills: Vec<Fill>,
     pub clip_text: bool,
     pub radius: [Len; 4],

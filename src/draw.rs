@@ -374,7 +374,7 @@ pub fn pose(s: &Style, moves: &[Move], t: f64, area: Rect) -> Pose {
         let p = phase(&mv.anim, t)?;
         around(&mv.frames, p, |f| f.color, base).map(|(x, y, k)| x.lerp_rect(y, eased(&mv.anim, t, p, k).clamp(0.0, 1.0) as f32))
     };
-    out.color = s.hues.iter().fold(s.color, |c, mv| hue(mv, c).unwrap_or(c));
+    out.color = s.hues.iter().fold(s.color, |c, (_, mv)| hue(mv, c).unwrap_or(c));
     let base = out.color;
     for mv in moves {
         let a = &mv.anim;
