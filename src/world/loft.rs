@@ -158,6 +158,23 @@ impl World {
         Some((down, ((down + more) * 10.0).ceil() / 10.0))
     }
 
+    pub fn carries(&self) -> Vec<(usize, f64, f64)> {
+        let mut out = vec![];
+        for (k, s) in self.shots.iter().enumerate() {
+            let t = s.at + s.time + 0.01;
+            let to = self.shots.get(k + 1).map_or(f64::MAX, |n| n.at);
+            let on: Vec<Bulk> = s.keys.iter().filter_map(|who| self.bulk(who, t)).collect();
+            for (i, p) in self.props.iter().enumerate().filter(|(_, p)| p.named && !s.keys.iter().flatten().any(|w| p.who.contains(w))) {
+                let Some(b) = self.bulk(&p.who, t) else { continue };
+                let bears = |a: &Bulk| { let m = a.mid(); (a.lo[1] - b.hi[1]).abs() < 0.05 && (0..3).step_by(2).all(|x| m[x] > b.lo[x] && m[x] < b.hi[x]) };
+                if on.iter().any(bears) {
+                    out.push((i, s.at, to));
+                }
+            }
+        }
+        out
+    }
+
     pub fn empty_first(&self, falling: &[String], w: usize, h: usize) -> bool {
         let gone: Vec<usize> = self.props.iter().filter(|p| falling.contains(&p.name)).flat_map(|p| p.who.iter().copied()).collect();
         let (spots, fades) = (self.spots(0.0, w, h), self.fades(0.0));

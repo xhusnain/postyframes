@@ -661,12 +661,11 @@ impl Stage<'_> {
         (fits && beside && level && still(main) && still(b) && b.fall.is_some()).then_some(one)
     }
 
-    fn next(&self) -> Option<f64> {
-        let lands = |a: &Actor| a.fall.as_ref().filter(|f| f.0 == "lands").map(|f| f.1);
-        let main = lands(&self.cast[self.hero])?;
+    fn next(&self) -> bool {
+        let lands = |a: &Actor| a.fall.as_ref().is_some_and(|f| f.0 == "lands");
         let wide = self.ask.size.0 > self.ask.size.1 * 1.2;
-        let fits = wide && self.place == Place::Plain && self.legs.is_empty() && self.on.is_empty();
-        self.cast.iter().enumerate().filter(|(i, _)| *i != self.hero).filter_map(|(_, a)| lands(a)).min_by(f64::total_cmp).filter(|t| fits && *t >= main + 0.6 && *t >= 1.0 && t + 0.6 < self.ask.main * 0.5 - 0.3)
+        let fits = wide && self.place == Place::Plain && self.legs.is_empty() && self.on.is_empty() && self.ask.main >= 4.0;
+        fits && lands(&self.cast[self.hero]) && self.cast.iter().filter(|a| lands(a)).count() > 1
     }
 
     fn aside(&self) -> Option<usize> {
@@ -676,7 +675,7 @@ impl Stage<'_> {
         (0..self.cast.len()).find(|i| *i != self.hero && self.cast[*i].kind == "desk-lamp").filter(|_| wide && self.place == Place::Plain && falls > 1 && !said.iter().any(|w| matches!(one(w).as_str(), "lamp" | "light")))
     }
 
-    fn opening(&self, up: bool, pair: Option<usize>, next: Option<f64>) -> Option<(Vec<usize>, f64)> {
+    fn opening(&self, up: bool, pair: Option<usize>, next: bool) -> Option<(Vec<usize>, f64)> {
         let main = vec![self.hero];
         let tall = self.ask.size.1 > self.ask.size.0 * 1.2;
         let boxed = self.cast.iter().position(|a| a.kind == "pizza-box").filter(|_| tall && self.cast[self.hero].kind == "pizza");
@@ -689,7 +688,7 @@ impl Stage<'_> {
         if pair.is_some() {
             return Some((main, 0.95));
         }
-        next.map(|_| (main, 0.65))
+        next.then_some((main, 0.65))
     }
 
     fn spread(&mut self, pair: Option<usize>) {
@@ -739,9 +738,11 @@ impl Stage<'_> {
             let here = [b.at[0], b.at[2]];
             let front = if aside == Some(j) { self.cast[self.hero].at[2] - 0.9 } else if b.fall.is_none() { self.cast[self.hero].at[2] + 0.2 } else { f64::MAX };
             let cost = |p: [f64; 2]| gap(p, here) + (p[1] - front).max(0.0) * 3.0;
-            if !free(here) || aside == Some(j) {
+            let right = self.cast.iter().filter(|a| a.fall.is_some()).map(|a| a.at[0]).fold(f64::MIN, f64::max);
+            let set = aside == Some(j) && !self.props.contains(" cone=\"120\"");
+            if !free(here) || set {
                 let round = taken.iter().flat_map(|(at, r)| (if aside == Some(j) { -3 } else { 0 }..=12).map(move |k| (k as f64 * 15.0).to_radians()).map(move |a| [at[0] + r * a.cos(), at[1] + r * a.sin()]));
-                if let Some(p) = round.filter(|p| free(*p)).min_by(|p, q| cost(*p).total_cmp(&cost(*q))) {
+                if let Some(p) = round.filter(|p| free(*p) && (aside != Some(j) || p[0] > right)).min_by(|p, q| cost(*p).total_cmp(&cost(*q))) {
                     (self.cast[j].at[0], self.cast[j].at[2]) = ((p[0] * 100.0).round() / 100.0, (p[1] * 100.0).round() / 100.0);
                 }
             }
@@ -1630,11 +1631,10 @@ pub fn build(ask: &Ask) -> Made {
     s.hero = held.unwrap_or(s.hero);
     s.lay();
     if let Some(t) = s.holder(s.hero).filter(|_| up) {
-        s.cast[t].k = 0.8;
-        let [w, h, _] = s.cast[t].size.map(|v| v * 0.8);
+        let [w, h, _] = s.cast[t].size.map(|v| v * s.cast[t].k);
         let main = s.hero;
         let own = s.cast[main].size;
-        let k = s.cast[main].k.min(0.87 * h / own[1]).min(w * 0.5 / own[0].max(own[2]));
+        let k = s.cast[main].k.min(0.6 * h / own[1]).min(w * 0.5 / own[0].max(own[2]));
         s.cast[main].k = (k * 100.0).round() / 100.0;
         s.cast[main].at[1] = (h * 100.0).round() / 100.0;
         s.cast[main].face = -14.0;
@@ -1771,6 +1771,9 @@ pub fn build(ask: &Ask) -> Made {
     let (outside, day) = (matches!(place, Place::Hill | Place::Forest | Place::Terrace | Place::Street | Place::Beach), lit::insists(&low));
     let hour = if lamp.is_some() && hour == Hour::Bright && !day { if outside { Hour::Dusk } else { Hour::Dim } } else { hour };
     s.hour = hour;
+    if s.aside().is_some() {
+        s.spread(None);
+    }
     if let Some(i) = lamp {
         s.light_up(&low, i, hour == Hour::Bright);
     }
@@ -1839,7 +1842,7 @@ pub fn build(ask: &Ask) -> Made {
     };
     let second = pair.and_then(|j| s.cast[j].fall.as_ref().map(|f| (s.cast[j].id.clone(), f.1)));
     let boxed_in = s.cast.iter().any(|a| a.kind == "pizza-box");
-    let next = s.next().filter(|t| views.iter().filter(|v| v.0 > 1 && v.0 + 1 < n).all(|v| v.1 > t + 0.6));
+    let next = s.next() && !views.iter().any(|v| v.0 > 1 && v.0 + 1 < n);
     let opening = s.opening(up, pair, next).filter(|_| !ride);
     let first_on = opening.as_ref().map_or(first_on, |o| ids(&o.0));
     let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
@@ -1875,9 +1878,9 @@ pub fn build(ask: &Ask) -> Made {
     if let Some((_, at)) = second.as_ref().filter(|b| shots.len() == 2 && b.1 >= 1.1 && b.1 < shots[1].at && !s.low() && !boxed_in) {
         (shots[1].at, shots[1].time) = (((at - 0.3) * 100.0).round() / 100.0, 0.7);
     }
-    if let Some(at) = next.filter(|_| opening.is_some()) {
+    if next && opening.is_some() {
         let all: Vec<usize> = (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].fall.is_some()).collect();
-        shots.insert(1, View { at: ((at - 0.35) * 100.0).round() / 100.0, on: ids(&all), course: "approach", angle: -14.0, height: shots[0].height, by: 12.0, over: None, time: 0.6, fill: 0.95 });
+        shots.insert(1, View { at: 0.8, on: ids(&all), course: "approach", angle: -14.0, height: shots[0].height, by: 12.0, over: None, time: 0.6, fill: 0.95 });
     }
     let (kind, height) = end.unwrap_or(("lower", 9.0));
     let height = if place == Place::Hill { 5.0 } else if place == Place::Board { 27.0 } else if place == Place::Street { 4.0 } else if flat && kind != "rise" { if from_above || s.legs.is_empty() && s.cast[hero].size[1] < s.cast[hero].size[0] * 0.35 { 28.0 } else { 14.0 } } else { height };

@@ -15273,7 +15273,8 @@ fn a_draft_stands_a_thing_on_the_table_the_brief_names() {
     let film = std::fs::read_to_string(d.join("tall.html")).unwrap();
     let on: Vec<&str> = film.lines().filter(|l| l.contains("<shot")).map(|l| l.split(" on=\"").nth(1).unwrap().split('"').next().unwrap()).collect();
     assert!(on[0] == "candle" && on[1].contains("table"), "the film opens on the candle and widens: {film}");
-    assert!(film.contains("color: #f7f1e3\">Look here"), "light words on a deck in the dark: {film}");
+    let ink = film.split("\">Look here").next().unwrap().rsplit('#').next().unwrap();
+    assert!(ink.len() == 6 && (0..3).all(|k| u8::from_str_radix(&ink[k * 2..k * 2 + 2], 16).unwrap() > 200), "light words on a deck in the dark: {film}");
     let out = run(&["check", d.join("tall.html").to_str().unwrap()]).1;
     assert!(out.contains("0 errors") && !out.contains("cut-3d"), "{out}\n{film}");
     let film = write("An armchair stands in a living room. A ball rolls under the table.");
@@ -15359,6 +15360,21 @@ fn facts_know_a_box_that_is_the_floor() {
     }
     let said = tell("");
     assert!(!said.contains("touches nothing"), "a scene without a floor may float: {said}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn what_carries_the_thing_of_the_shot_may_be_cut_by_the_picture() {
+    let d = temp("carrier-cut");
+    let f = d.join("a.html");
+    let said = |on: &str, y: &str| {
+        std::fs::write(&f, format!(r##"<film width="540" height="960" fps="30"><scene duration="4s" style="padding: 0px"><world light="soft" style="position: absolute; inset: 0px"><mesh shape="plane" size="60 1 60" color="#d8d2c8"/><mesh id="slab" shape="box" size="4 1 2" pos="0 0.5 0" color="#8a5a36"/><mesh id="cube" shape="box" size="1 1 1" pos="0 {y} 0" color="#aa3322"/><shot on="{on}" angle="0" height="10" fill="0.8"/></world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let good = said("cube", "1.5");
+    assert!(!good.contains("cut-3d"), "{good}");
+    let bad = said("cube", "2.5");
+    assert!(bad.contains("cut-3d") && bad.contains("#slab"), "{bad}");
     std::fs::remove_dir_all(d).unwrap();
 }
 
