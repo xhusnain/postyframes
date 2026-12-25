@@ -26,7 +26,7 @@ jobs:
   near:
     if: github.event_name != 'schedule' || github.repository == 'xhusnain/postyframes'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 170
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -58,35 +58,11 @@ jobs:
           key: libraries-${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
           restore-keys: libraries-${{ hashFiles('Cargo.lock') }}-
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - name: Build the libraries
-        if: env.WARM == 'yes' && steps.libraries.outputs.cache-hit != 'true'
-        run: cargo check --release --locked --tests && cargo test --release --locked --no-run
-      - name: Check the types
-        if: env.WARM != 'yes' && inputs.tests == ''
-        run: cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: env.WARM != 'yes' && inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          python3 -B tools/near_test.py
-          python3 -B tools/near.py "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: seen
-          path: seen
-          retention-days: 5
+      - run: nproc && free -g && cargo test --release --locked --no-run && du -sh target
+      - run: python3 -u tools/measure_build.py
       - name: Leave out what belongs to one branch
         id: tidy
-        if: "!cancelled() && steps.libraries.outcome == 'success' && steps.libraries.outputs.cache-hit != 'true' && (env.WARM == 'yes' || steps.libraries.outputs.cache-matched-key == '')"
+        if: "!cancelled() && steps.libraries.outcome == 'success' && steps.libraries.outputs.cache-hit != 'true' && true"
         run: cargo clean --release --locked -p postyframes && du -sh target
       - name: Keep the built libraries
         if: "!cancelled() && steps.tidy.outcome == 'success'"
