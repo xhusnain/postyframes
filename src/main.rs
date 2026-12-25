@@ -111,6 +111,7 @@ mod things;
 mod thoughts;
 mod track;
 mod pulse;
+mod ramp;
 mod travel;
 mod watch;
 mod trim;
@@ -899,8 +900,10 @@ fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String
         println!("part {k} of {n} is in {}: made {} pieces{way}. When all parts are there, run the same command without --part", home.display(), d.made);
         return Ok(());
     }
+    beat::now(format!("comparing {file} with the version before"));
     let after = past::checked(film, Path::new(file), a.size, "render", None, Some(out));
     println!("{out}  {:.1}s of film in {:.2}s. Made {} of {} pieces, drew {} of {} frames{way}", film.dur, start.elapsed().as_secs_f64(), d.made, d.pieces, d.drawn, d.frames);
+    beat::now(format!("listening to the sound of {out}"));
     if let Some(w) = if out.ends_with(".gif") { None } else { hear::kept(film) } {
         println!("Sound: {w}");
     }
@@ -951,7 +954,7 @@ fn help_for(command: &str) -> Option<String> {
 }
 
 fn overview(film: &Film, out: &str, home: &Path, looks: Vec<(f64, render::Look)>) -> Result<PathBuf, String> {
-    beat::now(format!("drawing the sheet of {out}"));
+    beat::count(format!("making the overview picture of {out} from finished frames"), 0, looks.len());
     let sheet = home.join(format!("{}-sheet.png", Path::new(out).file_stem().map_or("film".into(), |s| s.to_string_lossy())));
     let layout = render::sheet(film);
     let times: Vec<f64> = looks.iter().map(|l| l.0).collect();
@@ -1460,7 +1463,7 @@ fn run() -> Result<bool, String> {
         let schema = json!({
             "film": {"width": "even, 64 to 4096", "height": "same", "fps": "10 to 120 (30)", "feel": style::FEELS, "lang": "voice: en fr de es it pt nl", "sound": "auto: at each entrance", "loud": "yes", "alive": "yes", "contains": ["style", "scene", "note", "source"]},
             "scene": {"id": "name", "duration": "2.5s, voice, video or story", "enter": "fade 0.5s, one of changes", "changes": changes, "camera": "1 to 2: push in", "contains": "HTML elements, svg, parts, camera, voice"},
-            "media": {"video": "src start skip until volume; cut by words: keep drop pauses punch", "audio": "src volume loop skip under", "sound": "name or make, at, volume, over-music: music steps back for it", "captions": "src look fix", "use": "guide sound"},
+            "media": {"video": "src start skip until volume speed, a ramp: 1 0s, 3 1s; cut by words: keep drop pauses punch", "audio": "src volume loop skip under", "sound": "name or make, at, volume, over-music: music steps back for it", "captions": "src look fix", "use": "guide sound"},
             "element": {"at": "it appears: 1.2s, spoken words or a cause: #lid starts|lands|ends|leaves + 0.3s, #a meets #b", "until": "it leaves, same", "join": "#cup: goes on at its speed", "motion": ["crumble", "fall", "stamp", "settle", "unfold", "hinge", "roll", "gather", "scatter"], "fit": "largest in 1 to 8 lines", "split": ["words", "letters", "voice"], "stagger": "seconds", "count-from": "number", "style": "CSS, with animation: <name> <seconds> <easing> <delay>"},
             "expect": {"use": "<expect what=\"#lid\" touches=\"#jar\"/>: check answers", "kinds": expect::KINDS},
             "story": "one event a line, timed: <story>add #a; type #a; click #b; #b becomes #c; mark #c on; remove #a; count #n; look #c; read #c; #c becomes the next scene</story>",

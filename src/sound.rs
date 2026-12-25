@@ -34,6 +34,7 @@ pub struct Cue {
     pub from: Written,
     pub round: Option<f64>,
     pub cuts: Vec<[f64; 3]>,
+    pub pace: Option<crate::ramp::Ramp>,
     pub under: Option<f64>,
 }
 
@@ -539,6 +540,38 @@ struct Data {
     flat: f64,
     whole: Vec<[f32; 2]>,
     long: Option<Long>,
+    paced: Option<Box<Paced>>,
+}
+
+struct Paced {
+    of: Data,
+    turn: Option<usize>,
+    run: crate::ramp::Paced,
+    from: usize,
+    held: Vec<[f32; 2]>,
+}
+
+impl Paced {
+    fn at(&mut self, k: usize) -> Option<[f32; 2]> {
+        if k < self.from {
+            self.rest();
+        }
+        while k >= self.from + self.held.len() {
+            self.from += self.held.len();
+            let (of, turn) = (&mut self.of, self.turn);
+            self.held = self.run.next(&mut |k| of.at(turn.map_or(k, |t| k % t)).unwrap_or([0.0; 2]));
+            if self.held.is_empty() {
+                return None;
+            }
+        }
+        self.held.get(k - self.from).copied()
+    }
+
+    fn rest(&mut self) {
+        self.of.rest();
+        self.run.rest();
+        (self.from, self.held) = (0, vec![]);
+    }
 }
 
 const SHORT: usize = 20 * 48000;
@@ -546,7 +579,7 @@ const TURN: usize = 2400 * 20;
 
 impl Data {
     fn made(whole: Vec<[f32; 2]>) -> Data {
-        Data { len: whole.len(), flat: 0.0, whole, long: None }
+        Data { len: whole.len(), flat: 0.0, whole, long: None, paced: None }
     }
 
     fn file(path: &Path, skip: f64, target: f64) -> Result<Data, String> {
@@ -572,10 +605,37 @@ impl Data {
         let gain = gain(parts, target).unwrap_or(1.0);
         whole.iter_mut().flatten().for_each(|s| *s *= gain);
         let long = (len > SHORT).then(|| Long { path: path.to_path_buf(), skip, gain, open: None, from: 0, held: vec![] });
-        Ok(Data { len, flat: flat.share(), whole, long })
+        Ok(Data { len, flat: flat.share(), whole, long, paced: None })
+    }
+
+    fn paced(self, c: &Cue, long: usize) -> Data {
+        let Some(ramp) = &c.pace else { return self };
+        let turn = c.repeat.then(|| c.round.map_or(self.len, |r| (r * RATE).round() as usize).max(1));
+        let flat = self.flat;
+        let mut paced = Paced { of: self, turn, run: crate::ramp::Paced::new(ramp, long), from: 0, held: vec![] };
+        if long <= SHORT {
+            return Data { flat, ..Data::made((0..long).map_while(|k| paced.at(k)).collect()) };
+        }
+        Data { len: long, flat, whole: vec![], long: None, paced: Some(Box::new(paced)) }
+    }
+
+    fn rest(&mut self) {
+        if let Some(l) = &mut self.long {
+            (l.open, l.from, l.held) = (None, 0, vec![]);
+        }
+        if let Some(p) = &mut self.paced {
+            p.rest();
+        }
+    }
+
+    fn weight(&self) -> usize {
+        self.whole.len() + self.paced.as_ref().map_or(0, |p| p.of.whole.len())
     }
 
     fn at(&mut self, k: usize) -> Option<[f32; 2]> {
+        if let Some(p) = &mut self.paced {
+            return p.at(k);
+        }
         let Some(l) = &mut self.long else { return self.whole.get(k).copied() };
         while k < self.len && !(l.from..l.from + l.held.len()).contains(&k) {
             if l.open.is_none() || k < l.from {
@@ -624,7 +684,7 @@ pub fn asked(v: &str) -> (String, f64) {
 
 pub fn made(r: crate::matter::Recipe, start: f64, volume: f64) -> Cue {
     let long = if crate::matter::bed(r.act) { r.long.unwrap_or(crate::matter::usual(&r)) } else { 60.0 };
-    Cue { source: Source::Made(Box::new(r)), start, end: start + long, skip: 0.0, volume, fade: (0.0, 0.0), speech: false, repeat: false, round: None, cuts: vec![], under: None, from: Written::default() }
+    Cue { source: Source::Made(Box::new(r)), start, end: start + long, skip: 0.0, volume, fade: (0.0, 0.0), speech: false, repeat: false, round: None, cuts: vec![], pace: None, under: None, from: Written::default() }
 }
 
 pub const EASE: f64 = 0.25;
@@ -1005,7 +1065,7 @@ impl<'a> Deck<'a> {
         for i in 0..long {
             let k = match c.cuts.iter().rfind(|x| x[0] <= i as f64 / RATE + 1e-7) {
                 Some([at, from, _]) => ((from + i as f64 / RATE - at).max(0.0) * RATE).round() as usize,
-                None => if c.repeat { i % turn } else { i },
+                None => if c.repeat && c.pace.is_none() { i % turn } else { i },
             };
             held.push(data.at(k).unwrap_or([0.0; 2]));
             if held.len() == TURN {
@@ -1014,9 +1074,7 @@ impl<'a> Deck<'a> {
             }
         }
         w.feed(&held);
-        if let Some(l) = &mut data.long {
-            (l.open, l.from, l.held) = (None, 0, vec![]);
-        }
+        data.rest();
         let step = (RATE / 100.0) as usize;
         w.done().into_iter().enumerate().filter(|(k, _)| !during || self.talk.get(first.max(0) as usize / step + k).is_some_and(|t| *t > 0.5)).map(|x| x.1).collect()
     }
@@ -1031,7 +1089,7 @@ impl<'a> Deck<'a> {
                 let (mut sum, mut count) = (0.0, 0usize);
                 for (i, c) in self.cues.iter().enumerate().filter(|(_, c)| c.speech) {
                     let Source::File(p, _) = &c.source else { continue };
-                    let all = self.weight(i, &mut Data::file(p, c.skip, -18.0)?, false);
+                    let all = self.weight(i, &mut Data::file(p, c.skip, -18.0)?.paced(c, self.long(i).max(0) as usize), false);
                     let top = all.iter().copied().fold(0.0, f32::max);
                     for e in all.into_iter().filter(|e| *e > top * 0.03) {
                         sum += e as f64 * c.volume * c.volume;
@@ -1060,7 +1118,7 @@ impl<'a> Deck<'a> {
         }
         if self.open[n].is_none() {
             let made = match &c.source {
-                Source::File(p, _) => Data::file(p, c.skip, if c.speech { -18.0 } else { -16.0 })?,
+                Source::File(p, _) => Data::file(p, c.skip, if c.speech { -18.0 } else { -16.0 })?.paced(c, long.max(0) as usize),
                 Source::Effect(e) => Data::made(effect(e)),
                 Source::Made(r) => Data::made(crate::foley::render(r)),
             };
@@ -1083,7 +1141,7 @@ impl<'a> Deck<'a> {
         let turn = if turn == usize::MAX { data.len } else { turn.max(1) };
         let mut cut = 0;
         for i in a..b {
-            let k = if c.repeat { i as usize % turn } else { i as usize };
+            let k = if c.repeat && c.pace.is_none() { i as usize % turn } else { i as usize };
             let (mut k, mut g) = (k, c.volume);
             if !c.cuts.is_empty() {
                 let t = i as f64 / RATE;
@@ -1112,10 +1170,8 @@ impl<'a> Deck<'a> {
             out.push([s[0] * g as f32, s[1] * g as f32]);
         }
         if b == long {
-            if let Some(l) = &mut data.long {
-                (l.open, l.from, l.held) = (None, 0, vec![]);
-            }
-            if self.open.iter().flatten().map(|d| d.whole.len()).sum::<usize>() > self.most {
+            data.rest();
+            if data.weight() > 0 && self.open.iter().flatten().map(Data::weight).sum::<usize>() > self.most {
                 self.open[n] = None;
             }
         }
@@ -1252,8 +1308,10 @@ pub fn track(cues: &[Cue], loud: bool, seconds: f64, cache: &Path) -> Result<Pat
     if out.exists() {
         return Ok(out);
     }
+    crate::beat::now("mixing the sound");
+    let deck = std::sync::Mutex::new(Deck::new(cues, seconds, 0));
     let feed = |to: &mut dyn Write| -> Result<(), String> {
-        mix(cues, seconds, |data| {
+        deck.lock().map_err(|_| "the sound could not be mixed")?.mixed(&mut |data| {
             let raw: Vec<u8> = data.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
             to.write_all(&raw).map_err(|e| format!("the mixed sound could not be written: {e}"))
         })?;
@@ -1288,7 +1346,10 @@ fn level_and_write(raw: &Path, pour: Option<&Feed>, part: &Path, seconds: f64, s
         l if l.is_finite() => (-14.0 - l).clamp(-30.0, 24.0),
         _ => 0.0,
     };
-    let write = |gain: f64, limit: f64| -> Result<(f64, f64), String> {
+    let mut tries = 0;
+    let mut write = |gain: f64, limit: f64| -> Result<(f64, f64), String> {
+        tries += 1;
+        crate::beat::now(format!("writing the sound at the right loudness, try {tries}"));
         let af = format!("volume={gain:.2}dB,aresample=192000,alimiter=limit={limit:.4}:attack=2:release=60:level=disabled,aresample=48000,afade=t=in:d=0.01,afade=t=out:st={:.3}:d=0.05", (seconds - 0.05).max(0.0));
         let made = fed(Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", "48000", "-i"]).arg(raw).args(["-af", &af, "-c:a", "aac", "-b:a", "192k"]).arg(part), pour)?;
         if !made.status.success() {
@@ -1367,7 +1428,7 @@ mod tests {
         let n = 12 * 48000;
         let tone: Vec<[i16; 2]> = (0..n).map(|i| [((i as f64 * 0.05).cos() * 9000.0) as i16, ((i as f64 * 0.05).sin() * 9000.0) as i16]).collect();
         let file = wav("steps", &tone);
-        let song = Cue { source: Source::File(file.clone(), 1), start: 0.0, end: 12.0, skip: 0.0, volume: 0.5, fade: (0.0, 0.0), speech: false, repeat: false, round: None, cuts: vec![], under: Some(14.0), from: Written::default() };
+        let song = Cue { source: Source::File(file.clone(), 1), start: 0.0, end: 12.0, skip: 0.0, volume: 0.5, fade: (0.0, 0.0), speech: false, repeat: false, round: None, cuts: vec![], pace: None, under: Some(14.0), from: Written::default() };
         let voice = |at: f64| Cue { start: at, end: at + 1.0, speech: true, under: None, volume: 1.0, ..song.clone() };
         let run = |more: Vec<Cue>| {
             let cues: Vec<Cue> = std::iter::once(song.clone()).chain(more).collect();
@@ -1418,7 +1479,7 @@ mod tests {
         let n = 25 * 48000 + 777;
         let tone: Vec<[i16; 2]> = (0..n).map(|i| [((i as f64 * 0.03).sin() * 9000.0) as i16, ((i as f64 * 0.007).sin() * 5000.0) as i16]).collect();
         let file = wav("long", &tone);
-        let cue = Cue { source: Source::File(file.clone(), 1), start: 1.5, end: 60.0, skip: 0.0, volume: 0.5, fade: (0.0, 0.0), speech: true, repeat: true, round: None, cuts: vec![], under: None, from: Written::default() };
+        let cue = Cue { source: Source::File(file.clone(), 1), start: 1.5, end: 60.0, skip: 0.0, volume: 0.5, fade: (0.0, 0.0), speech: true, repeat: true, round: None, cuts: vec![], pace: None, under: None, from: Written::default() };
         let mut out = vec![];
         mix(&[cue], 61.0, |b| {
             out.extend_from_slice(b);
@@ -1433,6 +1494,33 @@ mod tests {
             let want = if (72000..2_880_000).contains(&i) { whole[(i - 72000) % n].map(|v| v * g * 0.5) } else { [0.0; 2] };
             assert!((0..2).all(|c| (out[i][c] - want[c]).abs() < 1e-5), "{i} {:?} {want:?}", out[i]);
         }
+    }
+
+    #[test]
+    fn a_long_sound_with_a_changed_speed_is_not_held_whole() {
+        let tone: Vec<[i16; 2]> = (0..48000).map(|i| [((i as f64 * 0.05).sin() * 9000.0) as i16; 2]).collect();
+        let file = wav("paced", &tone);
+        let cue = Cue { source: Source::File(file.clone(), 1), start: 0.5, end: 60.0, skip: 0.0, volume: 1.0, fade: (0.0, 0.0), speech: true, repeat: true, round: None, cuts: vec![], pace: Some(crate::ramp::Ramp::read("1 0s, 2 1s").unwrap()), under: None, from: Written::default() };
+        let cues = [cue];
+        let ((first, again), most) = crate::room::peak(|| {
+            let mut deck = Deck::new(&cues, 61.0, 0);
+            let mut turn = || {
+                let (mut count, mut sum) = (0, 0u64);
+                deck.play(&|_, _, _| true, &mut |_, _, all| {
+                    for s in all.iter().flat_map(|p| &p.data) {
+                        count += 1;
+                        sum = sum.rotate_left(5) ^ s[0].to_bits() as u64 ^ (s[1].to_bits() as u64) << 32;
+                    }
+                    Ok(())
+                })
+                .unwrap();
+                (count, sum)
+            };
+            (turn(), turn())
+        });
+        let _ = fs::remove_file(&file);
+        assert!(first.0 == 59 * 48000 + 24000 && first == again, "{first:?} {again:?}");
+        assert!(most < 10_000_000, "{most} bytes for a sound of {} bytes", first.0 * 8);
     }
 
     #[test]
