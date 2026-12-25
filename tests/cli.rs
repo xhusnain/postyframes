@@ -1751,7 +1751,7 @@ fn words_are_checked_for_reading_time() {
     assert_eq!(code, 0, "{text}");
     assert!(text.contains("ok       \"Hello there\" from 0.0 s") && text.contains("60 px"), "{text}");
     assert!(text.contains("warning  \"Five words are too many\"") && text.contains("needs 1.6 s to be read"), "{text}");
-    assert!(text.contains("8 px is too small on a phone, use 14 px or more") && !text.contains("Every line can be read"), "{text}");
+    assert!(text.contains("8 px is too small on a phone, use 16 px or more") && !text.contains("Every line can be read"), "{text}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -2166,6 +2166,22 @@ fn a_shot_and_a_mood_start_on_spoken_words() {
     write("", "at=\"skip the\"");
     let (code, text) = run(&["check", f.to_str().unwrap()]);
     assert!(code != 0 && text.contains("at=\"skip the\" needs a <voice> in this scene, or a time like"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn look_measures_words_in_a_drawing_on_their_ground_not_on_themselves() {
+    let d = temp("drawn-contrast");
+    let f = d.join("f.html");
+    let film = |ink: &str, more: &str| format!(r##"<film width="1920" height="1080" fps="10"><scene id="s" duration="1s" style="background: #f4efe4"><svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><text x="300" y="890" font-size="80" font-weight="600" fill="{ink}" {more}>Jun</text></svg></scene></film>"##);
+    let facts = |ink: &str, more: &str| {
+        std::fs::write(&f, film(ink, more)).unwrap();
+        run(&["facts", f.to_str().unwrap()]).1
+    };
+    let good = facts("#1d2b2a", "");
+    assert!(!good.contains("contrast falls") && good.contains("contrast 12."), "{good}");
+    assert!(facts("#e0d8c8", "").contains("contrast falls"));
+    assert!(!facts("#ffffff", "stroke=\"#111111\" stroke-width=\"60\" paint-order=\"stroke\"").contains("contrast falls"));
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -3156,6 +3172,33 @@ fn every_ready_3d_object_explains_its_colours_and_joints() {
     assert!(guide.contains(&format!("lists {} finished objects", names.len())), "GUIDE.md does not say {}", names.len());
 }
 
+fn close_still(name: &str, film: &str, at: &str) -> image::RgbImage {
+    let d = temp(name);
+    let (f, png) = (d.join("f.html"), d.join("f.png"));
+    std::fs::write(&f, film).unwrap();
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", at, "--big", "-o", png.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let pic = image::open(&png).unwrap().to_rgb8();
+    let _ = std::fs::remove_dir_all(d);
+    pic
+}
+
+#[test]
+fn the_dial_of_the_kettle_keeps_its_rim() {
+    let tea = r##"<film width="1080" height="1080" fps="30"><scene duration="8s" style="padding: 0px"><world light="soft" fov="34" style="position: absolute; inset: 0px"><set name="kitchen"/><thing name="kettle" id="kettle" turn="0 {-12 + 4*t} 0" colors="#b8693d #2f4a3c #f6ebdb"/><shot on="kettle" move="approach" by="34" angle="-28" height="4" clear="top 33%" fill="0.95"/><shot at="2.5s" time="1.3" on="kettle" move="orbit" by="-33" angle="20" height="14" clear="top 33%" fill="0.95"/></world></scene></film>"##;
+    let pic = close_still("kettle-rim", tea, "3");
+    let white = (480..780).flat_map(|x| (600..900).map(move |y| (x, y))).filter(|(x, y)| pic.get_pixel(*x, *y).0.iter().all(|c| *c >= 250)).count();
+    assert!(white < 1000, "the rim is as white as the dial: {white}");
+}
+
+#[test]
+fn the_boot_has_a_plain_welt_and_heel_loop() {
+    let boot = r##"<film width="400" height="400" fps="30"><style>film { background: #808080 }</style><scene duration="1s" style="padding: 0px"><world light="studio" background="#808080" fov="30" style="position: absolute; inset: 0px"><thing name="boot" id="it" colors="#777777 #00ff00 #333333 #222222"/><shot on="it" angle="22" height="14" fill="0.86"/></world></scene></film>"##;
+    let pic = close_still("boot-welt", boot, "0.5");
+    let green = |from: u32, to: u32| pic.enumerate_pixels().filter(|(_, y, p)| (from..to).contains(y) && p.0[1] as i32 > p.0[0] as i32 + 60).count();
+    assert!(green(0, 235) > 300 && green(235, 400) == 0, "{} {}", green(0, 235), green(235, 400));
+}
+
 #[test]
 fn product_objects_move_their_joints() {
     let d = temp("products");
@@ -3883,6 +3926,31 @@ fn a_film_is_heard_without_rendering_it() {
 }
 
 #[test]
+fn a_sound_on_a_drawn_stroke_or_on_the_end_of_a_count_meets_it() {
+    let d = temp("strokecount");
+    let f = d.join("f.html");
+    let hear = |body: &str, sound: &str, at: &str| {
+        std::fs::write(&f, format!(r#"<film width="640" height="360" fps="30"><scene id="a" duration="4s"><p id="n" style="font-size: 60px">{body}</p><sound name="{sound}" at="{at}"/></scene></film>"#)).unwrap();
+        let (code, text) = run(&["hear", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text
+    };
+    for look in ["underline", "highlight"] {
+        let text = hear(&format!(r#"Made by <mark look="{look}" at="2s">hand</mark> here"#), "tick", "2s");
+        assert!(text.contains(&format!("the {look} on 'hand' starts to be drawn")) && !text.contains("NOTHING ON SCREEN"), "{text}");
+    }
+    assert!(hear("Made by hand here", "tick", "2s").contains("NOTHING ON SCREEN"));
+    let count = |at: &str| {
+        std::fs::write(&f, format!(r#"<film width="640" height="360" fps="30"><scene id="a" duration="4s"><p id="n" style="font-size: 60px" count-from="0" count-delay="1s" count-duration="1.2s" count-ease="linear">500</p><sound name="ding" at="{at}"/></scene></film>"#)).unwrap();
+        run(&["hear", f.to_str().unwrap()]).1
+    };
+    let text = count("2.2s");
+    assert!(text.contains("stands at its number") && !text.contains("NOTHING ON SCREEN"), "{text}");
+    assert!(count("3.4s").contains("NOTHING ON SCREEN"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_film_of_hits_alone_is_raised_only_as_far_as_its_hits_allow() {
     let d = temp("hitskept");
     let f = d.join("f.html");
@@ -4164,6 +4232,36 @@ fn becomes_works_without_a_story_and_the_words_travel() {
     let (a, b, c) = (wide("0.9"), wide("1.2"), wide("2.5"));
     assert!(a + 5.0 < b && b + 20.0 < c, "{a} {b} {c}");
     assert!(run(&["facts", f, "--at", "0.9"]).1.contains("text 40px") && run(&["facts", f, "--at", "2.5"]).1.contains("text 120px"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_scene_change_is_no_reason_to_move_words() {
+    let d = temp("change-noise");
+    let (f, out) = (d.join("f.html"), d.join("o.png"));
+    let film = |enter: &str, left: u32| format!(r##"<film width="640" height="360" fps="10"><style>h1 {{ position: absolute; left: 60px; top: 120px; font-size: 80px; margin: 0px; white-space: nowrap }}</style><scene id="a" duration="2s" style="background: #ffffff; color: #111111"><h1>First words</h1></scene><scene id="b" duration="2s" enter="{enter} 0.8s" style="background: #113355; color: #ffffff"><h1 style="left: {left}px">Other words</h1></scene></film>"##);
+    let ask = |command: &str, enter: &str, left: u32| {
+        std::fs::write(&f, film(enter, left)).unwrap();
+        let mut all = vec![command, f.to_str().unwrap()];
+        if command == "sheet" {
+            all.extend(["-o", out.to_str().unwrap()]);
+        }
+        run(&all).1
+    };
+    for (enter, seen) in [("push left", "cut right by"), ("wipe", "contrast 1.0")] {
+        let text = ask("facts", enter, 60);
+        assert!(text.contains(seen) && text.ends_with("\nMoments in the middle of a scene change are shown, not judged. No other number is outside the usual range.\n"), "{enter}: {text}");
+        let sheet = ask("sheet", enter, 60);
+        assert!(sheet.contains("scene 2 (b) arrives") && !sheet.contains("at the weakest") && !sheet.contains("shows"), "{enter}: {sheet}");
+        let text = ask("facts", enter, 320);
+        assert!(text.split("Outside the usual range").nth(1).is_some_and(|t| t.contains("Other words") && t.contains("cut right by") && t.ends_with("\nMoments in the middle of a scene change are shown, not judged.\n")), "{enter}: {text}");
+    }
+    std::fs::write(&f, film("cut", 60).replace("cut 0.8s", "cut")).unwrap();
+    let calm = run(&["facts", f.to_str().unwrap()]).1;
+    assert!(calm.ends_with("\nNo number is outside the usual range.\n"), "{calm}");
+    std::fs::write(&f, film("cut", 320).replace("cut 0.8s", "cut")).unwrap();
+    let cut = run(&["facts", f.to_str().unwrap()]).1;
+    assert!(cut.contains("Outside the usual range") && !cut.contains("not judged"), "{cut}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -4966,6 +5064,38 @@ fn check_asks_only_what_a_look_can_answer() {
 }
 
 #[test]
+fn check_asks_about_every_picture_that_rests_cut_at_an_edge() {
+    let d = temp("edgecuts");
+    let f = d.join("film.html");
+    let name = f.to_str().unwrap();
+    image::RgbImage::from_fn(600, 400, |x, y| image::Rgb([(x / 3) as u8, (y / 2) as u8, 90])).save(d.join("a.png")).unwrap();
+    let ask = |inner: &str| {
+        std::fs::write(&f, format!("<film width=\"1080\" height=\"1080\" fps=\"30\"><style>img {{ position: absolute; width: 600px; height: 400px }}</style>{inner}</film>")).unwrap();
+        let (_, text) = run(&["check", name]);
+        assert!(text.contains(" frames checked in "), "{text}");
+        text.lines().filter(|l| l.contains("meant to be cut?")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let scene = |id: &str, inner: &str| format!("<scene id=\"{id}\" duration=\"2s\" style=\"background: #ffffff\">{inner}</scene>");
+    let one = |id: &str, x: i32, y: i32| format!("<img id=\"{id}\" src=\"a.png\" style=\"left: {x}px; top: {y}px\">");
+    let said = ask(&(scene("s1", &one("first", 600, 300)) + &scene("s2", &one("second", -90, 300))));
+    assert!(said.len() == 2, "{said:?}");
+    assert!(said[0].contains("#first rests with 20% of it past the right edge (0.0\u{2013}") && said[0].contains("If there are words at that edge, they are cut"), "{said:?}");
+    assert!(said[1].contains("#second rests with 15% of it past the left edge (2.0\u{2013}"), "{said:?}");
+    let said = ask(&scene("s", &one("corner", 580, 780)));
+    assert!(said.len() == 1 && said[0].contains("past the bottom and right edges"), "{said:?}");
+    assert!(ask(&scene("s", &one("low", 200, 800))).is_empty() && ask(&scene("s", &one("high", 200, -80))).is_empty());
+    assert!(ask(&scene("s", &one("whole", 200, 300))).is_empty());
+    let four: String = (0..4).map(|i| scene(&format!("s{i}"), &one(&format!("p{i}"), 600, 300))).collect();
+    let said = ask(&four);
+    assert!(said.len() == 1 && said[0].contains("4 things rest cut by an edge of the film: #p0 (0.0\u{2013}") && said[0].contains("#p3 (6.0\u{2013}"), "{said:?}");
+    let (code, text) = run(&["doubts", name, "-o", d.join("doubts.png").to_str().unwrap()]);
+    assert!(code == 0, "{text}");
+    let (_, text) = run(&["check", name]);
+    assert!(!text.contains("meant to be cut?"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn start_writes_the_wishes_of_the_brief_as_notes() {
     let d = temp("wishes");
     std::fs::write(d.join("brief.md"), "# Brief\n\n## 1. Tealo (tea shop)\n- **Shape:** Square (1080x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Good tea\" / \"Tealo\"\n- **Colours:** Red (#CC4422), white (#FFFFFF)\n- **What is seen and moves:** A kettle pours. The name must never be cut in two lines.\n").unwrap();
@@ -5268,6 +5398,70 @@ fn an_agent_keeps_films_true_over_mcp() {
     let text = |n: usize| all[n]["result"]["content"][0]["text"].as_str().unwrap().to_string();
     assert!(all.len() == 3 && all.iter().all(|a| a["result"]["isError"] == false), "{out}");
     assert!(text(0).contains("de  fits") && d.join("de.mp4").exists() && text(2).contains("0 out of date"), "{out}");
+}
+
+#[test]
+fn a_source_takes_its_file_from_a_name() {
+    let d = temp("sourcename");
+    let f = d.join("f.html");
+    let name = f.to_str().unwrap();
+    std::fs::write(d.join("house_a.csv"), "month,before\nJan,620\nFeb,560\n").unwrap();
+    std::fs::write(d.join("house_b.csv"), "month,before\nMar,100\nApr,200\n").unwrap();
+    let write = |sources: &str| std::fs::write(&f, format!("<film width=\"640\" height=\"640\" fps=\"10\">{sources}<scene id=\"s\" duration=\"2s\"><p id=\"said\">{{{{rows}}}}</p></scene></film>")).unwrap();
+    let rows = "<source name=\"rows\" from=\"{{csv}}\" at=\"*\" as=\"{month}: {before}\"/>";
+    let csv = "<source name=\"csv\" value=\"house_a.csv\"/>";
+    for sources in [format!("{csv}{rows}"), format!("{rows}{csv}"), rows.replace("{{csv}}", "{{csv | house_a.csv}}"), rows.replace("{{csv}}", "house_{{which}}.csv") + "<source name=\"which\" value=\"a\"/>"] {
+        write(&sources);
+        let (_, text) = run(&["facts", name, "--at", "1"]);
+        assert!(text.contains("Jan: 620 | Feb: 560"), "{sources}: {text}");
+        let (_, text) = run(&["check", name]);
+        assert!(!text.contains("is not used in this film"), "{sources}: {text}");
+    }
+    write(&format!("{csv}{rows}"));
+    let (_, text) = run(&["facts", name, "--at", "1", "--set", "csv=house_b.csv"]);
+    assert!(text.contains("Mar: 100 | Apr: 200"), "{text}");
+    write(rows);
+    let (code, text) = run(&["check", name]);
+    assert!(code != 0 && text.contains("source rows: there is no value for {{csv}}") && text.contains("--set csv=value"), "{text}");
+    write(&format!("<source name=\"csv\" from=\"house_a.csv\" at=\"0.month\"/>{rows}"));
+    let (code, text) = run(&["check", name]);
+    assert!(code != 0 && text.contains("{{csv}} stands in a file itself"), "{text}");
+    std::fs::create_dir_all(d.join("in")).unwrap();
+    let deep = d.join("in/f.html");
+    let film = |from: &str, value: &str| std::fs::write(&deep, format!("<film width=\"640\" height=\"640\" fps=\"10\"><source name=\"csv\" value=\"{value}\"/>{}<scene id=\"s\" duration=\"2s\"><p>{{{{rows}}}}</p></scene></film>", rows.replace("{{csv}}", from))).unwrap();
+    let ask = |more: &[&str]| run(&[&["check", deep.to_str().unwrap()][..], more].concat());
+    for (from, value, set, said) in [
+        ("{{csv}}", "../house_a.csv", "", "\"../house_a.csv\" is outside the film's folder"),
+        ("{{csv}}", "here.csv", "csv=../house_a.csv", "\"../house_a.csv\" is outside the film's folder"),
+        ("{{csv}}/house_a.csv", "..", "", "\"../house_a.csv\" is outside the film's folder"),
+        ("{{csv}}", "here.csv", "csv=https://example.com/a.csv", "is on the web"),
+    ] {
+        film(from, value);
+        let (code, text) = if set.is_empty() { ask(&[]) } else { ask(&["--set", set]) };
+        assert!(code != 0 && text.contains(said) && !text.contains("620"), "{from} {value} {set}: {text}");
+    }
+    film("../house_a.csv", "x");
+    assert!(ask(&[]).1.contains("\"../house_a.csv\" is outside the film's folder"));
+    std::fs::remove_dir_all(d).unwrap();
+}
+#[test]
+fn going_back_leaves_a_data_file_that_a_name_picked() {
+    let d = temp("backnamed");
+    let f = d.join("f.html");
+    let p = f.to_str().unwrap();
+    let film = |word: &str| std::fs::write(&f, format!("<film width=\"320\" height=\"180\" fps=\"10\"><source name=\"csv\" value=\"a.csv\"/><source name=\"rows\" from=\"{{{{csv}}}}\" at=\"*\" as=\"{{n}}\"/><scene id=\"a\" duration=\"1s\"><p id=\"p\">{word} {{{{rows}}}}</p></scene></film>")).unwrap();
+    film("Only");
+    std::fs::write(d.join("a.csv"), "n\n12\n").unwrap();
+    std::fs::write(d.join("b.csv"), "n\n34\n").unwrap();
+    let (code, text) = run(&["render", p, "--set", "csv=b.csv", "-o", d.join("v.mp4").to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    film("Just");
+    std::fs::write(d.join("b.csv"), "n\n56\n").unwrap();
+    let (code, text) = run(&["back", p, "1"]);
+    assert!(code == 0 && text.contains("b.csv changed since then and was not taken back"), "{text}");
+    assert!(std::fs::read_to_string(&f).unwrap().contains("Only"));
+    assert_eq!(std::fs::read_to_string(d.join("b.csv")).unwrap(), "n\n56\n");
+    std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
@@ -5758,6 +5952,38 @@ fn a_recording_nobody_has_heard_is_named_and_nothing_is_downloaded() {
 
 #[cfg(unix)]
 #[test]
+fn a_fetched_voice_brings_its_language_model_once_and_keeps_out_of_the_cache_of_pip() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = temp("pipcache");
+    let tools = d.join("tools");
+    std::fs::create_dir_all(&tools).unwrap();
+    let log = d.join("log");
+    let python = format!("#!/bin/sh\necho \"start $(basename \"$1\") no-cache=$PIP_NO_CACHE_DIR\" >> '{}'\nread job\necho '{{\"ok\": true}}'\n", log.display());
+    std::fs::write(tools.join("python"), python).unwrap();
+    let uv = format!("#!/bin/sh\necho \"uv $*\" >> '{}'\nif [ \"$1\" = venv ]; then for a in \"$@\"; do env=\"$a\"; done; mkdir -p \"$env/bin\"; cp '{}' \"$env/bin/python\"; fi\n", log.display(), tools.join("python").display());
+    std::fs::write(tools.join("uv"), uv).unwrap();
+    for name in ["uv", "python"] {
+        std::fs::set_permissions(tools.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let f = d.join("f.html");
+    std::fs::write(&f, spoken_film("", "<voice>Radio</voice>", "Radio")).unwrap();
+    let go = |args: &[&str]| {
+        let _ = std::fs::remove_file(&log);
+        let path = format!("{}:{}", tools.display(), std::env::var("PATH").unwrap());
+        let o = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(args).env("PATH", path).env("PF_STORE", d.join("store")).env_remove("PIP_NO_CACHE_DIR").output().unwrap();
+        (o.status.success(), std::fs::read_to_string(&log).unwrap_or_default() + &String::from_utf8_lossy(&o.stderr))
+    };
+    let (fine, said) = go(&["fetch", "voice", "en"]);
+    assert!(fine && said.contains("start voice.py no-cache=1"), "{said}");
+    let model: Vec<&str> = said.lines().filter(|l| l.contains("en-core-web-sm")).collect();
+    assert!(model.len() == 1 && model[0].contains("kokoro==") && model[0].contains("/en_core_web_sm-3.8.0/") && model[0].contains("#sha256="), "{said}");
+    let (_, said) = go(&["render", f.to_str().unwrap(), "-o", d.join("f.mp4").to_str().unwrap()]);
+    assert!(said.contains("start voice.py no-cache=1") && !said.contains("uv pip"), "{said}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn the_english_voice_gets_its_language_model_only_while_it_is_fetched() {
     let d = temp("voicemodel");
     for (name, text) in [
@@ -6043,6 +6269,22 @@ fn why_shows_the_tested_change_of_check_and_names_the_decision() {
     let (_, text) = run(&["why", film, "sparse"]);
     assert!(text.contains("   decide     what belongs in the empty part"), "{text}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+
+#[test]
+fn bars_with_two_numbers_for_one_name_are_named() {
+    let d = temp("twonumbers");
+    let f = d.join("f.html");
+    let check = |part: &str| {
+        std::fs::write(&f, format!("<film width=\"640\" height=\"640\" fps=\"10\"><scene id=\"s\" duration=\"2s\">{part}</scene></film>")).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("two numbers")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let said = check("<bars look=\"columns\" data=\"Jan: 620, 410 | Feb: 560, 372\"/>");
+    assert!(said.len() == 2 && said[0].starts_with("warning part") && said[0].contains("\"Jan: 620, 410\" has two numbers") && said[0].contains("only 620 is drawn") && said[1].contains("Feb"), "{said:?}");
+    assert!(check("<bars data=\"Jan: 1,250 | Feb: 2,300.50 | Mar: 12 km\"/>").is_empty());
+    assert!(check("<!-- <bars data=\"Jan: 620, 410\"/> --><bars data=\"Jan: 620 | Feb: 410\"/>").is_empty());
+    std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
@@ -6721,6 +6963,20 @@ fn an_edit_or_a_refresh_that_answers_late_happens_once() {
     assert!(said(&seen).contains("seen as red cooking pot") && !said(&seen).contains("answers.json"), "{seen}");
     drop(host.pipe);
     host.program.wait().unwrap();
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn look_names_three_words_under_the_buttons_and_leaves_room_for_the_moments() {
+    let d = temp("few-buttons");
+    let (f, out) = (d.join("f.html"), d.join("o.png"));
+    let words: String = (0..9).map(|i| format!("<p style=\"position: absolute; left: 200px; top: {}px; font-size: 50px; margin: 0px\">Word {i}</p>", 1300 + i * 60)).collect();
+    std::fs::write(&f, format!("<film width=\"1080\" height=\"1920\" fps=\"10\"><scene id=\"s\" duration=\"1s\">{words}</scene></film>")).unwrap();
+    let count = |t: &str| t.matches("may put its own buttons").count();
+    let (_, look) = run(&["look", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    let (_, facts) = run(&["facts", f.to_str().unwrap()]);
+    assert!(count(&look) == 3 && look.contains("and 6 more, with the sources of the numbers: postyframes facts"), "{look}");
+    assert!(count(&facts) == 9 && facts.contains("ads.tiktok.com"), "{facts}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -9083,6 +9339,38 @@ fn a_glass_block_is_read_by_its_edges_and_shines_alike_over_a_floor_and_over_not
 }
 
 #[test]
+fn why_knows_words_that_grow_too_little_from_words_that_no_change_reached() {
+    let d = temp("small-grows");
+    let f = d.join("f.html");
+    let ask = |fit: &str| {
+        std::fs::write(&f, format!(r##"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><div style="position: absolute; left: 0px; top: 300px; width: 1920px; height: 780px; background: #d9542b"></div>{fit}</scene></film>"##)).unwrap();
+        run(&["why", f.to_str().unwrap(), "too-small"]).1
+    };
+    let grows = ask(r#"<p id="n" fit="1" style="position: absolute; left: 100px; top: 60px; width: 420px; height: 60px; margin: 0px">Invented numbers for a long illustration of nothing</p>"#);
+    assert!(grows.contains("is only 18 px tall") && grows.contains("nearest    #n fit 2") && grows.contains("no room to grow") && !grows.contains("nothing that was tried reached it"), "{grows}");
+    let script = ask(r#"<script>emit(`<svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><text x="900" y="200" font-size="30">Jan</text></svg>`)</script>"#);
+    assert!(script.contains("\"Jan\"") && script.contains("nothing that was tried reached it") && !script.contains("no room to grow"), "{script}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn why_finds_a_larger_size_for_words_that_a_camera_brings_near() {
+    let d = temp("small-near");
+    let f = d.join("f.html");
+    let film = r##"<film width="1920" height="1080" fps="10"><style>.note { position: absolute; left: 100px; top: 800px; font-size: 4fu; margin: 0px }</style><scene id="s" duration="6s"><h1 style="position: absolute; left: 100px; top: 100px; font-size: 200px; margin: 0px">Title</h1><p class="note">Invented numbers, for illustration</p>MORE<camera to="9% 70%" at="2s" time="1s" zoom="2.4"/><camera to="all" at="4s" time="1s"/></scene></film>"##;
+    std::fs::write(&f, film.replace("MORE", "")).unwrap();
+    let (_, text) = run(&["why", f.to_str().unwrap(), "too-small"]);
+    assert!(text.contains("it goes, nothing new") && !text.contains("no room to grow"), "{text}");
+    std::fs::write(&f, r##"<film width="1920" height="1080" fps="10"><style>.note { position: absolute; left: 100px; top: 100px; font-size: 4fu; margin: 0px } div { position: absolute; left: 0px; top: 300px; width: 1920px; height: 780px; background: #d9542b }</style><scene id="s" duration="3s"><div></div><p class="note">Invented numbers, for illustration</p></scene><scene id="e" duration="2s" enter="wipe 0.6s" style="background: #1f4a46; color: #ffffff"><div></div><p class="note">Invented numbers, for illustration</p></scene></film>"##).unwrap();
+    let (_, text) = run(&["why", f.to_str().unwrap(), "too-small"]);
+    assert!(text.contains("it goes, nothing new") && !text.contains("too close to"), "{text}");
+    std::fs::write(&f, film.replace("MORE", r##"<script>emit(`<svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><text x="900" y="600" font-size="30">Jan</text></svg>`)</script>"##)).unwrap();
+    let (_, text) = run(&["why", f.to_str().unwrap(), "too-small"]);
+    assert!(text.contains("\"Jan\"") && text.contains("nothing that was tried reached it") && !text.contains("no room to grow"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn glass_on_glass_shows_no_specks() {
     let d = temp("onglass");
     let f = d.join("a.html");
@@ -10398,11 +10686,12 @@ fn a_joint_far_outside_its_range_is_named_and_a_bounce_is_not() {
         ("<thing name=\"plant\" grow=\"{far}\"/>", "grow of a <thing> goes to 3.95 for 2.7 s"),
         ("<thing id=\"l\" name=\"laptop\" open=\"{-1}\"/>", "open of #l goes to -1 for 3.0 s"),
         ("<group turn=\"0 9 0\"><thing id=\"c\" name=\"watering-can\" tilt=\"30\"/></group>", "tilt of #c goes to 30"),
+        ("<thing id=\"k\" name=\"candle\" lit=\"5\"/>", "lit of #k goes to 5 for 3.0 s"),
     ] {
         let said = told(thing);
         assert!(said.len() == 1 && said[0].contains(words), "{thing}: {said:?}");
     }
-    for thing in ["<thing name=\"plant\" droop=\"1.2\"/>", "<thing name=\"plant\" droop=\"{1 + 0.6*exp(-4*t)*cos(t*12)}\"/>", "<thing name=\"telescope\" tilt=\"30\"/>", "<thing name=\"scissors\" open=\"40\"/>", "<thing name=\"car\" wheel=\"{t*300}\" light=\"1\"/>", "<thing name=\"plant\"/>"] {
+    for thing in ["<thing name=\"plant\" droop=\"1.2\"/>", "<thing name=\"plant\" droop=\"{1 + 0.6*exp(-4*t)*cos(t*12)}\"/>", "<thing name=\"telescope\" tilt=\"30\"/>", "<thing name=\"scissors\" open=\"40\"/>", "<thing name=\"car\" wheel=\"{t*300}\" light=\"1\"/>", "<thing name=\"desk-lamp\" power=\"{5*ramp(t, 0.5, 1)}\" beam=\"2\"/>", "<thing name=\"street-lamp\" light=\"1.6\"/>", "<thing name=\"car\" light=\"3\"/>", "<thing name=\"plant\"/>"] {
         assert!(told(thing).is_empty(), "{thing}: {:?}", told(thing));
     }
     std::fs::remove_dir_all(d).unwrap();
@@ -11132,6 +11421,27 @@ fn object_position_chooses_the_part_that_stays() {
     let (code, text) = run(&["check", f.to_str().unwrap()]);
     assert!(code == 1 && text.contains("object-position: left 20px top 10px is not supported. Use one or two places"), "{text}");
     std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn await_in_a_plain_script_names_the_module() {
+    let d = temp("await-plain");
+    let f = d.join("f.html");
+    std::fs::write(d.join("a.csv"), "k,v\na,1\n").unwrap();
+    let film = |kind: &str, code: &str| format!("<film width=\"320\" height=\"180\" fps=\"10\"><scene duration=\"1s\"><script{kind}>\n{code}\nemit(`<h1>Hi</h1>`);\n</script></scene></film>");
+    let check = |kind: &str, code: &str| {
+        std::fs::write(&f, film(kind, code)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let named = "await outside an async function needs <script type=\"module\">";
+    for code in ["const x = await (await fetch(\"a.csv\")).text();", "await fetch(\"a.csv\");", "const r = await fetch(\"a.csv\");"] {
+        let text = check("", code);
+        assert!(text.contains(named), "{code} {text}");
+        assert!(!check(" type=\"module\"", code).contains("line 2"), "{code}");
+    }
+    assert!(!check("", "const x = ;").contains(named));
+    assert!(!check(" type=\"module\"", "const x = await ;").contains(named));
+    let _ = std::fs::remove_dir_all(d);
 }
 
 #[test]
@@ -12840,6 +13150,27 @@ fn a_brief_that_names_an_app_gives_a_draft_with_its_words_in_the_free_box() {
 }
 
 #[test]
+fn a_wrong_formula_in_a_repeat_is_shown_with_its_element() {
+    let d = temp("repeat-formula");
+    let f = d.join("f.html");
+    let check = |inside: &str| {
+        std::fs::write(&f, format!("<film width=\"640\" height=\"360\" fps=\"10\"><scene id=\"s\" duration=\"1s\"><svg viewBox=\"0 0 640 360\"><repeat n=\"3\" as=\"i\">{inside}</repeat></svg></scene></film>")).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    for (inside, said) in [
+        ("<rect x=\"{100 + i*}\" y=\"30\" width=\"50\" height=\"40\"/>", "<repeat>: a number or a name is missing in a formula, in <rect> x: {100 + i*}"),
+        ("<g transform=\"translate({i*40} {foo(i)})\"><rect width=\"9\" height=\"9\"/></g>", "in <g> transform: {foo(i)}"),
+        ("<repeat n=\"2\" as=\"k\"><circle cx=\"{i*50}\" cy=\"{k*}\" r=\"9\"/></repeat>", "in <circle> cy: {k*}"),
+        ("<text x=\"9\" y=\"{40 + 50*i}\">No {i +}</text>", "missing in a formula, in {i +}"),
+    ] {
+        let text = check(inside);
+        assert!(text.contains(said), "{said}: {text}");
+    }
+    assert!(!check("<rect x=\"{100 + i*60}\" y=\"30\" width=\"50\" height=\"40\"/>").contains("<repeat>:"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_tone_between_two_colours_works_for_every_copy_in_a_repeat() {
     let d = temp("tones");
     let f = d.join("f.html");
@@ -13612,6 +13943,17 @@ fn named_grid_areas_stand_where_a_browser_puts_them() {
 }
 
 #[test]
+fn start_repeats_an_amount_whole_and_help_names_the_file_it_writes() {
+    let d = temp("start-amount");
+    std::fs::write(d.join("b.md"), "# Tally\nVertical 1080x1920, 8 seconds. Colours: cream #fff4e2, ink #1d2b24\nWords in order: \"You owe\" \"$25.00\" \"Tally\"\nMovement: the receipt unfolds; the number counts up from $0 to $25.00.\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).current_dir(&d).args(["start", "b.md"]).output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("counts up from $0 to $25.00.\"") && d.join("film.html").exists(), "{text}");
+    assert!(run(&["help", "start"]).1.contains("(film.html, or film1.html,"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn sums_order_grids_and_boxes_before_and_after_are_laid_out_as_in_a_browser() {
     let d = temp("css-c");
     let (f, g) = (d.join("f.html"), d.join("g.html"));
@@ -13856,6 +14198,56 @@ fn text_transform_capitalize_works() {
     let (_, err) = run(&["check", bad.to_str().unwrap()]);
     assert!(err.contains("text-transform: small-caps is not supported") && !err.contains("text-transform: text-transform:"), "{err}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn small_words_have_one_limit_everywhere() {
+    let d = temp("one-size");
+    let f = d.join("f.html");
+    let write = |body: &str| std::fs::write(&f, format!("<film width=\"1920\" height=\"1080\" fps=\"10\"><style>film {{ background: #ffffff; color: #111111 }}</style><scene duration=\"3s\" style=\"padding: 0px\">{body}</scene></film>")).unwrap();
+    let told = |what: &str| run(&[what, f.to_str().unwrap()]).1;
+    let html = |size: u32| format!("<p style=\"position: absolute; left: 300px; top: 500px; font-size: {size}px\">Jan</p>");
+    let drawn = |size: u32| format!("<svg viewBox=\"0 0 1920 1080\" style=\"position: absolute; inset: 0px\"><text x=\"300\" y=\"500\" font-size=\"{size}\" fill=\"#111111\">Jan</text></svg>");
+    for body in [&html as &dyn Fn(u32) -> String, &drawn] {
+        write(&body(36));
+        let (check, look, read) = (told("check"), told("look"), told("read"));
+        let small: Vec<&str> = check.lines().filter(|l| l.contains(" too-small ")).collect();
+        assert!(small.len() == 1 && small[0].contains("warning") && small[0].contains("36 px") && small[0].contains("at least 44 px"), "{check}");
+        assert!(look.contains("letters are 36 px") && look.contains("font-size 44px or more"), "{look}");
+        assert!(read.contains("36 px is too small on a phone, use 44 px or more"), "{read}");
+        write(&body(39));
+        let (check, look, read) = (told("check"), told("look"), told("read"));
+        assert!(!check.contains("too-small") && !look.contains("too small on a phone") && !read.contains("too small on a phone"), "{check}{look}{read}");
+    }
+    let guide = include_str!("../GUIDE.md");
+    assert!(guide.contains("38 px on 1920 by 1080") && guide.contains("4%, 44 px") && guide.contains("4.7%, 51 px"));
+    write("<svg viewBox=\"0 0 960 540\" style=\"position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px\"><text x=\"100\" y=\"250\" font-size=\"15\" fill=\"#111111\">Jan</text></svg>");
+    let check = told("check");
+    assert!(check.matches(" too-small ").count() == 1 && check.contains("30 px tall") && check.contains("at least 44 px, so font-size 22 in this drawing"), "{check}");
+}
+
+#[test]
+fn a_line_in_a_drawing_that_is_there_for_a_short_time_is_measured_like_one_in_html() {
+    let d = temp("one-size-brief");
+    let f = d.join("f.html");
+    let small = |body: &str| {
+        std::fs::write(&f, format!("<film width=\"1920\" height=\"1080\" fps=\"10\"><style>film {{ background: #ffffff; color: #111111 }}</style><scene duration=\"3s\" style=\"padding: 0px\">{body}</scene><scene duration=\"3s\"><h1>End</h1></scene></film>")).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains(" too-small ")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let svg = |rows: &[&str]| format!("<svg viewBox=\"0 0 1920 1080\" style=\"position: absolute; inset: 0px\">{}</svg>", rows.iter().enumerate().map(|(i, r)| format!("<text x=\"300\" y=\"{}\" font-size=\"42\" fill=\"#111111\">{r}</text>", 300 + i * 150)).collect::<String>());
+    let html = small("<p style=\"position: absolute; left: 300px; top: 500px; font-size: 42px\">Never run out again</p>");
+    let drawn = small(&svg(&["Never run out again"]));
+    assert!(html.len() == 1 && drawn.len() == 1 && html[0].contains("at least 51 px") && drawn[0].contains("at least 51 px"), "{html:?} {drawn:?}");
+    assert!(small(&svg(&["Oat milk", "Coffee beans", "Paper cups"])).is_empty());
+}
+
+#[test]
+fn read_measures_words_in_a_drawing_by_their_letters_not_by_their_ink() {
+    let d = temp("read-ink");
+    let f = d.join("f.html");
+    std::fs::write(&f, "<film width=\"1080\" height=\"1080\" fps=\"10\"><scene duration=\"3s\" style=\"padding: 0px\"><svg viewBox=\"0 0 1080 1080\" style=\"position: absolute; inset: 0px\"><text x=\"100\" y=\"300\" font-size=\"50\">Jan</text><text x=\"100\" y=\"600\" font-size=\"50\">Apr</text></svg></scene></film>").unwrap();
+    let text = run(&["read", f.to_str().unwrap()]).1;
+    assert!(text.lines().filter(|l| l.starts_with("ok") && l.contains(", 50 px")).count() == 2, "{text}");
 }
 
 #[test]
@@ -15485,6 +15877,43 @@ fn looking_for_a_graphics_chip_is_silent_without_a_desktop() {
 }
 
 #[test]
+fn a_mistyped_set_name_is_named_and_a_used_one_is_not() {
+    let d = temp("set-names");
+    let (one, two, bare, rows, words, out) = (d.join("one.html"), d.join("two.html"), d.join("bare.html"), d.join("rows.csv"), d.join("words.csv"), d.join("o.png"));
+    let film = |s: &str| format!(r##"<film width="320" height="180" fps="10"><source name="ink" value="#111111"/><scene duration="1s"><h1 style="color: {{{{ink}}}}">{s}</h1></scene></film>"##);
+    std::fs::write(&one, film("{{csv | x}} {{text | y}}")).unwrap();
+    std::fs::write(&two, film("{{must}}")).unwrap();
+    std::fs::write(&bare, film("Hi").replace("{{ink}}", "#111111").replace("<source name=\"ink\" value=\"#111111\"/>", "")).unwrap();
+    std::fs::write(&rows, "text\nFor {{who}}\n").unwrap();
+    std::fs::write(&words, "key,en,de\ntext,Bread {{who}},Brot {{who}}\n").unwrap();
+    let [one, two, bare, rows, words, out] = [&one, &two, &bare, &rows, &words, &out].map(|p| p.to_str().unwrap());
+    let said = "warning --set cvs changes nothing: the film has no {{cvs}}. Did you mean csv?";
+    let film_out = d.join("o.mp4");
+    for args in [vec!["check", one], vec!["facts", one], vec!["look", one, "-o", out], vec!["still", one, "--at", "0.5", "-o", out], vec!["render", one, "-o", film_out.to_str().unwrap()]] {
+        let plain = run(&args);
+        let (code, text) = run(&[&args[..], &["--set", "cvs=x"]].concat());
+        assert!(code == plain.0 && text.contains(said), "{args:?} {text}");
+        assert!(!run(&[&args[..], &["--set", "CSV=x"]].concat()).1.contains("changes nothing"), "{args:?}");
+    }
+    let quiet = |args: &[&str]| {
+        let (_, text) = run(args);
+        assert!(!text.contains("changes nothing"), "{args:?} {text}");
+    };
+    quiet(&["check", one, "--set", "ink=#222222"]);
+    quiet(&["check", one, "--set", "text=For {{who}}", "--set", "who=Ada"]);
+    quiet(&["check", one, "--data", rows, "--set", "who=Ada"]);
+    quiet(&["still", one, "--data", rows, "--row", "1", "--set", "who=Ada", "-o", out]);
+    quiet(&["check", one, "--languages", words, "--set", "who=Ada"]);
+    quiet(&["check", two, one, "--set", "must=1", "--set", "csv=2"]);
+    let (_, text) = run(&["check", two, "--set", "mist=1"]);
+    assert!(text.contains("needs a value for {{must}}") && text.contains("--set mist changes nothing") && text.contains("Did you mean must?"), "{text}");
+    assert!(run(&["check", bare, "--set", "colour=red"]).1.contains("the film has no {{colour}}. It takes no values"));
+    let json = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["check", one, "--json", "--set", "cvs=x"]).output().unwrap();
+    assert!(serde_json::from_slice::<serde_json::Value>(&json.stdout).is_ok() && String::from_utf8_lossy(&json.stderr).contains(said));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn look_and_a_check_of_several_films_take_the_values_that_are_given() {
     let d = temp("look-values");
     let (one, two, rows, out) = (d.join("one.html"), d.join("two.html"), d.join("rows.csv"), d.join("o.png"));
@@ -16286,5 +16715,53 @@ fn glass_that_moves_or_turns_under_focus_is_drawn_alike_by_the_chip_and_the_proc
     let (own, plain) = (draw(None, "own.png"), draw(Some("processor"), "plain.png"));
     let far = own.as_raw().iter().zip(plain.as_raw()).filter(|(a, b)| a.abs_diff(**b) > 24).count() as f64 / own.as_raw().len() as f64;
     assert!(far < 0.005, "{far}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_finished_3d_film_does_not_start_the_graphics_chip_again() {
+    let d = temp("finished-no-chip");
+    let starts = |text: &str| text.split("the chip was started ").nth(1).and_then(|t| t.split(' ').next()).and_then(|n| n.parse::<usize>().ok()).unwrap();
+    for first in ["", "processor"] {
+        let name = if first.is_empty() { "own" } else { first };
+        let (f, o) = solid_film(&d, name);
+        let render = |way: &str, home: &str| {
+            let mut run = forced(&d, way, home, &["render", &f, "-o", &o]);
+            run.env("PF_TIMES", "1").env("PF_FIX", "1");
+            let (code, text, said) = ended(run);
+            assert!(code == Some(0), "{name}: {text} {said}");
+            text
+        };
+        let text = render(first, "home");
+        assert!(text.contains("Made 3 of 3 pieces") && (starts(&text) > 0) == first.is_empty(), "{name}: {text}");
+        let (by, picture) = (text.contains("3D by the graphics chip"), frames_of(&d, &o));
+        let text = render("", "again");
+        assert!(text.contains("Made 0 of 3 pieces, drew 0 of 30 frames") && text.contains("3D by the graphics chip") == by && starts(&text) == 0, "{name}: {text}");
+        assert!(frames_of(&d, &o) == picture && !d.join("again").exists(), "{name}: {text}");
+        let film = std::fs::read_to_string(d.join(&f)).unwrap();
+        std::fs::write(d.join(&f), film.replace("#c0392b", "#2b39c0")).unwrap();
+        let text = render("", "home");
+        assert!(text.contains("Made 3 of 3 pieces") && starts(&text) > 0, "{name}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_draft_shows_as_many_things_as_its_words_say() {
+    let d = temp("as-many");
+    let (b, f) = (d.join("b.md"), d.join("f.html"));
+    let boxes = |words: &str, seen: &str| {
+        std::fs::write(&b, format!("# Brief\nEach film is a real 3D scene.\n\n## 1. Boxes\n- **Shape:** Wide (1920x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look at this\" / \"{words}\" / \"Boxes\"\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, text) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let film = std::fs::read_to_string(&f).unwrap();
+        std::fs::remove_file(&f).unwrap();
+        film.matches("<thing name=\"cardboard-box\"").count()
+    };
+    assert_eq!(boxes("Two for one", "Box after box lands on the floor."), 2);
+    assert_eq!(boxes("Four boxes", "Boxes land on the floor."), 4);
+    assert_eq!(boxes("Two months free", "Box after box lands on the floor."), 3);
+    assert_eq!(boxes("Two for one", "Three boxes land on the floor."), 3);
+    assert_eq!(boxes("Here they are", "2 boxes land on the floor."), 2);
     let _ = std::fs::remove_dir_all(d);
 }

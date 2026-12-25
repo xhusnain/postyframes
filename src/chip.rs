@@ -268,6 +268,14 @@ pub fn shun(why: &str) {
     }
 }
 
+pub fn barred() {
+    if std::env::var("PF_DRAW").map_or(true, |v| v != "processor" && v != "plain")
+        && let Some(why) = shunned()
+    {
+        because(why);
+    }
+}
+
 fn shunned() -> Option<String> {
     if asked() || !OURS.load(Ordering::SeqCst) {
         return None;

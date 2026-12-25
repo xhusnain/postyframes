@@ -150,6 +150,8 @@ mod exact;
 #[global_allocator]
 static HEAP: room::Counted = room::Counted;
 
+static SET: std::sync::OnceLock<(Vec<(String, String)>, usize)> = std::sync::OnceLock::new();
+
 use film::{Film, Kind, Problem};
 use serde_json::json;
 use std::{path::{Path, PathBuf}, process::ExitCode, time::Instant};
@@ -175,7 +177,8 @@ Start with `postyframes guide`. With a written brief: `postyframes start brief.m
 Begin
   guide                             how to write a film, in parts: each ends with the name of the next. A chapter more, when the film needs it:
                                     guide 3d, guide falls, guide causes, guide marks, guide js, guide sound, guide data, guide machines
-  start   brief.md                  a first film for each film of a written brief (film1.html, film2.html …): size,
+  start   brief.md                  a first film for each film of a written brief (film.html, or film1.html,
+                                    film2.html … when it has several): size,
                                     colours, every word large and timed. One film: --film 2 -o name.html
           https://example.com       a first film of a web page: its words, colours, logo and pictures, fetched once into
                                     site/ beside the film. No script of it runs. With a free piece of music that
@@ -585,7 +588,7 @@ fn read(film: &Film) -> (String, bool, [Option<(String, f64, f64)>; 2]) {
                 Kind::Drawing(d) => {
                     for w in f.words.iter().filter(|w| w.3 > 0.3 && w.1.intersect(frame).area() > w.1.area() * 0.5 && spot::open(film, &shot, i, w.1) > 0.5) {
                         if let Some(said) = &d.pieces[w.0].word {
-                            now.push(((f.scene, f.node, w.0), said.0.clone(), w.1.height() * 0.8, w.1.area()));
+                            now.push(((f.scene, f.node, w.0), said.0.clone(), w.2, w.1.area()));
                         }
                     }
                 }
@@ -630,8 +633,9 @@ fn read(film: &Film) -> (String, bool, [Option<(String, f64, f64)>; 2]) {
         if *held + 0.05 < need {
             notes.push(format!("needs {need:.1} s to be read"));
         }
-        if *size < short * 0.028 {
-            notes.push(format!("{:.0} px is too small on a phone, use {:.0} px or more", size, short * 0.035));
+        let (least, good) = check::legible(short, false);
+        if *size < least {
+            notes.push(format!("{size:.0} px is too small on a phone, use {good:.0} px or more"));
         }
         if *held >= 0.5 && !plain.contains(key) {
             notes.push("its letters are pressed so thin that nobody can read them".to_string());
@@ -933,7 +937,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
 fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
     let start = Instant::now();
     let home = Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes");
-    render::measure(film);
+    render::early(film, &home);
     beat::now(format!("checking {file}"));
     let errors = {
         let _small = clip::Small::on();
@@ -965,7 +969,7 @@ fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String
     beside(film, out).iter().for_each(|n| println!("{n}"));
     after.notes.iter().for_each(|n| println!("{n}"));
     if std::env::var("PF_TIMES").is_ok() {
-        println!("Times: {}", d.times);
+        println!("Times: {}; the chip was started {} times", d.times, world::chip::starts());
         world::screen::times().iter().for_each(|n| println!("{n}"));
     }
     let idle: Vec<&Problem> = film.notes.iter().filter(|p| p.code == "no-effect").collect();
@@ -1059,7 +1063,7 @@ fn look(a: &Args) -> Result<bool, String> {
         let most = if !many { 12 } else if film.w == film.h { 6 } else { 8 };
         let own: Vec<f64> = a.at.iter().map(|t| film.at(*t)).filter(|t| *t < film.dur).collect();
         beat::now(format!("measuring {f}"));
-        let seen = see::facts(&film, most, &own)?;
+        let seen = see::facts(&film, most, &own, if many { 0 } else { 3 })?;
         if many {
             println!("  moments: {}. Exact numbers for each: postyframes facts {f}", seen.whys.join(" | "));
             seen.text.split_once("\nOutside").inspect(|t| print!("Outside{}", t.1));
@@ -1442,6 +1446,7 @@ fn run() -> Result<bool, String> {
         return farm::here(&std::env::args().nth(2).unwrap_or_default(), &std::env::args().nth(3).unwrap_or_default());
     }
     let mut a = args()?;
+    SET.set((a.set.clone(), a.files.len())).ok();
     a.files.iter().chain(&a.data).chain(&a.languages).for_each(|f| film::ours(Path::new(f)));
     if !a.json && matches!(command.as_str(), "check" | "look" | "brief") {
         fit::begin(if command == "look" { fit::FAILS - fit::TAIL } else { fit::FAILS }, if command == "brief" { 1 } else { a.files.len() });
@@ -2072,7 +2077,7 @@ fn run() -> Result<bool, String> {
         }
         "facts" => {
             let Some(&t) = a.at.first().filter(|_| a.at.len() == 1) else {
-                let seen = see::facts(&film, if a.big { 24 } else { 12 }, &a.at)?;
+                let seen = see::facts(&film, if a.big { 24 } else { 12 }, &a.at, usize::MAX)?;
                 if a.json {
                     let [floats, inside, edges] = clear::resting(&film);
                     println!("{}", json!({"moments": seen.times, "facts": seen.text, "nearer": clear::nearer(&film), "floats": floats, "inside": inside, "edges": edges, "twice": clear::twice(&film), "turns": turn::told(&film), "lights": clear::lights(&film), "steam": vapor::shades(&film), "brinks": clear::brinks(&film), "screens": clear::screens(&film).into_iter().map(|s| s.1.text).collect::<Vec<_>>(), "causes": cause::tell(&film)}));
@@ -2230,7 +2235,7 @@ fn run() -> Result<bool, String> {
             }
             let file = a.out.unwrap_or("sheet.png".into());
             film::picture(&file)?;
-            let seen = see::facts(&film, 12, &a.at)?;
+            let seen = see::facts(&film, 12, &a.at, usize::MAX)?;
             film::free(&file)?;
             image::DynamicImage::ImageRgba8(see::sheet(&film, &seen, a.big, false)?).to_rgb8().save(&file).map_err(|e| format!("can't write {file}: {e}"))?;
             past::looked(&film, Path::new(a.files.first().map_or("", String::as_str)), &seen.times, a.at.is_empty());
@@ -2272,6 +2277,17 @@ fn threads(v: &str) -> Option<usize> {
     v.parse().ok().filter(|n| (1..=512).contains(n))
 }
 
+fn idle(set: &[(String, String)]) -> Vec<String> {
+    let (gone, known) = film::unused(set);
+    let known: Vec<&str> = known.iter().map(String::as_str).collect();
+    let help = |name: &str| match steps::nearest(name, &known) {
+        Some(k) => format!("Did you mean {k}?"),
+        None if known.is_empty() => "It takes no values".into(),
+        None => format!("It takes: {}{}", known[..known.len().min(12)].join(", "), if known.len() > 12 { format!(" and {} more", known.len() - 12) } else { String::new() }),
+    };
+    gone.iter().map(|n| format!("warning --set {n} changes nothing: the film has no {{{{{n}}}}}. {}", help(n))).collect()
+}
+
 fn main() -> ExitCode {
     let given: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().replacen("--threads=", "--threads ", 1)).collect();
     if let Some(n) = given.join(" ").split(' ').skip_while(|a| *a != "--threads").nth(1).and_then(threads) {
@@ -2303,7 +2319,9 @@ fn main() -> ExitCode {
     let command = asked.next().unwrap_or_default();
     let film = asked.find(|f| f.ends_with(".html")).unwrap_or("answer.html".into());
     fit::end(&keep(&film, &command));
-    if let Some(f) = world::chip::fault() {
+    let (set, films) = SET.get().cloned().unwrap_or_default();
+    let sure = done.is_ok() || films == 1 && set.iter().all(|s| !s.1.contains("{{"));
+    for f in world::chip::fault().into_iter().chain(idle(&set).into_iter().filter(|_| sure)) {
         if matches!(command.as_str(), "mcp" | "part-here") || std::env::args().any(|a| a == "--json") {
             eprintln!("{f}");
         } else {
@@ -2336,6 +2354,6 @@ mod tests {
         assert!(made.film.contains(" ends + "), "{}", made.film);
         assert!(!made.more.contains("does not come to rest"), "{}", made.more);
         println!("the physics ran {runs} times over {seconds:.0} s of falling");
-        assert!(runs > 0 && runs <= 60 && seconds < 600.0, "the physics ran {runs} times over {seconds:.0} s of falling");
+        assert!(runs > 0 && runs <= 45 && seconds < 600.0, "the physics ran {runs} times over {seconds:.0} s of falling");
     }
 }

@@ -2244,7 +2244,7 @@ impl Loader<'_> {
             self.fail("attribute", place, m);
             None
         });
-        let mut out = Drawing { view, pieces: vec![], groups: vec![], shades: vec![], stagger: stagger.unwrap_or(0.0), labels: vec![], lets: vec![], ids: vec![], named: vec![], parts: vec![], letters: vec![], photo: false, lives: vec![] };
+        let mut out = Drawing { view, pieces: vec![], groups: vec![], shades: vec![], stagger: stagger.unwrap_or(0.0), lets: vec![], ids: vec![], named: vec![], parts: vec![], letters: vec![], photo: false, lives: vec![] };
         self.names.clear();
         let mut root = style.clone();
         root.pen = style.pen;
@@ -2624,7 +2624,6 @@ impl Loader<'_> {
         }
         let (base, zoom, anchor, (x, y), drop) = Self::letters(style, &calm);
         let mut words = vector::Words { parts: vec![], signs: Default::default(), anchor, place: Affine::translate((x, y)) * Affine::scale(1.0 / zoom) * Affine::translate((0.0, drop)) };
-        let mut sample = String::new();
         let one = self.line("0", &base).1;
         let gap = self.line("0 0", &base).1 - 2.0 * one;
         for (text, sum) in formula::sentence(&text, &self.names)? {
@@ -2633,16 +2632,13 @@ impl Loader<'_> {
                 let (before, after) = (text.starts_with(' ') as u8 as f64 * gap, (text.ends_with(' ') && text != " ") as u8 as f64 * gap);
                 words.parts.push(vector::Word::Still(Affine::translate((before, 0.0)) * path, before + wide + after));
             }
-            sample += &text;
             if let Some((e, dec)) = sum {
                 words.parts.push(vector::Word::Sum(e, dec));
-                sample.push('0');
             }
         }
         for c in "0123456789-.,".chars() {
             words.signs.insert(c, self.line(&c.to_string(), &base));
         }
-        out.labels.push((sample, 100.0 / zoom));
         Ok(vector::Alive::Text { still: Default::default(), words: Some(words), at })
     }
 
@@ -2747,7 +2743,6 @@ impl Loader<'_> {
         let whole = e.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
         let mut from = 0;
         for (text, x, y) in lines {
-            out.labels.push((text.clone(), 100.0 / zoom));
             let (made, wide) = self.line(&text, &base);
             let place = Affine::translate((x, y)) * Affine::scale(1.0 / zoom) * Affine::translate((-wide * anchor, drop));
             path.extend(made.iter().map(|el| place * el));
@@ -2799,7 +2794,6 @@ impl Loader<'_> {
         let made = self.fonts.bake(&text, &d, base, Rect::new(0.0, 0.0, 1e5, 1e3), 1.0);
         self.missed(None);
         let Some(all) = made.iter().map(|g| g.rect).reduce(|a, b| a.union(b)) else { return Ok((BezPath::new(), None)) };
-        out.labels.push((text.clone(), 100.0 / zoom));
         let wide = all.width() / zoom;
         let start = from + x - wide * anchor;
         let spot = |want: f64| -> Option<(Point, f64)> {
@@ -4352,15 +4346,33 @@ fn taken(out: &Path) -> Result<(), String> {
 }
 
 pub static VALUES: std::sync::RwLock<Vec<(String, String)>> = std::sync::RwLock::new(vec![]);
+static WANTED: std::sync::Mutex<Option<std::collections::BTreeSet<String>>> = std::sync::Mutex::new(None);
+
+fn a_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 40 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !name.starts_with(|c: char| c.is_ascii_digit())
+}
+
+fn wanted(src: &str) {
+    if let Ok(mut all) = WANTED.lock() {
+        all.get_or_insert_default().extend(src.split("{{").skip(1).filter_map(|p| p.split_once("}}")).map(|p| p.0.split('|').next().unwrap_or("").trim().to_string()).filter(|n| a_name(n)));
+    }
+}
+
+pub fn unused(set: &[(String, String)]) -> (Vec<String>, Vec<String>) {
+    let Some(all) = WANTED.lock().ok().and_then(|w| w.clone()) else { return Default::default() };
+    let gone: std::collections::BTreeSet<&String> = set.iter().map(|s| &s.0).filter(|n| !all.iter().any(|k| k.eq_ignore_ascii_case(n))).collect();
+    (gone.into_iter().cloned().collect(), all.iter().cloned().collect())
+}
 
 fn filled(src: &str, deep: u8) -> Result<String, String> {
+    wanted(src);
     let given = VALUES.read().map_err(|_| "values")?.clone();
     let (mut out, mut rest) = (String::with_capacity(src.len()), src);
     while let Some(i) = rest.find("{{") {
         let Some(j) = rest[i..].find("}}").map(|j| i + j) else { break };
         let inner = &rest[i + 2..j];
         let (name, default) = inner.split_once('|').map_or((inner.trim(), None), |(n, d)| (n.trim(), Some(d.trim())));
-        if name.is_empty() || name.len() > 40 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || name.starts_with(|c: char| c.is_ascii_digit()) {
+        if !a_name(name) {
             out += &rest[..i + 2];
             rest = &rest[i + 2..];
             continue;
@@ -4784,6 +4796,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
     let draft = crate::cause::draft();
     let mut src = story::expand(src);
     src = crate::moves::expand(&src, &mut bad);
+    let doubled = crate::parts::doubled(&src);
     src = crate::parts::expand(&src, &mut bad, &mut 0, wide);
     src = crate::alive::expand(&src);
     src = crate::sets::expand(&src, &mut bad);
@@ -4904,6 +4917,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         posts: posts.clone(),
     };
     bad.into_iter().for_each(|(p, m)| l.fail("part", p, m));
+    l.problems.extend(doubled.into_iter().map(|(place, text)| Problem { error: false, code: "part", text, place, time: None }));
     lone.into_iter().for_each(|(n, m)| l.fail("style", format!("line {n}"), m));
     for s in dom.select(&pick("style")?) {
         let text: String = s.text().collect();

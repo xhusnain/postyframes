@@ -446,12 +446,17 @@ pub fn suit(film: &Film) {
 
 const LONG: f64 = 60.0 * 1920.0 * 1080.0;
 
-pub fn measure(film: &Film) {
+fn measure(film: &Film) -> bool {
     let everyday: Vec<_> = film.scenes.iter().flat_map(|s| s.nodes.iter().map(move |n| (s.dur, n))).filter_map(|(dur, n)| if let Kind::Clip(c) = &n.kind { c.spots.as_ref().map(|x| (dur, x)) } else { None }).filter(|x| x.1.world.everyday).collect();
     let size = everyday.iter().map(|x| x.0).sum::<f64>() * film.fps as f64 * film.w as f64 * film.h as f64;
     let own = !everyday.is_empty() && std::env::var("PF_FIX").map_or(size >= LONG, |v| v == "1");
     everyday.iter().for_each(|x| x.1.world.own.store(own, Ordering::Relaxed));
-    if own && !glass(film) {
+    own && !glass(film)
+}
+
+pub fn early(film: &Film, home: &Path) {
+    let second = |e: fs::DirEntry| e.path().file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.len() == 16 && s.bytes().all(|c| c.is_ascii_hexdigit()));
+    if measure(film) && !fs::read_dir(home).is_ok_and(|all| all.flatten().any(second)) {
         chip::prepare();
     }
 }
@@ -554,14 +559,17 @@ pub fn plan(film: &Film, cache: &Path, set: &Set, saved: &str) -> Seconds {
     let (ours, other) = (names(false), if solid { names(true) } else { vec![] });
     let some = |p: &[PathBuf]| p.iter().any(|p| there(p));
     let shared = set.plain || set.only.is_some();
-    let able = solid && !shared && !glass(film) && !(set.light && !chip::asked()) && !(room::asked().is_some_and(|m| m < 600 * MB) && !chip::asked()) && chip::able();
-    let able = able && (chip::asked() || some(&other) || some(&ours) || !chip::unsure() || chip_wins()) && chip::able();
+    let may = solid && !shared && !glass(film) && !(set.light && !chip::asked()) && !(room::asked().is_some_and(|m| m < 600 * MB) && !chip::asked());
+    let able = || may && chip::able() && (chip::asked() || some(&other) || some(&ours) || !chip::unsure() || chip_wins()) && chip::able();
     let chip = solid && !shared
         && if set.part.is_some() || chip::asked() {
-            able && chip::asked()
+            chip::asked() && able()
         } else {
-            crate::guard::fell().is_none() && other.iter().all(|p| there(p)) || able && (some(&other) || !some(&ours))
+            crate::guard::fell().is_none() && other.iter().all(|p| there(p)) || (some(&other) || !some(&ours)) && able()
         };
+    if may && !chip {
+        chip::barred();
+    }
     let plan = keys.into_iter().zip(if chip { other } else { ours }).collect();
     (pieces, plan, chip)
 }
@@ -602,13 +610,16 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let total = (film.dur * film.fps as f64).round() as usize;
     let open = film.widest() / film.fps as f64;
     let (pieces, plan, chip) = plan(film, cache, set, saved);
+    let missing = plan.iter().any(|p| !there(&p.1));
     let _using = using(film, &plan, cache);
     let solid = film.scenes.iter().flat_map(|s| &s.nodes).any(|n| matches!(&n.kind, Kind::Clip(c) if c.spots.is_some()));
     if solid {
         chip::choose(chip);
-        measure(film);
+        if measure(film) && missing {
+            chip::prepare();
+        }
     }
-    let able = chip && chip::able();
+    let able = chip && missing && chip::able();
     let (made, drawn) = (AtomicUsize::new(0), AtomicUsize::new(0));
     let spent: [AtomicU64; 4] = Default::default();
     let add = |k: usize, since: Instant| {
@@ -618,7 +629,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         let [frames, colours, encoder, end] = [0, 1, 2, 3].map(|k| spent[k].load(Ordering::Relaxed) as f64 / 1e6);
         let [ready, chip, read] = chip::spent();
         let [held, lists] = chip::stored().map(|b| b as f64 / 1048576.0);
-        format!("{frames:.2} s making frames (added over all threads; of it {ready:.2} handing over to the chip, {chip:.2} waiting for the chip, {read:.2} reading back), {colours:.2} s changing colours, {encoder:.2} s waiting for the encoder to take frames, {end:.2} s for it to finish; memory held on the chip {held:.0} MB, {lists:.0} of it for see-through things; the chip was started {} times", chip::starts())
+        format!("{frames:.2} s making frames (added over all threads; of it {ready:.2} handing over to the chip, {chip:.2} waiting for the chip, {read:.2} reading back), {colours:.2} s changing colours, {encoder:.2} s waiting for the encoder to take frames, {end:.2} s for it to finish; memory held on the chip {held:.0} MB, {lists:.0} of it for see-through things")
     };
     let spare: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(vec![]);
     let all = std::thread::available_parallelism().map_or(4, |n| n.get());
