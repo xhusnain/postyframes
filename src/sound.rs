@@ -1279,6 +1279,10 @@ pub fn place(cues: &[Cue], loud: bool, seconds: f64, cache: &Path) -> PathBuf {
 const HELD_ON_DISK: f64 = 600.0;
 
 pub fn track(cues: &[Cue], loud: bool, seconds: f64, cache: &Path) -> Result<PathBuf, String> {
+    let whole = place(cues, loud, seconds, cache);
+    if whole.exists() {
+        return Ok(whole);
+    }
     let here = present(cues);
     if here.len() < cues.len() && voice::fetches() {
         return Err("a voice of this film has no sound, so the film would be silent there".into());
