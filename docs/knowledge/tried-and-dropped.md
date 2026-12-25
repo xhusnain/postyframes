@@ -20,6 +20,7 @@ Each was counted on our judged films and not added, or removed.
 | Warning for a faint drawing (low contrast area) | 108 films: correlation 0.04 and -0.07 |
 | Warning for lines wider than 86% of the frame | 36 of 48 films have one and do not score lower |
 | Warning when other things move while a line is read | 110 films: the sign came out the wrong way |
+| A question about pictures and videos cut at the left or right by a box with `overflow: hidden` | 296 older films and drafts, not judged for this; counted by a script from `facts` and the styles, so close but not exact: 12 have such a cut at rest and none looked like a mistake. 10 are cut on both sides, nearly all photos cropped to fill their frame; one is a zoom into a recording, one loses 4% of a photo. Build it only with a real film that has the fault, and then for one side only, from 5%. Real words cut by a box are named already (`cut-text`) |
 | A word-break check | Could not tell a broken word from two words like "Free/entry" |
 
 ## Changes that did not raise marks
