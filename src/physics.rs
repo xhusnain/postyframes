@@ -250,7 +250,7 @@ pub struct Stage {
     pub gravity: f64,
     pub flat: bool,
     pub placed: bool,
-    pub quick: bool,
+    pub warm: Option<Vec<Try>>,
     pub long: f64,
     pub unit: f64,
     pub strands: Vec<Strand>,
@@ -330,8 +330,8 @@ impl Path {
 
 const TILTS: [(f64, f64); 6] = [(15.0, 130.0), (9.0, 60.0), (5.0, 20.0), (2.0, 0.0), (0.0, 0.0), (0.0, 0.0)];
 
-#[derive(Clone)]
-struct Try {
+#[derive(Clone, Debug)]
+pub struct Try {
     kind: usize,
     off: V,
     turn: Q,
@@ -510,8 +510,11 @@ pub fn neat(v: f64) -> String {
 
 const BEYOND: f64 = 30.0;
 
+type Lead = (Vec<String>, Vec<Try>);
+
 thread_local! {
     pub static WORK: std::cell::RefCell<(usize, f64)> = const { std::cell::RefCell::new((0, 0.0)) };
+    pub static LEAD: std::cell::RefCell<Option<Lead>> = const { std::cell::RefCell::new(None) };
 }
 
 mod kept;
@@ -548,24 +551,35 @@ impl Stage {
         (b.0.finish(), b.1.finish())
     }
 
-    fn waits(&self) -> bool {
-        let far = |t: Option<f64>| t.is_some_and(crate::cause::far);
-        self.items.iter().any(|i| far(i.ask.lands.and_then(|l| l.0)) || far(i.ask.falls.flatten()))
+    fn names(&self) -> Vec<String> {
+        self.items.iter().map(|i| i.ask.name()).collect()
+    }
+
+    fn lead(&self) -> Option<Vec<Try>> {
+        let names = self.names();
+        LEAD.with_borrow(|l| l.as_ref().filter(|l| l.0 == names).map(|l| l.1.clone()))
     }
 
     pub fn solve(mut self) -> (Vec<Option<Path>>, Told) {
         type Known = std::collections::HashMap<(u64, u64), (Vec<Option<Path>>, Told)>;
         static KNOWN: std::sync::LazyLock<std::sync::Mutex<Known>> = std::sync::LazyLock::new(Default::default);
-        self.quick &= self.waits();
-        let mark = self.mark();
-        if let Some(k) = KNOWN.lock().ok().and_then(|k| k.get(&mark).cloned()) {
+        let held = |mark| KNOWN.lock().ok().and_then(|k| k.get(&mark).cloned());
+        let mut mark = self.mark();
+        if let Some(k) = held(mark) {
             return k;
         }
-        let out = crate::memo::shelf(mark).and_then(|b| kept::read(&b)).unwrap_or_else(|| {
-            let out = self.work();
-            crate::memo::shelve(mark, || kept::write(&out));
-            out
-        });
+        self.warm = if crate::cause::brisk() { self.lead() } else { None };
+        let out = if self.warm.is_some() {
+            crate::cause::led();
+            mark = self.mark();
+            held(mark).unwrap_or_else(|| self.work())
+        } else {
+            crate::memo::shelf(mark).and_then(|b| kept::read(&b)).unwrap_or_else(|| {
+                let out = self.work();
+                crate::memo::shelve(mark, || kept::write(&out));
+                out
+            })
+        };
         if let Ok(mut k) = KNOWN.lock() {
             if k.len() >= 24 {
                 k.clear();
@@ -610,14 +624,17 @@ impl Stage {
         if crowd > 24 {
             self.items.iter_mut().filter(|i| i.ask.lands.is_some() && !i.ask.springs()).for_each(|i| i.body.bounce = 0.04);
         }
-        let tries = (0..n).map(|i| Try { kind: if crowd > 60 { 4 } else if crowd > 24 { 1 } else { 0 }, off: [0.0; 3], turn: [0.0, 0.0, 0.0, 1.0], time: wants[i].unwrap_or(0.0), aim: [0.0; 3], lob: 0.0 }).collect();
+        let fresh = (0..n).map(|i| Try { kind: if crowd > 60 { 4 } else if crowd > 24 { 1 } else { 0 }, off: [0.0; 3], turn: [0.0, 0.0, 0.0, 1.0], time: wants[i].unwrap_or(0.0), aim: [0.0; 3], lob: 0.0 }).collect();
+        let from = |i: usize, t: &Try| Try { time: t.time + wants[i].unwrap_or(0.0), ..t.clone() };
+        let tries = self.warm.as_ref().map_or(fresh, |w| w.iter().enumerate().map(|(i, t)| from(i, t)).collect());
         let mut plan = Plan { s: &self, held: looked.iter().map(|l| l.0).collect(), tries, planes: self.planes.iter().map(|p| p.0).collect(), gain: vec![1.0; n], throw: vec![None; n], far: vec![false; self.strands.len()], force: vec![1.0; self.rules.len()] };
         let landing: Vec<usize> = (0..n).filter(|i| wants[*i].is_some_and(|t| t <= self.long + BEYOND)).collect();
         let mut wrong: Vec<Option<(V, Q)>> = vec![None; n];
         let end = landing.iter().filter_map(|i| wants[*i]).fold(0.0, f64::max) + if landing.iter().any(|i| self.items[*i].ask.springs()) { 3.6 } else { 1.8 };
         let mut best: Option<(f64, Vec<Try>, Run)> = None;
-        let (mut stuck, mut was) = (0, f64::MAX);
+        let (mut stuck, mut was, mut tried) = (0, f64::MAX, 0);
         for round in 0..match landing.len() { 0 => 0, 1..=24 => 16, 25..=60 => 9, 61..=150 => 6, _ => 4 } {
+            tried += 1;
             let r = plan.go(end, false);
             let mut worst = 0.0f64;
             let mut next = plan.tries.clone();
@@ -660,12 +677,16 @@ impl Stage {
             }
             stuck = if best.as_ref().is_some_and(|b| b.0 < worst * 0.98) || round > 0 && worst > was * 0.98 { stuck + 1 } else { 0 };
             was = worst;
-            if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 || self.quick && (stuck > 0 || round > 4) {
+            if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 || self.warm.is_some() && stuck > 0 {
                 break;
             }
             plan.tries = next;
         }
         if let Some((_, t, r)) = best {
+            if tried > 6 {
+                let kept = t.iter().zip(&wants).map(|(t, w)| Try { time: t.time - w.unwrap_or(0.0), ..t.clone() }).collect();
+                LEAD.set(Some((self.names(), kept)));
+            }
             plan.tries = t;
             for &i in &landing {
                 let down = plan.first(&r, i, 0.0).unwrap_or(0.0);
@@ -2063,7 +2084,7 @@ pub fn flat(nodes: &mut [Node], wishes: Vec<Wish>, scene: &dyn Fn(&str) -> Optio
     if !["all", "", "floor", "off"].contains(&edges) {
         return Err(format!("solid=\"{edges}\" on a <scene> is which edges of the picture stop things: all (floor and sides, the usual), floor or off"));
     }
-    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: true, placed: false, quick: crate::cause::quick(), long, unit, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
+    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: true, placed: false, warm: None, long, unit, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
     if edges != "off" {
         stage.planes.push((Plane { n: [0.0, 1.0, 0.0], d: -h / unit, only: None }, "the bottom edge".into()));
         if edges != "floor" {

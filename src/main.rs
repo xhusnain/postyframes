@@ -2333,6 +2333,6 @@ mod tests {
         assert!(made.film.contains(" ends + "), "{}", made.film);
         assert!(!made.more.contains("does not come to rest"), "{}", made.more);
         println!("the physics ran {runs} times over {seconds:.0} s of falling");
-        assert!(runs > 0 && runs <= 60 && seconds < 600.0, "the physics ran {runs} times over {seconds:.0} s of falling");
+        assert!(runs > 0 && runs <= 45 && seconds < 600.0, "the physics ran {runs} times over {seconds:.0} s of falling");
     }
 }

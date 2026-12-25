@@ -83,19 +83,20 @@ const LONG: f64 = 60.0;
 
 thread_local! {
     static DRAFT: Cell<bool> = const { Cell::new(false) };
-    static QUICK: Cell<bool> = const { Cell::new(false) };
+    static BRISK: Cell<bool> = const { Cell::new(false) };
+    static LED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn draft() -> bool {
     DRAFT.get()
 }
 
-pub fn quick() -> bool {
-    QUICK.get()
+pub fn brisk() -> bool {
+    BRISK.get()
 }
 
-pub fn far(t: f64) -> bool {
-    t > FAR - 1000.0
+pub fn led() {
+    LED.set(true);
 }
 
 pub fn neat(t: f64) -> String {
@@ -602,18 +603,18 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
         (vals, sure) = (k.1, k.2 && !near);
         open.fill(false);
     }
-    let mut try_with = |vals: &[f64]| -> Built {
+    let mut try_with = |vals: &[f64], brisk: bool| -> Built {
         let was = DRAFT.replace(true);
+        BRISK.set(brisk);
         let made = build(&write(&src, &tags, &items, vals));
+        BRISK.set(false);
         DRAFT.set(was);
         made
     };
+    let drafting = open.contains(&true) && KNOWN.with_borrow(Option::is_some);
     while open.contains(&true) {
         let now: Vec<f64> = (0..n).map(|i| if !open[i] { vals[i] } else if items[i].key == "duration" { LONG } else { FAR + 100.0 * i as f64 }).collect();
-        QUICK.set(KNOWN.with_borrow(Option::is_some));
-        let film = try_with(&now);
-        QUICK.set(false);
-        let film = film?.0;
+        let film = try_with(&now, false)?.0;
         let mut got = false;
         let mut stuck: Vec<(usize, Vec<usize>, Option<String>)> = vec![];
         let was = open.clone();
@@ -668,8 +669,12 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
     }
     let good: Vec<usize> = (0..n).filter(|i| !items[*i].want.id.is_empty()).collect();
     if problems.is_empty() && !sure {
-        for turn in 0..=n + 8 {
-            let film = try_with(&vals)?.0;
+        let mut brisk = drafting;
+        let last = n + 8 + usize::from(drafting);
+        for turn in 0..=last {
+            LED.set(false);
+            let before = vals.clone();
+            let film = try_with(&vals, brisk)?.0;
             let mut worst = (0.0, 0);
             for i in &good {
                 match value(&film, &items[*i], voice(*i)) {
@@ -686,10 +691,18 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
                     }
                 }
             }
+            if brisk && LED.get() && (worst.0 < 0.002 || !problems.is_empty() || turn > n) {
+                if !problems.is_empty() {
+                    vals = before;
+                    problems.clear();
+                }
+                brisk = false;
+                continue;
+            }
             if worst.0 < 0.002 || !problems.is_empty() {
                 break;
             }
-            if turn == n + 8 {
+            if turn == last {
                 problems.push(told(&place(worst.1), &items[worst.1], "this time never settles, because what it waits for moves with it. Give it a time in seconds".into()));
             }
         }
@@ -732,6 +745,7 @@ thread_local! {
 
 pub fn keep(on: bool) {
     KNOWN.set(on.then(Default::default));
+    crate::physics::LEAD.set(None);
 }
 
 pub fn tell(film: &Film) -> String {
