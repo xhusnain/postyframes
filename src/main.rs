@@ -932,7 +932,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
 fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
     let start = Instant::now();
     let home = Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes");
-    render::measure(film);
+    render::early(film, &home);
     beat::now(format!("checking {file}"));
     let errors = {
         let _small = clip::Small::on();
@@ -964,7 +964,7 @@ fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String
     beside(film, out).iter().for_each(|n| println!("{n}"));
     after.notes.iter().for_each(|n| println!("{n}"));
     if std::env::var("PF_TIMES").is_ok() {
-        println!("Times: {}", d.times);
+        println!("Times: {}; the chip was started {} times", d.times, world::chip::starts());
         world::screen::times().iter().for_each(|n| println!("{n}"));
     }
     let idle: Vec<&Problem> = film.notes.iter().filter(|p| p.code == "no-effect").collect();

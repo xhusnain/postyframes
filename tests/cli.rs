@@ -16192,3 +16192,31 @@ fn a_chip_that_did_not_get_ready_is_left_alone_by_the_next_render() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_finished_3d_film_does_not_start_the_graphics_chip_again() {
+    let d = temp("finished-no-chip");
+    let starts = |text: &str| text.split("the chip was started ").nth(1).and_then(|t| t.split(' ').next()).and_then(|n| n.parse::<usize>().ok()).unwrap();
+    for first in ["", "processor"] {
+        let name = if first.is_empty() { "own" } else { first };
+        let (f, o) = solid_film(&d, name);
+        let render = |way: &str, home: &str| {
+            let mut run = forced(&d, way, home, &["render", &f, "-o", &o]);
+            run.env("PF_TIMES", "1").env("PF_FIX", "1");
+            let (code, text, said) = ended(run);
+            assert!(code == Some(0), "{name}: {text} {said}");
+            text
+        };
+        let text = render(first, "home");
+        assert!(text.contains("Made 3 of 3 pieces") && (starts(&text) > 0) == first.is_empty(), "{name}: {text}");
+        let (by, picture) = (text.contains("3D by the graphics chip"), frames_of(&d, &o));
+        let text = render("", "again");
+        assert!(text.contains("Made 0 of 3 pieces, drew 0 of 30 frames") && text.contains("3D by the graphics chip") == by && starts(&text) == 0, "{name}: {text}");
+        assert!(frames_of(&d, &o) == picture && !d.join("again").exists(), "{name}: {text}");
+        let film = std::fs::read_to_string(d.join(&f)).unwrap();
+        std::fs::write(d.join(&f), film.replace("#c0392b", "#2b39c0")).unwrap();
+        let text = render("", "home");
+        assert!(text.contains("Made 3 of 3 pieces") && starts(&text) > 0, "{name}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
