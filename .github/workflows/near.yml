@@ -53,8 +53,7 @@ jobs:
         run: |
           cargo build --release --locked --bin postyframes
           mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
+          bash tests-tmp/draw.sh
       - if: inputs.film != ''
         uses: actions/upload-artifact@v4
         with:
