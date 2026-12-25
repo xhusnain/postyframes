@@ -15979,6 +15979,10 @@ fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 lamps burning</h2><h2>Under 5 minutes to light</h2></main>");
     let again = page.split("again: ").nth(1).unwrap().lines().next().unwrap().to_string();
     assert!(again.contains("\"14,000\"") && again.contains("lamps burning") && page.split("reasons: ").nth(1).unwrap().split("again: ").next().unwrap().contains("\"figure\":\"14,000\""), "{said}{page}");
+    let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 lamps burning</h2><h2>Every lamp is lit by hand</h2><p>We look after 12,000 lamps burning in the old town.</p></main>");
+    assert!(!page.contains("14,000") && !page.contains("12,000") && said.contains("the page gives another number for the same thing"), "{said}{page}");
+    let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>14,000 lamps burning</h2><h2>Every lamp is lit by hand</h2><p>In 2019 we had 12,000 lamps burning.</p></main>");
+    assert!(page.contains("\"14,000\"") && !page.contains("12,000"), "{said}{page}");
     let (said, page) = start("<title>Lumo</title>", "<main><h1>Light for every house</h1><h2>Under 5 minutes to light</h2></main>");
     assert!(!page.split("again: ").nth(1).unwrap().lines().next().unwrap().contains("figure"), "{said}{page}");
     let (said, page) = start("<html lang=\"ja\"><title>灯町照明商店オンラインショップ｜日本の灯りを元気にする！</title><link rel=\"alternate\" hreflang=\"en\" href=\"https://lumo.example/en/\">", "<main><h1>灯町照明商店オンラインショップ</h1><h2>すべての灯りを手でつくります</h2></main>");

@@ -46,6 +46,7 @@ pub struct Page {
     pub newest: Option<(usize, ego_tree::NodeId, String, String)>,
     pub rows: Vec<Row>,
     pub text: String,
+    pub lines: Vec<String>,
     pub blocks: usize,
     pub words: usize,
     pub links: usize,
@@ -485,6 +486,73 @@ pub fn passing(s: &str) -> bool {
     let low = s.to_lowercase();
     let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).collect();
     ["展", "公演", "催し", "イベント"].iter().any(|k| low.contains(k)) || date(s).is_some() || words.iter().any(|w| matches!(*w, "exhibition" | "ausstellung" | "sonderausstellung" | "exposition" | "exposición" | "mostra" | "tentoonstelling" | "workshop" | "concert" | "konzert" | "tickets" | "closed" | "geschlossen" | "moving" | "sale" | "new" | "neu" | "neue"))
+}
+
+fn spoken(blocks: &[&str]) -> Vec<String> {
+    let alone = |t: &str| t.chars().any(|c| c.is_ascii_digit()) && !t.chars().any(char::is_alphabetic) && t.split_whitespace().count() == 1;
+    let joined = blocks.windows(2).filter(|w| alone(w[0]) && !alone(w[1]) && size(w[1]) <= SCENE).map(|w| w.join(" "));
+    blocks.iter().flat_map(|t| sentences(t)).chain(joined).collect()
+}
+
+fn counts(s: &str) -> Vec<(f64, bool, String)> {
+    let words: Vec<&str> = s.split_whitespace().collect();
+    let small = ["of", "in", "a", "an", "the", "for", "from", "to", "at", "on", "and", "or", "with", "by", "per", "is", "are", "have", "has", "von", "in", "im", "für", "aus", "und", "mit", "pro", "de", "des", "du", "dans", "et", "en", "y", "di", "e", "del", "van", "voor"];
+    let scale = |w: &str| match w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()) { "million" | "millionen" | "millions" | "mio" => 1e6, "billion" | "milliarden" | "milliards" => 1e9, "thousand" | "tausend" => 1e3, _ => 0.0 };
+    let mut out = vec![];
+    for (i, w) in words.iter().enumerate() {
+        let bare = w.trim_matches(|c: char| matches!(c, '(' | ')' | ',' | '.' | ';' | ':' | '!' | '?' | '~'));
+        let digits = bare.trim_end_matches(['+', '%', 'k', 'K', 'm', 'M']);
+        let ended = |w: &str| w.ends_with([',', ';', ':', '.', '!', '?', ')']);
+        if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '\'' | '\u{a0}')) || !digits.starts_with(|c: char| c.is_ascii_digit()) || ended(w) { continue }
+        let bits: Vec<&str> = digits.split([',', '.', '\'', '\u{a0}']).collect();
+        let grouped = bits.len() > 1 && bits[1..].iter().all(|b| b.len() == 3);
+        if bits.len() > 2 && !grouped { continue }
+        let Ok(mut value) = (if grouped { bits.concat() } else { bits.join(".") }).parse::<f64>() else { continue };
+        if bits.len() == 1 && digits.len() == 4 && (1000.0..2100.0).contains(&value) { continue }
+        let tail = &bare[digits.len()..];
+        value *= match tail.trim_end_matches('+') { "k" | "K" => 1e3, "m" | "M" => 1e6, _ => 1.0 };
+        let mut next = i + 1;
+        if let Some(by) = words.get(next).map(|w| scale(w)).filter(|b| *b > 0.0) { value *= by; next += 1 }
+        let mut label: Vec<String> = if tail.contains('%') { vec!["%".to_string()] } else { vec![] };
+        for w in &words[next..] {
+            let own = w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+            if own.is_empty() || small.contains(&own.as_str()) || own.starts_with(|c: char| c.is_ascii_digit()) || label.len() > 2 { break }
+            label.push(own);
+            if ended(w) { break }
+        }
+        let about = !tail.trim_end_matches('%').is_empty() || next > i + 1 || i > 0 && ["over", "about", "nearly", "almost", "around", "über", "rund", "fast", "plus", "environ", "más", "oltre", "ruim"].contains(&words[i - 1].to_lowercase().as_str());
+        if label.iter().any(|l| l != "%" && !UNITS.contains(&l.as_str())) && month(&label[0]).is_none() { out.push((value, about, label.join(" "))) }
+    }
+    out
+}
+
+fn standing(s: &str, now: i64) -> Option<i64> {
+    let words = split(s);
+    let has = |k: &[&str]| words.iter().any(|w| k.contains(&w.as_str()));
+    if has(&["today", "currently", "now", "heute", "aktuell", "derzeit", "aujourd", "actuellement", "actualmente", "hoy", "oggi", "vandaag"]) {
+        return Some(now);
+    }
+    words.iter().filter(|w| w.len() == 4).filter_map(|w| w.parse::<i64>().ok()).filter(|y| (1900..=now).contains(y)).max()
+}
+
+pub fn doubtful(says: &str, page: &[String], now: i64) -> bool {
+    let (own, mine) = (counts(says), standing(says, now));
+    let same = |a: &str, b: &str| a == b || a.contains(' ') && b.strip_prefix(a).is_some_and(|r| r.starts_with(' ')) || b.contains(' ') && a.strip_prefix(b).is_some_and(|r| r.starts_with(' '));
+    let newest = |s: &str| versions(s).into_iter().map(|v| v.1).max();
+    own.iter().any(|(value, about, label)| {
+        let marked = page.iter().filter(|p| p.contains(says)).filter_map(|p| standing(p, now)).max().max(mine);
+        page.iter().filter(|p| p.as_str() != says && !p.contains(says)).any(|p| {
+            let rival = counts(p).into_iter().any(|(v, near, l)| same(label, &l) && (v - value).abs() > if *about || near { value.max(v) * 0.1 } else { 0.0 });
+            let theirs = standing(p, now);
+            let ahead = match (marked, theirs) {
+                (Some(m), Some(t)) if m != t => m > t,
+                (Some(m), None) => m == now,
+                (None, Some(t)) => t < now,
+                _ => newest(says).zip(newest(p)).is_some_and(|(a, b)| a > b),
+            };
+            rival && !ahead
+        })
+    })
 }
 
 pub fn official(s: &str) -> bool {
@@ -1076,7 +1144,7 @@ pub fn page(all: &Html) -> Page {
         }
     }
     let newest = fresh.pop().filter(|_| fresh.is_empty());
-    Page { rows: rows(&found), list, heads, when, loose, phrase, tied, facts, newest, text: found.iter().map(|b| b.text.as_str()).collect::<Vec<_>>().join(" "), blocks: count, words, links }
+    Page { rows: rows(&found), list, heads, when, loose, phrase, tied, facts, newest, text: found.iter().map(|b| b.text.as_str()).collect::<Vec<_>>().join(" "), lines: spoken(&found.iter().map(|b| b.text.as_str()).collect::<Vec<_>>()), blocks: count, words, links }
 }
 
 fn subject<'a>(says: &'a str, name: &str) -> Option<&'a str> {
@@ -1287,6 +1355,28 @@ mod tests {
         assert_eq!(nameless("Lumo shop｜light for every house", "Lumo shop").as_deref(), Some("Light for every house"));
         assert_eq!(nameless("Lumo makes lamps", "Lumo"), None);
         assert_eq!(nameless("Draw freely.", "Lumo").as_deref(), Some("Draw freely."));
+        let page = |all: &[&str]| all.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let two = page(&["14,000 lamps burning", "We look after 12,000 lamps burning"]);
+        assert!(doubtful(&two[0], &two, 2098) && doubtful(&two[1], &two, 2098));
+        for (says, other, doubt) in [
+            ("Today 14,000 lamps", "12,000 lamps", false),
+            ("12,000 lamps", "Today 14,000 lamps", true),
+            ("14,000 lamps", "In 2091 we had 12,000 lamps", false),
+            ("In 2091 we had 12,000 lamps", "14,000 lamps", true),
+            ("In 2097 we had 13,000 lamps", "In 2091 we had 12,000 lamps", false),
+            ("14,000 lamps", "14.000 lamps in the city", false),
+            ("14k lamps", "14,200 lamps", false),
+            ("2.1 million lamps", "3 million lamps", true),
+            ("5 days of light", "5 years of light", false),
+            ("Lit in 5 days", "Mended in 3 days", false),
+            ("20% more light", "30% more light", true),
+            ("The 12 parts", "The 12 parts of a lamp", false),
+            ("Lumo 3.2 burns 14,000 lamps", "Lumo 3.1 burns 12,000 lamps", false),
+            ("Founded in 1998 with love", "Moved in 2004 with love", false),
+        ] {
+            assert_eq!(doubtful(says, &page(&[says, other]), 2098), doubt, "{says} / {other}");
+        }
+        assert_eq!(spoken(&["14,000", "lamps burning"]).last().unwrap(), "14,000 lamps burning");
         assert!(passing("Exhibition of old lamps") && !passing("Old lamps burn again"));
     }
 

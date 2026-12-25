@@ -769,8 +769,12 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         page.when = every(&all, "svg, img").iter().filter(|e| of_the_site(e, &all, host.as_deref().unwrap_or(""))).flat_map(says).find_map(|s| thoughts::logo_date(&s, &full_title, &page.text, thoughts::today()));
         on_logo = page.when.is_some();
     }
+    let mut voices = page.lines.clone();
+    voices.extend(about.as_deref().map(sentences).unwrap_or_default());
+    voices.push(full_title.clone());
+    let unsure = |s: &str| thoughts::doubtful(s, &voices, now);
     let low = |s: &str| s.starts_with(char::is_lowercase) && !names(&format!("{s}."), &name) && !plain(s).starts_with(&plain(&name));
-    let fair = |s: &str| !thin(s) && thoughts::leftover(s, &name, &known, now).is_none() && !thoughts::stance(s) && !thoughts::contact(s) && !thoughts::greets(s, &name) && !thoughts::official(s) && !thoughts::invites(s) && !filed(s) && !price(s) && !small_print(s) && !low(s) && !s.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "here" | "aqui" | "aquí" | "ici")) && (s.ends_with(['.', '!', '。', '۔']) || s.matches([',', '،', '、']).count() < 5);
+    let fair = |s: &str| !thin(s) && !unsure(s) && thoughts::leftover(s, &name, &known, now).is_none() && !thoughts::stance(s) && !thoughts::contact(s) && !thoughts::greets(s, &name) && !thoughts::official(s) && !thoughts::invites(s) && !filed(s) && !price(s) && !small_print(s) && !low(s) && !s.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "here" | "aqui" | "aquí" | "ici")) && (s.ends_with(['.', '!', '。', '۔']) || s.matches([',', '،', '、']).count() < 5);
     let main = page.list.iter().find(|s| s.level == 1 && size(&s.text) >= 3.5).map_or(0, |s| s.at);
     let hinted: Option<String> = about.as_ref().and_then(|a| sentences(a).into_iter().next()).filter(|s| whole(s) && fair(s) && page.when.as_ref() != Some(s));
     let phrase: Option<String> = about.as_ref().and_then(|a| sentences(a).into_iter().next()).filter(|s| low(s) && whole(s) && (4.0..=thoughts::OPENING).contains(&size(s))).or(page.phrase.clone()).filter(|s| !thoughts::invites(s) && !small_print(s) && !price(s)).map(|s| if s.starts_with(char::is_lowercase) { format!("{name}: {s}") } else { s });
@@ -784,7 +788,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let seen = |most: f64, pick: &dyn Fn(&thoughts::Said) -> bool| page.list.iter().find(|s| size(&s.text) <= most && fair(&s.text) && pick(s)).map(|s| s.text.clone());
     let both = |pick: &dyn Fn(f64) -> Option<String>| pick(thoughts::OPENING).or_else(|| pick(thoughts::SOLE));
     let hint = |most: f64, pick: &dyn Fn(&str) -> bool| hinted.clone().filter(|s| size(s) <= most && pick(s));
-    let told_by = |s: Option<String>, from: &'static str| s.map(|s| (s, from));
+    let told_by = |s: Option<String>, from: &'static str| s.filter(|s| !unsure(s)).map(|s| (s, from));
     let own_name = |s: &str| !plain(&name).is_empty() && plain(s).contains(&plain(&name)) && size(s) >= 2.2;
     let many = page.heads.iter().filter(|h| h.1 == 1).count() > 2;
     let named_event = about.as_ref().and_then(|a| sentences(a).into_iter().next()).and_then(|s| thoughts::event(&s, &name));
@@ -1009,13 +1013,14 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         let close = says.chars().filter(|c| crate::lang::close_script(*c)).count() * 2 > says.chars().count();
         let points = says.split(' ').map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).any(|w| w.rsplit_once('.').is_some_and(|(a, b)| !a.is_empty() && matches!(b, "com" | "org" | "net" | "io" | "de" | "fr" | "eu")) && !name.to_lowercase().contains(&w));
         let article = says.split_once([' ', '\'', '’']).filter(|(a, _)| ["the", "der", "die", "das", "la", "le", "les", "l", "el", "il", "o", "de", "het"].contains(&a.to_lowercase().as_str())).map(|x| x.1);
-        !(low(says) || thoughts::leftover(says, &name, &known, now).is_some() || thoughts::stance(says) || thoughts::contact(says) || thoughts::grave(says, &name) || thoughts::calls(says) || thoughts::greets(says, &name) || thoughts::official(says) || thoughts::outrun(says, &page.text, page.newest.as_ref().map(|n| n.2.as_str()), &name) || article.is_some_and(|t| plain(t) == plain(&name)) || points || thoughts::invites(says) || close && !ended && size(says) < 7.0 || !news && !alone(says) || size(says) > most.get() || filed(says) || hangs(says) || restates(says, &promise, &name) || coded(says) && size(says) < 5.0 || price(says) || same(says, &promise) || says == promise || single.as_ref().is_some_and(|p| says.contains(&p.0) || p.1.contains(says)) || plain(says) == plain(&name) || size(says) < 3.5 && !ended || found.iter().any(|f| same(&f.2, says) || akin(&f.2, says)))
+        !(low(says) || unsure(says) || thoughts::leftover(says, &name, &known, now).is_some() || thoughts::stance(says) || thoughts::contact(says) || thoughts::grave(says, &name) || thoughts::calls(says) || thoughts::greets(says, &name) || thoughts::official(says) || thoughts::outrun(says, &page.text, page.newest.as_ref().map(|n| n.2.as_str()), &name) || article.is_some_and(|t| plain(t) == plain(&name)) || points || thoughts::invites(says) || close && !ended && size(says) < 7.0 || !news && !alone(says) || size(says) > most.get() || filed(says) || hangs(says) || restates(says, &promise, &name) || coded(says) && size(says) < 5.0 || price(says) || same(says, &promise) || says == promise || single.as_ref().is_some_and(|p| says.contains(&p.0) || p.1.contains(says)) || plain(says) == plain(&name) || size(says) < 3.5 && !ended || found.iter().any(|f| same(&f.2, says) || akin(&f.2, says)))
     };
     let mut found: Vec<(f64, usize, String, Option<Picture>)> = vec![];
     let (mut later, mut large) = (vec![], vec![]);
     let mut under = 0;
     let mut quiet: u8 = 0;
     let mut left: Vec<(String, &str)> = page.list.iter().filter_map(|s| thoughts::leftover(&s.text, &name, &known, now).map(|w| (s.text.clone(), w))).collect();
+    left.extend(page.list.iter().filter(|s| unsure(&s.text)).map(|s| (s.text.clone(), "the page gives another number for the same thing")));
     left.extend(page.loose.iter().map(|d| (d.clone(), "a date that belongs to nothing on the page")));
     let mut heads = page.heads.iter().peekable();
     let (mut before, mut taken) = (usize::MAX, usize::MAX);
@@ -1059,7 +1064,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let free = found.len() + usize::from(code.is_some()) + usize::from(single.is_some()) < 3;
     let bare = found.iter().rposition(|f| f.3.is_none() && page.list[f.1].date.is_empty());
     let known_list = found.iter().any(|f| thoughts::kind(&f.2, "", false)["kind"] == "list");
-    let sound = |s: &str| thoughts::leftover(s, &name, &known, now).is_none() && !thoughts::grave(s, &name) && !thoughts::official(s) && !small_print(s) && !price(s) && !filed(s);
+    let sound = |s: &str| !unsure(s) && thoughts::leftover(s, &name, &known, now).is_none() && !thoughts::grave(s, &name) && !thoughts::official(s) && !small_print(s) && !price(s) && !filed(s);
     let row = page.rows.iter().find(|r| !known_list && (free || bare.is_some()) && plain(&r.lead) != plain(&name) && !same(&r.lead, &promise) && sound(&r.lead) && r.items.iter().all(|i| sound(i)));
     if row.is_some() && !free && let Some(i) = bare { found.remove(i); }
     let mut lines: Vec<(usize, String, Option<Picture>, String)> = found.iter().map(|f| (page.list[f.1].at, f.2.clone(), f.3.clone(), page.list[f.1].date.clone())).collect();
@@ -1100,6 +1105,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         more.push((at, says, near, day));
     }
     lines.extend(more);
+    lines.retain(|l| !unsure(&l.1));
     lines.sort_by_key(|l| l.0);
     let first = shots.first().cloned();
     let owned: Vec<PathBuf> = parts.iter().filter(|e| is(e, &["h2", "h3", "li"])).filter_map(|e| beside_it(e, &shots).map(|p| p.path.clone())).collect();
