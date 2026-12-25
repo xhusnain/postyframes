@@ -301,10 +301,10 @@
       let y = at.y + (at.h - total) / 2, out = at.out;
       if (over) { out += lines(r.before, M, y, W - 2 * M, over.high + 1, on(g), { most: over.size, still: true }).out; y += over.high + 50; }
       const x = back(r.words) ? W - M - unit(f) * z : M;
-      out += `<h1 class="row" style="left: ${x.toFixed(0)}px; top: ${(y + z * UP - z * BASE).toFixed(0)}px; font-size: ${z.toFixed(0)}px; color: ${mark(g)}" ${v >= 5 && !/[:/x×-]/.test(f) ? `count-from="0" count-duration="${(long * 0.55).toFixed(2)}s"` : ""}>${esc(f)}</h1>`; y += z * UP + 56;
+      out += `<h1 class="row" style="left: ${x.toFixed(0)}px; top: ${(y + z * UP - z * BASE).toFixed(0)}px; font-size: ${z.toFixed(0)}px; color: ${mark(g)}; animation: drop 0.45s both">${esc(f)}</h1>`; y += z * UP + 56;
       name.forEach((t, i) => { out += lines(t, M, y, W - 2 * M, sizes[i].high + 1, on(g), { most: sizes[i].size, from: 0.25 + i * 0.25 }).out; y += sizes[i].high + 56; });
       if (part) { out += box(M, y + 10, W - 2 * M, 64, soft(g), "border-radius: 32px") + box(M, y + 10, Math.max(64, (W - 2 * M) * v / 100), 64, mark(g), `border-radius: 32px; transform-origin: 0% 50%; animation: sweep ${(long * 0.55).toFixed(2)}s soft both`); }
-      return [g, out, long * 0.55];
+      return [g, out, part ? long * 0.55 : 0.3];
     },
     date(r, g, long) {
       const t = r.date.replace(/\u00a0/g, " "), year = (t.match(/\b\d{4}\b/) || [""])[0], days = t.replace(/\b\d{4}\b/, " ").match(/\d{1,2}/g) || [], months = (t.match(/\p{L}{3,}/gu) || []).filter(w => !/^(and|until|from|bis|und|the|mon|tue|wed|thu|fri|sat|sun|\p{L}+day)$/iu.test(w));

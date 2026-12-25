@@ -13806,23 +13806,37 @@ fn start_never_puts_a_date_beside_the_label_of_its_neighbour() {
 }
 
 #[test]
-fn a_date_in_a_web_film_is_right_as_soon_as_its_label_can_be_read() {
-    let d = temp("rightday");
+fn a_number_in_a_web_film_is_right_as_long_as_its_label_can_be_read() {
+    let d = temp("rightnumber");
     let f = d.join("film.html");
-    for day in ["20 June 2027", "14 - 16 June 2027"] {
-        let page = format!(r##"{{ name: "Lumo", promise: "Light that follows the day", reasons: [{{ kind: "date", words: "The shop opens", date: "{day}" }}], host: "lumo.com", colours: ["#0b7a5e", "#ff6a3d"], font: "Bricolage Grotesque", weight: 800 }}"##);
-        std::fs::write(&f, include_str!("../assets/site.html").replace("__PAGE__", &page)).unwrap();
+    let source = include_str!("../assets/site.html");
+    assert!(!source.contains("count-from"), "a draft never counts");
+    let date = |day: &str| format!(r#"{{ kind: "date", words: "The shop opens", date: "{day}" }}"#);
+    let figure = |n: &str, unit: &str, label: &str| format!(r#"{{ kind: "figure", words: "{n} {unit} {label}", figure: "{n}", unit: "{unit}", label: "{label}" }}"#);
+    let cases = [
+        (date("20 June 2027"), "The shop"),
+        (date("14 - 16 June 2027"), "The shop"),
+        (figure("25", "years", "of light"), "of light"),
+        (figure("12,000", "", "lamps built"), "lamps"),
+        (figure("95%", "", "less waste"), "less"),
+    ];
+    for (reason, label) in cases {
+        let page = format!(r##"{{ name: "Lumo", promise: "Light that follows the day", reasons: [{reason}], host: "lumo.com", colours: ["#0b7a5e", "#ff6a3d"], font: "Bricolage Grotesque", weight: 800 }}"##);
+        std::fs::write(&f, source.replace("__PAGE__", &page)).unwrap();
         let (_, said) = run(&["read", f.to_str().unwrap()]);
-        let from: f64 = said.lines().find(|l| l.contains("\"June")).and_then(|l| l.split(" from ").nth(1)).and_then(|l| l.split(' ').next()).and_then(|t| t.parse().ok()).expect("the month is on screen");
-        let see = |at: f64| {
-            let p = d.join("see.png");
-            let (code, said) = run(&["still", f.to_str().unwrap(), "--at", &format!("{at:.2}"), "-o", p.to_str().unwrap()]);
-            assert_eq!(code, 0, "{said}");
-            image::open(p).unwrap().to_luma8()
-        };
-        let (a, b) = (see(from + 0.8), see(from + 1.5));
-        let other = a.pixels().zip(b.pixels()).filter(|(x, y)| x.0[0].abs_diff(y.0[0]) > 60).count();
-        assert!(other < 100, "{day}: {other} pixels still change while the label can be read");
+        let line = said.lines().find(|l| l.split('"').nth(1).is_some_and(|w| w.contains(label))).unwrap_or_else(|| panic!("{label}: {said}"));
+        let after = |k: &str| line.split(k).nth(1).and_then(|l| l.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).unwrap_or_else(|| panic!("{line}"));
+        let (from, long) = (after(" from "), after(" on screen "));
+        let at: Vec<f64> = (((from + 0.4) * 10.0).round() as i32..((from + long - 0.35) * 10.0).round() as i32).map(|k| f64::from(k) / 10.0).collect();
+        assert!(at.len() > 3, "{line}");
+        let times = at.iter().map(f64::to_string).collect::<Vec<_>>().join(",");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", &times, "-o", d.join("see.png").to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let seen: Vec<_> = at.iter().map(|t| image::open(d.join(format!("see-{t}.png"))).unwrap().to_luma8()).collect();
+        for (t, a) in at.iter().zip(&seen) {
+            let other = a.pixels().zip(seen[seen.len() - 1].pixels()).filter(|(x, y)| x.0[0].abs_diff(y.0[0]) > 60).count();
+            assert!(other < 600, "{label} at {t} s: {other} pixels are not yet what they become");
+        }
     }
     let _ = std::fs::remove_dir_all(d);
 }
