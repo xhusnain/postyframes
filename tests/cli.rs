@@ -16193,3 +16193,38 @@ fn read_measures_words_in_a_drawing_by_their_letters_not_by_their_ink() {
     let text = run(&["read", f.to_str().unwrap()]).1;
     assert!(text.lines().filter(|l| l.starts_with("ok") && l.contains(", 50 px")).count() == 2, "{text}");
 }
+
+#[test]
+fn zz_count_small_words_old_and_new() {
+    let d = temp("zzcount");
+    let sh = "set -e; cd \"$1\"; curl -fsSL --retry 5 -o r.tgz https://github.com/xhusnain/postyframes/releases/download/v0.9.34/postyframes-v0.9.34-linux-x64.tar.gz; mkdir -p old; tar xzf r.tgz -C old; find old -name postyframes -type f; cp -R \"$2/examples\" \"$2/templates\" .; mkdir -p tests; cp -R \"$2/tests/films\" tests/";
+    let o = Command::new("bash").args(["-c", sh, "x", d.to_str().unwrap(), env!("CARGO_MANIFEST_DIR")]).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let old = d.join(String::from_utf8(o.stdout).unwrap().trim());
+    let mut films = vec![];
+    let mut dirs = vec![d.join("examples"), d.join("templates"), d.join("tests/films")];
+    while let Some(x) = dirs.pop() {
+        for e in std::fs::read_dir(x).unwrap().map(|e| e.unwrap().path()) {
+            if e.is_dir() { dirs.push(e) } else if e.extension().is_some_and(|x| x == "html") { films.push(e) }
+        }
+    }
+    films.sort();
+    let mut out = String::new();
+    for f in films {
+        for what in ["check", "look", "read"] {
+            let told = |exe: &std::path::Path| {
+                let o = Command::new("timeout").arg("240").arg(exe).args([what, f.file_name().unwrap().to_str().unwrap()]).current_dir(f.parent().unwrap()).output().unwrap();
+                let all = String::from_utf8_lossy(&o.stdout).to_string();
+                let v: Vec<String> = all.lines().filter(|l| l.contains(" too-small ") || l.contains("too small on a phone") || l.contains(" small-close ") || l.contains(" small-open ")).map(|l| l.trim().chars().take(230).collect()).collect();
+                (o.status.code(), v)
+            };
+            let (a, b) = (told(&old), told(std::path::Path::new(env!("CARGO_BIN_EXE_postyframes"))));
+            let gone: Vec<_> = a.1.iter().filter(|x| !b.1.contains(x)).cloned().collect();
+            let new: Vec<_> = b.1.iter().filter(|x| !a.1.contains(x)).cloned().collect();
+            out += &format!("COUNT {} {what} old {} new {} codes {:?} {:?}\n", f.strip_prefix(&d).unwrap().display(), a.1.len(), b.1.len(), a.0, b.0);
+            gone.iter().take(4).for_each(|l| out += &format!("COUNT   gone {l}\n"));
+            new.iter().take(6).for_each(|l| out += &format!("COUNT   new  {l}\n"));
+        }
+    }
+    panic!("{out}");
+}
