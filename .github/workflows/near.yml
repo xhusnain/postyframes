@@ -1,63 +1,46 @@
 name: near
-run-name: near ${{ inputs.tests || 'check' }} on ${{ github.ref_name }}
 on:
   workflow_dispatch:
-    inputs:
-      tests:
-        description: "Parts of test names, separated by spaces. Empty: only the type check"
-        default: ""
-      film:
-        description: "A film in the repository to check and draw, for example examples/kite.html"
-        default: ""
-      browser:
-        description: "yes: also build the version for the browser"
-        default: "no"
 permissions:
   contents: read
-concurrency:
-  group: near-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  near:
+  look:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: old
+            ref: 5f66059971b4f42312b929b185f59ded5668609c
+          - name: today
+            ref: 159c1c1
+          - name: repaired
+            ref: 8cc24bf59b665c27bdd918921408121ba2db8d20
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
-            near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: inputs.tests != ''
-        shell: bash
+      - run: rustup update stable --no-self-update
+      - shell: bash
         run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
+          cp -r tests-tmp ../briefs
+          git checkout -q ${{ matrix.ref }}
           cargo build --release --locked --bin postyframes
           mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
-        uses: actions/upload-artifact@v4
+          for b in ../briefs/*.md; do
+            n=$(basename "$b" .md)
+            target/release/postyframes start "$b" --film 1 -o "seen/$n.html" > "seen/$n-start.txt" 2>&1 || echo "start failed: $n"
+            target/release/postyframes check "seen/$n.html" > "seen/$n-check.txt" 2>&1 || true
+            target/release/postyframes still "seen/$n.html" --at 0,0.3,1,2,4,7.5 -o "seen/$n.png" || echo "still failed: $n"
+          done
+      - uses: actions/upload-artifact@v4
         with:
-          name: seen
+          name: ${{ matrix.name }}
           path: seen
-          retention-days: 5
