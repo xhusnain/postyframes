@@ -16163,6 +16163,8 @@ fn small_words_have_one_limit_everywhere() {
         let (check, look, read) = (told("check"), told("look"), told("read"));
         assert!(!check.contains("too-small") && !look.contains("too small on a phone") && !read.contains("too small on a phone"), "{check}{look}{read}");
     }
+    let guide = include_str!("../GUIDE.md");
+    assert!(guide.contains("38 px on 1920 by 1080") && guide.contains("4%, 44 px") && guide.contains("4.7%, 51 px"));
     write("<svg viewBox=\"0 0 960 540\" style=\"position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px\"><text x=\"100\" y=\"250\" font-size=\"15\" fill=\"#111111\">Jan</text></svg>");
     let check = told("check");
     assert!(check.matches(" too-small ").count() == 1 && check.contains("30 px tall") && check.contains("at least 44 px, so font-size 22 in this drawing"), "{check}");
