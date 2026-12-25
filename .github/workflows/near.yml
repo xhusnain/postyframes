@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        os: [macos-15-intel]
         kind: [old, new]
     name: ${{ matrix.kind }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -22,15 +22,16 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
       PF_TIMES: "1"
+      PF_ENCODER: openh264
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: which ffmpeg || brew install ffmpeg
       - if: matrix.kind == 'old'
         run: git checkout 9db6306 -- src
       - run: rustup update stable --no-self-update && cargo build --release --locked --bin postyframes
+      - run: target/release/postyframes codec get
       - run: |
           printf '%s' '<film width="1080" height="1080" fps="30"><scene duration="2s"><h1>Hello</h1></scene></film>' > flat.html
           printf '%s' '<film width="320" height="320" fps="10"><scene duration="3s" style="padding:0px"><world light="day" camera="{t*0.2} 1.6 6" look="0 0.6 0" style="position:absolute; inset:0px"><mesh shape="sphere" size="1.2" pos="0 0.6 0" color="#d9a441"/><mesh shape="box" size="0.8 0.8 0.8" pos="1.4 0.4 {t*0.3}" color="#c0392b"/></world></scene></film>' > solid.html
