@@ -480,9 +480,8 @@ mod tests {
             let held = s.world.get();
             let kept = held.as_ref().as_ref().unwrap();
             let before = (kept.frame(0.4, 160, 160), kept.frame(1.1, 160, 160), kept.steps(37, 30.0));
-            crate::room::shrink(0, 64 << 20);
+            s.world.leave();
             let again = s.world.get();
-            crate::room::shrink(144 << 20, 64 << 20);
             assert!(!Arc::ptr_eq(&held, &again));
             let fresh = again.as_ref().as_ref().unwrap();
             assert!(before == (fresh.frame(0.4, 160, 160), fresh.frame(1.1, 160, 160), fresh.steps(37, 30.0)));

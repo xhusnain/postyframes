@@ -2990,6 +2990,11 @@ impl Lend {
         self.held.clone().unwrap_or_else(|| crate::room::keep(self.tag, || (std::sync::Arc::new(self.again()), self.size)))
     }
 
+    #[cfg(test)]
+    pub fn leave(&self) {
+        crate::room::take::<Option<World>>(self.tag);
+    }
+
     pub fn settled(&self, tag: u64, said: Vec<keep::Said>) -> Option<std::sync::Arc<Lend>> {
         let own = if self.held.is_none() { crate::room::take::<Option<World>>(self.tag) } else { None };
         let mut world = own.and_then(std::sync::Arc::into_inner).flatten().or_else(|| self.again())?;
@@ -7086,12 +7091,14 @@ mod tests {
         assert!(before != look(&still).unwrap());
         let hands = rayon::ThreadPoolBuilder::new().num_threads(3).build().unwrap();
         for _ in 0..6 {
-            assert!(crate::room::take::<Option<World>>(loud.tag).is_some());
+            let held = loud.get();
+            loud.leave();
             let all: Vec<_> = hands.install(|| (0..12usize).into_par_iter().with_max_len(1).map(|_| look(&loud)).collect());
             assert!(all.iter().all(|x| x.as_ref() == Some(&before)));
+            assert!(!Arc::ptr_eq(&held, &loud.get()));
         }
         std::fs::remove_file(dir.join("red.png")).unwrap();
-        crate::room::take::<Option<World>>(loud.tag);
+        loud.leave();
         assert!(hands.install(|| look(&loud)).is_none());
         assert!(crate::clip::changed().is_some_and(|m| m.contains("changed or went away")));
         crate::clip::anew();
