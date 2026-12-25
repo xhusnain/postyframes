@@ -21,8 +21,8 @@ pub fn shown(e: &ElementRef) -> bool {
         let style = x.value().attr("style").unwrap_or("").replace(' ', "").to_lowercase();
         let named = [x.value().attr("class"), x.value().attr("id")].into_iter().flatten().collect::<Vec<_>>().join(" ").to_lowercase();
         let root = matches!(x.value().name(), "html" | "body" | "main" | "article");
-        let bar = named.split_whitespace().any(|w| matches!(w, "menu" | "nav" | "navbar" | "navigation" | "main-menu" | "mobile-menu" | "breadcrumb" | "breadcrumbs" | "skip-link" | "skip-to-content" | "cc-window") || w.contains("cookie") && ["banner", "consent", "notice", "bar", "popup", "modal", "dialog", "overlay", "law"].iter().any(|k| w.contains(k)) || w.contains("onetrust") || w.contains("consent") || w.contains("gdpr"));
-        let role = matches!(x.value().attr("role"), Some("navigation" | "dialog" | "alertdialog" | "menu" | "menubar" | "contentinfo"));
+        let bar = named.split_whitespace().any(|w| matches!(w, "menu" | "nav" | "navbar" | "navigation" | "main-menu" | "mobile-menu" | "breadcrumb" | "breadcrumbs" | "skip-link" | "skip-to-content" | "cc-window" | "tooltip" | "cart-drawer" | "mini-cart" | "minicart" | "cart-notification" | "cart-sidebar" | "recently-viewed") || w.ends_with("__tooltip") || w.contains("cookie") && ["banner", "consent", "notice", "bar", "popup", "modal", "dialog", "overlay", "law"].iter().any(|k| w.contains(k)) || w.contains("onetrust") || w.contains("consent") || w.contains("gdpr"));
+        let role = matches!(x.value().attr("role"), Some("navigation" | "dialog" | "alertdialog" | "menu" | "menubar" | "contentinfo" | "complementary" | "search" | "status" | "alert" | "tooltip")) || x.value().attr("aria-modal") == Some("true");
         !root && (bar || role) || matches!(x.value().name(), "script" | "style" | "noscript" | "template" | "nav" | "footer" | "dialog" | "head" | "iframe" | "svg" | "pre" | "code") || x.value().attr("hidden").is_some() || x.value().attr("aria-hidden") == Some("true") || style.contains("display:none") || style.contains("visibility:hidden")
     };
     !hides(e) && !e.ancestors().filter_map(ElementRef::wrap).any(|x| hides(&x))

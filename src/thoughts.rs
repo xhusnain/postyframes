@@ -253,6 +253,30 @@ pub fn known(page: &str, now: i64) -> Known {
     Known { edition: editions(page).into_iter().max().unwrap_or(0), coming }
 }
 
+pub fn operates(s: &str) -> bool {
+    let low = s.to_lowercase().replace('’', "'");
+    let low = low.trim();
+    let opens = [
+        "you might also", "you may also", "you might like", "you may like", "recommended for you", "recently viewed", "customers also", "people also", "others also", "more like this", "read next", "up next", "see also", "related articles", "related products", "related posts", "related pages", "related content", "related stories", "related events", "related links",
+        "sort by", "filter by", "filter results", "load more", "show more", "clear all", "clear filter", "reset filter", "apply filter", "no results", "skip to", "select a date", "choose a date", "pick a date", "scroll down", "das könnte ihnen auch", "das könnte dir auch", "das könnte sie auch", "das könnte dich auch", "auch interessant", "ähnliche produkte", "ähnliche artikel", "ähnliche beiträge", "zuletzt angesehen", "sortieren nach", "filtern nach", "mehr laden", "wählen sie ein datum",
+        "vous aimerez", "vous pourriez aussi", "produits similaires", "articles similaires", "trier par", "filtrer par", "ti potrebbe", "potrebbe interessarti", "potrebbe piacerti", "potrebbero interessarti", "prodotti correlati", "articoli correlati", "ordina per", "también te puede", "también le puede", "te puede interesar", "productos relacionados", "artículos relacionados", "ordenar por", "misschien vind je", "gerelateerde", "sorteer op",
+    ];
+    let notes = ["have been highlighted", "are highlighted in", "check your inbox", "check your spam", "accept cookies", "use cookies", "uses cookies", "cookie settings", "enable javascript", "your browser does not", "your browser doesn't", "verwendet cookies", "verwenden cookies", "utilise des cookies", "utilizza cookie", "utiliza cookies", "gebruikt cookies"];
+    let words = split(low);
+    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
+    let cart = has(&["bag", "cart", "basket", "warenkorb", "panier", "carrello", "carrito", "carrinho", "winkelwagen"]) && has(&["empty", "leer", "vide", "vuoto", "vacío", "vazio", "leeg"]);
+    let mail = has(&["email", "mail"]) && (low.contains("you'll receive") || low.contains("you will receive") || low.contains("we'll send") || low.contains("we will send") || low.contains("we've sent")) && has(&["shortly", "soon", "code", "confirm", "confirmation", "link"]);
+    opens.iter().any(|k| low.starts_with(k)) || notes.iter().any(|k| low.contains(k)) || cart || mail
+}
+
+pub fn named(s: &str) -> bool {
+    let bare = split(s).join(" ");
+    let part = ["", "home", "homepage", "home page", "start", "startseite", "start page", "accueil", "page d accueil", "inicio", "página de inicio", "início", "welcome", "index", "untitled", "main page", "hauptseite"];
+    let count = s.split_whitespace().count();
+    let runs_on = count > 4 && s.trim_end_matches(ends).contains(|c: char| matches!(c, '!' | '?' | '。')) || count > 4 && s.contains(". ");
+    !part.contains(&bare.as_str()) && s.chars().count() <= 60 && count <= 9 && !runs_on
+}
+
 fn denies(s: &str) -> bool {
     let words = split(s);
     let (Some(first), Some(second)) = (words.first(), words.get(1)) else { return false };
@@ -268,6 +292,9 @@ fn denies(s: &str) -> bool {
 pub fn leftover(s: &str, name: &str, page: &Known, now: i64) -> Option<&'static str> {
     if denies(s) {
         return Some("it says what is not so, without saying of what");
+    }
+    if operates(s) {
+        return Some("it is about using the website");
     }
     let words = split(s);
     let low = s.to_lowercase();
@@ -591,8 +618,17 @@ pub fn praise(e: &ElementRef) -> bool {
     v.attr("itemprop") == Some("review") || v.classes().flat_map(|c| c.split(['-', '_'])).any(|w| { let w = w.to_lowercase(); ["testimonial", "testimonials", "review", "reviews", "quote", "quotes"].contains(&w.as_str()) || w.ends_with("quote") })
 }
 
+fn signs_up(e: &ElementRef) -> bool {
+    if matches!(e.value().name(), "body" | "main" | "article") {
+        return false;
+    }
+    let inside: Vec<ElementRef> = e.descendants().filter_map(ElementRef::wrap).collect();
+    let asks = inside.iter().any(|x| x.value().name() == "input" && x.value().attr("type").is_some_and(|t| t.eq_ignore_ascii_case("email")));
+    asks && !inside.iter().any(|x| x.value().name() == "h1") && inside.iter().filter(|x| head(x.value().name()) > 0).count() < 2 && crate::page::words(e).split_whitespace().count() <= 60
+}
+
 fn walk<'a>(e: ElementRef<'a>, out: &mut Vec<(ElementRef<'a>, String, usize)>) {
-    if praise(&e) || hidden(&e) || !shown(&e) || matches!(e.value().name(), "blockquote" | "aside" | "form" | "figure" | "del" | "footer" | "nav") {
+    if praise(&e) || hidden(&e) || !shown(&e) || signs_up(&e) || matches!(e.value().name(), "blockquote" | "aside" | "form" | "figure" | "del" | "footer" | "nav") {
         return;
     }
     let mut run = (String::new(), 0);
@@ -1202,6 +1238,32 @@ mod tests {
         let got: Vec<(&str, &str)> = page.list.iter().map(|s| (s.text.as_str(), s.date.as_str())).collect();
         assert!(got.contains(&("The less you light, the more you see at night.", "2098-11-30")), "{got:?}");
         assert!(got.iter().all(|g| !g.0.starts_with("Harbour hall")), "{got:?}");
+    }
+
+    #[test]
+    fn a_name_is_short_and_says_whose_page_it_is() {
+        for s in ["Lumen Workshop", "The National Museum of Lamps and Lanterns", "St. Mary Lamps", "中川ランプ店", "Lamps!"] {
+            assert!(named(s), "{s}");
+        }
+        for s in ["Home", "Startseite", "", "The Lamp House Home The Lamp House is the only free lamp house in the hills. The lamps are a joy to all", "We build small lamps for every home, garden and harbour in town"] {
+            assert!(!named(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn lines_about_using_the_website_are_no_message() {
+        for s in ["You might also like", "Lamp days have been highlighted.", "You'll receive an email shortly with your unique code.", "Your bag is currently empty.", "Das könnte Ihnen auch gefallen", "Sort by price", "We use cookies to light your way."] {
+            assert!(operates(s), "{s}");
+        }
+        for s in ["Receive an email when your lamp goes out.", "A bag for every lamp.", "Filter lamps and photos in seconds.", "Every purchase supports our work.", "You will like this light."] {
+            assert!(!operates(s), "{s}");
+        }
+        let side = read("<h1>Lumen workshop</h1><div role=\"complementary\"><p>We mark the busy days in the calendar.</p></div><div><h3>A letter from the lamp house</h3><p>We write to you once in every month.</p><form><input type=\"email\"></form></div><section><h2>Every lamp is made by hand here.</h2></section>");
+        let got: Vec<&str> = side.list.iter().map(|s| s.text.as_str()).collect();
+        assert!(got.contains(&"Every lamp is made by hand here."), "{got:?}");
+        assert!(!got.iter().any(|t| t.contains("busy days") || t.contains("letter") || t.contains("once in every month")), "{got:?}");
+        let land = read("<div><h1>Lamps that light your way home</h1><p>Our small lamps burn for a whole winter.</p><form><input type=\"email\"></form></div>");
+        assert!(land.list.iter().any(|s| s.text == "Our small lamps burn for a whole winter."));
     }
 
     #[test]

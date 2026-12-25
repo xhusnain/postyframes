@@ -13859,3 +13859,23 @@ fn start_shows_the_whole_address_and_takes_no_price_from_a_button() {
     assert!(sold.contains("host: \"lumen.example\"") && sold.contains("price: \"£10\""), "{sold}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn start_never_takes_a_paragraph_or_the_word_home_as_the_name() {
+    let d = temp("shortname");
+    let page = |heads: &str| {
+        std::fs::write(d.join("page.html"), format!("<html lang=\"en\"><head>{heads}<link rel=\"canonical\" href=\"https://lampherd.example/\"></head><body><main><h1>Lamps that light your way home</h1><h2>Every lamp is made by hand in our own workshop.</h2><h2>Bring your old lamp and we repair it with you.</h2><h2>You might also like</h2></main></body></html>")).unwrap();
+        let _ = std::fs::remove_file(d.join("film.html"));
+        let (code, said) = run(&["start", d.join("page.html").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(d.join("film.html")).unwrap().replace('\u{a0}', " ")
+    };
+    let long = "The Hill Lamp Herd Home The Hill Lamp Herd is the only free lamp herd in the hills. The lamps are a joy to all who come and see them";
+    let two = page(&format!("<title>Home - The Hill Lamp Herd</title><meta property=\"og:site_name\" content=\"{long}\"><meta property=\"og:site_name\" content=\"The Hill Lamp Herd\">"));
+    let one = page(&format!("<title>Home - The Hill Lamp Herd</title><meta property=\"og:site_name\" content=\"{long}\">"));
+    for film in [two, one] {
+        assert!(film.contains("name: \"The Hill Lamp Herd\""), "{film}");
+        assert!(!film.contains("You might also like"), "{film}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
