@@ -81,7 +81,7 @@ fn plain(name: &str) -> String {
 
 pub fn data(t: &Text) -> std::collections::BTreeSet<String> {
     let html = t.parts.iter().filter(|p| p.0.ends_with(".html")).map(|p| p.1);
-    std::iter::once(&t.film).chain(html).flat_map(|s| truth::split(s).1).filter_map(|a| a.ok().filter(|a| !a.from.is_empty()).map(|a| plain(&a.from))).collect()
+    std::iter::once(&t.film).chain(html).flat_map(|s| truth::named(truth::split(s).1, &film::VALUES.read().map(|v| v.clone()).unwrap_or_default())).filter_map(|a| a.ok().filter(|a| !a.from.is_empty()).map(|a| plain(&a.from))).collect()
 }
 
 fn home(file: &Path) -> PathBuf {

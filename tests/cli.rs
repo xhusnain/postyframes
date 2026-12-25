@@ -5981,6 +5981,35 @@ fn why_shows_the_tested_change_of_check_and_names_the_decision() {
 }
 
 #[test]
+fn a_source_takes_its_file_from_a_name() {
+    let d = temp("sourcename");
+    let f = d.join("f.html");
+    let name = f.to_str().unwrap();
+    std::fs::write(d.join("house_a.csv"), "month,before\nJan,620\nFeb,560\n").unwrap();
+    std::fs::write(d.join("house_b.csv"), "month,before\nMar,100\nApr,200\n").unwrap();
+    let write = |sources: &str| std::fs::write(&f, format!("<film width=\"640\" height=\"640\" fps=\"10\">{sources}<scene id=\"s\" duration=\"2s\"><p id=\"said\">{{{{rows}}}}</p></scene></film>")).unwrap();
+    let rows = "<source name=\"rows\" from=\"{{csv}}\" at=\"*\" as=\"{month}: {before}\"/>";
+    let csv = "<source name=\"csv\" value=\"house_a.csv\"/>";
+    for sources in [format!("{csv}{rows}"), format!("{rows}{csv}"), rows.replace("{{csv}}", "{{csv | house_a.csv}}"), rows.replace("{{csv}}", "house_{{which}}.csv") + "<source name=\"which\" value=\"a\"/>"] {
+        write(&sources);
+        let (_, text) = run(&["facts", name, "--at", "1"]);
+        assert!(text.contains("Jan: 620 | Feb: 560"), "{sources}: {text}");
+        let (_, text) = run(&["check", name]);
+        assert!(!text.contains("is not used in this film"), "{sources}: {text}");
+    }
+    write(&format!("{csv}{rows}"));
+    let (_, text) = run(&["facts", name, "--at", "1", "--set", "csv=house_b.csv"]);
+    assert!(text.contains("Mar: 100 | Apr: 200"), "{text}");
+    write(rows);
+    let (code, text) = run(&["check", name]);
+    assert!(code != 0 && text.contains("source rows: there is no value for {{csv}}") && text.contains("--set csv=value"), "{text}");
+    write(&format!("<source name=\"csv\" from=\"house_a.csv\" at=\"0.month\"/>{rows}"));
+    let (code, text) = run(&["check", name]);
+    assert!(code != 0 && text.contains("{{csv}} stands in a file itself"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn a_change_is_tried_and_written_in_a_film_with_sources_and_a_script() {
     let d = temp("why-source");
     let f = d.join("f.html");
