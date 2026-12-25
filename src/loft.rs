@@ -334,16 +334,16 @@ fn strayed(src: &str, film: &Film, d: &Drop) -> bool {
     away > AWAY || turn.len() == 3 && turn[0].abs().max(turn[2].abs()) > TILT && away > 0.03
 }
 
-fn steady(src: String, path: &Path) -> (String, String) {
-    let bad = |src: &str| {
-        let film = film::read(src, path).ok()?.0;
+fn steady(src: String, known: Option<Film>, path: &Path) -> (String, String, Option<Film>) {
+    let bad = |src: &str, known: Option<Film>| {
+        let film = known.map_or_else(|| film::read(src, path).ok().map(|f| f.0), Some)?;
         let mut all: Vec<(f64, Drop)> = drops(src).into_iter().filter_map(|d| Some((worlds(&film, |w, _| w.landed(&d.id))?, d))).collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         let off: Vec<usize> = (0..all.len()).filter(|i| strayed(src, &film, &all[*i].1) && worlds(&film, |w, _| Some(w.moves_on(&all[*i].1.id))) != Some(true)).collect();
-        Some((off, all))
+        Some((off, all, film))
     };
-    let Some((off, all)) = bad(&src) else { return (src, String::new()) };
-    let mut best = (src.clone(), off.clone());
+    let Some((off, all, film)) = bad(&src, known) else { return (src, String::new(), None) };
+    let mut best = (src.clone(), off.clone(), film);
     let spent = || crate::physics::WORK.with_borrow(|w| w.0);
     let (begun, mut tried) = (spent(), 0);
     for (last, high, wide, near) in RETRIES {
@@ -367,20 +367,20 @@ fn steady(src: String, path: &Path) -> (String, String) {
         }
         let text = swap(&src, p, &now);
         tried += 1;
-        if let Some((left, _)) = bad(&text).filter(|n| n.0.len() < best.1.len()) {
-            best = (text, left);
+        if let Some((left, _, film)) = bad(&text, None).filter(|n| n.0.len() < best.1.len()) {
+            best = (text, left, film);
         }
     }
     let ids: Vec<String> = all.into_iter().map(|a| a.1.id).collect();
     let more = if tried > 0 { format!(", also with {tried} other heights or places") } else { String::new() };
     let told = best.1.iter().filter_map(|i| ids.get(*i)).map(|id| format!("{id} does not come to rest where the draft puts it: it ends tilted or pushed aside{more}. `postyframes motion` says where; give it more room in pos, or another height in lands.\n")).collect();
-    (best.0, told)
+    (best.0, told, Some(best.2))
 }
 
 pub fn prove(text: String, deeds: &[(String, String)], mut done: Vec<(String, bool)>, path: &Path) -> (String, String) {
     let mut out = clocked(text, deeds).0;
     let _rough = Small::on();
-    let mut searched = false;
+    let (mut searched, mut proved) = (false, None);
     for round in 1..=PROOFS {
         let all = drops(&out);
         if all.is_empty() {
@@ -407,6 +407,7 @@ pub fn prove(text: String, deeds: &[(String, String)], mut done: Vec<(String, bo
         let (w, h, fps) = (film.w as usize, film.h as usize, film.fps as f64);
         let short: Vec<String> = all.iter().filter(|d| worlds(&film, |x, long| Some(x.cut_in(&d.id, fps, long, w, h))) == Some(true)).filter(|d| worlds(&film, |x, _| x.landed(&d.id)).is_none_or(|t| t > OPENING)).map(|d| d.id.clone()).collect();
         if short.is_empty() {
+            proved = Some(film);
             break;
         }
         let when: HashMap<String, f64> = all.iter().filter_map(|d| Some((d.id.clone(), worlds(&film, |x, _| x.landed(&d.id))?))).collect();
@@ -420,11 +421,12 @@ pub fn prove(text: String, deeds: &[(String, String)], mut done: Vec<(String, bo
             }
         }
     }
-    let (out, loose) = steady(out, path);
-    let (out, clock) = clocked(out, deeds);
+    let (rested, loose, proved) = steady(out, proved, path);
+    let (out, clock) = clocked(rested.clone(), deeds);
+    let proved = proved.filter(|_| out == rested);
     let mut told = told(deeds, &done) + &clock + &loose;
     let all = drops(&out);
-    if let Some(film) = Some(&all).filter(|a| !a.is_empty()).and_then(|_| film::read(&out, path).ok()).map(|f| f.0) {
+    if let Some(film) = Some(&all).filter(|a| !a.is_empty()).and_then(|_| proved.or_else(|| film::read(&out, path).ok().map(|f| f.0))) {
         let ids: Vec<String> = all.iter().map(|d| d.id.clone()).collect();
         let soon = all.iter().filter_map(|d| worlds(&film, |w, _| w.landed(&d.id))).fold(f64::MAX, f64::min);
         if soon > OPENING && worlds(&film, |w, _| Some(w.empty_first(&ids, film.w as usize, film.h as usize))) == Some(true) {
