@@ -45,6 +45,16 @@ pub struct Written {
     pub gain: f64,
 }
 
+impl Cue {
+    pub fn absent(&self) -> bool {
+        matches!(&self.source, Source::File(p, _) if p.as_os_str().is_empty())
+    }
+}
+
+fn present(cues: &[Cue]) -> Vec<Cue> {
+    cues.iter().filter(|c| !c.absent()).cloned().collect()
+}
+
 impl Default for Written {
     fn default() -> Written {
         Written { before: String::new(), text: String::new(), gain: 1.0 }
@@ -226,6 +236,14 @@ pub fn speak(cache: &Path, lines: &[voice::Line]) -> Result<Vec<Speech>, String>
     known(|| speak_now(cache, lines), |x| json!(x.iter().map(said).collect::<Vec<_>>()), |v| v.as_array()?.iter().map(told).collect())
 }
 
+pub fn lacking(cache: &Path, lines: &[voice::Line]) -> Option<String> {
+    if DRY.get().is_some() || TOLD.with_borrow(Option::is_some) { None } else { voice::lacking(cache, lines) }
+}
+
+pub fn unheard(dir: &Path, cache: &Path, src: &str) -> Option<String> {
+    if TOLD.with_borrow(Option::is_some) || heard_at(cache, &inside(dir, src).ok()?).ok()?.exists() { None } else { voice::deaf() }
+}
+
 pub fn heard(dir: &Path, cache: &Path, src: &str) -> Result<Speech, String> {
     known(|| heard_now(dir, cache, src), said, told)
 }
@@ -236,7 +254,7 @@ pub fn words(dir: &Path, file: &str) -> Result<Speech, String> {
 
 pub fn bands(cues: &[Cue], seconds: f64, cache: &Path) -> Result<Vec<[f32; 4]>, String> {
     known(
-        || bands_now(cues, seconds, cache),
+        || bands_now(&present(cues), seconds, cache),
         |x| json!(x),
         |v| v.as_array()?.iter().map(|b| Some(std::array::from_fn(|i| b[i].as_f64().unwrap_or(0.0) as f32))).collect(),
     )
@@ -327,6 +345,9 @@ fn later(path: &Path) -> Option<f64> {
 
 pub fn hear(sound: &Path, json: &Path, tools: &Path, model: Option<&str>) -> Result<Speech, String> {
     if !json.exists() {
+        if let Some(m) = voice::deaf() {
+            return Err(format!("the words in {} could not be heard: {m}", sound.display()));
+        }
         let what = format!("Listening to {}", sound.display());
         eprintln!("{what}");
         crate::beat::now(what);
@@ -347,12 +368,14 @@ pub fn hear(sound: &Path, json: &Path, tools: &Path, model: Option<&str>) -> Res
     read(json, sound.to_path_buf())
 }
 
+fn heard_at(cache: &Path, file: &Path) -> Result<PathBuf, String> {
+    Ok(cache.join("voice").join(format!("heard-{:016x}.json", hash(&fs::read(file).map_err(|e| e.to_string())?))))
+}
+
 fn heard_now(dir: &Path, cache: &Path, src: &str) -> Result<Speech, String> {
     let file = inside(dir, src).map_err(|m| format!("the recording {m}"))?;
     measure(&file)?;
-    let tag = hash(&fs::read(&file).map_err(|e| e.to_string())?);
-    let home = cache.join("voice");
-    hear(&file, &home.join(format!("heard-{tag:016x}.json")), &home, None)
+    hear(&file, &heard_at(cache, &file)?, &cache.join("voice"), None)
 }
 
 fn words_now(dir: &Path, file: &str) -> Result<Speech, String> {
@@ -1256,6 +1279,11 @@ pub fn place(cues: &[Cue], loud: bool, seconds: f64, cache: &Path) -> PathBuf {
 const HELD_ON_DISK: f64 = 600.0;
 
 pub fn track(cues: &[Cue], loud: bool, seconds: f64, cache: &Path) -> Result<PathBuf, String> {
+    let here = present(cues);
+    if here.len() < cues.len() && voice::fetches() {
+        return Err("a voice of this film has no sound, so the film would be silent there".into());
+    }
+    let cues = &here[..];
     let out = place(cues, loud, seconds, cache);
     if out.exists() {
         return Ok(out);
