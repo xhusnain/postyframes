@@ -8152,6 +8152,9 @@ fn a_draft_acts_from_the_first_second_and_light_that_falls_is_not_a_fall() {
         std::fs::read_to_string(&f).unwrap()
     };
     let film = write("A loaf of bread lies on a wooden board in a kitchen and steam rises from it. A knife cuts a slice. The camera comes closer and holds for the close.");
+    let first = film.split("<shot ").nth(1).unwrap_or_default().split("/>").next().unwrap();
+    assert!(!film.contains("put_down") && first.contains("move=\"approach\"") && first.contains("over=\"2.4s\""), "it stands from the first picture and the camera comes closer: {film}");
+    let film = write("A loaf of bread is put down on a wooden board in a kitchen. The camera comes closer and holds for the close.");
     assert!(film.contains("put_down=\"ramp(t, -0.4, 0.85)\"") && film.contains("*(1 - put_down)"), "{film}");
     let film = write("A teapot and a mug stand on a cafe table. The teapot tilts and pours. The camera pulls back for the close.");
     let lift: f64 = film.split("lift=\"ramp(t, ").nth(1).and_then(|v| v.split(',').next()?.parse().ok()).unwrap_or_else(|| panic!("{film}"));
@@ -13801,6 +13804,30 @@ fn start_never_puts_a_date_beside_the_label_of_its_neighbour() {
         let film = std::fs::read_to_string(d.join("film.html")).unwrap().replace('\u{a0}', " ");
         let pairs: Vec<&str> = film.lines().filter(|l| l.contains("\"date\":\"")).collect();
         assert!(!pairs.is_empty() && pairs.iter().all(|p| rows.iter().any(|(l, v)| p.contains(&format!("\"date\":\"{v}\"")) && p.contains(&format!("\"words\":\"{l}\"")))), "{pairs:?}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_thin_thing_that_turns_never_shows_only_its_edge() {
+    let d = temp("broad");
+    for (shape, what, id) in [
+        ("Square (1080x1080)", "On a sunny day a red bicycle stands on a street of shops, its wheels turn slowly.", "bicycle"),
+        ("Tall (1080x1920)", "A surfboard stands upright on a beach and turns slowly while waves roll in.", "surfboard"),
+        ("Square (1080x1080)", "A wristwatch stands on a round stage and turns slowly.", "wristwatch"),
+        ("Square (1080x1080)", "A smartphone stands on a round stage and turns slowly.", "phone"),
+    ] {
+        std::fs::write(d.join("brief.md"), format!("# Lumen\n- **Shape:** {shape}. **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look here\" / \"Lumen\"\n- **Colours:** Red (#D8432F), cream (#F7F1E3), ink (#1F2530)\n- **What is seen and moves:** A real 3D scene. {what} The camera circles it and holds for the close.\n")).unwrap();
+        let _ = std::fs::remove_file(d.join("a.html"));
+        let (code, said) = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("a.html").to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let film = std::fs::read_to_string(d.join("a.html")).unwrap();
+        let turn = film.split(&format!("id=\"{id}\"")).nth(1).and_then(|t| t.split(" turn=\"0 {").nth(1)).and_then(|t| t.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).expect(&film);
+        assert!(turn > -50.0, "{turn} {film}");
+        assert!(!film.contains("data-stand-in"), "a part of the thing is no thing of its own: {film}");
+        let first = film.lines().find(|l| l.trim_start().starts_with("<shot")).unwrap();
+        assert_eq!(first.contains(" move=\"orbit\"") && first.contains(" fill=\"0.86\"") && first.contains(" clear=\"top\""), ["surfboard", "phone"].contains(&id), "{first}");
+        assert!(id != "wristwatch" || first.contains(" move=\"approach\"") && first.contains(" over=\"2.4s\"") && first.contains(" clear=\"top\""), "{first}");
     }
     let _ = std::fs::remove_dir_all(d);
 }
