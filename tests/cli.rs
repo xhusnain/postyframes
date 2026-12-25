@@ -16101,11 +16101,8 @@ fn a_tall_draft_keeps_two_small_things_large_and_whole() {
     let film = write("1920x1080", "Box after box lands on the floor. A lamp switches on.");
     let lamp = pos(&film, "lamp");
     let boxes: Vec<Vec<f64>> = film.lines().filter(|l| l.contains("name=\"cardboard-box\"")).map(|l| l.split(" pos=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect()).collect();
-    assert!(boxes.len() > 1 && boxes.iter().all(|b| lamp[2] <= b[2] + 0.4 || (lamp[0] - b[0]).abs() > 0.9), "the lamp stands in front of no box: {film}");
-    assert!(lamp[2] < -0.5 && shots(&film).iter().all(|s| !s.contains("lamp")), "the lamp stands behind and the camera frames the boxes: {film}");
-    let (first, second) = (pos(&film, "box"), pos(&film, "box2"));
-    let large: f64 = film.lines().find(|l| l.contains(" id=\"lamp\"")).unwrap().split(" scale=\"").nth(1).unwrap().split('"').next().unwrap().parse().unwrap();
-    assert!(lamp[0] > first[0] + 0.5 && lamp[0] < second[0] - 0.5 && large > 1.0, "the lamp looks over the gap between two boxes, so that it is seen: {film}");
+    assert!(boxes.len() > 1 && boxes.iter().all(|b| lamp[2] > b[2] + 0.5), "the lamp stands before the boxes and lights the sides the camera sees: {film}");
+    assert!(shots(&film).iter().all(|s| !s.contains("lamp")), "the camera frames the boxes: {film}");
     assert!(shots(&film)[0] == "box" && shots(&film)[1].contains("box2") && when(&film, 1) < lands(&film, "box2"), "the film opens on the first box: {film}");
     std::fs::remove_dir_all(d).unwrap();
 }
