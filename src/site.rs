@@ -639,10 +639,13 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let company = ld.iter().find(|v| kind(v, &["Organization", "LocalBusiness", "Restaurant", "Store", "SoftwareApplication", "WebSite", "Person", "Event", "School", "Dentist", "Physician", "MedicalClinic", "CafeOrCoffeeShop", "MobileApplication", "Brand"]));
     let plain = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
     let told_name = |key: &str| every(&all, "meta").into_iter().filter(|m| m.value().attr("name").or(m.value().attr("property")).is_some_and(|n| n.eq_ignore_ascii_case(key))).filter_map(|m| m.value().attr("content")).map(|v| decoded(clean(v)).split_whitespace().collect::<Vec<_>>().join(" ")).find(|n| thoughts::named(n));
-    let all_bits = bits.len();
     let bits: Vec<&str> = if bits.iter().any(|b| thoughts::named(b)) { bits.into_iter().filter(|b| thoughts::named(b) || long(b) > 4).collect() } else { bits };
     let (name, name_from) = told_name("og:site_name").map(|n| (n, "og:site_name")).or(told_name("application-name").map(|n| (n, "application-name"))).or(company.and_then(|v| v["name"].as_str()).filter(|n| long(n) <= 5 && thoughts::named(n)).map(|n| (n.to_string(), "its schema.org data")))
-        .or(bits.first().filter(|b| all_bits == 2 && bits.len() == 1 && thoughts::named(b)).map(|b| (b.to_string(), "the title")))
+        .or(bits.first().filter(|b| {
+            let own = host.as_deref().map(plain).unwrap_or_default();
+            let words: Vec<String> = b.split(' ').map(plain).filter(|w| w.chars().count() > 3).collect();
+            bits.len() == 1 && title != full_title && long(b) <= 6 && thoughts::named(b) && !words.is_empty() && words.iter().filter(|w| own.contains(w.as_str())).count() * 2 > words.len()
+        }).map(|b| (b.to_string(), "the title")))
         .or(bits.iter().filter(|b| long(b) <= 3 && (bits.len() > 1 || long(b) <= 2 || title != full_title)).min_by_key(|b| long(b)).map(|b| (b.to_string(), "the title")))
         .or(host.as_ref().and_then(|h| { let own = plain(h); bits.iter().filter_map(|b| b.split(',').next()).find(|b| long(b) <= 4 && plain(b).len() > 3 && own.contains(&plain(b))).map(|b| (b.trim().to_string(), "the title")) }))
         .or(host.as_ref().map(|h| (h.rsplit_once('.').map_or(h.as_str(), |x| x.0).split('.').max_by_key(|l| l.len()).unwrap_or(h).to_string(), "the address"))).unwrap_or_default();

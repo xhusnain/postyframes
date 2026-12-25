@@ -13873,9 +13873,11 @@ fn start_never_takes_a_paragraph_or_the_word_home_as_the_name() {
     let long = "The Hill Lamp Herd Home The Hill Lamp Herd is the only free lamp herd in the hills. The lamps are a joy to all who come and see them";
     let two = page(&format!("<title>Home - The Hill Lamp Herd</title><meta property=\"og:site_name\" content=\"{long}\"><meta property=\"og:site_name\" content=\"The Hill Lamp Herd\">"));
     let one = page(&format!("<title>Home - The Hill Lamp Herd</title><meta property=\"og:site_name\" content=\"{long}\">"));
+    let words = page("<title>Home - Small lights for every room</title>");
+    assert!(words.contains("name: \"lampherd\""), "{}", &words[..900]);
     for film in [two, one] {
-        assert!(film.contains("name: \"The Hill Lamp Herd\""), "{film}");
-        assert!(!film.contains("You might also like"), "{film}");
+        assert!(film.contains("name: \"The Hill Lamp Herd\""), "{}", &film[..900]);
+        assert!(!film.contains("You might also like"), "{}", &film[..900]);
     }
     let _ = std::fs::remove_dir_all(d);
 }
