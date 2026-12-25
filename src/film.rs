@@ -2710,7 +2710,7 @@ impl Loader<'_> {
                 Dom::Element(_) => {
                     let Some(k) = ElementRef::wrap(c) else { continue };
                     if k.value().name().eq_ignore_ascii_case("textpath") {
-                        match self.along(k, &base, (zoom, anchor, num(own, "x").unwrap_or(0.0) + num(own, "dx").unwrap_or(0.0), num(own, "dy").unwrap_or(0.0) + drop / zoom)) {
+                        match self.along(k, &base, (zoom, anchor, num(own, "x").unwrap_or(0.0) + num(own, "dx").unwrap_or(0.0), num(own, "dy").unwrap_or(0.0) + drop / zoom), out) {
                             Ok((made, note)) => {
                                 path.extend(made);
                                 if let Some(m) = note.filter(|m| !self.ghost && !self.problems.iter().any(|p| p.text == *m)) {
@@ -2754,7 +2754,7 @@ impl Loader<'_> {
         path
     }
 
-    fn along(&mut self, e: ElementRef, base: &Style, (zoom, anchor, x, down): (f64, f64, f64, f64)) -> Result<(vello_cpu::kurbo::BezPath, Option<String>), String> {
+    fn along(&mut self, e: ElementRef, base: &Style, (zoom, anchor, x, down): (f64, f64, f64, f64), out: &mut Drawing) -> Result<(vello_cpu::kurbo::BezPath, Option<String>), String> {
         use vello_cpu::kurbo::{BezPath, ParamCurve, ParamCurveArclen, ParamCurveDeriv, PathSeg, Point};
         let a: Attrs = e.value().attrs().map(|(k, v)| (k.to_ascii_lowercase(), v.to_string())).collect();
         let text = e.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
