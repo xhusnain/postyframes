@@ -111,15 +111,15 @@ light: soft
 <light pos="1.6 2.6 3" color="#ffd2a0" power="{1.2*@light}" reach="9"/>
 = stage | product stage studio backdrop plinth podium pedestal showcase launch premium elegant display
 colors: #e6d3c3 #f4ece3 #d99a7c #b9694c
-joints: light=auto
+joints: light=auto polish=0.6
 place: stage podium plinth pedestal showroom backdrop
-note: A product stage: a round marble plinth before a backdrop that curves up from the floor, with a disc, arches and simple shapes. Colours: backdrop, plinth, disc, arch. light is a ring of light behind the disc, 0 to 1.
+note: A product stage: a round marble plinth before a backdrop that curves up from the floor, with a disc, arches and simple shapes. Colours: backdrop, plinth, disc, arch. light is a ring of light behind the disc, 0 to 1. polish is how much the plinth shines, 0 to 1: about 0.15 under a lamp, which leaves a white spot on a polished one.
 free: 2.4 across on the plinth, up to 3 high. Words go on the plain backdrop or disc.
 shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
 light: soft
 <mesh shape="sweep" size="60 18 16" pos="0 -0.5 1" round="4.5" tones="$a" shine="0.15"/>
 <mesh shape="lathe" detail="96" profile="0 -0.5, 1.75 -0.5, 1.78 -0.47, 1.78 -0.29, 1.75 -0.26, 0 -0.26" color="$c"/>
-<mesh shape="lathe" detail="96" profile="0 -0.26, 1.38 -0.26, 1.4 -0.24, 1.4 -0.025, 1.375 0, 0 0" color="$b" surface="marble" shine="0.6"/>
+<mesh shape="lathe" detail="96" profile="0 -0.26, 1.38 -0.26, 1.4 -0.24, 1.4 -0.025, 1.375 0, 0 0" color="$b" surface="marble" shine="@polish"/>
 <group pos="0 1.45 -2.6"><mesh shape="cylinder" size="4.6 0.18 4.6" detail="128" turn="90 0 0" color="$c"/><mesh shape="torus" size="4.9" detail="128" tube="0.012" turn="90 0 0" pos="0 0 0.05" color="#ffe3b8" glow light="off" opacity="{@light}"/></group>
 <mesh shape="cut" d="M0 160 V50 A50 50 0 0 1 100 50 V160 Z" size="2.3 4.3 0.4" pos="3.3 -0.5 -3.4" color="$d"/>
 <mesh shape="cut" d="M0 130 V50 A50 50 0 0 1 100 50 V130 Z" size="1.9 2.9 0.4" pos="-3.2 -0.5 -3.1" color="$b"/>

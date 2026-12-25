@@ -213,7 +213,8 @@ fn made(attrs: &str, world: &str) -> Result<String, String> {
     for (joint, usual) in joints {
         let v = value(attrs, joint).unwrap_or(usual).trim().trim_start_matches('{').trim_end_matches('}');
         let v = if v == "auto" { &auto } else { v };
-        body = body.replace(&format!("@{joint}"), &format!("({v})"));
+        let plain = v.parse::<f64>().is_ok_and(|n| n >= 0.0);
+        body = body.replace(&format!("@{joint}"), &if plain { v.to_string() } else { format!("({v})") });
     }
     let kept: String = ["pos", "turn", "scale", "opacity", "from", "to", "avoid"].iter().filter_map(|k| value(attrs, k).map(|v| format!(" {k}=\"{v}\""))).collect();
     let body = crate::formula::repeat(&crate::formula::tidy(&body), &crate::formula::Names::new(), &mut 2_000_000)?;

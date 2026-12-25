@@ -6337,7 +6337,10 @@ fn beside(clip: bool, gone: bool) {
     std::fs::read_dir(store.join("clips")).into_iter().flatten().flatten().for_each(|c| drop(age(&c.path())));
     if gone {
         done().iter().for_each(|p| std::fs::remove_file(p).unwrap());
-        std::fs::remove_dir_all(store.join("clips")).unwrap();
+        let clips = store.join("clips");
+        while clips.exists() && std::fs::remove_dir_all(&clips).is_err() {
+            assert!(begun.elapsed().as_secs() < 120, "the clips can't be taken away");
+        }
     }
     end("the other one beside", start(&both, "other", "0"));
     assert!(long.try_wait().unwrap().is_none(), "the long render was too short for this test");
@@ -6836,7 +6839,7 @@ fn a_driver_that_hangs_is_left_and_the_processor_draws() {
     std::fs::write(&f, SOLID).unwrap();
     let ask = |way: &str| {
         let begun = std::time::Instant::now();
-        let run = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PF_DRAW", way).env("PF_CHIP_WAIT", "2").args(["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]).output().unwrap();
+        let run = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PF_DRAW", way).env("PF_CHIP_WAIT", "2").env("PF_CHIP_DIR", d.join("home")).args(["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]).output().unwrap();
         let text = String::from_utf8(run.stdout).unwrap();
         assert!(run.status.success(), "{text}");
         (image::open(&o).unwrap().to_rgba8().into_raw(), text, begun.elapsed().as_secs_f64())
@@ -16142,4 +16145,71 @@ fn what_carries_the_thing_of_the_shot_may_be_cut_by_the_picture() {
     let bad = said("cube", "2.5");
     assert!(bad.contains("cut-3d") && bad.contains("#slab"), "{bad}");
     std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_film_without_3d_never_starts_the_graphics_chip() {
+    let d = temp("flat-no-chip");
+    std::fs::write(d.join("flat.html"), r#"<film width="320" height="320" fps="10"><scene duration="2s"><h1>Hello</h1></scene></film>"#).unwrap();
+    std::fs::write(d.join("solid.html"), SOLID).unwrap();
+    let ask = |way: &str, args: &[&str]| {
+        let mut run = forced(&d, way, "home", args);
+        run.env("PF_CHIP_WAIT", "20").env("PF_TIMES", "1");
+        let (code, text, said) = ended(run);
+        assert!(code == Some(0) && !said.contains("Getting the graphics chip ready"), "{way} {args:?}: {text} {said}");
+        text
+    };
+    for (n, (way, film)) in [("", "flat.html"), ("chip-hangs", "flat.html"), ("processor", "solid.html")].into_iter().enumerate() {
+        let out = format!("{n}.mp4");
+        for _ in 0..2 {
+            let text = ask(way, &["render", film, "-o", &out, "--draft"]);
+            assert!(text.contains("the chip was started 0 times"), "{way} {film}: {text}");
+        }
+    }
+    for way in ["", "chip-hangs"] {
+        ask(way, &["check", "flat.html"]);
+        ask(way, &["still", "flat.html", "--at", "1", "-o", "s.png"]);
+        ask(way, &["sheet", "flat.html", "-o", "t.png"]);
+    }
+    assert!(!d.join("home").exists(), "a film without 3D asked for the graphics chip");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_chip_that_did_not_get_ready_is_left_alone_by_the_next_render() {
+    let d = temp("late-hang");
+    let (f, o) = solid_film(&d, "film");
+    let render = || {
+        let mut run = forced(&d, "chip-hangs-late", "home", &["render", &f, "-o", &o, "--draft"]);
+        run.env("PF_CHIP_WAIT", "20");
+        let _ = std::fs::remove_dir_all(d.join("film/.postyframes"));
+        let begun = std::time::Instant::now();
+        let (code, text, said) = ended(run);
+        assert!(code == Some(0) && text.contains("3D by the processor"), "{text} {said}");
+        (text, begun.elapsed().as_secs_f64())
+    };
+    let (text, first) = render();
+    if text.contains("its driver was not ready after 20 s") {
+        let (text, second) = render();
+        assert!(second < first - 10.0 && text.contains("its driver was not ready after 20 s"), "{first} s, then {second} s: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_draft_shows_as_many_things_as_its_words_say() {
+    let d = temp("as-many");
+    let (b, f) = (d.join("b.md"), d.join("f.html"));
+    let boxes = |words: &str, seen: &str| {
+        std::fs::write(&b, format!("# Brief\nEach film is a real 3D scene.\n\n## 1. Boxes\n- **Shape:** Wide (1920x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look at this\" / \"{words}\" / \"Boxes\"\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, text) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        std::fs::read_to_string(&f).unwrap().matches("<thing name=\"cardboard-box\"").count()
+    };
+    assert_eq!(boxes("Two for one", "Box after box lands on the floor."), 2);
+    assert_eq!(boxes("Four boxes", "Boxes land on the floor."), 4);
+    assert_eq!(boxes("Two months free", "Box after box lands on the floor."), 3);
+    assert_eq!(boxes("Two for one", "Three boxes land on the floor."), 3);
+    assert_eq!(boxes("Here they are", "2 boxes land on the floor."), 2);
+    let _ = std::fs::remove_dir_all(d);
 }

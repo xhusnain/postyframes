@@ -83,10 +83,19 @@ const LONG: f64 = 60.0;
 
 thread_local! {
     static DRAFT: Cell<bool> = const { Cell::new(false) };
+    static QUICK: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn draft() -> bool {
     DRAFT.get()
+}
+
+pub fn quick() -> bool {
+    QUICK.get()
+}
+
+pub fn far(t: f64) -> bool {
+    t > FAR - 1000.0
 }
 
 pub fn neat(t: f64) -> String {
@@ -601,7 +610,10 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
     };
     while open.contains(&true) {
         let now: Vec<f64> = (0..n).map(|i| if !open[i] { vals[i] } else if items[i].key == "duration" { LONG } else { FAR + 100.0 * i as f64 }).collect();
-        let film = try_with(&now)?.0;
+        QUICK.set(KNOWN.with_borrow(Option::is_some));
+        let film = try_with(&now);
+        QUICK.set(false);
+        let film = film?.0;
         let mut got = false;
         let mut stuck: Vec<(usize, Vec<usize>, Option<String>)> = vec![];
         let was = open.clone();

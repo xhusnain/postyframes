@@ -250,6 +250,7 @@ pub struct Stage {
     pub gravity: f64,
     pub flat: bool,
     pub placed: bool,
+    pub quick: bool,
     pub long: f64,
     pub unit: f64,
     pub strands: Vec<Strand>,
@@ -547,9 +548,15 @@ impl Stage {
         (b.0.finish(), b.1.finish())
     }
 
-    pub fn solve(self) -> (Vec<Option<Path>>, Told) {
+    fn waits(&self) -> bool {
+        let far = |t: Option<f64>| t.is_some_and(crate::cause::far);
+        self.items.iter().any(|i| far(i.ask.lands.and_then(|l| l.0)) || far(i.ask.falls.flatten()))
+    }
+
+    pub fn solve(mut self) -> (Vec<Option<Path>>, Told) {
         type Known = std::collections::HashMap<(u64, u64), (Vec<Option<Path>>, Told)>;
         static KNOWN: std::sync::LazyLock<std::sync::Mutex<Known>> = std::sync::LazyLock::new(Default::default);
+        self.quick &= self.waits();
         let mark = self.mark();
         if let Some(k) = KNOWN.lock().ok().and_then(|k| k.get(&mark).cloned()) {
             return k;
@@ -653,7 +660,7 @@ impl Stage {
             }
             stuck = if best.as_ref().is_some_and(|b| b.0 < worst * 0.98) || round > 0 && worst > was * 0.98 { stuck + 1 } else { 0 };
             was = worst;
-            if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 {
+            if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 || self.quick && (stuck > 0 || round > 4) {
                 break;
             }
             plan.tries = next;
@@ -2056,7 +2063,7 @@ pub fn flat(nodes: &mut [Node], wishes: Vec<Wish>, scene: &dyn Fn(&str) -> Optio
     if !["all", "", "floor", "off"].contains(&edges) {
         return Err(format!("solid=\"{edges}\" on a <scene> is which edges of the picture stop things: all (floor and sides, the usual), floor or off"));
     }
-    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: true, placed: false, long, unit, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
+    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: true, placed: false, quick: crate::cause::quick(), long, unit, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
     if edges != "off" {
         stage.planes.push((Plane { n: [0.0, 1.0, 0.0], d: -h / unit, only: None }, "the bottom edge".into()));
         if edges != "floor" {

@@ -220,6 +220,16 @@ fn place_in_row(all: &[String], i: usize) -> Option<usize> {
     all[i.saturating_sub(4)..i].iter().rev().find_map(|w| ["second", "third", "fourth", "fifth"].iter().position(|o| o == w)).map(|k| k + 1)
 }
 
+fn number(w: &str) -> Option<usize> {
+    let names = ["two", "three", "four", "five"];
+    names.iter().position(|n| *n == w).map(|k| k + 2).or_else(|| w.parse().ok().filter(|n| (2..=5).contains(n)))
+}
+
+fn left_open(all: &[String], i: usize) -> bool {
+    let told = |w: &String| number(w).is_some() || ["both", "pair", "several", "few", "many", "some", "more"].contains(&w.as_str());
+    !all[i.saturating_sub(4)..i].iter().any(told) && count(all, i) == (3, false)
+}
+
 fn count(all: &[String], i: usize) -> (usize, bool) {
     let mut n = if one(&all[i]) != all[i] { 3 } else { 1 };
     let mut extra = all[i] == "others";
@@ -238,6 +248,9 @@ fn count(all: &[String], i: usize) -> (usize, bool) {
             "second" | "third" | "fourth" | "fifth" | "another" | "more" | "smaller" | "other" | "others" => extra = true,
             _ => {}
         }
+    }
+    if i > 0 && all[i - 1].parse::<usize>().is_ok() {
+        n = number(&all[i - 1]).unwrap_or(n);
     }
     (n, extra)
 }
@@ -444,6 +457,14 @@ impl Stage<'_> {
         (0..self.cast.len()).filter(|j| self.cast[*j].kind == k && self.cast[*j].extra == self.cast[i].extra).collect()
     }
 
+    fn promised(&self, thing: &str) -> Option<usize> {
+        self.ask.body.iter().find_map(|line| {
+            let all = words(line);
+            let n = number(all.first()?)?;
+            all.get(1).is_none_or(|w| w == "for" || one(w) == one(thing)).then_some(n)
+        })
+    }
+
     fn cast_all(&mut self, sentences: &[String], chess: bool) {
         let first = |s: &Stage, k: &str| s.cast.iter().any(|a| a.kind == k);
         for (j, s) in sentences.iter().enumerate() {
@@ -455,6 +476,9 @@ impl Stage<'_> {
                     continue;
                 };
                 let (mut n, extra) = count(&all, i);
+                if left_open(&all, i) {
+                    n = self.promised(w).unwrap_or(n);
+                }
                 if first(self, kind) && (!extra || crate::meant::stays(kind)) {
                     let id = self.cast.iter().find(|a| a.kind == kind).map(|a| a.id.clone()).unwrap_or_default();
                     self.stands(&all, i, &id, kind, &here);
@@ -947,7 +971,8 @@ impl Stage<'_> {
                 None => twice,
             };
             let faint = if self.lamp().is_some() && self.hour != Hour::Bright && crate::sets::all().iter().any(|s| s.name == name && s.joints.iter().any(|j| j.0 == "light")) { if name == "street" { " light=\"0.15\"" } else { " light=\"0.1\"" } } else { "" };
-            put(format!("<set name=\"{name}\"{twice}{tones}{faint}{away}{} avoid=\"words\"/>", if scale == 1.0 { String::new() } else { format!(" scale=\"{}\"", num(scale)) }));
+            let matte = if name == "stage" && self.lamp().is_some_and(|i| self.cast[i].kind == "desk-lamp") { " polish=\"0.15\"" } else { "" };
+            put(format!("<set name=\"{name}\"{twice}{tones}{faint}{matte}{away}{} avoid=\"words\"/>", if scale == 1.0 { String::new() } else { format!(" scale=\"{}\"", num(scale)) }));
             return out;
         }
         match self.place {
