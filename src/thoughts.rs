@@ -528,6 +528,36 @@ fn head(name: &str) -> u8 {
     name.strip_prefix('h').and_then(|n| n.parse().ok()).unwrap_or(0)
 }
 
+fn unglued(text: &str) -> String {
+    let class = |c: char| if c.is_ascii_digit() { 0 } else if c.is_alphabetic() { 1 } else { 2 };
+    let mut bits: Vec<(i32, String)> = vec![];
+    for c in text.chars() {
+        match bits.last_mut() {
+            Some(b) if b.0 == class(c) => b.1.push(c),
+            _ => bits.push((class(c), c.to_string())),
+        }
+    }
+    let free = |i: usize| i == 0 || bits[i - 1].0 == 2;
+    let day = |i: usize| bits[i].0 == 0 && bits[i].1.len() < 3 && free(i);
+    let name = |i: usize| bits[i].0 == 1 && bits[i].1.chars().count() > 2 && month(&bits[i].1.to_lowercase()).is_some() && (free(i) || day(i - 1));
+    let year = |i: usize| bits[i].0 == 0 && bits[i].1.len() == 4 && (bits[i].1.starts_with("19") || bits[i].1.starts_with("20"));
+    let mut out = String::new();
+    for i in 0..bits.len() {
+        out += &bits[i].1;
+        if i + 1 < bits.len() && (day(i) && name(i + 1) || name(i) && year(i + 1)) {
+            out.push(' ');
+        }
+    }
+    out
+}
+
+fn says_itself(text: &str) -> bool {
+    let Some(first) = sentences(text).into_iter().next() else { return false };
+    let words: Vec<&str> = first.split(' ').collect();
+    let low = words.iter().filter(|w| w.starts_with(char::is_lowercase)).count();
+    first.ends_with(ends) && whole(&first) && size(&first) >= 4.0 && first.starts_with(char::is_uppercase) && low * 2 >= words.len() && !first.contains(|c: char| c.is_ascii_digit())
+}
+
 fn spaced(text: &str) -> String {
     let all: Vec<char> = text.chars().collect();
     let mut out = String::new();
@@ -606,7 +636,7 @@ fn blocks(all: &Html) -> Vec<Block<'_>> {
     let own_part = !crate::page::every(all, "main").is_empty();
     let mut out = vec![];
     for (e, text, linked) in found {
-        let text = spaced(&text.split_whitespace().collect::<Vec<_>>().join(" ")).replace('\u{ad}', "").replace("( )", "").replace("()", "").replace(" ,", ",").replace("  ", " ").replace(['"', '“', '”'], "'").trim_end_matches(['¶', '#', '→', '›', '»']).trim().to_string();
+        let text = unglued(&spaced(&text.split_whitespace().collect::<Vec<_>>().join(" "))).replace('\u{ad}', "").replace("( )", "").replace("()", "").replace(" ,", ",").replace("  ", " ").replace(['"', '“', '”'], "'").trim_end_matches(['¶', '#', '→', '›', '»']).trim().to_string();
         let letters = text.chars().filter(|c| c.is_alphanumeric()).count();
         if letters < 2 {
             continue;
@@ -688,7 +718,7 @@ fn dated(text: &str) -> (String, String, Option<i64>) {
     if before.is_empty() {
         let sign = text[at.end..].trim_start().starts_with(['»', '|', '-', '–', '—', '•', '·', ':', ')', ']']);
         let place = after.contains(", ") && size(&after) < 4.5 && !after.ends_with(ends);
-        if after.is_empty() || sign && !place || after.starts_with(char::is_uppercase) && !after.contains(',') {
+        if after.is_empty() || sign && !place || after.starts_with(char::is_uppercase) && !after.contains(',') || says_itself(&after) {
             return (after, told, Some(day));
         }
     } else if after.is_empty() && text[..from].trim_end().ends_with(['|', '-', '–', '—', '•', '·', '(', '[']) {
@@ -1140,6 +1170,23 @@ mod tests {
             want.sort();
             assert_eq!(got, want, "{name}");
         }
+    }
+
+    #[test]
+    fn a_date_in_three_pieces_gets_its_spaces() {
+        for (text, told) in [("31August2098", "31 August 2098"), ("7Sept2098", "7 Sept 2098"), ("August2098", "August 2098"), ("Out on 31August2098", "Out on 31 August 2098"), ("31 August 2098", "31 August 2098"), ("B31August2098", "B31August2098"), ("Lamp31", "Lamp31"), ("12th May 2098", "12th May 2098"), ("Mars500", "Mars500")] {
+            assert_eq!(unglued(text), told);
+        }
+        let page = read("<div><div><time><span>31</span><span>August</span><span>2098</span></time><div><a>The old lamp shop closes its doors</a></div></div></div>");
+        assert!(page.list.iter().any(|s| s.text == "The old lamp shop closes its doors" && s.date == "31 August 2098"));
+    }
+
+    #[test]
+    fn a_whole_sentence_after_a_bare_date_keeps_it() {
+        let page = read("<h1>Lumen workshop</h1><h2>Notes</h2><ul><li><time>2098-11-30</time> The less you light, the more you see at night. (Mira)</li><li><time>2098-10-02</time> Harbour hall, Lamp Street, London.</li></ul><p>2098-09-01</p>");
+        let got: Vec<(&str, &str)> = page.list.iter().map(|s| (s.text.as_str(), s.date.as_str())).collect();
+        assert!(got.contains(&("The less you light, the more you see at night.", "2098-11-30")), "{got:?}");
+        assert!(got.iter().all(|g| !g.0.starts_with("Harbour hall")), "{got:?}");
     }
 
     #[test]

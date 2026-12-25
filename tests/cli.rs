@@ -13804,3 +13804,25 @@ fn start_never_puts_a_date_beside_the_label_of_its_neighbour() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_date_in_a_web_film_is_right_as_soon_as_its_label_can_be_read() {
+    let d = temp("rightday");
+    let f = d.join("film.html");
+    for day in ["20 June 2027", "14 - 16 June 2027"] {
+        let page = format!(r##"{{ name: "Lumo", promise: "Light that follows the day", reasons: [{{ kind: "date", words: "The shop opens", date: "{day}" }}], host: "lumo.com", colours: ["#0b7a5e", "#ff6a3d"], font: "Bricolage Grotesque", weight: 800 }}"##);
+        std::fs::write(&f, include_str!("../assets/site.html").replace("__PAGE__", &page)).unwrap();
+        let (_, said) = run(&["read", f.to_str().unwrap()]);
+        let from: f64 = said.lines().find(|l| l.contains("\"June")).and_then(|l| l.split(" from ").nth(1)).and_then(|l| l.split(' ').next()).and_then(|t| t.parse().ok()).expect("the month is on screen");
+        let see = |at: f64| {
+            let p = d.join("see.png");
+            let (code, said) = run(&["still", f.to_str().unwrap(), "--at", &format!("{at:.2}"), "-o", p.to_str().unwrap()]);
+            assert_eq!(code, 0, "{said}");
+            image::open(p).unwrap().to_luma8()
+        };
+        let (a, b) = (see(from + 0.8), see(from + 1.5));
+        let other = a.pixels().zip(b.pixels()).filter(|(x, y)| x.0[0].abs_diff(y.0[0]) > 60).count();
+        assert!(other < 100, "{day}: {other} pixels still change while the label can be read");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
