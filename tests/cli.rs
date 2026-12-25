@@ -5271,7 +5271,7 @@ fn going_back_leaves_a_data_file_that_a_name_picked() {
     let d = temp("backnamed");
     let f = d.join("f.html");
     let p = f.to_str().unwrap();
-    let film = |word: &str| std::fs::write(&f, format!("<film width=\"320\" height=\"180\" fps=\"10\"><source name=\"csv\" value=\"a.csv\"/><source name=\"rows\" from=\"{{{{csv}}}}\" at=\"0.n\"/><scene id=\"a\" duration=\"1s\"><p id=\"p\">{word} {{{{rows}}}}</p></scene></film>")).unwrap();
+    let film = |word: &str| std::fs::write(&f, format!("<film width=\"320\" height=\"180\" fps=\"10\"><source name=\"csv\" value=\"a.csv\"/><source name=\"rows\" from=\"{{{{csv}}}}\" at=\"*\" as=\"{{n}}\"/><scene id=\"a\" duration=\"1s\"><p id=\"p\">{word} {{{{rows}}}}</p></scene></film>")).unwrap();
     film("Only");
     std::fs::write(d.join("a.csv"), "n\n12\n").unwrap();
     std::fs::write(d.join("b.csv"), "n\n34\n").unwrap();
