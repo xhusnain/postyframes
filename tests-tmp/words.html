@@ -1,0 +1,12 @@
+<film width="1080" height="1920" fps="30" loop="0.4s">
+  <style>
+    film { background: #f4f1ea; color: #12131c }
+    h1 { font-family: "Bricolage Grotesque"; font-weight: 800; letter-spacing: -0.04em; line-height: 0.98; font-size: 16.5fu; white-space: nowrap }
+    .open { background: #5b4bff; color: #fff; justify-content: flex-start; padding: 14fu 7fu; gap: 9fu }
+    .card { width: 86fu; height: 60fu; border-radius: 6fu; background: #d8ff5f; display: flex; align-items: center; justify-content: center; color: #12131c; font-size: 13fu; font-weight: 800; box-shadow: 0px 3fu 9fu #1a108a59 }
+    .end { padding: 0px; color: #fff }
+    .end h1 { position: absolute; left: 7fu; top: 14fu }
+  </style>
+  <scene id="open" class="open" duration="2s"><h1>Every day,<br>a new post</h1><div class="card">09:00</div></scene>
+  <scene id="end" duration="2.4s" enter="fade 0.3s" style="background: #12131c; color: #fff; padding: 14fu 7fu; gap: 9fu; justify-content: flex-start"><h1>Say it once</h1><div class="card" style="background: #ee5230; color: #fff">example.com</div></scene>
+</film>

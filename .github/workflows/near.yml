@@ -39,20 +39,10 @@ jobs:
             near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
             near-${{ hashFiles('Cargo.lock') }}-
       - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
+      - run: bash tests-tmp/look.sh
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: seen
+          name: look
           path: seen
           retention-days: 5
