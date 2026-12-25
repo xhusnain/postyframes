@@ -439,7 +439,7 @@ fn address(host: &str, url: &str) -> String {
     let language = path.split(['-', '_']).all(|b| b.len() == 2 && b.chars().all(|c| c.is_ascii_alphabetic()));
     let index = path.rsplit('/').next().is_some_and(|f| f.starts_with("index.") || f.starts_with("default."));
     let path = if index { path.rsplit_once('/').map_or("", |x| x.0) } else { path };
-    if path.is_empty() || language || path.contains('%') || host.len() + path.len() > 40 { host.to_string() } else { format!("{host}/{path}") }
+    if path.is_empty() || matches!(path.to_lowercase().as_str(), "home" | "homepage" | "start" | "startseite" | "accueil" | "inicio") || language || path.contains('%') || host.len() + path.len() > 40 { host.to_string() } else { format!("{host}/{path}") }
 }
 
 fn marks(all: &Html, ld: &[Value], host: &str) -> Vec<String> {

@@ -277,6 +277,16 @@ pub fn named(s: &str) -> bool {
     !part.contains(&bare.as_str()) && s.chars().count() <= 60 && count <= 9 && !runs_on
 }
 
+fn trails(s: &str) -> bool {
+    let words = split(s);
+    let acts = ["is", "are", "was", "were", "has", "have", "can", "will", "makes", "means", "gives", "takes", "helps", "brings", "keeps", "starts", "matters", "feels", "needs", "should", "does", "do"];
+    words.first().is_some_and(|w| w.len() > 5 && w.ends_with("ing") && !["during", "morning", "evening", "everything", "something", "anything", "nothing", "building"].contains(&w.as_str())) && !words.iter().any(|w| acts.contains(&w.as_str()))
+}
+
+fn manual(s: &str) -> bool {
+    s.split_whitespace().any(|w| { let w = w.trim_matches(|c: char| matches!(c, '(' | ')' | ',' | '.' | '\'')); w.strip_prefix("--").or(w.strip_prefix('-')).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_alphabetic())) })
+}
+
 fn denies(s: &str) -> bool {
     let words = split(s);
     let (Some(first), Some(second)) = (words.first(), words.get(1)) else { return false };
@@ -292,6 +302,9 @@ fn denies(s: &str) -> bool {
 pub fn leftover(s: &str, name: &str, page: &Known, now: i64) -> Option<&'static str> {
     if denies(s) {
         return Some("it says what is not so, without saying of what");
+    }
+    if manual(s) {
+        return Some("it explains an option of a command");
     }
     if operates(s) {
         return Some("it is about using the website");
@@ -618,6 +631,16 @@ pub fn praise(e: &ElementRef) -> bool {
     v.attr("itemprop") == Some("review") || v.classes().flat_map(|c| c.split(['-', '_'])).any(|w| { let w = w.to_lowercase(); ["testimonial", "testimonials", "review", "reviews", "quote", "quotes"].contains(&w.as_str()) || w.ends_with("quote") })
 }
 
+fn aside(e: &ElementRef) -> bool {
+    let v = e.value();
+    if matches!(v.name(), "body" | "main" | "article") {
+        return false;
+    }
+    let part = |w: &str| ["mega-menu", "megamenu", "mobile-menu", "tooltip", "cart-drawer", "mini-cart", "minicart", "cart-notification", "cart-sidebar", "recently-viewed"].iter().any(|k| w.starts_with(k)) || w.ends_with("__tooltip");
+    let named = [v.attr("class"), v.attr("id")].into_iter().flatten().any(|n| n.to_lowercase().split_whitespace().any(part));
+    named || part(v.name()) || matches!(v.attr("role"), Some("complementary" | "search" | "tooltip")) || v.attr("aria-modal") == Some("true")
+}
+
 fn signs_up(e: &ElementRef) -> bool {
     if matches!(e.value().name(), "body" | "main" | "article") {
         return false;
@@ -628,7 +651,7 @@ fn signs_up(e: &ElementRef) -> bool {
 }
 
 fn walk<'a>(e: ElementRef<'a>, out: &mut Vec<(ElementRef<'a>, String, usize)>) {
-    if praise(&e) || hidden(&e) || !shown(&e) || signs_up(&e) || matches!(e.value().name(), "blockquote" | "aside" | "form" | "figure" | "del" | "footer" | "nav") {
+    if praise(&e) || hidden(&e) || !shown(&e) || aside(&e) || signs_up(&e) || matches!(e.value().name(), "blockquote" | "aside" | "form" | "figure" | "del" | "footer" | "nav") {
         return;
     }
     let mut run = (String::new(), 0);
@@ -913,8 +936,8 @@ pub fn page(all: &Html) -> Page {
         let bits = if tail { vec![all[..all.len() - 1].join(" ")] } else if b.level > 0 && size(text) <= SOLE || short { vec![text.clone()] } else { all };
         let turns = ["however", "but", "yet", "unfortunately", "jedoch", "aber", "doch", "allerdings", "leider", "mais", "cependant", "toutefois", "pourtant", "pero", "ma", "però", "tuttavia", "mas", "porém", "maar", "echter"];
         let next: Vec<bool> = (0..bits.len()).map(|k| bits.get(k + 1).is_some_and(|n: &String| split(n).first().is_some_and(|w| turns.contains(&w.as_str())))).collect();
-        for (s, turned) in bits.into_iter().zip(next) {
-            if turned { continue }
+        for (k, (s, turned)) in bits.into_iter().zip(next).enumerate() {
+            if turned || k > 0 && b.level == 0 && trails(&s) { continue }
             let own = b.level > 0 || short || fact || news || after || s.ends_with(ends);
             let year = s.trim_end_matches(['.', ')', '!']).rsplit([' ', '(']).next().and_then(|w| w.parse::<i64>().ok()).filter(|y| (2000..2100).contains(y));
             let past = year.zip(newest).is_some_and(|(y, n)| (n - 1) / 372 - y > 1);
@@ -1264,6 +1287,16 @@ mod tests {
         assert!(!got.iter().any(|t| t.contains("busy days") || t.contains("letter") || t.contains("once in every month")), "{got:?}");
         let land = read("<div><h1>Lamps that light your way home</h1><p>Our small lamps burn for a whole winter.</p><form><input type=\"email\"></form></div>");
         assert!(land.list.iter().any(|s| s.text == "Our small lamps burn for a whole winter."));
+    }
+
+    #[test]
+    fn the_rest_of_a_sentence_and_the_words_of_a_manual_are_left_out() {
+        let page = read("<h1>Lumen workshop</h1><p>Your gift could pay for a small lamp. Enabling a child to read at night in comfort. Reading by lamp light is a joy for all.</p><h2>Bringing light to every home.</h2><div role=\"alert\"><h3>Still thinking about a lamp? There's time!</h3></div><div class=\"mega-menu__footer\"><h3>Join the club of lamp friends</h3></div>");
+        let got: Vec<&str> = page.list.iter().map(|s| s.text.as_str()).collect();
+        assert!(!got.iter().any(|t| t.contains("Enabling") || t.contains("lamp friends")), "{got:?}");
+        assert!(got.iter().any(|t| t.contains("Bringing light")) && got.iter().any(|t| t.contains("Reading by lamp")) && got.iter().any(|t| t.contains("Still thinking")), "{got:?}");
+        assert!(manual("Multiple -f options may be given.") && manual("Now with --no-light."));
+        assert!(!manual("Hand-made lamps - small and warm") && !manual("From 5 - 9 lamps"));
     }
 
     #[test]
