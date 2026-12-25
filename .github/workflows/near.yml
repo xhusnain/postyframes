@@ -1,5 +1,5 @@
 name: near
-run-name: chip proof on ${{ github.ref_name }}
+run-name: base drafts on ${{ github.ref_name }}
 on:
   workflow_dispatch:
 permissions:
@@ -12,8 +12,6 @@ jobs:
         include:
           - os: macos-latest
             chip: ""
-          - os: ubuntu-latest
-            chip: vulkan software
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -35,31 +33,14 @@ jobs:
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - run: |
+          git checkout -q 8869394355175c6ce565ad666c92b01ad6a52bbc -- src assets Cargo.toml Cargo.lock
           cargo build --release --locked --bin postyframes
-          cp target/release/postyframes cured
-          git diff --stat 3aebe6631d087e5205227a5f0dff4b65116886ea HEAD -- src Cargo.toml Cargo.lock assets
-          git checkout -q origin/stand37 -- src
-          cargo build --release --locked --bin postyframes
-          cp target/release/postyframes crashing
-      - run: |
-          root=$PWD
-          say() { echo "PROOF $*" | tee -a "$root/proof.txt"; }
-          one() {
-            rm -rf "$root/run" && mkdir "$root/run" && cp "$root/trial/$3.html" "$root/run/film.html" && cd "$root/run"
-            if [ "$2" = processor ]; then export PF_DRAW=processor; else unset PF_DRAW; fi
-            code=0; "$root/$1" render film.html -o film.mp4 > out.txt 2>&1 || code=$?
-            say "$1 $2 $3 exit $code: $(grep -E 'drew [0-9]+ of|panicked|index out|chip stopped|rror' out.txt | tr '\n' ' ' | cut -c1-400)"
-            [ -f film.mp4 ] && mv film.mp4 "$root/$1-$2-$3.mp4" || true
-            unset PF_DRAW; cd "$root"
-          }
-          ./cured chip 2>&1 | head -12 | while read -r l; do say "$l"; done
-          for f in perfume drinking turning moving both; do
-            one cured own $f; one cured processor $f
-            ffmpeg -hide_banner -nostats -i cured-own-$f.mp4 -i cured-processor-$f.mp4 -lavfi psnr -f null - 2>&1 | grep -oE 'PSNR.*' | while read -r l; do say "$f own against processor $l"; done || true
+          mkdir -p seen
+          for n in boxes livingw parcelo suitcase living gift terrace; do
+            target/release/postyframes start drafts/$n.md -o drafts/$n-film.html > seen/$n-start.txt 2>&1 || echo "FAILED $n"
+            cp drafts/$n-film.html seen/
           done
-          for f in turning moving both; do one crashing own $f; done
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: proof-${{ matrix.os }}
-          path: proof.txt
+          name: base
+          path: seen
