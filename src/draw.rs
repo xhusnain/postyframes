@@ -1314,7 +1314,7 @@ impl Walk<'_> {
                             let r = held.map_or(r, |h| r.intersect(h));
                             if r.width() > 1.0 && r.height() > 1.0 {
                                 ink.push(r);
-                                let plain = key.0 > 0 && !hollow && span.style.fills.is_empty() && matches!(own_ink, Paint::Solid(_));
+                                let plain = key.0 > 0 && !hollow && !span.style.clip_text;
                                 inks.push((if plain { key.0 } else { 0 }, tint[1], r.area()));
                                 base.push((m2 * Point::new(g.glyphs[0].x as f64, g.glyphs[0].y as f64)).y);
                             }

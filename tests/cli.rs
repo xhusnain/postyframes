@@ -15719,6 +15719,8 @@ fn contrast_is_measured_with_the_color_that_is_drawn() {
     assert!(text.contains("warning contrast") && !text.contains("error   contrast"), "{text}");
     let text = said("<div style=\"color: #111111\"><span style=\"color: #ffffff; background: #111111\">Salad</span></div>");
     assert!(!text.contains("contrast"), "{text}");
+    let text = said("<div style=\"color: #111111\"><span style=\"color: transparent; background: linear-gradient(#1f6b4f, #0b5a3f); background-clip: text\">Salad</span></div>");
+    assert!(!text.contains("contrast"), "{text}");
 }
 
 #[test]
