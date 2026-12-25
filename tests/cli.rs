@@ -15974,7 +15974,10 @@ fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
     if !(page.contains("name: \"Lumo Museum\"") && said.contains("name \"Lumo Museum\" (a heading)")) { faults.push(line!()) }
     if !(page.contains("again: {\"line\":") && said.contains("the close shows again: ")) { faults.push(line!()) }
     let (said, page) = start(&format!("<title>Old glass and new light</title>{home}"), "<main><h1>Old glass and new light</h1><p>Every tile in the house is still in place.</p></main>");
-    if !(page.contains("name: \"lumo-museum\"") && said.contains("(the address)")) { faults.push(line!()) }
+    if !(page.contains("name: \"lumo-museum\"") && said.contains("(the address)") && page.contains("address_only: true")) { faults.push(line!()) }
+    let (_, seen) = run(&["read", out.to_str().unwrap()]);
+    let tail = seen.rsplit("lumo-").next().unwrap_or("").split('"').next().unwrap_or("").replace(char::is_whitespace, "");
+    if tail != "museum.example" { println!("{seen}"); faults.push(line!()) }
     let away = "<html lang=\"en\"><title>Lumo</title><link rel=\"alternate\" hreflang=\"de\" href=\"https://www.lumo.example/de/\">";
     let twelve = ["Codebook", "Wires", "Settings", "Oil", "Glass", "Wicks", "Hooks", "Shades", "Chains", "Bulbs", "Stands", "Switches"];
     let list = format!("<main><h1>Light that was made for every house in the old town by hand</h1><h2>The Twelve Parts</h2>{}</main>", twelve.iter().enumerate().map(|(i, t)| format!("<h3>{}. {t}</h3><p>It keeps the light of the house in one place.</p>", i + 1)).collect::<String>());
@@ -15995,6 +15998,9 @@ fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
     if !(page.lines().any(|l| l.contains("name: ") && l.contains('\u{200b}')) && line(&page, "again:").contains("日本の灯りを元気にする！")) { faults.push(line!()) }
     let (said, page) = start("<html lang=\"de\"><title>Altes Licht neu erleben</title><link rel=\"canonical\" href=\"https://www.lampen-museum.example/\"><meta name=\"theme-color\" content=\"#7a1f3d\">", "<header><a href=\"/\"><img src=\"none.svg\" alt=\"Lampen Museum\"></a></header><main><h1>Altes Licht neu erleben</h1><h2>Sonderausstellung Glas und Draht</h2><h2>Jede Lampe im Haus brennt noch</h2></main>");
     if !(page.contains("name: \"Lampen Museum\"") && page.contains("#7a1f3d") && !line(&page, "again:").contains("Sonderausstellung")) { faults.push(line!()) }
+    let (said, page) = start("<title>Lumo</title>", &list.replace("<h1>Light that was made for every house in the old town by hand</h1>", ""));
+    println!("{said}");
+    if !(!line(&page, "again:").contains("Twelve") && line(&page, "again:").contains("4 of 12") | line(&page, "again:").contains("+ 8")) { faults.push(line!()) }
     let ground = |page: &str| page.split("colours: ").nth(1).unwrap().split(']').next().unwrap().to_string();
     let one = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);
     let same = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);

@@ -1144,7 +1144,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let told_again = |s: &str| {
         let close = s.chars().filter(|c| crate::lang::close_script(*c)).count() * 2 > s.chars().count();
         let short = if close { (6..=20).contains(&s.chars().count()) } else { (2..=8).contains(&s.split(' ').count()) && s.chars().count() <= 64 };
-        short && sound(s) && !thoughts::passing(s) && !thoughts::calls(s) && !thoughts::invites(s) && !thoughts::contact(s) && !act(s) && !s.ends_with('?') && plain(s) != plain(&name)
+        short && sound(s) && !page.rows.iter().any(|r| plain(&r.lead) == plain(s)) && !thoughts::heads_a_list(s) && !thoughts::passing(s) && !thoughts::calls(s) && !thoughts::invites(s) && !thoughts::contact(s) && !act(s) && !s.ends_with('?') && plain(s) != plain(&name)
     };
     let own_line = || {
         let bare = |s: &str| thoughts::nameless(s, &name).filter(|t| told_again(t) && same_script(t));
@@ -1161,6 +1161,9 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         Some((json!({"thing": t.1}), "its drawing"))
     } else if let Some(f) = of("figure").filter(|f| f["before"].is_null()) {
         Some((json!({"figure": f["figure"], "label": set(&[f["unit"].as_str().unwrap_or(""), f["label"].as_str().unwrap_or("")].join(" ").trim().to_string())}), "its number"))
+    } else if let Some(r) = page.rows.iter().find(|r| same(&r.lead, &promise) && r.items.iter().all(|i| sound(i))) {
+        let some: Vec<String> = r.items.iter().take(4).map(|i| set(i)).collect();
+        Some((json!({"items": some, "part": part(r.items.len().min(4), r.of)}), "the list its first line speaks of"))
     } else if let Some((line, from)) = own_line() {
         Some((json!({"line": set(&line)}), from))
     } else if let Some(l) = of("list").filter(|l| l["items"].as_array().is_some_and(|a| a.len() > 2)) {
@@ -1171,7 +1174,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         reasons.iter().zip(&kinds).filter(|(_, k)| k["kind"] == "claim").map(|(r, _)| r.0.as_str()).find(|s| plain(s) != plain(&promise) && told_again(s) && !plain(s).contains(&plain(&name))).map(|s| (json!({"line": set(s)}), "one of its lines"))
     };
     let brief = json!({
-        "name": broken(&name), "promise": set(&promise), "when": page.when.as_deref().map(set), "picture": shot(&first),
+        "name": broken(&name), "address_only": name_from == "the address" && host.is_some(), "promise": set(&promise), "when": page.when.as_deref().map(set), "picture": shot(&first),
         "reasons": reasons.iter().zip(&days).zip(&kinds).map(|(((s, p), day), kind)| {
             let mut r = kind.clone();
             for k in ["label", "before", "lead"] {
@@ -1190,7 +1193,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         "logo": logo.as_ref().map(|(l, _, s)| json!({"src": l, "w": s.0, "h": s.1, "pale": logo_pale})),
         "music": null, "colours": colours, "dark": dark, "pale": pale, "font": font, "weight": weight,
     });
-    let order = ["name", "promise", "when", "picture", "reasons", "command", "answer", "price", "price_words", "button", "host", "close_picture", "again", "logo", "music", "colours", "dark", "pale", "font", "weight"];
+    let order = ["name", "address_only", "promise", "when", "picture", "reasons", "command", "answer", "price", "price_words", "button", "host", "close_picture", "again", "logo", "music", "colours", "dark", "pale", "font", "weight"];
     let mut rows: Vec<String> = vec![];
     for k in order {
         if k == "reasons" {

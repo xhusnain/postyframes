@@ -482,6 +482,12 @@ pub fn nameless(says: &str, name: &str) -> Option<String> {
     (!key(&out).contains(&own) && size(&out) >= 2.0).then_some(out)
 }
 
+pub fn heads_a_list(s: &str) -> bool {
+    let small = ["three", "four", "five", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "zwölf"];
+    let words = split(s);
+    s.trim().ends_with([':', '：']) || size(s) <= 6.0 && !s.ends_with(ends) && (counted(s).iter().any(|n| (3..=100).contains(n)) || words.iter().any(|w| small.contains(&w.as_str()))) && words.last().is_some_and(|w| w.parse::<usize>().is_err())
+}
+
 pub fn passing(s: &str) -> bool {
     let low = s.to_lowercase();
     let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).collect();
@@ -1377,6 +1383,7 @@ mod tests {
             assert_eq!(doubtful(says, &page(&[says, other]), 2098), doubt, "{says} / {other}");
         }
         assert_eq!(spoken(&["14,000", "lamps burning"]).last().unwrap(), "14,000 lamps burning");
+        assert!(heads_a_list("The Twelve Parts") && heads_a_list("Fünf Gründe für Licht") && !heads_a_list("Light for every house") && !heads_a_list("Open since 1998"));
         assert!(passing("Exhibition of old lamps") && !passing("Old lamps and new light") && passing("New lamps in the shop"));
     }
 

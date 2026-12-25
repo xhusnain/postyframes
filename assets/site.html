@@ -1,8 +1,8 @@
 <film width="1080" height="1920" fps="30" feel="snappy">
   <script>
   const page = __PAGE__;
-  const title = page.name;
-  page.name = title.replace(/\u200b/g, "");
+  const title = page.address_only && page.host ? page.host.replace(/([-\/])/g, "$1\u200b").replace(/\.(?=[^.]*$)/, "\u200b.") : page.name;
+  page.name = page.name.replace(/\u200b/g, "");
   </script>
   <style>
     .fill { position: absolute; left: 0px; top: 0px; width: 1080px; height: 1920px }
@@ -117,16 +117,17 @@
     const { all, size } = best;
     return { ...best, pitch, high: size * (rise(all[0]) + (all.length - 1) * pitch + deep(all[all.length - 1])) };
   }
-  function fair(text, w, h, most) {
+  function fair(text, w, h, most, tall) {
     const words = bits(text.trim()), n = words.length, own = even(text, w, h, most);
     if (n < 2 || n > 12) return own;
+    const free = page.address_only && text === title;
     let best = null;
     for (let cut = 0; cut < 1 << (n - 1); cut++) {
       const rows = [[words[0]]];
       for (let i = 1; i < n; i++) if (cut >> (i - 1) & 1) rows.push([words[i]]); else rows[rows.length - 1].push(words[i]);
-      if (rows.length > 5) continue;
+      if (rows.length > (tall || 5)) continue;
       const all = rows.map(line), wide = all.map(unit), widest = Math.max(...wide), pitch = own.pitch, size = Math.min(most, w / widest, h / (rise(all[0]) + (rows.length - 1) * pitch + deep(all[all.length - 1])));
-      const cost = -Math.log(size) + (rows.length > 4 ? 0.3 : 0) + rows.length * 0.02 + rows.reduce((a, r, i) => a + (rows.length > 1 && wide[i] < widest * (r.length === 1 ? 0.6 : 0.45) ? r.length === 1 ? 0.6 : 0.25 : 0) + (rows.length > 1 && !plain(all[i]) && all[i].length < 3 ? 0.8 : 0) + (i < rows.length - 1 && SMALL.test(r[r.length - 1].trim()) ? 0.15 : 0), 0);
+      const cost = -Math.log(size) + (rows.length > 4 ? 0.3 : 0) + rows.length * (tall ? 0.12 : 0.02) + (free ? 0 : 1) * rows.reduce((a, r, i) => a + (rows.length > 1 && wide[i] < widest * (r.length === 1 ? 0.6 : 0.45) ? r.length === 1 && (!tall || all[i].length < 5 || wide[i] < widest * 0.35) ? 0.6 : 0.25 : 0) + (rows.length > 1 && !plain(all[i]) && all[i].length < 3 ? 0.8 : 0) + (i < rows.length - 1 && SMALL.test(r[r.length - 1].trim()) ? 0.15 : 0), 0);
       if (!best || cost < best.cost - 1e-6) best = { cost, all, size, pitch, high: size * (rise(all[0]) + (all.length - 1) * pitch + deep(all[all.length - 1])) };
     }
     return best;
@@ -435,7 +436,7 @@
     add("price", 2.7, g, arrive("number"), `<h1 class="row" style="left: ${((W - unit(page.price) * z) / 2).toFixed(0)}px; top: ${(y + high - z * BASE).toFixed(0)}px; font-size: ${z.toFixed(0)}px; color: ${mark(g)}">${esc(page.price)}</h1>` + (w ? lines(w, M, y + high + 90, W - 2 * M, s.high + 1, on(g), { centre: true, most: s.size, from: 0.3 }).out : ""));
   }
   {
-    const told = page.reasons.map(r => r.picture), seen = [...told.slice(0, -1), page.picture, ...told.slice(-1)].filter(Boolean), offered = page.close_picture, fresh = offered && !seen.some(q => q.src === offered.src) ? offered : null, bright = q => good(q) && !plainly(q) && !q.flat && !q.drawn && !q.dim, p = fresh && (bright(fresh) || fresh.clear && !fresh.drawn && !fresh.whole) ? fresh : seen.find(bright) || null, l = page.logo, b = page.button, long = 3, host = page.host && page.host.toLowerCase() !== page.name.toLowerCase() ? page.host : "";
+    const told = page.reasons.map(r => r.picture), seen = [...told.slice(0, -1), page.picture, ...told.slice(-1)].filter(Boolean), offered = page.close_picture, fresh = offered && !seen.some(q => q.src === offered.src) ? offered : null, bright = q => good(q) && !plainly(q) && !q.flat && !q.drawn && !q.dim, p = fresh && (bright(fresh) || fresh.clear && !fresh.drawn && !fresh.whole) ? fresh : seen.find(bright) || null, l = page.logo, b = page.button, long = 3, host = page.address_only ? null : page.host && page.host.toLowerCase() !== page.name.toLowerCase() ? page.host : "";
     const push = (x, y, w, g) => { const z = Math.min(hung(b) ? 62 : 92, (w - 160) / unit(b)), m = mark(g), bw = unit(b) * z + 160; return [bw, x => box(x, y, bw, 190, "#00000000", "animation: press 0.4s 1.9s both", box(0, 0, bw, 190, m, "border-radius: 95px; animation: pop 0.45s 0.4s both", `<div style="position: absolute; left: 0px; top: 0px; width: ${bw.toFixed(0)}px; height: 190px; display: flex; align-items: center; justify-content: center"><p style="margin: 0px 0px ${hung(b) ? 0 : 14}px 0px; white-space: nowrap; font-size: ${z.toFixed(0)}px; font-weight: ${page.weight}; letter-spacing: ${TIGHT}em; color: ${on(m)}">${esc(b)}</p></div>`))]; };
     const ground = c => last === c ? c === brand ? dark : brand : c;
     const foot = (x, y, w, g, centre) => {
@@ -461,12 +462,12 @@
     };
     ends.back = g => {
       g = ground(brand);
-      const b = page.again, c = (b.items ? [pale, second, dark, brand] : [second, pale, dark, brand]).find(c => c !== g && apart(c, g) >= 1.7) || on(g), s = fair(title, W - 2 * M, 460, 300), f = foot(M, 0, W - 2 * M, g).high, high = Math.max(760, Math.min(1220, H - 130 - f - 70 - s.high - 110)), y = high + 110 + Math.max(0, H - 130 - high - 110 - s.high - 70 - f) * 0.4, room = high - 230, flip = back(title);
+      const b = page.again, c = (b.items ? [pale, second, dark, brand] : [second, pale, dark, brand]).find(c => c !== g && apart(c, g) >= 1.7) || on(g), s = fair(title, W - 2 * M, page.address_only ? 640 : 460, 300), f = foot(M, 0, W - 2 * M, g).high, high = Math.max(760, Math.min(1220, H - 130 - f - 70 - s.high - 110)), y = high + 110 + Math.max(0, H - 130 - high - 110 - s.high - 70 - f) * 0.4, room = high - 230, flip = back(title);
       const once = (r, x, y, c, more) => `<h1 class="row" style="${flip ? `right: ${x}px; text-align: right` : `left: ${x}px`}; top: ${(y + rise(r.all[0]) * r.size - (BASE + (r.pitch - 1) / 2) * r.size).toFixed(0)}px; font-size: ${r.size.toFixed(1)}px; line-height: ${r.pitch}; color: ${c}; ${more || ""}">${r.all.map(esc).join("<br/>")}</h1>`;
       const push = inner => `<div style="position: absolute; left: 0px; top: 0px; width: ${W}px; height: ${high.toFixed(0)}px; transform-origin: ${flip ? 100 : 0}% 50%; animation: swell ${long}s linear both">${inner}</div>`;
       frames.push("@keyframes swell { from { transform: scale(0.94) } to { transform: scale(1) } }");
       let inner = "";
-      if (b.line) { const r = fair(b.line, W - 2 * M, room, Math.min(170, s.size * 0.86)); inner = push(once(r, M, 130 + (room - r.high) / 2, on(c))); }
+      if (b.line) { const r = fair(b.line, W - 2 * M, room, Math.min(200, s.size * 0.86), 3); inner = push(once(r, M, 130 + (room - r.high) / 2, on(c))); }
       else if (b.items) {
         const n = b.items.length, tail = b.part ? 190 : 0, row = Math.min(210, (room - tail) / n), z = Math.min(130, row * 0.62, ...b.items.map(x => (W - 2 * M - 30) / unit(x))), top = 130 + (room - tail - row * n) / 2, name = "goes" + scenes.length, step = (long - 0.9) / n;
         frames.push(`@keyframes ${name} { 0% { transform: translateY(0px) } ${b.items.map((x, i) => i ? `${((0.6 + i * step) / long * 100).toFixed(1)}% { transform: translateY(${((i - 1) * row).toFixed(1)}px) } ${((0.85 + i * step) / long * 100).toFixed(1)}% { transform: translateY(${(i * row).toFixed(1)}px) }` : "").join(" ")} 100% { transform: translateY(${((n - 1) * row).toFixed(1)}px) } }`);
