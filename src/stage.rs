@@ -675,6 +675,10 @@ impl Stage<'_> {
         (0..self.cast.len()).find(|i| *i != self.hero && self.cast[*i].kind == "desk-lamp").filter(|_| wide && self.place == Place::Plain && falls > 1 && !said.iter().any(|w| matches!(one(w).as_str(), "lamp" | "light")))
     }
 
+    fn arc(&self) -> Option<usize> {
+        self.pair().filter(|j| self.cast[*j].kind == "pizza" && self.cast.iter().any(|a| a.kind == "pizza-box"))
+    }
+
     fn opening(&self, up: bool, pair: Option<usize>, next: bool) -> Option<(Vec<usize>, f64)> {
         let main = vec![self.hero];
         let tall = self.ask.size.1 > self.ask.size.0 * 1.2;
@@ -1445,7 +1449,8 @@ impl Stage<'_> {
             }
             out += &(line + "/>\n");
         }
-        for a in &self.cast {
+        let arc = self.arc();
+        for (n, a) in self.cast.iter().enumerate() {
             if a.raw.is_none() && a.colors.is_empty() {
                 continue;
             }
@@ -1454,7 +1459,7 @@ impl Stage<'_> {
                 if v.is_empty() { num(base) } else { format!("{{{}{}}}", if base.abs() > 0.004 { format!("{} + ", num(base)) } else { String::new() }, v.iter().map(|x| x.as_str()).collect::<Vec<_>>().join(" + ")).replace("+ -", "- ") }
             };
             let both = a.fall.is_some() && (a.go.iter().any(|g| !g.is_empty()) || a.grow.is_some());
-            let fall = a.fall.as_ref().map_or(String::new(), |f| format!(" {}=\"{}\"", f.0, f.2.clone().unwrap_or(format!("{}s", num(f.1)))));
+            let fall = a.fall.as_ref().map_or(String::new(), |f| format!(" {}=\"{}{}", f.0, f.2.clone().unwrap_or(format!("{}s", num(f.1))), if arc == Some(n) { " 3.9\" push=\"-5 0 0\"" } else { "\"" }));
             if both {
                 out += &format!("    <group id=\"{}\" pos=\"{} {} {}\"{fall}>\n", a.id, num(a.at[0]), num(a.at[1]), num(a.at[2]));
             }
@@ -1784,6 +1789,16 @@ pub fn build(ask: &Ask) -> Made {
     let moving = s.cast[hero].go.iter().any(|g| !g.is_empty()) || s.cast[hero].joints.iter().any(|j| j.1.contains('t'));
     let bears = up || (0..s.cast.len()).any(|i| s.holder(i) == Some(hero));
     let pair = s.pair();
+    if ask.size.1 > ask.size.0 * 1.2 && s.cast[hero].kind == "pizza" && s.cast.iter().any(|a| a.kind == "pizza-box") {
+        for l in s.lets.iter_mut().filter(|l| l.0 == "open_up" && l.1.starts_with("ramp(t, -")) {
+            l.1 = format!("ramp(t, -0.6,{}", l.1.splitn(3, ',').nth(2).unwrap_or(" 1.1)"));
+        }
+    }
+    if let Some(j) = pair.filter(|j| s.cast[*j].kind == "gift" && s.cast[hero].kind == "gift" && !ask.hues.iter().any(|h| words(&h.0).iter().any(|w| all.contains(w)))) {
+        if s.cast[j].colors.len() > 1 && s.cast[j].colors[0] == s.cast[hero].colors[0] {
+            s.cast[j].colors.swap(0, 1);
+        }
+    }
     if let Some(f) = pair.filter(|_| s.cast[hero].fall.is_none() && ask.main >= 4.0 && s.cast[hero].kind != "pizza").and_then(|j| s.cast[j].fall.as_mut()).filter(|f| f.0 == "lands" && f.2.is_none()) {
         f.1 = f.1.max(1.6);
     }
@@ -1847,6 +1862,7 @@ pub fn build(ask: &Ask) -> Made {
     let first_on = opening.as_ref().map_or(first_on, |o| ids(&o.0));
     let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
     let first_on = beside.map_or(first_on.clone(), |to| format!("{first_on} {to}"));
+    let kind = if tall && boxed_in && opening.is_some() { "orbit" } else { kind };
     let soon = (pair.is_some() && !ride && kind == "approach" && !boxed_in).then_some(1.3);
     shots.push(View { at: 0.0, on: first_on, course: kind, angle: if s.legs.is_empty() && s.cast.iter().any(|a| a.kind == "frame") { -5.0 } else if !s.legs.is_empty() { -14.0 } else if ride { 24.0 } else { -28.0 }, height: if s.cast.iter().any(|a| a.kind == "frame") { 7.0 } else if place == Place::Street { 3.0 } else { height }, by: if kind == "orbit" { 56.0 } else if !s.legs.is_empty() { -20.0 } else { 24.0 }, over: soon, time: 0.0, fill: if let Some(o) = &opening { o.1 } else if place == Place::Hill { 0.84 } else if from_above { 0.86 } else if s.legs.is_empty() || few { 0.95 } else { 0.68 } });
     let boxed = s.cast.iter().any(|a| a.kind == "frame");
@@ -1877,6 +1893,7 @@ pub fn build(ask: &Ask) -> Made {
     }
     if let Some((_, at)) = second.as_ref().filter(|b| shots.len() == 2 && b.1 >= 1.1 && b.1 < shots[1].at && !s.low() && !boxed_in) {
         (shots[1].at, shots[1].time) = (((at - 0.3) * 100.0).round() / 100.0, 0.7);
+        shots[1].angle = 4.0;
     }
     if next && opening.is_some() {
         let all: Vec<usize> = (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].fall.is_some()).collect();
@@ -1885,6 +1902,9 @@ pub fn build(ask: &Ask) -> Made {
     let (kind, height) = end.unwrap_or(("lower", 9.0));
     let height = if place == Place::Hill { 5.0 } else if place == Place::Board { 27.0 } else if place == Place::Street { 4.0 } else if flat && kind != "rise" { if from_above || s.legs.is_empty() && s.cast[hero].size[1] < s.cast[hero].size[0] * 0.35 { 28.0 } else { 14.0 } } else { height };
     shots.push(View { at: ask.main - 0.9, on: ids(&stays), course: if kind == "follow" { "approach" } else { kind }, angle: if place == Place::Street { 6.0 } else if (s.faces(hero) + 18.0).abs() > 40.0 { (s.faces(hero) - 18.0).clamp(-40.0, 40.0) } else { -18.0 }, height, by: if kind == "orbit" { 40.0 } else { 26.0 }, over: Some(2.4), time: 1.5, fill: 0.97 });
+    if second.is_some() && !boxed_in && kind == "lower" {
+        shots.last_mut().into_iter().for_each(|v| v.by = 12.0);
+    }
     let bare = ids(&stays.iter().copied().filter(|i| tall || s.cast[*i].kind != "pizza-box").collect::<Vec<_>>());
     shots.last_mut().into_iter().for_each(|v| v.on = bare.clone());
     for v in &mut shots {
@@ -1988,5 +2008,6 @@ pub fn build(ask: &Ask) -> Made {
     s.plot.hero = format!("#{}", s.cast[hero].id);
     let lost = if missed.is_empty() { String::new() } else { format!(". Asked for in the brief, and nothing in the draft moves for it yet: {}", missed.iter().map(|c| format!("\"{}\"", c.chars().take(70).collect::<String>())).collect::<Vec<_>>().join(", ")) };
     let lost = s.absent.iter().fold(lost, |l, c| format!("{l}. Not on stage as the brief counts it, so another one of its kind moves instead: \"{c}\""));
+    let lost = s.arc().map_or(lost.clone(), |j| format!("{lost}. #{} comes in from the right in an arc and not straight down, so that its top is seen", s.cast[j].id));
     Made { plot: std::mem::take(&mut s.plot), world, light, ink, second: third, left, foot, clear, said: format!("On stage: {}. {}", s.cast.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", "), if story.is_empty() { "No movement of the brief could be built: write it yourself, and check that every object it names is there".to_string() } else { format!("The brief's beats: {}", story.join("; ")) }) + &lost }
 }

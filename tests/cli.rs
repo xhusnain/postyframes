@@ -15325,12 +15325,15 @@ fn a_tall_draft_keeps_two_small_things_large_and_whole() {
     assert_eq!(shots(&film)[0].split(' ').count(), 1, "the first shot is on one cup: {film}");
     let film = write("1080x1920", "A gift stands on a table. Then a second gift drops beside it.");
     assert_eq!(shots(&film)[0], "gift", "the film opens on the first gift alone: {film}");
+    let paint = |id: &str| film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap().split(" colors=\"").nth(1).unwrap().split(' ').next().unwrap().to_string();
+    assert_ne!(paint("gift"), paint("gift2"), "the second gift takes another colour of the film: {film}");
     let lands = |film: &str, id: &str| -> f64 { film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap().split(" lands=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
     let when = |film: &str, k: usize| -> f64 { film.lines().filter(|l| l.contains("<shot")).nth(k).unwrap().split(" at=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
     assert!(lands(&film, "gift2") >= 1.5 && shots(&film)[1] == "gift gift2" && when(&film, 1) < lands(&film, "gift2"), "the camera widens just before the second one lands: {film}");
     let film = write("1080x1920", "A pizza box opens. A slice lifts out. Then a second pizza drops beside it.");
     let at = pos(&film, "pizza2");
     assert!(at[2] > at[0] && at[0] > 0.0, "the second pizza lies in front, the lid opens to the back: {film}");
+    assert!(film.lines().find(|l| l.contains(" id=\"pizza2\"")).unwrap().contains(" push=\"-"), "it comes in from the side with its top to the camera: {film}");
     assert!(shots(&film).iter().all(|s| s.contains("pizzabox")), "every shot holds the whole box: {film}");
     let film = write("1920x1080", "Box after box lands on the floor. A lamp switches on.");
     let lamp = pos(&film, "lamp");
@@ -15368,7 +15371,7 @@ fn what_carries_the_thing_of_the_shot_may_be_cut_by_the_picture() {
     let d = temp("carrier-cut");
     let f = d.join("a.html");
     let said = |on: &str, y: &str| {
-        std::fs::write(&f, format!(r##"<film width="540" height="960" fps="30"><scene duration="4s" style="padding: 0px"><world light="soft" style="position: absolute; inset: 0px"><mesh shape="plane" size="60 1 60" color="#d8d2c8"/><mesh id="slab" shape="box" size="4 1 2" pos="0 0.5 0" color="#8a5a36"/><mesh id="cube" shape="box" size="1 1 1" pos="0 {y} 0" color="#aa3322"/><shot on="{on}" angle="0" height="10" fill="0.8"/></world></scene></film>"##)).unwrap();
+        std::fs::write(&f, format!(r##"<film width="540" height="960" fps="30"><scene duration="4s" style="padding: 0px"><world light="soft" style="position: absolute; inset: 0px"><mesh shape="plane" size="60 1 60" color="#d8d2c8"/><mesh id="slab" shape="box" size="4 1 2" pos="0 0.5 0" color="#8a5a36"/><mesh id="cube" shape="box" size="1 1 1" pos="0 {y} 0" color="#aa3322"/><shot on="{on}" angle="0" height="10" fill="0.4"/></world></scene></film>"##)).unwrap();
         run(&["check", f.to_str().unwrap()]).1
     };
     let good = said("cube", "1.5");
