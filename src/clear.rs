@@ -634,7 +634,7 @@ pub fn hanging(film: &Film) -> Vec<Problem> {
         for n in &s.nodes {
             let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &n.kind else { continue };
             let held = spots.world.get();
-            let Some(world) = held.as_ref().as_ref().filter(|w| w.holds(&STANDS)) else { continue };
+            let Some(world) = held.as_ref().as_ref().filter(|w| w.holds(&STANDS) && w.has_floor()) else { continue };
             for l in world.resting(s.dur).0.into_iter().filter(|l| l.to - l.from.max(l.free) > HANGS && l.seen >= LARGE && STANDS.contains(&l.kind.as_str())) {
                 let Some((gap, on)) = l.gap.filter(|g| g.0 >= GAP) else { continue };
                 let text = format!("{} hangs in the air for {:.1} s: it stands still {gap:.2} above {on} and touches nothing. Set it down with {gap:.2} less in pos y. If it is meant to float, let it move a little: pos y {{{gap:.2} + 0.04*sin(t*2)}}", l.who, l.to - l.from);
@@ -645,29 +645,32 @@ pub fn hanging(film: &Film) -> Vec<Problem> {
     out
 }
 
-pub fn resting(film: &Film) -> (Vec<String>, Vec<String>) {
-    let (mut loose, mut inside) = (vec![], vec![]);
+pub fn resting(film: &Film) -> [Vec<String>; 3] {
+    let (mut loose, mut inside, mut edges) = (vec![], vec![], vec![]);
     for s in &film.scenes {
         for n in &s.nodes {
             let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &n.kind else { continue };
             let held = spots.world.get();
             let Some(world) = held.as_ref() else { continue };
-            let (a, b) = world.resting(s.dur);
+            let (a, b, c) = world.resting(s.dur);
             for l in a {
                 let gap = l.gap.map_or(", with nothing below it".to_string(), |(g, on)| format!(": {g:.2} above {on}, {g:.2} less in pos y sets it down"));
                 loose.push(format!("{:.1}–{:.1} s  {}{gap}", s.start + l.from, s.start + l.to, l.who));
+            }
+            for x in c {
+                edges.push(format!("{:.1}–{:.1} s  {}: {:.0}% of its foot is on {}, the rest is over the edge. Move it in, or make what carries it larger", s.start + x.from, s.start + x.to, x.who, x.part * 100.0, x.on));
             }
             for x in b {
                 inside.push(format!("{:.1}–{:.1} s  {} and {}: {:.0}% of {} is inside the other, \"{}\" more in its pos parts them", s.start + x.from, s.start + x.to, x.a, x.b, x.part * 100.0, x.a, x.way.map(|v| format!("{v:.2}").replace("-0.00", "0").replace("0.00", "0")).join(" ")));
             }
         }
     }
-    for all in [&mut loose, &mut inside] {
+    for all in [&mut loose, &mut inside, &mut edges] {
         let more = all.len().saturating_sub(MOST);
         all.truncate(MOST);
         if more > 0 {
             all.push(format!("and {more} more"));
         }
     }
-    (loose, inside)
+    [loose, inside, edges]
 }

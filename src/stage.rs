@@ -95,6 +95,9 @@ struct Leg {
 const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car", "van", "truck", "bus", "bicycle", "sneaker", "shopping-cart", "airplane", "sailboat", "deck-chair"];
 const OWN: [&str; 27] = ["cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
+const HOLDS: [&str; 2] = ["table", "stool"];
+const PARTS: [&str; 10] = ["on", "in", "at", "by", "beside", "under", "behind", "below", "near", "floor"];
+
 fn num(v: f64) -> String {
     let s = format!("{v:.2}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
@@ -300,6 +303,7 @@ struct Stage<'a> {
     fell: Vec<(usize, f64, f64)>,
     edge: Option<(usize, bool)>,
     absent: Vec<String>,
+    on: Vec<(String, String)>,
 }
 
 impl Stage<'_> {
@@ -444,6 +448,7 @@ impl Stage<'_> {
         let first = |s: &Stage, k: &str| s.cast.iter().any(|a| a.kind == k);
         for (j, s) in sentences.iter().enumerate() {
             let all = words(s);
+            let mut here: Vec<(usize, String)> = vec![];
             for (i, w) in all.iter().enumerate() {
                 let clone = (w == "others").then(|| self.cast.last().map(|a| a.kind.clone())).flatten();
                 let Some(kind) = clone.as_deref().or(known(&one(w), &all, i, chess)) else {
@@ -451,6 +456,9 @@ impl Stage<'_> {
                 };
                 let (mut n, extra) = count(&all, i);
                 if first(self, kind) && (!extra || crate::meant::stays(kind)) {
+                    let id = self.cast.iter().find(|a| a.kind == kind).map(|a| a.id.clone()).unwrap_or_default();
+                    self.stands(&all, i, &id, kind, &here);
+                    here.push((i, id));
                     continue;
                 }
                 if w == "glass" && all.get(i + 1).is_some_and(|n| known(&one(n), &all, i + 1, chess).is_some_and(|k| k != "drinking-glass")) {
@@ -477,9 +485,60 @@ impl Stage<'_> {
                     continue;
                 }
                 let near = all[i.saturating_sub(5)..i].iter().rev().find(|w| ["on", "beside", "front", "below", "behind", "into", "between", "under", "over"].contains(&w.as_str())).cloned().unwrap_or_default();
+                let had = self.cast.len();
                 for _ in 0..n.min(5) {
                     self.add(kind, j, extra, &near);
                 }
+                for k in had..self.cast.len() {
+                    let id = self.cast[k].id.clone();
+                    self.stands(&all, i, &id, kind, &here);
+                    here.push((i, id));
+                }
+            }
+        }
+    }
+
+    fn stands(&mut self, all: &[String], i: usize, id: &str, kind: &str, here: &[(usize, String)]) {
+        let from = i.saturating_sub(5);
+        let before = all[from..i].iter().rposition(|w| ["on", "onto", "with", "under", "beside", "behind", "below", "front"].contains(&w.as_str())).map(|k| k + from);
+        let Some(k) = before else { return };
+        let small = |s: &Stage, id: &str| s.cast.iter().find(|a| a.id == id).is_some_and(|a| !HOLDS.contains(&a.kind.as_str()) && a.size[0].max(a.size[2]) <= 1.6 && a.size[1] <= 1.5);
+        if HOLDS.contains(&kind) && matches!(all[k].as_str(), "on" | "onto") {
+            let mut to = k;
+            for (at, who) in here.iter().rev() {
+                let apart = all[*at..to].iter().any(|w| PARTS.contains(&w.as_str())) && to != k;
+                if apart || !small(self, who) {
+                    break;
+                }
+                self.on.retain(|p| p.0 != *who);
+                self.on.push((who.clone(), id.to_string()));
+                to = *at;
+            }
+        } else if all[k] == "with" && k > 0 && HOLDS.contains(&one(&all[k - 1]).as_str()) && small(self, id) {
+            if let Some((_, table)) = here.iter().rev().find(|h| h.0 + 1 == k) {
+                self.on.push((id.to_string(), table.clone()));
+            }
+        }
+    }
+
+    fn holder(&self, i: usize) -> Option<usize> {
+        let to = &self.on.iter().find(|p| p.0 == self.cast[i].id)?.1;
+        self.cast.iter().position(|a| a.id == *to)
+    }
+
+    fn put(&mut self) {
+        for t in 0..self.cast.len() {
+            let who: Vec<usize> = (0..self.cast.len()).filter(|i| *i != self.hero && self.holder(*i) == Some(t)).collect();
+            let [w, h, _] = self.cast[t].size.map(|v| v * self.cast[t].k);
+            let beside = self.holder(self.hero) == Some(t);
+            for (n, i) in who.iter().enumerate() {
+                let own = self.cast[*i].size;
+                let k = self.cast[*i].k.min(0.45 * h / own[1]).min(w * 0.7 / who.len() as f64 / own[0].max(own[2]));
+                let x = if beside { w * 0.33 * if n % 2 == 0 { 1.0 } else { -1.0 } } else { (n as f64 - (who.len() - 1) as f64 / 2.0) * w * 0.8 / who.len() as f64 };
+                let [a, b, c] = self.cast[t].at;
+                self.cast[*i].k = (k * 100.0).round() / 100.0;
+                self.cast[*i].at = [a + x, b + h, c];
+                self.cast[*i].face = -14.0;
             }
         }
     }
@@ -584,7 +643,25 @@ impl Stage<'_> {
         c
     }
 
-    fn spread(&mut self) {
+    fn low(&self) -> bool {
+        let [w, h, _] = self.cast[self.hero].size;
+        h < w * 0.4
+    }
+
+    fn pair(&self) -> Option<usize> {
+        let still = |a: &Actor| a.go[0].is_empty() && a.go[2].is_empty();
+        let main = &self.cast[self.hero];
+        let tall = self.ask.size.1 > self.ask.size.0 * 1.2;
+        let round: Vec<usize> = (0..self.cast.len()).filter(|i| *i != self.hero && !matches!(self.cast[*i].kind.as_str(), "pizza-box" | "crumbs")).collect();
+        let [one] = round[..] else { return None };
+        let b = &self.cast[one];
+        let fits = tall && matches!(self.place, Place::Plain | Place::Table) && self.ready.is_none_or(|r| r.0 == "stage") && self.on.is_empty() && self.legs.is_empty();
+        let beside = !["front", "behind", "between", "under", "over", "below", "into"].contains(&b.near.as_str()) && !matches!(b.kind.as_str(), "frame" | "planet" | "table" | "house");
+        let level = (b.at[1] - main.at[1]).abs() < 0.01 && b.size[1] * b.k <= (main.size[1] * main.k * 1.5).max(1.6);
+        (fits && beside && level && still(main) && still(b) && b.fall.is_some()).then_some(one)
+    }
+
+    fn spread(&mut self, pair: Option<usize>) {
         let main = &self.cast[self.hero];
         let (over, tall) = (main.size[0].max(main.size[2]) * main.k, main.size[1] * main.k);
         if main.kind != "cardboard-box" {
@@ -595,6 +672,15 @@ impl Stage<'_> {
         let flat = |a: &Actor| matches!(a.kind.as_str(), "frame" | "planet" | "table");
         let apart = |a: &Actor, b: &Actor| (a.fall.is_some() || b.fall.is_some()) && still(a) && still(b) && (a.at[1] - b.at[1]).abs() <= 0.3 && !flat(a) && !flat(b);
         let need = |a: &Actor, b: &Actor| wide(a) + wide(b) + 0.12;
+        if let Some(j) = pair {
+            let b = &self.cast[j];
+            let far = self.cast.iter().enumerate().filter(|(i, a)| *i != j && apart(a, b)).map(|(_, a)| need(a, b)).fold(0.0, f64::max);
+            let [x, _, z] = self.cast[self.hero].at;
+            if far > 0.0 {
+                let (aside, back) = if self.low() { (0.5, 0.87) } else { (0.71, 0.71) };
+                (self.cast[j].at[0], self.cast[j].at[2]) = (((x + far * aside) * 100.0).round() / 100.0, ((z - far * back) * 100.0).round() / 100.0);
+            }
+        }
         let main = &self.cast[self.hero];
         let front: Vec<usize> = (0..self.cast.len()).filter(|j| *j != self.hero).filter(|j| { let b = &self.cast[*j]; b.fall.is_some() && apart(main, b) && b.at[2] > 0.0 && b.size[0] * b.k > main.size[0] * main.k * 1.6 }).collect();
         front.into_iter().for_each(|j| self.cast[j].at[2] = -0.5);
@@ -618,9 +704,11 @@ impl Stage<'_> {
             let gap = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).hypot(p[1] - q[1]);
             let free = |p: [f64; 2]| taken.iter().all(|(at, r)| gap(p, *at) >= r - 0.01);
             let here = [b.at[0], b.at[2]];
+            let front = if b.fall.is_none() { self.cast[self.hero].at[2] + 0.2 } else { f64::MAX };
+            let cost = |p: [f64; 2]| gap(p, here) + (p[1] - front).max(0.0) * 3.0;
             if !free(here) {
                 let round = taken.iter().flat_map(|(at, r)| (0..=12).map(move |k| (k as f64 * 15.0).to_radians()).map(move |a| [at[0] + r * a.cos(), at[1] + r * a.sin()]));
-                if let Some(p) = round.filter(|p| free(*p)).min_by(|p, q| gap(*p, here).total_cmp(&gap(*q, here))) {
+                if let Some(p) = round.filter(|p| free(*p)).min_by(|p, q| cost(*p).total_cmp(&cost(*q))) {
                     (self.cast[j].at[0], self.cast[j].at[2]) = ((p[0] * 100.0).round() / 100.0, (p[1] * 100.0).round() / 100.0);
                 }
             }
@@ -669,7 +757,14 @@ impl Stage<'_> {
         let heroes = self.row(hero);
         let hops = words(self.ask.seen).iter().any(|w| w == "hop" || w == "hops");
         let mut base = 0.0;
+        let held: Vec<Option<usize>> = (0..self.cast.len()).map(|i| self.holder(i)).collect();
+        for t in (0..self.cast.len()).filter(|t| *t != hero && held.contains(&Some(*t)) && held[hero] != Some(*t)) {
+            self.cast[t].k = (big[1] * 0.55 / self.cast[t].size[1]).clamp(0.5, 1.0);
+        }
         for i in 0..self.cast.len() {
+            if i != hero && held[i].is_some() {
+                continue;
+            }
             let [w, h, d] = self.cast[i].size.map(|v| v * self.cast[i].k);
             let near = self.cast[i].near.clone();
             let kind = self.cast[i].kind.clone();
@@ -709,7 +804,7 @@ impl Stage<'_> {
                 }
                 ("campfire", _) => self.cast[i].at = [1.15, 0.0, big[2] / 2.0 + 0.55],
                 ("chair", Place::Room) => self.cast[i].at = [if tall { -0.75 } else { -1.5 }, 0.0, -0.3],
-                ("table", Place::Room) => {
+                ("table", Place::Room) if !held.contains(&Some(i)) => {
                     self.cast[i].k = 0.8;
                     self.cast[i].at = [if tall { -2.7 } else { -3.6 }, 0.0, -1.2];
                 }
@@ -722,7 +817,11 @@ impl Stage<'_> {
                         j.1 = if j.0 == "tape" || j.0 == "strip" && n == 0 { "1".into() } else { "0".into() };
                     }
                 }
-                _ if near == "on" && self.cast[i].said == self.cast[hero].said && base == 0.0 && matches!(kind.as_str(), "stool" | "table" | "book" | "cardboard-box" | "chair") => {
+                _ if held[hero] == Some(i) => {
+                    base = h;
+                    self.cast[i].at = [0.0, 0.0, 0.0];
+                }
+                _ if near == "on" && !held.contains(&Some(i)) && self.cast[i].said == self.cast[hero].said && base == 0.0 && matches!(kind.as_str(), "stool" | "table" | "book" | "cardboard-box" | "chair") => {
                     base = h;
                     self.cast[i].at = [0.0, 0.0, 0.0];
                 }
@@ -762,6 +861,7 @@ impl Stage<'_> {
                 self.cast[i].face = 0.0;
             }
         }
+        self.put();
     }
 
     fn set(&mut self) -> String {
@@ -1455,7 +1555,7 @@ pub fn build(ask: &Ask) -> Made {
     } else {
         Hour::Bright
     };
-    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![] };
+    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], on: vec![] };
     s.cast_all(&sentences, chess);
     if sees(&["stem", "leaf"]) && sees(&["grow"]) {
         if let Some(i) = s.cast.iter().position(|a| a.kind == "pot" && !a.extra) {
@@ -1632,8 +1732,11 @@ pub fn build(ask: &Ask) -> Made {
         s.lift(hero, lamp, outside);
     }
     let moving = s.cast[hero].go.iter().any(|g| !g.is_empty()) || s.cast[hero].joints.iter().any(|j| j.1.contains('t'));
-    s.settles(hero, place);
-    if !moving && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
+    let bears = (0..s.cast.len()).any(|i| s.holder(i) == Some(hero));
+    if !bears {
+        s.settles(hero, place);
+    }
+    if !moving && !bears && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
         let pace = s.pace(32.0, 4.0);
         s.cast[hero].go[4].push(format!("-12 + {}*t", num(pace)));
     }
@@ -1649,7 +1752,7 @@ pub fn build(ask: &Ask) -> Made {
     if s.did.iter().any(|d| d == "pours") {
         heroes.extend((0..s.cast.len()).filter(|i| ["kettle", "cup"].contains(&s.cast[*i].kind.as_str()) && *i != hero));
     }
-    let stays: Vec<usize> = (0..s.cast.len()).filter(|i| s.cast[*i].kind != "crumbs" && s.cast[*i].from.is_none_or(|f| f > 0.0) && !(place == Place::Street && matches!(s.cast[*i].kind.as_str(), "car" | "house") && !heroes.contains(i)) && !(place == Place::Room && matches!(s.cast[*i].kind.as_str(), "chair" | "table"))).collect();
+    let stays: Vec<usize> = (0..s.cast.len()).filter(|i| s.cast[*i].kind != "crumbs" && s.cast[*i].from.is_none_or(|f| f > 0.0) && !(place == Place::Street && matches!(s.cast[*i].kind.as_str(), "car" | "house") && !heroes.contains(i)) && !(place == Place::Room && matches!(s.cast[*i].kind.as_str(), "chair" | "table") && !s.on.iter().any(|p| p.1 == s.cast[*i].id))).collect();
     let flat = s.cast[hero].size[1] < s.cast[hero].size[0] * 0.4;
     let open = views.iter().find(|v| v.0 <= 1 || v.2.contains("above to")).map(|v| course(&v.2).unwrap_or(("approach", 10.0)));
     let end = views.iter().rev().find(|v| v.0 + 1 >= n).map(|v| course(&v.2).unwrap_or(("approach", 10.0)));
@@ -1683,7 +1786,18 @@ pub fn build(ask: &Ask) -> Made {
         Some(c) if first_on == me => format!("{me} {}", c.id),
         _ => first_on,
     };
-    shots.push(View { at: 0.0, on: first_on, course: kind, angle: if s.legs.is_empty() && s.cast.iter().any(|a| a.kind == "frame") { -5.0 } else if !s.legs.is_empty() { -14.0 } else if ride { 24.0 } else { -28.0 }, height: if s.cast.iter().any(|a| a.kind == "frame") { 7.0 } else if place == Place::Street { 3.0 } else { height }, by: if kind == "orbit" { 56.0 } else if !s.legs.is_empty() { -20.0 } else { 24.0 }, over: None, time: 0.0, fill: if place == Place::Hill { 0.84 } else if from_above { 0.86 } else if s.legs.is_empty() || few { 0.95 } else { 0.68 } });
+    let pair = s.pair();
+    let second = pair.and_then(|j| s.cast[j].fall.as_ref().map(|f| (s.cast[j].id.clone(), f.1)));
+    let boxed_in = s.cast.iter().any(|a| a.kind == "pizza-box");
+    let first_on = match &second {
+        Some((id, at)) if !ride && !boxed_in && s.cast[hero].fall.is_none() && *at < 2.0 => format!("{me} {id}"),
+        Some(_) if !ride => me.clone(),
+        _ => first_on,
+    };
+    let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
+    let first_on = beside.map_or(first_on.clone(), |to| format!("{first_on} {to}"));
+    let soon = (pair.is_some() && !ride && kind == "approach" && !boxed_in).then_some(1.4);
+    shots.push(View { at: 0.0, on: first_on, course: kind, angle: if s.legs.is_empty() && s.cast.iter().any(|a| a.kind == "frame") { -5.0 } else if !s.legs.is_empty() { -14.0 } else if ride { 24.0 } else { -28.0 }, height: if s.cast.iter().any(|a| a.kind == "frame") { 7.0 } else if place == Place::Street { 3.0 } else { height }, by: if kind == "orbit" { 56.0 } else if !s.legs.is_empty() { -20.0 } else { 24.0 }, over: soon, time: 0.0, fill: if place == Place::Hill { 0.84 } else if from_above { 0.86 } else if s.legs.is_empty() || few { 0.95 } else { 0.68 } });
     let boxed = s.cast.iter().any(|a| a.kind == "frame");
     let mut mids: Vec<(f64, String, &'static str, f64, f64)> = vec![];
     for (j, t, what) in views.iter().filter(|v| v.0 > 1 && v.0 + 1 < n) {
@@ -1710,11 +1824,22 @@ pub fn build(ask: &Ask) -> Made {
     for (t, on, c, h, angle) in mids {
         shots.push(View { at: t, on, course: c, angle: if boxed { 8.0 } else { angle }, height: h, by: if boxed { 16.0 } else { 44.0 }, over: None, time: if chair && c == "follow" && h < 12.0 { 0.0 } else { 1.3 }, fill: if place == Place::Hill { 0.84 } else if c == "follow" && chair { 0.74 } else { 0.95 } });
     }
+    if let Some((_, at)) = second.as_ref().filter(|b| shots.len() == 2 && b.1 >= 1.1 && b.1 < shots[1].at && !s.low() && s.cast[hero].fall.is_some()) {
+        (shots[1].at, shots[1].time) = (((at - 0.3) * 100.0).round() / 100.0, 0.7);
+    }
     let (kind, height) = end.unwrap_or(("lower", 9.0));
     let height = if place == Place::Hill { 5.0 } else if place == Place::Board { 27.0 } else if place == Place::Street { 4.0 } else if flat && kind != "rise" { if from_above || s.legs.is_empty() && s.cast[hero].size[1] < s.cast[hero].size[0] * 0.35 { 28.0 } else { 14.0 } } else { height };
     shots.push(View { at: ask.main - 0.9, on: ids(&stays), course: if kind == "follow" { "approach" } else { kind }, angle: if place == Place::Street { 6.0 } else if (s.faces(hero) + 18.0).abs() > 40.0 { (s.faces(hero) - 18.0).clamp(-40.0, 40.0) } else { -18.0 }, height, by: if kind == "orbit" { 40.0 } else { 26.0 }, over: Some(2.4), time: 1.5, fill: 0.97 });
-    let bare = ids(&stays.iter().copied().filter(|i| s.cast[*i].kind != "pizza-box").collect::<Vec<_>>());
+    let bare = ids(&stays.iter().copied().filter(|i| pair.is_some() || s.cast[*i].kind != "pizza-box").collect::<Vec<_>>());
     shots.last_mut().into_iter().for_each(|v| v.on = bare.clone());
+    for v in &mut shots {
+        for (who, to) in &s.on {
+            let has = |id: &str| v.on.split(' ').any(|w| w == id);
+            if has(to) && !has(who) {
+                v.on += &format!(" {who}");
+            }
+        }
+    }
     if tall && s.did.iter().any(|d| d == "pours" || d == "waters") {
         shots.iter_mut().filter(|v| v.angle.abs() > 10.0).for_each(|v| v.angle = 42.0f64.copysign(v.angle));
     }
@@ -1744,7 +1869,7 @@ pub fn build(ask: &Ask) -> Made {
     let mut cams = String::new();
     for (i, v) in shots.iter().enumerate() {
         let time = if i > 0 { format!(" at=\"{}s\" time=\"{}\"", num(v.at), num(v.time)) } else { String::new() };
-        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && !hearth { v.height.max(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
+        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && tall && place == Place::Terrace && !s.on.is_empty() { v.height.max(30.0) } else if foot && !hearth { v.height.max(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
     }
     let by = |dark: bool| ask.hues.iter().map(|h| h.1.clone()).max_by(|a, b| if dark { bright(b).total_cmp(&bright(a)) } else { bright(a).total_cmp(&bright(b)) }).unwrap_or(if dark { "16161a".into() } else { "f7f4ee".into() });
     let (darkest, lightest) = (by(true), by(false));
@@ -1780,7 +1905,7 @@ pub fn build(ask: &Ask) -> Made {
         let p = s.cast[hero].at;
         s.props += &format!("    <light pos=\"{} {} {}\" color=\"#ffd9a0\" power=\"{}\" reach=\"7\"/>\n", num(p[0] - 1.6), num(p[1] + 2.8), num(p[2] + 2.6), if place == Place::Forest { "0.7" } else { "1.8" });
     }
-    s.spread();
+    s.spread(pair);
     s.podium(&stays);
     let set = s.set();
     s.cast.iter_mut().filter(|a| a.kind == "surfboard").for_each(|a| a.face *= 0.6);
