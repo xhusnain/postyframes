@@ -1,63 +1,38 @@
 name: near
-run-name: near ${{ inputs.tests || 'check' }} on ${{ github.ref_name }}
+run-name: finished film trial on Macs
 on:
   workflow_dispatch:
     inputs:
       tests:
-        description: "Parts of test names, separated by spaces. Empty: only the type check"
         default: ""
-      film:
-        description: "A film in the repository to check and draw, for example examples/kite.html"
-        default: ""
-      browser:
-        description: "yes: also build the version for the browser"
-        default: "no"
 permissions:
   contents: read
-concurrency:
-  group: near-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  near:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [old, new]
+    name: ${{ matrix.kind }} on macos-15
+    runs-on: macos-15
+    timeout-minutes: 60
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
-            near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: seen
-          path: seen
-          retention-days: 5
+          fetch-depth: 0
+      - run: which ffmpeg || brew install ffmpeg
+      - if: matrix.kind == 'old'
+        run: git checkout f97a06f -- src
+      - run: rustup update stable --no-self-update && cargo build --release --locked --bin postyframes
+      - run: |
+          printf '%s' '<film width="320" height="320" fps="10"><scene duration="3s" style="padding:0px"><world light="day" camera="{t*0.2} 1.6 6" look="0 0.6 0" style="position:absolute; inset:0px"><mesh shape="sphere" size="1.2" pos="0 0.6 0" color="#d9a441"/><mesh shape="box" size="0.8 0.8 0.8" pos="1.4 0.4 {t*0.3}" color="#c0392b"/></world></scene></film>' > solid.html
+          for n in 1 2 3 4; do
+            echo "TRIAL $n"
+            PF_TIMES=1 target/release/postyframes render solid.html -o solid.mp4 2>&1 | grep "film in\|Times\|Getting" | sed 's/Times:.*things/Times:/;s/^/  /'
+          done
+      - run: cargo test --release --locked --no-fail-fast --test cli -- a_finished_3d a_film_without_3d a_driver_that one_crash || [ "${{ matrix.kind }}" = old ]
