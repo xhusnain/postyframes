@@ -1438,7 +1438,7 @@ fn contrast(film: &Film, shown: &BTreeMap<Id, (f64, f64, f64, f64, usize)>, inke
                     out.push((None, Some(Read { id: *id, piece: None, t, ratio, need, top: std::array::from_fn(|j| f.color.components[j] as f64), back })));
                     if ratio < need - 0.05 {
                         out.push((Some(Problem {
-                            error: ratio < 2.0,
+                            error: ratio < 2.0 && !f.lent,
                             code: "contrast",
                             text: format!("{} is hard to read on its background (contrast {ratio:.1}, needs {need})", n.label),
                             place: film.scenes[id.0].id.clone(),

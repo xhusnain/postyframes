@@ -15670,3 +15670,53 @@ fn a_thin_thing_that_turns_never_shows_only_its_edge() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+const TURNS: &str = "<film width=\"600\" height=\"200\" fps=\"10\"><style>film { background: #ffffff; color: #111111; font-size: 80px; font-weight: 800 } @keyframes on { from { background-color: #ffffff; color: #111111 } to { background-color: #0b5a3f; color: #ffffff } } @keyframes warm { from { color: #111111 } to { color: #ffd000 } } #row { position: absolute; left: 0px; top: 0px; width: 600px; height: 200px; padding: 40px; animation: on 0.4s 0.5s both }</style><scene duration=\"3s\" style=\"padding: 0px\">BODY</scene></film>";
+
+#[test]
+fn what_stands_inside_follows_an_animated_color() {
+    let d = temp("color-inside");
+    let has = |body: &str, at: &str, want: [u8; 3]| {
+        let (f, o) = (d.join("f.html"), d.join("o.png"));
+        std::fs::write(&f, TURNS.replace("BODY", body)).unwrap();
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", at, "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{body}: {text}");
+        image::open(&o).unwrap().to_rgb8().pixels().filter(|p| (0..3).all(|k| p.0[k].abs_diff(want[k]) < 6)).count() > 150
+    };
+    let (white, dark, yellow, orange) = ([255, 255, 255], [17, 17, 17], [255, 208, 0], [255, 136, 0]);
+    for body in [
+        "<div id=\"row\"><span>Salad</span></div>",
+        "<div id=\"row\"><p>Salad</p></div>",
+        "<div id=\"row\" style=\"display: flex\">Salad</div>",
+        "<div id=\"row\"><div><p><b>Salad</b></p></div></div>",
+        "<div id=\"row\"><p split=\"words\">Salad</p></div>",
+        "<div id=\"row\"><svg viewBox=\"0 0 100 100\" style=\"width: 100px\"><g><rect width=\"100\" height=\"100\" fill=\"currentColor\"/></g></svg></div>",
+    ] {
+        assert!(has(body, "0.3", dark), "{body} before");
+        assert!(has(body, "1.5", white) && !has(body, "1.5", dark), "{body} after");
+    }
+    let own = "<div id=\"row\"><p style=\"color: #ff8800\">Sal <b>ad</b></p></div>";
+    assert!(has(own, "1.5", orange) && !has(own, "1.5", white));
+    let two = "<div id=\"row\"><p style=\"animation: warm 0.4s 0.5s both\"><b>Salad</b></p></div>";
+    assert!(has(two, "1.5", yellow) && !has(two, "1.5", white) && !has(two, "1.5", dark));
+}
+
+#[test]
+fn contrast_is_measured_with_the_color_that_is_drawn() {
+    let d = temp("color-read");
+    let said = |body: &str| {
+        let f = d.join("f.html");
+        std::fs::write(&f, TURNS.replace("BODY", body)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    for tag in ["span", "p"] {
+        let text = said(&format!("<div id=\"row\"><{tag}>Salad</{tag}></div>"));
+        assert!(!text.contains("contrast"), "{tag}: {text}");
+        let text = said(&format!("<div id=\"row\"><{tag} style=\"color: #111111\">Salad</{tag}></div>"));
+        assert!(text.contains(" contrast ") && text.contains("hard to read"), "{tag}: {text}");
+    }
+    let text = said("<div style=\"color: #111111\"><span style=\"color: #f4f4f4\">Salad</span></div>");
+    assert!(text.contains("warning contrast") && !text.contains("error   contrast"), "{text}");
+    let text = said("<div style=\"color: #111111\"><span style=\"color: #ffffff; background: #111111\">Salad</span></div>");
+    assert!(!text.contains("contrast"), "{text}");
+}
