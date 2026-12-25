@@ -15327,6 +15327,8 @@ fn a_tall_draft_keeps_two_small_things_large_and_whole() {
     assert_eq!(shots(&film)[0], "gift", "the film opens on the first gift alone: {film}");
     let paint = |id: &str| film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap().split(" colors=\"").nth(1).unwrap().split(' ').next().unwrap().to_string();
     assert_ne!(paint("gift"), paint("gift2"), "the second gift takes another colour of the film: {film}");
+    let sides: Vec<f64> = film.lines().filter(|l| l.trim_start().starts_with("<shot")).skip(1).map(|l| l.split(" angle=\"").nth(1).unwrap().split('"').next().unwrap().parse().unwrap()).collect();
+    assert!(sides.len() == 2 && sides.iter().all(|a| *a < 0.0), "the camera stays on the side where the two look large: {film}");
     let lands = |film: &str, id: &str| -> f64 { film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap().split(" lands=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
     let when = |film: &str, k: usize| -> f64 { film.lines().filter(|l| l.contains("<shot")).nth(k).unwrap().split(" at=\"").nth(1).unwrap().split('s').next().unwrap().parse().unwrap() };
     assert!(lands(&film, "gift2") >= 1.5 && shots(&film)[1] == "gift gift2" && when(&film, 1) < lands(&film, "gift2"), "the camera widens just before the second one lands: {film}");
@@ -15340,6 +15342,9 @@ fn a_tall_draft_keeps_two_small_things_large_and_whole() {
     let boxes: Vec<Vec<f64>> = film.lines().filter(|l| l.contains("name=\"cardboard-box\"")).map(|l| l.split(" pos=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect()).collect();
     assert!(boxes.len() > 1 && boxes.iter().all(|b| lamp[2] <= b[2] + 0.4 || (lamp[0] - b[0]).abs() > 0.9), "the lamp stands in front of no box: {film}");
     assert!(lamp[2] < -0.5 && shots(&film).iter().all(|s| !s.contains("lamp")), "the lamp stands behind and the camera frames the boxes: {film}");
+    let (first, second) = (pos(&film, "box"), pos(&film, "box2"));
+    let large: f64 = film.lines().find(|l| l.contains(" id=\"lamp\"")).unwrap().split(" scale=\"").nth(1).unwrap().split('"').next().unwrap().parse().unwrap();
+    assert!(lamp[0] > first[0] + 0.5 && lamp[0] < second[0] - 0.5 && large > 1.0, "the lamp looks over the gap between two boxes, so that it is seen: {film}");
     assert!(shots(&film)[0] == "box" && shots(&film)[1].contains("box2") && when(&film, 1) < lands(&film, "box2"), "the film opens on the first box: {film}");
     std::fs::remove_dir_all(d).unwrap();
 }
