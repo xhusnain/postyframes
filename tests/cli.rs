@@ -5460,6 +5460,9 @@ fn reading_a_film_downloads_nothing_and_says_what_is_missing() {
         }
         assert!(started().is_empty(), "{:?}", started());
     }
+    std::fs::write(&f, spoken_film("", "<voice>Say the word Radio and wait for the evening news.</voice>", "Radio").replace("duration=\"voice\"", "duration=\"1s\"")).unwrap();
+    let (code, text) = see(&["check", p]);
+    assert!(code == 0 && text.contains("warning voice ") && text.contains("but the scene only 1.0 s"), "{text}");
     std::fs::write(&f, spoken_film("", "<voice>Say the word Radio.</voice>", "Television")).unwrap();
     let (code, text) = see(&["check", p]);
     assert!(code == 1 && text.contains("at=\"Television\": the voice in this scene never says that"), "{text}");
@@ -5486,6 +5489,7 @@ fn a_recording_nobody_has_heard_is_named_and_nothing_is_downloaded() {
     let (code, text) = see(&["check", f.to_str().unwrap()]);
     assert!(code == 0 && text.contains("voice-away") && text.contains("postyframes fetch voice hearing`") && text.contains("400 MB"), "{text}");
     assert!(!text.contains("never says") && !text.contains("no words to show") && !text.contains("needs a <voice>"), "{text}");
+    assert!(text.contains("warning dead-time") && text.contains("This time is estimated"), "{text}");
     let made = Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=3", "-f", "lavfi", "-i", "sine=f=500:d=3:r=48000", "-pix_fmt", "yuv420p"]).arg(d.join("me.mp4")).status().unwrap();
     assert!(made.success());
     std::fs::write(&f, r##"<film width="640" height="480" fps="30"><scene duration="video"><video src="me.mp4" keep="Radio" style="position: absolute; inset: 0px"/><captions src="me.mp4"/></scene></film>"##).unwrap();
@@ -9482,7 +9486,7 @@ fn a_voice_that_is_being_fetched_tells_how_far_it_is_over_mcp() {
     let mut host = Host::start(env!("CARGO_BIN_EXE_postyframes"), &["mcp"], &d, &[("PF_ANSWER", "10"), ("PF_BEAT", "1"), ("PATH", &path), ("PF_STORE", store.to_str().unwrap())]);
     let first = said(&host.call("render", serde_json::json!({"film": f, "out": d.join("f.mp4")})));
     assert!(first.starts_with("Not finished yet: ") && first.contains("7 of about 700 MB are here") && first.contains("again with exactly the same values"), "{first}");
-    let (done, _) = host.through("render", serde_json::json!({"film": f, "out": d.join("f.mp4")}));
+    let done = (0..300).map(|_| host.call("render", serde_json::json!({"film": f, "out": d.join("f.mp4")}))).find(|got| !said(got).starts_with("Not finished yet")).unwrap();
     assert!(said(&done).contains("voices(fetch: [fr])") && said(&done).contains("dns error"), "{done}");
     std::fs::remove_dir_all(d).unwrap();
 }

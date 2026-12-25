@@ -4434,6 +4434,16 @@ pub fn load(path: &Path, shape: Option<(u32, u32)>) -> Result<(Film, Vec<Problem
     read(&source(path, shape)?, path)
 }
 
+const WHEN: [&str; 8] = ["dead-time", "drawing-still", "flash", "never-plays", "blank", "overlap", "covered", "broken"];
+
+pub fn guessed(list: &mut [Problem]) {
+    let late = |p: &Problem| ["scene ends at", "but the scene only"].iter().any(|w| p.text.contains(w));
+    for p in list.iter_mut().filter(|p| p.error && (WHEN.contains(&p.code) || late(p))) {
+        p.error = false;
+        p.text += ". This time is estimated, because the words of the voice are not here";
+    }
+}
+
 pub fn brand(text: &str) -> Result<Vec<(String, String)>, String> {
     let mut out = vec![];
     for l in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
@@ -5212,6 +5222,9 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
     }
     sound::ease(&mut film.cues, film.dur);
     sound::tune(&mut film.cues, &cache);
+    if l.problems.iter().any(|p| p.code == "voice-away") {
+        guessed(&mut l.problems);
+    }
     if l.problems.iter().all(|p| !p.error) {
         film.notes = std::mem::take(&mut l.problems);
         film.notes.extend(boxed(l.boxes));
