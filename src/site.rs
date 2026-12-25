@@ -23,7 +23,7 @@ fn calm(subject: Option<&str>, page: &str) -> Pair {
     CALM[row].1[seed % 2]
 }
 
-fn home(all: &Html) -> Option<(String, &'static str)> {
+fn own_host(all: &Html) -> Option<(String, &'static str)> {
     let host = |u: &str| u.split_once("://").map(|x| x.1.split(['/', '?', '#', ':']).next().unwrap_or("").trim_start_matches("www.").to_lowercase()).filter(|h| h.contains('.') && !h.chars().all(|c| c.is_ascii_digit() || c == '.'));
     let other = every(all, "link[hreflang]").iter().filter(|l| l.value().attr("rel") == Some("alternate")).filter_map(|l| l.value().attr("href")).find_map(host);
     if let Some(h) = other {
@@ -1127,12 +1127,14 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     let colours: Vec<String> = quiet.map_or_else(|| [Some(hex(brand)), second.clone()].into_iter().flatten().collect(), |c| vec![c.0.to_string(), c.1.to_string()]);
     let (address_of, address_from) = match address_of {
         Some(a) => (Some(a), ""),
-        None => home(&all).map_or((None, ""), |(h, from)| (Some(h), from)),
+        None => own_host(&all).map_or((None, ""), |(h, from)| (Some(h), from)),
     };
     let thing = reasons.iter().filter(|_| shots.is_empty()).find_map(|(s, _)| drawn(s).map(|t| (s.clone(), t)));
     let set = |s: &str| cut(&tight(s));
     let broken = |s: &str| if s.chars().any(crate::lang::close_script) { cut(s) } else { s.to_string() };
-    let kinds: Vec<Value> = reasons.iter().zip(&days).map(|((s, p), day)| row.filter(|r| r.says() == *s).map_or_else(|| thoughts::kind(s, day, p.is_some()), |r| json!({"kind": "list", "items": r.items, "lead": format!("{}:", r.lead), "of": r.of}))).collect();
+    let spoken_in = every(&all, "html[lang]").first().and_then(|h| h.value().attr("lang")).unwrap_or("").to_string();
+    let part = |shown: usize, of: usize| (of > shown).then(|| crate::lang::part(&spoken_in, shown, of));
+    let kinds: Vec<Value> = reasons.iter().zip(&days).map(|((s, p), day)| row.filter(|r| r.says() == *s).map_or_else(|| thoughts::kind(s, day, p.is_some()), |r| json!({"kind": "list", "items": r.items, "lead": format!("{}:", r.lead), "part": part(r.items.len(), r.of)}))).collect();
     let told_again = |s: &str| {
         let close = s.chars().filter(|c| crate::lang::close_script(*c)).count() * 2 > s.chars().count();
         let short = if close { (6..=20).contains(&s.chars().count()) } else { (2..=8).contains(&s.split(' ').count()) && s.chars().count() <= 64 };
@@ -1157,8 +1159,8 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         Some((json!({"line": set(&line)}), from))
     } else if let Some(l) = of("list").filter(|l| l["items"].as_array().is_some_and(|a| a.len() > 2)) {
         let items: Vec<String> = l["items"].as_array().into_iter().flatten().filter_map(Value::as_str).map(set).collect();
-        let whole = l["of"].as_u64().unwrap_or(0).max(items.len() as u64);
-        Some((json!({"items": items.iter().take(4).collect::<Vec<_>>(), "of": whole}), "its list"))
+        let whole = row.filter(|_| l["part"].is_string()).map_or(items.len(), |r| r.of);
+        Some((json!({"items": items.iter().take(4).collect::<Vec<_>>(), "part": part(items.len().min(4), whole)}), "its list"))
     } else {
         reasons.iter().zip(&kinds).filter(|(_, k)| k["kind"] == "claim").map(|(r, _)| r.0.as_str()).find(|s| plain(s) != plain(&promise) && told_again(s) && !plain(s).contains(&plain(&name))).map(|s| (json!({"line": set(s)}), "one of its lines"))
     };
