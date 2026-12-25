@@ -6029,7 +6029,7 @@ fn a_source_takes_its_file_from_a_name() {
     std::fs::create_dir_all(d.join("in")).unwrap();
     let deep = d.join("in/f.html");
     let film = |from: &str, value: &str| std::fs::write(&deep, format!("<film width=\"640\" height=\"640\" fps=\"10\"><source name=\"csv\" value=\"{value}\"/>{}<scene id=\"s\" duration=\"2s\"><p>{{{{rows}}}}</p></scene></film>", rows.replace("{{csv}}", from))).unwrap();
-    let ask = |more: &[&str]| run(&[&["check", deep.to_str().unwrap()], more].concat());
+    let ask = |more: &[&str]| run(&[&["check", deep.to_str().unwrap()][..], more].concat());
     for (from, value, set, said) in [
         ("{{csv}}", "../house_a.csv", "", "\"../house_a.csv\" is outside the film's folder"),
         ("{{csv}}", "here.csv", "csv=../house_a.csv", "\"../house_a.csv\" is outside the film's folder"),
