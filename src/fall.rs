@@ -398,7 +398,7 @@ pub fn settle(w: &mut World, gravity: Option<&str>, long: f64, kinds: &[Kind]) -
     let gravity = physics::pull(gravity.map(str::to_string))?;
     let solid = |th: &Thing| th.emit.is_none() && th.flame.is_none() && th.sea.is_none() && !th.leafy && !th.soft && th.weave.is_none() && !th.mesh.tri.is_empty();
     let mut taken = vec![false; w.things.len()];
-    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: false, placed: false, long, unit: 1.0, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
+    let mut stage = Stage { items: vec![], planes: vec![], under: vec![], gravity, flat: false, placed: false, quick: crate::cause::quick(), long, unit: 1.0, strands: vec![], rules: vec![], apart: vec![], walks: vec![], dips: vec![], limbs: vec![] };
     let mut owners: Vec<Option<(bool, usize)>> = vec![];
     let list: Vec<(bool, usize)> = groups.iter().map(|g| (true, *g)).chain(singles.iter().map(|i| (false, *i))).collect();
     for (grouped, k) in list {
