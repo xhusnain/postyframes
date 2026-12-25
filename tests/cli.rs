@@ -16204,7 +16204,9 @@ fn a_draft_shows_as_many_things_as_its_words_say() {
         std::fs::write(&b, format!("# Brief\nEach film is a real 3D scene.\n\n## 1. Boxes\n- **Shape:** Wide (1920x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Look at this\" / \"{words}\" / \"Boxes\"\n- **What is seen and moves:** {seen}\n")).unwrap();
         let (code, text) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
         assert_eq!(code, 0, "{text}");
-        std::fs::read_to_string(&f).unwrap().matches("<thing name=\"cardboard-box\"").count()
+        let film = std::fs::read_to_string(&f).unwrap();
+        std::fs::remove_file(&f).unwrap();
+        film.matches("<thing name=\"cardboard-box\"").count()
     };
     assert_eq!(boxes("Two for one", "Box after box lands on the floor."), 2);
     assert_eq!(boxes("Four boxes", "Boxes land on the floor."), 4);
