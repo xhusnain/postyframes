@@ -19,45 +19,53 @@ concurrency:
   cancel-in-progress: true
 jobs:
   near:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            chip: ""
+          - os: ubuntu-latest
+            chip: vulkan software
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
+      PF_CHIP: ${{ matrix.chip }}
+      PF_CHIP_WAIT: "300"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
-            near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config mesa-vulkan-drivers libvulkan1
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: cargo build --release --locked --bin postyframes
+      - run: |
+          pf=target/release/postyframes
           mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
+          $pf chip | tee seen/chip.txt
+          for f in trial/*.html; do
+            n=$(basename "$f" .html)
+            $pf still "$f" --at 1 --big -o "seen/$n-own.png" > "seen/$n-own.txt" 2>&1 || echo "FAILED own $n"
+            PF_DRAW=processor $pf still "$f" --at 1 --big -o "seen/$n-processor.png" > "seen/$n-processor.txt" 2>&1 || echo "FAILED processor $n"
+          done
+          for b in trial/*.md; do
+            n=$(basename "$b" .md)
+            $pf start "$b" -o "trial/$n-film.html" > "seen/$n-start.txt" 2>&1 || echo "FAILED start $n"
+            cp "trial/$n-film.html" seen/ || true
+            for t in 0 0.3 1 2 4 7.5; do $pf still "trial/$n-film.html" --at $t -o "seen/$n-$t.png" > /dev/null 2>&1 || echo "FAILED $n $t"; done
+          done
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: seen
+          name: seen-${{ matrix.os }}
           path: seen
           retention-days: 5
+      - run: cargo test --release --locked --no-fail-fast --test cli -- glass_that_moves
