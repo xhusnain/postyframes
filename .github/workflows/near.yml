@@ -28,31 +28,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
-            near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.tests != ''
-        shell: bash
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: seen
-          path: seen
-          retention-days: 5
+          gh release download v0.9.35 -R "${{ github.repository }}" --dir good
+          tools/release-check.sh v0.9.35 good
+          echo "== the good one passes"
+          p=postyframes-v0.9.35
+          red() {
+            if tools/release-check.sh "$2" bad > said 2>&1; then cat said; echo "PASSED, BUT HAS A FAULT: $1"; exit 1; fi
+            echo "== refused: $1 | $(tail -1 said)"
+          }
+          fresh() { rm -rf bad; cp -r good bad; }
+          sums() { (cd bad && sha256sum "$1" > "$1.sha256"); }
+          fresh; rm bad/$p-macos-intel.tar.gz.sha256; red "a file is missing" v0.9.35
+          fresh; touch bad/notes.txt; red "a file too many" v0.9.35
+          fresh; printf x >> bad/$p-windows-x64.zip; red "a changed file" v0.9.35
+          fresh; cp bad/$p-linux-x64.tar.gz.sha256 bad/$p-macos-apple.tar.gz.sha256; red "the checksum of another file" v0.9.35
+          fresh; head -c 1000000 good/$p-macos-apple.tar.gz > bad/$p-macos-apple.tar.gz; sums $p-macos-apple.tar.gz; red "half an archive with a fitting checksum" v0.9.35
+          fresh; for f in bad/*; do mv "$f" "$(echo "$f" | sed s/0.9.35/0.9.36/)"; done; for f in bad/*.sha256; do sed -i s/0.9.35/0.9.36/ "$f"; done; red "the program of another version" v0.9.36
+          fresh; mkdir x; tar -C x -xzf good/$p-linux-x64.tar.gz; printf '#!/bin/sh\n[ "$1" = --version ] && echo "postyframes 0.9.35" && exit 0\nexit 1\n' > x/postyframes; tar -C x -czf bad/$p-linux-x64.tar.gz .; sums $p-linux-x64.tar.gz; red "a program that renders nothing" v0.9.35
+          fresh; rm x/postyframes.wasm; tar -C x -czf bad/$p-linux-x64.tar.gz .; sums $p-linux-x64.tar.gz; red "an archive without the browser part" v0.9.35
