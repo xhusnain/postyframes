@@ -610,6 +610,7 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
     };
     while open.contains(&true) {
         let now: Vec<f64> = (0..n).map(|i| if !open[i] { vals[i] } else if items[i].key == "duration" { LONG } else { FAR + 100.0 * i as f64 }).collect();
+        eprintln!("COUNT pass open {:?}", now.iter().map(|v| (v * 1000.0).round() / 1000.0).collect::<Vec<_>>());
         QUICK.set(KNOWN.with_borrow(Option::is_some));
         let film = try_with(&now);
         QUICK.set(false);
@@ -669,6 +670,7 @@ pub fn solve(first: &str, build: &mut dyn FnMut(&str) -> Built) -> Built {
     let good: Vec<usize> = (0..n).filter(|i| !items[*i].want.id.is_empty()).collect();
     if problems.is_empty() && !sure {
         for turn in 0..=n + 8 {
+            eprintln!("COUNT pass check {turn} {:?}", vals.iter().map(|v| (v * 1000.0).round() / 1000.0).collect::<Vec<_>>());
             let film = try_with(&vals)?.0;
             let mut worst = (0.0, 0);
             for i in &good {

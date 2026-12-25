@@ -658,6 +658,7 @@ impl Stage {
             if best.as_ref().is_none_or(|b| worst < b.0) {
                 best = Some((worst, plan.tries.clone(), r));
             }
+            eprintln!("COUNT round {round} things {} worst {worst:.4} end {end:.2} draft {} placed {}", landing.len(), crate::cause::draft(), self.placed);
             stuck = if best.as_ref().is_some_and(|b| b.0 < worst * 0.98) || round > 0 && worst > was * 0.98 { stuck + 1 } else { 0 };
             was = worst;
             if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 || self.quick && (stuck > 0 || round > 4) {
@@ -748,6 +749,7 @@ impl Stage {
             });
         }
         self.reach(&mut plan, &mut told);
+        eprintln!("COUNT last long {:.2}", self.long);
         let (r, ruled) = plan.all(self.long, true);
         let mut paths: Vec<Option<Path>> = vec![];
         for (i, steps) in r.paths.iter().enumerate() {
