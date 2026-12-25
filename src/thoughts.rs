@@ -708,7 +708,7 @@ fn around(e: &ElementRef) -> Vec<ego_tree::NodeId> {
 }
 
 fn labels(found: &[Block], parts: &[(String, String, Option<i64>)]) -> (Vec<Option<usize>>, Vec<bool>) {
-    let day = |i: usize| parts[i].2.is_some() && (parts[i].0.is_empty() || date(&found[i].text).is_some_and(|d| d.1.start == 0));
+    let day = |i: usize| parts[i].2.is_some() && (parts[i].0.is_empty() || parts[i].1.is_empty() && date(&found[i].text).is_some_and(|d| d.1.start == 0));
     let word = |i: usize| parts[i].2.is_none() && !parts[i].0.is_empty();
     let up: Vec<Vec<ego_tree::NodeId>> = found.iter().map(|b| around(&b.on)).collect();
     let tag = |i: usize| found[i].on.value().name();
