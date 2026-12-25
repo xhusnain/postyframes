@@ -6834,7 +6834,7 @@ fn a_driver_that_hangs_is_left_and_the_processor_draws() {
     std::fs::write(&f, SOLID).unwrap();
     let ask = |way: &str| {
         let begun = std::time::Instant::now();
-        let run = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PF_DRAW", way).env("PF_CHIP_WAIT", "2").args(["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]).output().unwrap();
+        let run = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PF_DRAW", way).env("PF_CHIP_WAIT", "2").env("PF_CHIP_DIR", d.join("home")).args(["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]).output().unwrap();
         let text = String::from_utf8(run.stdout).unwrap();
         assert!(run.status.success(), "{text}");
         (image::open(&o).unwrap().to_rgba8().into_raw(), text, begun.elapsed().as_secs_f64())
@@ -15851,5 +15851,54 @@ fn the_first_draft_of_a_web_page_never_fails_check() {
     page("fair", "en", "Lumen Fair", "<h1>A weekend where neighbours repair lamps</h1><img src=\"hall.png\"><section><p>59,916 total festival admissions.</p><img src=\"band.png\"></section><section><p>1,204,350 lamps repaired by hand in our hall.</p></section>");
     page("days", "en", "Lumen Days", "<h1>Every lamp gets a second life</h1><article><time datetime=\"2098-08-14\">14 August 2098</time><h3>The long evening of the lamps with music and soup for all neighbours</h3></article>");
     page("plain", "en", "Lumen", "<h1>We fix it</h1><section><p>We do it for you and you do it with us as it is.</p></section>");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_film_without_3d_never_starts_the_graphics_chip() {
+    let d = temp("flat-no-chip");
+    std::fs::write(d.join("flat.html"), r#"<film width="320" height="320" fps="10"><scene duration="2s"><h1>Hello</h1></scene></film>"#).unwrap();
+    std::fs::write(d.join("solid.html"), SOLID).unwrap();
+    let ask = |way: &str, args: &[&str]| {
+        let mut run = forced(&d, way, "home", args);
+        run.env("PF_CHIP_WAIT", "20").env("PF_TIMES", "1");
+        let (code, text, said) = ended(run);
+        assert!(code == Some(0) && !said.contains("Getting the graphics chip ready"), "{way} {args:?}: {text} {said}");
+        text
+    };
+    for (n, (way, film)) in [("", "flat.html"), ("chip-hangs", "flat.html"), ("processor", "solid.html")].into_iter().enumerate() {
+        let out = format!("{n}.mp4");
+        for _ in 0..2 {
+            let text = ask(way, &["render", film, "-o", &out, "--draft"]);
+            assert!(text.contains("the chip was started 0 times"), "{way} {film}: {text}");
+        }
+    }
+    for way in ["", "chip-hangs"] {
+        ask(way, &["check", "flat.html"]);
+        ask(way, &["still", "flat.html", "--at", "1", "-o", "s.png"]);
+        ask(way, &["sheet", "flat.html", "-o", "t.png"]);
+    }
+    assert!(!d.join("home").exists(), "a film without 3D asked for the graphics chip");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_chip_that_did_not_get_ready_is_left_alone_by_the_next_render() {
+    let d = temp("late-hang");
+    let (f, o) = solid_film(&d, "film");
+    let render = || {
+        let mut run = forced(&d, "chip-hangs-late", "home", &["render", &f, "-o", &o, "--draft"]);
+        run.env("PF_CHIP_WAIT", "20");
+        let _ = std::fs::remove_dir_all(d.join("film/.postyframes"));
+        let begun = std::time::Instant::now();
+        let (code, text, said) = ended(run);
+        assert!(code == Some(0) && text.contains("3D by the processor"), "{text} {said}");
+        (text, begun.elapsed().as_secs_f64())
+    };
+    let (text, first) = render();
+    if text.contains("its driver was not ready after 20 s") {
+        let (text, second) = render();
+        assert!(second < first - 10.0 && text.contains("its driver was not ready after 20 s"), "{first} s, then {second} s: {text}");
+    }
     let _ = std::fs::remove_dir_all(d);
 }
