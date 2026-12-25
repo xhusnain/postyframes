@@ -56,3 +56,23 @@ jobs:
           name: seen
           path: seen
           retention-days: 5
+      - if: always()
+        shell: bash
+        run: |
+          names="a_dropped_world_made_again_by_many a_world_that_was_dropped_comes_back"
+          again() {
+            exe=$(cargo test --release --locked --bin postyframes --no-run 2>&1 | tee /dev/stderr | sed -n 's/.*Executable.*(\(.*\))/\1/p')
+            good=0; bad=0
+            for i in $(seq 1 $2); do
+              if "$exe" --test-threads=2 $names > out.txt 2>&1 && grep -q "2 passed" out.txt; then good=$((good+1)); else bad=$((bad+1)); grep -E "panicked|assert" -A1 out.txt | head -4; fi
+            done
+            echo "RESULT $1: $good good, $bad bad"
+          }
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- src
+          touch src/main.rs
+          again before 60
+          git checkout HEAD -- src
+          touch src/main.rs src/world.rs src/clear.rs
+          again after 200
+          [ "$bad" = 0 ]
