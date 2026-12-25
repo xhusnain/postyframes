@@ -17,7 +17,7 @@ concurrency:
 jobs:
   near:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -59,20 +59,49 @@ jobs:
       - if: always()
         shell: bash
         run: |
-          names="a_dropped_world_made_again_by_many a_world_that_was_dropped_comes_back"
-          again() {
+          set +e +o pipefail
+          pair="a_dropped_world_made_again_by_many a_world_that_was_dropped_comes_back"
+          bad=0
+          build() {
+            git checkout HEAD -- src
+            git checkout "$1" -- src/clear.rs src/room.rs src/world.rs
+            python3 - <<'P'
+          p = 'src/room.rs'
+          s = open(p).read()
+          a = "mod tests {\n    use super::*;\n"
+          assert s.count(a) == 1
+          t = """
+              #[test]
+              fn filler_of_the_store() {
+                  let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
+                  let mut key = 1u64 << 50;
+                  while std::time::Instant::now() < end {
+                      put(key, Arc::new(0u8), 10 * MB);
+                      key += 1;
+                      std::thread::sleep(std::time::Duration::from_millis(2));
+                  }
+              }
+          """
+          open(p, 'w').write(s.replace(a, a + t))
+          P
+            touch src/main.rs src/room.rs src/world.rs src/clear.rs
             exe=$(cargo test --release --locked --bin postyframes --no-run 2>&1 | tee /dev/stderr | sed -n 's/.*Executable.*(\(.*\))/\1/p')
-            good=0; bad=0
-            for i in $(seq 1 $2); do
-              if "$exe" --test-threads=2 $names > out.txt 2>&1 && grep -q "2 passed" out.txt; then good=$((good+1)); else bad=$((bad+1)); grep -E "panicked|assert" -A1 out.txt | head -4; fi
-            done
-            echo "RESULT $1: $good good, $bad bad"
+            cp "$exe" "$2" || exit 1
           }
-          git fetch --depth=1 origin main
-          git checkout FETCH_HEAD -- src
-          touch src/main.rs
-          again before 60
-          git checkout HEAD -- src
-          touch src/main.rs src/world.rs src/clear.rs
-          again after 200
-          [ "$bad" = 0 ]
+          loop() {
+            good=0; fell=0
+            for i in $(seq 1 $3); do
+              if "$2" --test-threads=$4 "${@:6}" > out.txt 2>&1 && grep -q "$5 passed; 0 failed" out.txt; then good=$((good+1)); else fell=$((fell+1)); grep -E "panicked|FAILED|assert" -A1 out.txt | head -6; fi
+            done
+            echo "RESULT $1: $good good, $fell bad"
+          }
+          git fetch origin pull/136/head
+          test "$(git rev-parse FETCH_HEAD)" = 4f6ecf398e387d171f1787508866bd980898dce4 || exit 1
+          build FETCH_HEAD ./theirs
+          grep -c ALONE src/room.rs src/world.rs src/clear.rs
+          build HEAD ./ours
+          grep -c "\.leave()" src/world.rs src/clear.rs
+          loop "136, the two side by side" ./theirs 200 2 2 $pair
+          loop "136, store being filled" ./theirs 60 3 3 $pair filler_of_the_store
+          loop "own scene only, store being filled" ./ours 60 3 3 $pair filler_of_the_store
+          for i in 1 2 3; do ./theirs --skip filler_of_the_store > all.txt 2>&1; echo "RESULT 136, all unit tests, run $i: $(grep 'test result' all.txt)"; grep -E "FAILED|panicked" -A1 all.txt | head -10; done
