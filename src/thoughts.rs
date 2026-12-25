@@ -55,6 +55,7 @@ pub struct Row {
     pub at: usize,
     pub lead: String,
     pub items: Vec<String>,
+    pub of: usize,
 }
 
 impl Row {
@@ -277,7 +278,8 @@ fn rows(found: &[Block]) -> Vec<Row> {
         let few = (3..=5).contains(&items.len()) && top.level > 1;
         let many = items.len() > 5 && counted(lead).contains(&items.len());
         if told && short && fair && (few || many) {
-            out.push(Row { at: own[0], lead: lead.to_string(), items: items.into_iter().take(5).collect() });
+            let of = items.len();
+            out.push(Row { at: own[0], lead: lead.to_string(), items: items.into_iter().take(if of > 5 { 4 } else { 5 }).collect(), of });
         }
     }
     out
@@ -441,6 +443,48 @@ pub fn proper(name: &str, title: &[&str], page: &str) -> Option<String> {
         }
     }
     forms.into_iter().max_by_key(|f| f.1).map(|f| f.0).filter(|f| f != name)
+}
+
+pub fn spelled(name: &str, text: &str) -> Option<String> {
+    let folded = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>().replace('ä', "ae").replace('ö', "oe").replace('ü', "ue").replace('ß', "ss").replace(['é', 'è', 'ê'], "e").replace('à', "a").replace('ç', "c");
+    let (own, bits) = (folded(name), text.split_whitespace().collect::<Vec<_>>());
+    let runs = (0..bits.len()).flat_map(|i| (i + 1..=bits.len().min(i + 5)).map(move |j| (i, j)));
+    runs.map(|(i, j)| bits[i..j].join(" ")).find(|b| !own.is_empty() && folded(b) == own).map(|b| b.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, ')' | '(')).to_string())
+}
+
+pub fn nameless(says: &str, name: &str) -> Option<String> {
+    let key = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let own = key(name);
+    if own.is_empty() || !key(says).contains(&own) {
+        return Some(says.trim().to_string());
+    }
+    let marks = |c: char| matches!(c, '-' | '–' | '—' | '|' | '｜' | ':' | '·' | ',' | '.' | '。' | '、') || c.is_whitespace();
+    let ends = says.char_indices().map(|(i, c)| i + c.len_utf8()).find(|i| key(&says[..*i]) == own);
+    let rest = match ends {
+        Some(i) => {
+            let left = &says[i..];
+            let verb = ["is a ", "is an ", "is the "].iter().find(|v| left.trim_start().starts_with(**v));
+            match verb {
+                Some(_) => left.trim_start().strip_prefix("is ")?,
+                None if left.starts_with(marks) && !left.starts_with(' ') || left.trim_start().starts_with(['-', '–', '—', '|', '｜', ':', '·']) => left.trim_start_matches(marks),
+                None => return None,
+            }
+        }
+        None => {
+            let at = says.char_indices().map(|(i, _)| i).rev().find(|i| key(&says[*i..]) == own)?;
+            says[..at].trim_end_matches(marks)
+        }
+    };
+    let mut all = rest.trim().chars();
+    let first = all.next()?;
+    let out = first.to_uppercase().chain(all).collect::<String>();
+    (!key(&out).contains(&own) && size(&out) >= 2.0).then_some(out)
+}
+
+pub fn passing(s: &str) -> bool {
+    let low = s.to_lowercase();
+    let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).collect();
+    ["展", "公演", "催し", "イベント"].iter().any(|k| low.contains(k)) || date(s).is_some() || words.iter().any(|w| matches!(*w, "exhibition" | "ausstellung" | "sonderausstellung" | "exposition" | "exposición" | "mostra" | "tentoonstelling" | "workshop" | "concert" | "konzert" | "tickets" | "closed" | "geschlossen" | "moving" | "sale" | "new" | "neu" | "neue"))
 }
 
 pub fn official(s: &str) -> bool {
@@ -1235,6 +1279,17 @@ pub fn cut(text: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_name_is_spelled_as_written_and_a_line_loses_it() {
+        assert_eq!(spelled("lumo-museum", "Welcome to the Lumo Museum!").as_deref(), Some("Lumo Museum"));
+        assert_eq!(spelled("lumo-museum", "Old lamps of Lumo"), None);
+        assert_eq!(nameless("Lumo is a free lamp for all", "Lumo").as_deref(), Some("A free lamp for all"));
+        assert_eq!(nameless("Lumo shop｜light for every house", "Lumo shop").as_deref(), Some("Light for every house"));
+        assert_eq!(nameless("Lumo makes lamps", "Lumo"), None);
+        assert_eq!(nameless("Draw freely.", "Lumo").as_deref(), Some("Draw freely."));
+        assert!(passing("Exhibition of old lamps") && !passing("Old lamps burn again"));
+    }
+
     fn read(body: &str) -> Page {
         page(&Html::parse_document(&format!("<html><body>{body}</body></html>")))
     }
@@ -1392,7 +1447,8 @@ mod tests {
         let found = list("<h2>What we repair</h2>", &["1. Lamps", "2. Old radios", "3. Clocks"]);
         assert_eq!(found[0].says(), "What we repair: Lamps, Old radios, Clocks");
         let seven = ["Lamps", "Radios", "Clocks", "Toys", "Bikes", "Chairs", "Tools"];
-        assert_eq!(list("<h2>Seven repairs</h2>", &seven)[0].items.len(), 5);
+        let part = &list("<h2>Seven repairs</h2>", &seven)[0];
+        assert_eq!((part.items.len(), part.of), (4, 7));
         for (top, items) in [
             ("<h2>All repairs</h2>", &seven[..]), ("<h2>Eight repairs</h2>", &seven[..]), ("<h2>Get started</h2>", &seven[..3]), ("<h2>Who are we?</h2>", &seven[..3]),
             ("<h2>What we repair</h2>", &["Lamps", "Radios", "Cookie settings"][..]), ("<h2>What we repair</h2>", &["Who?", "What?", "Where?"][..]), ("<h2>What we repair</h2>", &seven[..2]), ("", &seven[..3]),

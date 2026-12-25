@@ -15947,3 +15947,37 @@ fn a_color_inside_waits_for_the_box_that_arrives_in_a_story() {
     assert_eq!(seen(body, "at 2s: add #late", "2.9"), red);
     assert_eq!(seen(body, "at 1s: add #box; at 1.2s: add #late", "1.9"), blue);
 }
+
+#[test]
+fn start_brings_back_a_line_at_the_close_and_says_where_each_fact_is_from() {
+    let d = temp("close-again");
+    let (f, out) = (d.join("page.html"), d.join("film.html"));
+    let start = |head: &str, body: &str| {
+        let _ = std::fs::remove_file(&out);
+        std::fs::write(&f, format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\">{head}</head><body>{body}</body></html>")).unwrap();
+        let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let (code, checked) = run(&["check", out.to_str().unwrap()]);
+        assert!(code == 0 && !checked.contains("full-ending"), "{checked}");
+        let film = std::fs::read_to_string(&out).unwrap();
+        (said, film.split("\n  };").next().unwrap().to_string())
+    };
+    let home = "<link rel=\"canonical\" href=\"https://www.lumo-museum.example/\">";
+    let (said, page) = start(&format!("<title>Old lamps and new light</title>{home}"), "<main><h1>Old lamps and new light</h1><h2>Welcome to the Lumo Museum</h2><p>Every lamp in the house still burns.</p></main>");
+    assert!(page.contains("name: \"Lumo Museum\"") && said.contains("name \"Lumo Museum\" (a heading)"), "{said}{page}");
+    assert!(page.contains("again: {\"line\":") && said.contains("the close shows again: "), "{said}{page}");
+    let (said, page) = start(&format!("<title>Old lamps and new light</title>{home}"), "<main><h1>Old lamps and new light</h1><p>Every lamp in the house still burns.</p></main>");
+    assert!(page.contains("name: \"lumo-museum\"") && said.contains("(the address)"), "{said}{page}");
+    let away = "<title>Lumo</title><link rel=\"alternate\" hreflang=\"de\" href=\"https://www.lumo.example/de/\">";
+    let twelve = ["Codebook", "Wires", "Settings", "Lamp oil", "Glass", "Wicks", "Hooks", "Shades", "Chains", "Bulbs", "Stands", "Switches"];
+    let list = format!("<main><h1>Lumo</h1><h2>The Twelve Parts</h2>{}</main>", twelve.iter().enumerate().map(|(i, t)| format!("<h3>{}. {t}</h3><p>It holds the light of the lamp in one place.</p>", i + 1)).collect::<String>());
+    let (said, page) = start(away, &list);
+    assert!(page.contains("host: \"lumo.example\"") && said.contains("address lumo.example from its links to other languages"), "{said}{page}");
+    assert!(!page.contains("\"Glass\"") && page.contains("\"of\":12"), "{said}{page}");
+    let ground = |page: &str| page.split("colours: ").nth(1).unwrap().split(']').next().unwrap().to_string();
+    let one = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);
+    let same = ground(&start("<title>Lumo Bakery</title>", "<main><h1>Bread from our own oven</h1></main>").1);
+    let code = ground(&start("<title>Lumo Code</title>", "<main><h1>An app for your terminal</h1></main>").1);
+    assert!(one == same && one != code, "{one} {code}");
+    let _ = std::fs::remove_dir_all(d);
+}
