@@ -11,6 +11,10 @@ import near
 
 class Near(unittest.TestCase):
     def setUp(self):
+        quiet = mock.patch.dict(os.environ)
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        os.environ.pop("GITHUB_OUTPUT", None)
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         for name, text in {
@@ -46,6 +50,7 @@ class Near(unittest.TestCase):
         self.assertFalse(cargo.called)
         self.assertIn("a_clip_slwos", said)
         self.assertIn("Close to it: a_clip_slows", said)
+        self.assertIn("Close to it: a_clip_slows", self.run_with(["clip_slwos"], "", 0)[1])
 
     def test_options_are_handed_on_and_are_no_names(self):
         code, _, cargo = self.run_with(["slows", "--nocapture", "--test-threads=1"], "test a_clip_slows ... a word of its own\nok\n", 0)

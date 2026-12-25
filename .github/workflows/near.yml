@@ -55,10 +55,10 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: libraries-${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
+          key: built-libraries-${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
           restore-keys: |
-            libraries-${{ hashFiles('Cargo.lock') }}-
-            libraries-
+            built-libraries-${{ hashFiles('Cargo.lock') }}-
+            built-libraries-
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
       - name: Build the libraries
         if: env.WARM == 'yes' && steps.libraries.outputs.cache-hit != 'true'

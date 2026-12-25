@@ -42,8 +42,13 @@ def pick(names, tests):
 
 def close(name, tests):
     short = {path.split("::")[-1] for _, path in tests}
-    near = difflib.get_close_matches(name, short, 3, 0.5)
-    return near or sorted(s for s in short if any(len(w) > 3 and w in s for w in name.split("_")))[:3]
+    long = name.count("_") + 1
+    likeness = {}
+    for whole in short:
+        words = whole.split("_")
+        pieces = ["_".join(words[i:i + long]) for i in range(max(1, len(words) - long + 1))]
+        likeness[whole] = max(difflib.SequenceMatcher(None, piece, name).ratio() for piece in pieces)
+    return [w for w in sorted(short, key=lambda w: (-likeness[w], w)) if likeness[w] > 0.6][:3]
 
 
 def unrun(names, output):
