@@ -2320,6 +2320,21 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn trial_counts_the_physics_of_small_drafts() {
+        let d = std::env::temp_dir().join(format!("pf-many-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let _look = crate::clip::LOOK.write().unwrap_or_else(|e| e.into_inner());
+        for (name, size, seen) in [("slice", "1080x1920", "A pizza box opens. A slice lifts out. Then a second pizza drops beside it."), ("gift", "1080x1920", "A gift stands on a table. Then a second gift drops beside it."), ("boxes", "1920x1080", "Box after box lands on the floor. A lamp switches on."), ("cups", "1080x1920", "Two cups drop onto a table. Steam rises."), ("book", "1080x1920", "A book falls onto a table. Then a cup drops beside it."), ("sport", "1920x1080", "A basketball drops and bounces. Then a football falls beside it.")] {
+            crate::physics::WORK.set((0, 0.0));
+            let brief = format!("# {name}\n\n- **Size:** {size}, 8 seconds\n- **Colours:** cream #f6ead8, navy #17324d, red #c13724\n- **On-screen words, in order:** \"Look at this\" \"Two for one\"\n- **What is seen and moves:** A 3D film in a real 3D world. {seen}\n- **Close:** \"{name}\"\n");
+            eprintln!("COUNT draft {name}");
+            let _ = crate::drafted(&brief, None, &d.join(format!("{name}.html")));
+            eprintln!("COUNT total {name} {:?}", crate::physics::WORK.with_borrow(|w| *w));
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn a_draft_with_causes_asks_the_physics_only_a_few_times() {
         let brief = "# Brief\nEach film is a real 3D scene.\n\n## 1. Parcelo (moving boxes)\n- **Shape:** Tall (1080x1920). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Pack less stress\" / \"We carry it all\" / \"Parcelo\"\n- **Mood:** Friendly, cheerful\n- **Colours:** Cardboard (#C99A62), teal (#1F8A8C), cream (#FFF6E6), coral (#F2705B)\n- **What is seen and moves:** An open cardboard box stands on the floor. A lamp, a ball, a stack of books and a small chair hop into it one by one. The flaps fold shut and a strip of tape runs across. More closed boxes stack up around it, and the camera pulls back to show the neat stack for the close.\n";
         let d = std::env::temp_dir().join(format!("pf-count-{}-{}", std::process::id(), std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos()));
