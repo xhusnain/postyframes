@@ -1,36 +1,25 @@
 name: near
-run-name: near ${{ inputs.tests || 'check' }} on ${{ github.ref_name }}
+run-name: old films, v0.9.36 against ${{ github.ref_name }}
 on:
   workflow_dispatch:
-    inputs:
-      tests:
-        description: "Parts of test names, separated by spaces. Empty: only the type check"
-        default: ""
-      film:
-        description: "A film in the repository to check and draw, for example examples/kite.html"
-        default: ""
-      browser:
-        description: "yes: also build the version for the browser"
-        default: "no"
 permissions:
   contents: read
 concurrency:
   group: near-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  near:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
       - uses: actions/cache@v4
         with:
@@ -41,23 +30,46 @@ jobs:
           restore-keys: |
             near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
             near-${{ hashFiles('Cargo.lock') }}-
-      - run: rustup update stable --no-self-update && cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - if: inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          cargo test --release --locked --no-fail-fast -- "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          cargo build --release --locked --bin postyframes
-          mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
-        uses: actions/upload-artifact@v4
+      - run: |
+          rustup update stable --no-self-update
+          mkdir -p both
+          cargo build --release --locked --bin postyframes && cp target/release/postyframes both/new
+          git worktree add -q ../before 5f66059971b4f42312b929b185f59ded5668609c
+          (cd ../before && git log -1 --format=%H && CARGO_TARGET_DIR="$OLDPWD/target" cargo build --release --locked --bin postyframes)
+          cp target/release/postyframes both/old
+          cmp both/old both/new && exit 1 || true
+          both/new render tests-tmp/photo-source.html -o source.mp4
+          ffmpeg -v error -y -i source.mp4 -frames:v 1 tests-tmp/small/photo.png
+          cp tests-tmp/small/photo.png both/photo.png
+      - uses: actions/upload-artifact@v4
         with:
-          name: seen
+          name: both
+          path: both
+          retention-days: 5
+  compare:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1
+      - uses: actions/download-artifact@v4
+        with:
+          name: both
+          path: both
+      - run: |
+          chmod +x both/old both/new
+          cp both/photo.png tests-tmp/small/photo.png
+          bash tests-tmp/compare.sh both/old both/new ${{ matrix.part }} 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-${{ matrix.part }}
           path: seen
           retention-days: 5
