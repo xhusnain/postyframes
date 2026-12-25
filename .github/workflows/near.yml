@@ -39,6 +39,23 @@ jobs:
             near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
             near-${{ hashFiles('Cargo.lock') }}-
       - run: rustup update stable --no-self-update && cargo check --release --locked --tests
+      - name: draw the small trial films
+        shell: bash
+        run: |
+          cargo build --release --locked --bin postyframes
+          mkdir -p seen
+          for b in tests-tmp/*.md; do n=$(basename "$b" .md); target/release/postyframes start "$b" -o "tests-tmp/$n.html" > "seen/$n-start.txt" 2>&1 || echo "start failed: $n"; done
+          for f in tests-tmp/*.html; do
+            n=$(basename "$f" .html); cp "$f" seen/
+            target/release/postyframes check "$f" > "seen/$n-check.txt" 2>&1 || true
+            target/release/postyframes still "$f" --at 0,0.6,1,1.6,3,3.4,5,7.5 -o "seen/$n.png" || echo "still failed: $n"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seen
+          path: seen
+          retention-days: 3
       - if: inputs.tests == ''
         run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
       - if: inputs.tests != ''
