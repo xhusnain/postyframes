@@ -16795,3 +16795,19 @@ fn glass_that_moves_or_turns_under_focus_is_drawn_alike_by_the_chip_and_the_proc
     assert!(far < 0.005, "{far}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn zz_probe_small_words_and_a_camera() {
+    let d = temp("probe-small");
+    let f = d.join("f.html");
+    let script = r##"<script>emit(`<svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><text x="900" y="600" font-size="30">Jan</text></svg>`)</script>"##;
+    let plain = r##"<svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><text x="900" y="600" font-size="30">Jan</text></svg>"##;
+    let away = r##"<camera to="9% 70%" at="2s" time="1s" zoom="2.4"/><camera to="all" at="4s" time="1s"/>"##;
+    let at = r##"<camera to="47% 55%" at="2s" time="1s" zoom="2.4"/><camera to="all" at="4s" time="1s"/>"##;
+    let mut all = String::new();
+    for (name, drawing, camera) in [("script, camera elsewhere", script, away), ("drawing, camera elsewhere", plain, away), ("drawing, no camera", plain, ""), ("drawing, camera on it", plain, at)] {
+        std::fs::write(&f, format!(r##"<film width="1920" height="1080" fps="10"><scene id="s" duration="6s"><h1 style="position: absolute; left: 100px; top: 100px; font-size: 200px; margin: 0px">Title</h1>{drawing}{camera}</scene></film>"##)).unwrap();
+        all += &format!("=== {name}\n{}\n", run(&["check", f.to_str().unwrap()]).1);
+    }
+    panic!("PROBE\n{all}");
+}
