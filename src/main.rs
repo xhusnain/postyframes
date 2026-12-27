@@ -38,6 +38,7 @@ mod early;
 mod draw;
 mod even;
 mod expect;
+mod figures;
 mod film;
 mod fit;
 mod formula;
@@ -263,7 +264,8 @@ Several machines
 Set up
   fetch   voice fr | music | fonts ja | object forklift
                                     download once what voices, music, a language or a 3D object need, for films made later without
-                                    network. fetch voice en: English; without a name, all. object with -o assets: into the film's folder.
+                                    network. fetch voice en: English, about 2400 MB (a film with the default voice: 1300 MB); fr, de,
+                                    es, it, pt or nl: about 1100 MB for all six together; without a name, all. object with -o assets: into the film's folder.
                                     PF_STORE sets the folder
   mcp                               let an AI agent use all of this over MCP
   codec [get|on|off|remove|license] render a silent .mp4 with no ffmpeg: get downloads Cisco's OpenH264 encoder once
@@ -924,7 +926,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
     if let Some((p, _)) = sheet.filter(|_| !json) {
         let home = Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes");
         let to = home.join(format!("{}-sheet.png", Path::new(file).file_stem().map_or("film".into(), |s| s.to_string_lossy())));
-        if std::fs::create_dir_all(&home).is_ok() && image::DynamicImage::ImageRgba8(p).to_rgb8().save(&to).is_ok() {
+        if std::fs::create_dir_all(&home).is_ok() && tidy::overview(image::DynamicImage::ImageRgba8(p).to_rgb8(), &to).is_ok() {
             println!("Sheet: {}  ({} s, left to right, then down)", to.display(), times.iter().map(|t| format!("{t:.1}")).collect::<Vec<_>>().join(" "));
         }
     }
@@ -1017,7 +1019,7 @@ fn overview(film: &Film, out: &str, home: &Path, looks: Vec<(f64, render::Look)>
     let whole = tiles(film, layout, &render::stills(film, looks, layout.1)?, &times);
     std::fs::create_dir_all(home).map_err(|e| format!("can't make {}: {e}", home.display()))?;
     film::free(&sheet)?;
-    image::DynamicImage::ImageRgba8(whole).to_rgb8().save(&sheet).map_err(|e| format!("can't write {}: {e}", sheet.display()))?;
+    tidy::overview(image::DynamicImage::ImageRgba8(whole).to_rgb8(), &sheet).map_err(|e| format!("can't write {}: {e}", sheet.display()))?;
     Ok(sheet)
 }
 
@@ -1254,10 +1256,11 @@ fn check_rows(a: &Args) -> Result<bool, String> {
     same.sort_by_key(|s| (!s.0.starts_with("error"), s.1.len() == total));
     for (line, who) in &same {
         let more = who.len().saturating_sub(6);
-        println!("{}: {line}", if who.len() == total { format!("all {total} rows") } else { format!("{}{}", who[..who.len() - more].join(", "), if more > 0 { format!(" and {more} more") } else { String::new() }) });
+        println!("{}: {line}", if total > 1 && who.len() == total { format!("all {total} rows") } else { format!("{}{}", who[..who.len() - more].join(", "), if more > 0 { format!(" and {more} more") } else { String::new() }) });
     }
     let bad: std::collections::BTreeSet<&String> = same.iter().filter(|s| s.0.starts_with("error")).flat_map(|s| &s.1).collect();
-    println!("{total} rows of {data} checked: {} with errors, {} without any remark. One row alone: `--row 2`", bad.len(), good.len());
+    let (rows, alone) = if total == 1 { ("row", "") } else { ("rows", ". One row alone: `--row 2`") };
+    println!("{total} {rows} of {data} checked: {} with errors, {} without any remark{alone}", bad.len(), good.len());
     Ok(fine)
 }
 
@@ -1292,7 +1295,7 @@ fn drafted(text: &str, pick: Option<usize>, out: &Path) -> Result<Drafted, Strin
     let film = loft::raise(film, &plot.deeds, &mut done, out);
     let film = plot::settle(film, &plot, out);
     let (film, wishes) = wish::first(&film, &asked::around(text, pick)?, &part);
-    let film = loft::seen_at_rest(clear::broad(alive::swings(&film, out), out), out, clear::mend);
+    let film = loft::seen_at_rest(clear::broad(alive::swings(&film, out), out), out, |f, p| clear::mend(f, p, stage::opened()));
     let (film, lively) = alive::start(&film, out);
     let film = if stage::opened() { film } else { clear::close_up(film, out) };
     let film = clear::broad(film, out);
@@ -1660,10 +1663,15 @@ fn run() -> Result<bool, String> {
             } else {
                 String::new()
             };
+            let open = asked::unsaid(&text, pick, &film)?;
             film::room_for(Path::new(&out))?;
             std::fs::write(&out, film).map_err(|e| format!("can't write {out}: {e}"))?;
             past::start(Path::new(&out), Path::new(file));
             print!("Wrote {out}. {said}{more}{lively}{offer}");
+            if !open.is_empty() {
+                let more = open.len().saturating_sub(12);
+                println!("  Numbers and addresses of the brief that are not on screen: {}{}. start places only words in quotation marks or after `Words:`, so add what the film should say.", open.iter().take(12).map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });
+            }
             if wishes > 0 {
                 println!("  {wishes} wish{} of the brief written into it as <note>: check repeats a note when an edit touches what it is about", if wishes == 1 { "" } else { "es" });
             }

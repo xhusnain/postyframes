@@ -1,6 +1,7 @@
 mod table;
 
 use crate::{
+    figures,
     formula::{self, Live, Names, Now},
     sound::{self, Cue, EFFECTS, Source, Speech},
     voice,
@@ -288,6 +289,7 @@ impl Flight {
 pub enum Aim {
     Spot(f64, f64),
     Node(usize),
+    Part(usize, usize, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -504,7 +506,7 @@ struct Draft {
     spans: Vec<Span>,
     stagger: Vec<f64>,
     split: bool,
-    count: Option<(f64, f64, f64, f64, String, String, usize, bool, Ease)>,
+    count: Option<(f64, f64, f64, f64, String, String, usize, (Option<char>, figures::Side), Ease)>,
     fit: usize,
 }
 
@@ -597,6 +599,9 @@ pub fn bare(e: ElementRef) -> String {
     let v = e.value();
     if let (Some(side), Some(up)) = (v.attr(crate::sides::MARK), e.parent().and_then(ElementRef::wrap)) {
         return if side == "words" { bare(up) } else { format!("{}::{side}", bare(up)) };
+    }
+    if v.id().is_none() && v.classes().any(|c| c == "pf-cap") {
+        return "captions".into();
     }
     v.id().map(|i| format!("#{i}")).or_else(|| v.classes().next().map(|c| format!(".{c}"))).unwrap_or_else(|| v.name().to_string())
 }
@@ -1211,21 +1216,34 @@ impl Loader<'_> {
             let mut aim = None;
             if let Some(v) = to.or(follow) {
                 let spot: Vec<f64> = v.split_whitespace().filter_map(|x| x.strip_suffix('%').and_then(|n| n.parse::<f64>().ok())).collect();
+                let shape = self.nodes.iter().enumerate().find_map(|(i, n)| {
+                    let Kind::Drawing(d) = &n.kind else { return None };
+                    d.parts.iter().find(|p| p.0 == v).map(|&(_, a, b)| (i, a, b))
+                });
                 if v == "all" {
                     (aim, zoom) = (Some(Aim::Spot(self.w / 2.0, self.h / 2.0)), Some(zoom.unwrap_or(1.0)));
                 } else if spot.len() == 2 && v.split_whitespace().count() == 2 && follow.is_none() {
                     (aim, zoom) = (Some(Aim::Spot(self.w * spot[0] / 100.0, self.h * spot[1] / 100.0)), Some(zoom.unwrap_or(1.5)));
-                } else if let Some(i) = self.named.iter().find(|n| n.0 == v).map(|n| n.1) {
-                    let r = self.nodes[i].rect;
+                } else if let Some((r, found_aim)) = self.named.iter().find(|n| n.0 == v).map(|n| {
+                    let r = self.nodes[n.1].rect;
+                    (r, if follow.is_some() { Aim::Node(n.1) } else { Aim::Spot(r.center().x, r.center().y) })
+                }).or_else(|| {
+                    let (i, a, b) = shape?;
+                    let r = crate::draw::part_rect(&self.nodes, i, a, b, (at + time).min(dur))?;
+                    Some((r, if follow.is_some() { Aim::Part(i, a, b) } else { Aim::Spot(r.center().x, r.center().y) }))
+                }) {
                     let most = (self.w / r.width().max(1.0)).min(self.h / r.height().max(1.0));
                     match zoom {
                         Some(z) if z > most * 1.02 => bad(self, format!("{v} is {:.0}×{:.0} px, so at zoom {z} it does not fit in the frame. Use zoom up to {:.1}, or leave zoom out", r.width(), r.height(), (most * 10.0).floor() / 10.0)),
                         None => zoom = Some((most * 0.8).clamp(1.0, 4.0)),
                         _ => {}
                     }
-                    aim = Some(if follow.is_some() { Aim::Node(i) } else { Aim::Spot(r.center().x, r.center().y) });
+                    aim = Some(found_aim);
+                } else if let Some((i, ..)) = shape {
+                    bad(self, format!("{v} in {} has no size when the camera arrives at {:.1} s. Go there later, or name another shape", self.nodes[i].label, at + time));
+                    continue;
                 } else {
-                    let known: Vec<&str> = self.named.iter().filter(|n| n.1 > 0 && n.0.starts_with('#')).map(|n| n.0.as_str()).take(8).collect();
+                    let known: Vec<&str> = self.named.iter().filter(|n| n.1 > 0 && n.0.starts_with('#')).map(|n| n.0.as_str()).chain(self.nodes.iter().filter_map(|n| if let Kind::Drawing(d) = &n.kind { Some(d.parts.iter().filter(|p| p.0.starts_with('#')).map(|p| p.0.as_str())) } else { None }).flatten()).take(8).collect();
                     bad(self, format!("\"{v}\" is not in this scene. Use all, a place like \"50% 30%\", or the #id or .class of an element{}", if known.is_empty() { String::new() } else { format!(": {}", known.join(", ")) }));
                     continue;
                 }
@@ -1698,7 +1716,7 @@ impl Loader<'_> {
             let steps = (0..n)
                 .map(|q| {
                     let v = from + (to - from) * pace.at(q as f64 / n as f64);
-                    let t = format!("{pre}{}{post}", number(v, dec, group));
+                    let t = format!("{pre}{}{post}", figures::write(v, dec, group.0, group.1));
                     let one = Draft { runs: vec![(0..t.len(), 0, 0)], text: t.clone(), spans: vec![Span { style: style.clone(), moves: vec![], looks: vec![] }], stagger: vec![], split: false, count: None, fit: 0 };
                     self.fonts.bake(&t, &one, &Style { nowrap: true, ..style.clone() }, inner, k)
                 })
@@ -3042,12 +3060,17 @@ impl Loader<'_> {
         }
         if let Some(from) = e.value().attr("count-from") {
             let t = d.text.clone();
-            let digits = |c: char| c.is_ascii_digit();
-            let parsed = t.find(digits).zip(t.rfind(digits)).and_then(|(a, b)| {
-                let body = &t[a..=b];
-                let plain = body.replace(',', "");
-                let dec = plain.split_once('.').map_or(0, |x| x.1.len());
-                Some((from.replace(',', "").parse().ok()?, plain.parse::<f64>().ok()?, t[..a].to_string(), t[b + 1..].to_string(), dec, body.contains(',')))
+            let way = e.value().attr("data-number").and_then(figures::Side::named);
+            let told = way.or_else(|| figures::speaks(e.ancestors().filter_map(ElementRef::wrap).find(|x| x.value().name() == "film")?.value().attr("lang")?));
+            if way.is_none() && let Some(m) = figures::turned(&[t.as_str()], told, true) {
+                self.problems.push(Problem { error: false, code: "number", text: m, place: named(e), time: None });
+            }
+            let parsed = figures::read(&t, told).filter(|f| !t[f.to..].contains(|c: char| c.is_ascii_digit())).and_then(|f| {
+                let first = from.trim().parse().ok().filter(|_| way.is_some()).or_else(|| {
+                    let (sign, rest) = from.trim().strip_prefix('-').map_or((1.0, from.trim()), |r| (-1.0, r));
+                    figures::read(rest, told).filter(|x| x.from == 0 && x.to == rest.len()).map(|x| x.value * sign).or(rest.parse::<f64>().ok().map(|v| v * sign))
+                })?;
+                Some((first, f.value, t[..f.from].to_string(), t[f.to..].to_string(), f.digits, (f.group, f.side)))
             });
             let times = attr_seconds(e, "count-duration").and_then(|a| attr_seconds(e, "count-delay").map(|b| (a.unwrap_or(1.2), b.map_or_else(|| style.anims.iter().filter(|a| a.name != "leave").map(|a| a.delay).reduce(f64::min).unwrap_or(at), |b| at + b))));
             let pace = e.value().attr("count-ease").map_or(Some(Ease::Bezier(0.16, 1.0, 0.3, 1.0)), |v| style::ease(v.trim()));
@@ -3422,7 +3445,11 @@ impl Loader<'_> {
         if let (Some(n), false) = (natural, self.ghost) {
             self.sizes.insert(e.id(), n);
         }
-        if style.still {
+        if style.still || lay.position == taffy::Position::Static {
+            let i = &lay.inset;
+            if let Some((side, _)) = [("top", i.top), ("left", i.left), ("bottom", i.bottom), ("right", i.right)].into_iter().find(|s| !s.1.is_auto()).filter(|_| !self.strange) {
+                self.idle(&label, format!("{side} does nothing without a position. Write position: absolute to place it in the frame, or position: relative to move it from where it stands"));
+            }
             lay.inset = base_layout().inset;
         }
         if tag == "scene" {
@@ -4474,6 +4501,7 @@ pub fn source(path: &Path, shape: Option<(u32, u32)>) -> Result<String, String> 
 pub fn shaped(src: &str, path: &Path, shape: Option<(u32, u32)>) -> Result<String, String> {
     let given = VALUES.read().map_err(|_| "values")?.clone();
     let src = crate::truth::begin(&src.replace("\r\n", "\n"), path, &given)?;
+    figures::home(&src, &given);
     Ok(reshape(&filled(&crate::lang::mark(&src), 0)?, shape))
 }
 
@@ -4953,6 +4981,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
     bad.into_iter().for_each(|(p, m)| l.fail("part", p, m));
     l.problems.extend(doubled.into_iter().map(|(place, text)| Problem { error: false, code: "part", text, place, time: None }));
     lone.into_iter().for_each(|(n, m)| l.fail("style", format!("line {n}"), m));
+    l.problems.extend(figures::UNCLEAR.take().into_iter().chain(crate::truth::SAID.with_borrow(Vec::clone)).map(|(place, text)| Problem { error: false, code: "number", text, place, time: None }));
     for s in dom.select(&pick("style")?) {
         let text: String = s.text().collect();
         let line = src.find(&text).map_or(1, |i| src[..i].matches('\n').count() + 1);
