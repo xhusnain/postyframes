@@ -375,7 +375,7 @@ fn amount(b: u64) -> String {
     match b {
         0..1_000_000 => format!("{:.0} KB", (b as f64 / 1e3).ceil()),
         1_000_000..1_000_000_000 => format!("{:.0} MB", b as f64 / 1e6),
-        _ => format!("{:.2} GB", b as f64 / 1e9),
+        _ => format!("{:.1} GB", b as f64 / 1e9),
     }
 }
 
