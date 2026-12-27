@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           echo "SIZE $WHAT runner had CARGO_INCREMENTAL=${CARGO_INCREMENTAL-unset}, $(nproc) cores, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
-          unset CARGO_INCREMENTAL
+          unset CARGO_INCREMENTAL CI
           case $WHAT in *linetables*) export CARGO_PROFILE_DEV_DEBUG=line-tables-only;; esac
           case $WHAT in noincremental) export CARGO_INCREMENTAL=0;; testnoincremental) export CARGO_PROFILE_TEST_INCREMENTAL=false;; esac
           more=(); case $WHAT in *depsnodebug*) more=(--config 'profile.dev.package."*".debug=false');; esac
