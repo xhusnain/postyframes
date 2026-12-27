@@ -660,12 +660,15 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 let rests = a.4 >= 0.6 && calm(i, a.0, a.1, a.2);
                 if a.4 >= 0.6 {
                     let e = lettered.entry((a.0, a.1)).or_insert(Word { from: m.t, size: f64::INFINITY, ..Default::default() });
-                    (e.to, e.size) = (m.t + step, if e.size.is_finite() { e.size.max(a.3) } else { a.3 });
+                    e.to = m.t + step;
                     let cut = (-a.2.x0).max(-a.2.y0).max(a.2.x1 - w).max(a.2.y1 - h);
                     let room = a.2.x0.min(w - a.2.x1).min(a.2.y0).min(h - a.2.y1);
                     let least = if h > w * 1.2 { if a.2.x0.min(w - a.2.x1) < a.2.y0.min(h - a.2.y1) { w * 0.035 } else { h * 0.03 } } else { w.min(h) * 0.03 };
                     let inside = area(a.2.intersect(frame)) > area(a.2) * 0.15;
                     e.inside |= inside;
+                    if inside {
+                        e.size = if e.size.is_finite() { e.size.max(a.3) } else { a.3 };
+                    }
                     if m.lens && !film.scenes[a.0.0].looks.is_empty() {
                     } else if rests && cut > 3.0 && !inside {
                         (e.away, e.far) = (e.away + step, e.far.max(cut));
