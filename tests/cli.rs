@@ -17635,3 +17635,152 @@ fn brief_reads_a_drop_of_water_as_the_drop_and_leaves_the_order_for_the_video_al
     assert!(low.contains("falls or drops: \"then a drop of 30%") && low.contains("falls or drops: \"we watch the fall of the leaves") && low.contains("spins: \"the coin makes a spin"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+fn pictured(name: &str) -> (PathBuf, impl Fn(&str) -> Vec<u8>) {
+    let d = temp(name);
+    let to = d.clone();
+    (d, move |body: &str| {
+        let (f, o) = (to.join("f.html"), to.join("o.png"));
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"30\"><style>film {{ background: #ffffff; color: #101010 }} .c {{ position: absolute; left: 20px; top: 20px; width: 360px; height: 240px }} p {{ margin: 0px; font-size: 40px }}</style><scene duration=\"2s\" style=\"padding: 0px\">{body}</scene></film>")).unwrap();
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "1.5", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{body}\n{said}");
+        std::fs::read(&o).unwrap()
+    })
+}
+
+#[test]
+fn ins_samp_var_and_dfn_look_as_in_a_browser() {
+    let (d, shot) = pictured("ins-samp");
+    for (new, old) in [("ins", "u"), ("samp", "code"), ("var", "i"), ("dfn", "i")] {
+        let line = |tag: &str| format!("<p class=\"c\">Price <{tag}>fifteen euro</{tag}> now</p>");
+        assert!(shot(&line(new)) == shot(&line(old)), "{new} is not drawn as {old}");
+        assert!(shot(&line(new)) != shot(&line("span")), "{new} is drawn as plain text");
+    }
+    let f = d.join("z.html");
+    std::fs::write(&f, "<film><scene duration=\"1s\"><p>Price <inz>15</inz></p></scene></film>").unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 1 && said.contains("inz"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn border_width_sets_each_side_as_in_a_browser() {
+    let (d, shot) = pictured("border-width");
+    let one = |css: &str| format!("<div class=\"c\" style=\"background: #2c6fbb; {css}\"><p style=\"height: 50%; background: #ffcc66\">Word</p></div>");
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("border-color: #d9542b; border-style: solid; border-width: 12px", "border: 12px solid #d9542b");
+    same("border-width: 12px; border-style: solid; color: #d9542b", "color: #d9542b; border: 12px solid #d9542b");
+    same("border: 4px solid #d9542b; border-width: 12px", "border: 12px solid #d9542b");
+    same("border-width: 12px; border: 4px solid #d9542b", "border: 4px solid #d9542b");
+    same("border: solid #d9542b; border-width: thick", "border: 5px solid #d9542b");
+    same("border: 12px solid #d9542b; border-width: 0px", "");
+    same("border: none; border-width: 12px", "");
+    same("border-width: 12px", "");
+    same("border: 2px solid #d9542b; border-width: 4px 20px", "border: 2px solid #d9542b; border-width: 4px 20px 4px 20px");
+    same("border: 2px solid #d9542b; border-width: 4px 20px 8px", "border: 2px solid #d9542b; border-width: 4px 20px 8px 20px");
+    same("border-top: 6px solid #d9542b; border-width: 10px", "border-top: 10px solid #d9542b");
+    let drawn = one("border-style: solid; border-color: #d9542b; border-width: 4px 8px 12px 16px");
+    let built = "<div class=\"c\" style=\"background: #d9542b\"><div style=\"position: absolute; left: 16px; top: 4px; width: 336px; height: 224px; background: #2c6fbb\"><p style=\"height: 50%; background: #ffcc66\">Word</p></div></div>";
+    assert!(shot(&drawn) == shot(built));
+    let seen = |css: &str, x: u32, y: u32| image::load_from_memory(&shot(&one(css))).unwrap().to_rgb8().get_pixel(x, y).0;
+    let two = "border-style: solid; border-color: #000000; border-left: 40px solid #ff0000; border-width: 40px";
+    assert_eq!((seen(two, 30, 80), seen(two, 80, 30)), ([255, 0, 0], [0, 0, 0]));
+    let turned = "border-radius: 60px; border-style: solid; border-color: #000000; border-width: 6px 30px";
+    assert_eq!((seen(turned, 22, 22), seen(turned, 35, 140), seen(turned, 200, 23)), ([255, 255, 255], [0, 0, 0], [0, 0, 0]));
+    let f = d.join("bad.html");
+    for (css, way) in [("border-width: wide", "border-width: 4px"), ("border-width: -2px", "border-width: 4px"), ("border-width: 1px 2px 3px 4px 5px", "one to four"), ("border: 4px dashed #000; border-width: 4px 8px", "one width")] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"{css}\">x</div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains(way), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn flex_flow_is_direction_and_wrap() {
+    let (d, shot) = pictured("flex-flow");
+    let one = |css: &str| format!("<div class=\"c\" style=\"display: flex; gap: 10px; align-content: flex-start; align-items: flex-start; {css}\">{}</div>", "<div style=\"width: 100px; height: 60px; flex-shrink: 0; background: #2c6fbb\"></div><div style=\"width: 130px; height: 60px; flex-shrink: 0; background: #d9542b\"></div>".repeat(3));
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("flex-flow: row wrap", "flex-direction: row; flex-wrap: wrap");
+    same("flex-flow: wrap column", "flex-direction: column; flex-wrap: wrap");
+    same("flex-flow: column", "flex-direction: column");
+    same("flex-flow: row-reverse wrap-reverse", "flex-direction: row-reverse; flex-wrap: wrap-reverse");
+    same("flex-direction: column; flex-wrap: wrap; flex-flow: wrap", "flex-direction: row; flex-wrap: wrap");
+    same("flex-direction: column; flex-wrap: wrap; flex-flow: column", "flex-direction: column; flex-wrap: nowrap");
+    assert!(shot(&one("flex-flow: row wrap")) != shot(&one("")));
+    let f = d.join("bad.html");
+    for (css, way) in [("flex-flow: sideways", "row-reverse"), ("flex-flow: row column", "one direction")] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"display: flex; {css}\"><p>x</p></div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains(way), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn grid_column_start_and_the_other_three_place_one_edge() {
+    let (d, shot) = pictured("grid-lines");
+    let one = |css: &str| format!("<div class=\"c\" style=\"display: grid; grid-template-columns: 90px 90px 90px 90px; grid-template-rows: 80px 80px 80px\"><div style=\"background: #d9542b; {css}\"></div><div style=\"background: #2c6fbb\"></div></div>");
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("grid-column-start: 2; grid-column-end: 4; grid-row-start: 2; grid-row-end: 3", "grid-column: 2 / 4; grid-row: 2 / 3");
+    same("grid-column-start: 3", "grid-column: 3 / auto");
+    same("grid-row-end: 3", "grid-row: auto / 3");
+    same("grid-column-start: -3; grid-column-end: -1", "grid-column: 3 / 5");
+    same("grid-column-start: span 2", "grid-column: 1 / 3");
+    same("grid-column-end: -1; grid-column-start: span 3", "grid-column: 2 / 5");
+    same("grid-row-start: 2; grid-row-end: span 2", "grid-row: 2 / 4");
+    same("grid-column: 2 / 4; grid-column-end: 5", "grid-column: 2 / 5");
+    assert!(shot(&one("grid-column-start: 3")) != shot(&one("")));
+    let f = d.join("bad.html");
+    for css in ["grid-column-start: 0", "grid-column-end: 1.5", "grid-row-start: span 0", "grid-row-end: 2 3"] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"display: grid\"><p style=\"{css}\">x</p></div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains("span 2"), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn word_spacing_moves_words_apart_as_in_a_browser() {
+    let (d, shot) = pictured("word-spacing");
+    let gap = |px: i32| format!("<span style=\"letter-spacing: {px}px\"> </span>");
+    let same = |a: &str, b: &str| assert!(shot(a) == shot(b), "{a}\n{b}");
+    let line = |css: &str, words: &str| format!("<p class=\"c\" style=\"{css}\">{words}</p>");
+    same(&line("word-spacing: 20px", "moon tide moon"), &line("", &format!("moon{0}tide{0}moon", gap(20))));
+    same(&line("word-spacing: -8px", "moon tide moon"), &line("", &format!("moon{0}tide{0}moon", gap(-8))));
+    same(&line("word-spacing: 0.5em", "moon tide"), &line("word-spacing: 20px", "moon tide"));
+    same(&line("word-spacing: normal", "moon tide"), &line("", "moon tide"));
+    same("<div class=\"c\" style=\"font-size: 40px; word-spacing: 0.5em\"><p style=\"font-size: 80px\">on it</p></div>", "<div class=\"c\" style=\"font-size: 40px\"><p style=\"font-size: 80px; word-spacing: 20px\">on it</p></div>");
+    assert!(shot(&line("word-spacing: 20px", "moon tide")) != shot(&line("", "moon tide")));
+    let four = "aaaa aaaa aaaa aaaa";
+    let two = format!("aaaa{0}aaaa<br>aaaa{0}aaaa", gap(40));
+    for align in ["left", "center", "right"] {
+        let css = format!("font-family: monospace; width: 340px; text-decoration: underline; text-align: {align}");
+        same(&line(&format!("{css}; word-spacing: 40px"), four), &line(&css, &two));
+    }
+    let arabic = "dir=\"rtl\" class=\"c\"";
+    same(&format!("<p {arabic} style=\"word-spacing: 30px\">مرحبا بك هنا</p>"), &format!("<p {arabic}>مرحبا{0}بك{0}هنا</p>", gap(30)));
+    let split = |css: &str| format!("<p class=\"c\" split=\"words\" style=\"animation: fade 0.2s both; {css}\">moon tide moon</p>");
+    same(&split("word-spacing: 20px"), &line("word-spacing: 20px", "moon tide moon"));
+    let f = d.join("w.html");
+    std::fs::write(&f, "<film width=\"600\" height=\"600\"><scene duration=\"1s\"><h1 id=\"plain\" style=\"font-size: 40px\">one two six</h1><h1 id=\"wide\" style=\"font-size: 40px; word-spacing: 20px\">one two six</h1><div style=\"width: 300px\"><h1 fit=\"1\" style=\"font-size: 60px; word-spacing: 60px\">one two six</h1></div></scene></film>").unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let (_, facts) = run(&["facts", f.to_str().unwrap(), "--at", "0.5"]);
+    let width = |id: &str| -> f64 { facts.lines().find(|l| l.contains(id)).unwrap_or_else(|| panic!("{id} missing in\n{facts}")).split("  ").find(|p| p.contains('×')).unwrap().split('×').next().unwrap().trim().parse().unwrap() };
+    assert!((width("#wide") - width("#plain") - 40.0).abs() <= 1.0, "{facts}");
+    std::fs::write(d.join("w.json"), r#"{"words": [["on", 0.0, 0.4], ["it", 0.4, 0.9]], "length": 1}"#).unwrap();
+    let widest = |css: &str| {
+        let o = d.join("c.png");
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\"><style>film {{ background: #808080 }}</style><scene duration=\"1s\"><captions look=\"plain\" words=\"w.json\" style=\"{css}\"/></scene></film>")).unwrap();
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.8", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let p = image::open(&o).unwrap().to_rgb8();
+        let ground = p.get_pixel(0, 0).0;
+        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0 != ground)).collect();
+        inked.windows(2).map(|w| w[1] - w[0]).max().unwrap() as i64
+    };
+    let grown = widest("word-spacing: 40px") - widest("");
+    assert!((39..=41).contains(&grown), "{grown}");
+    let _ = std::fs::remove_dir_all(d);
+}
