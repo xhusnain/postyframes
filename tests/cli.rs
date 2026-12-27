@@ -17635,3 +17635,28 @@ fn brief_reads_a_drop_of_water_as_the_drop_and_leaves_the_order_for_the_video_al
     assert!(low.contains("falls or drops: \"then a drop of 30%") && low.contains("falls or drops: \"we watch the fall of the leaves") && low.contains("spins: \"the coin makes a spin"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_mirror_image_under_a_floor_is_not_named_as_cut_off() {
+    let d = temp("reflection");
+    let f = d.join("f.html");
+    let check = |x: &str, floor: bool| {
+        let thing = |id: &str, scale: &str| format!("<group id=\"{id}\" scale=\"{scale}\"><mesh shape=\"box\" size=\"1 1.4 1\" pos=\"{x} 0.72 0\" color=\"#e9b765\"/></group>");
+        let floor = if floor { "<mesh shape=\"plane\" size=\"60 1 60\" pos=\"0 0 0\" color=\"#000000\" opacity=\"0.6\"/>" } else { "" };
+        std::fs::write(&f, format!("<film width=\"640\" height=\"360\" fps=\"10\"><scene duration=\"5s\" style=\"padding: 0px\"><world camera=\"0 1 6\" look=\"0 0.9 0\" fov=\"30\" style=\"position: absolute; inset: 0px\">{}{}{floor}</world></scene></film>", thing("crate", "1 1 1"), thing("echo", "1 -1 1"))).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("cut-")).collect::<Vec<_>>().join("\n")
+    };
+    let said = check("0", true);
+    assert_eq!(said, "", "{said}");
+    let said = check("0", false);
+    assert!(said.contains("#echo"), "{said}");
+    let said = check("2.8", true);
+    assert!(said.contains("#crate") && !said.contains("#echo"), "{said}");
+    for name in ["logo-sting", "product-turntable"] {
+        let film = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates").join(name).join("film.html");
+        let said = run(&["check", film.to_str().unwrap()]).1;
+        let wrong: Vec<&str> = said.lines().filter(|l| l.contains("cut-") && (l.contains("#mirrored") || l.contains("#reflection"))).collect();
+        assert!(wrong.is_empty(), "{name}: {wrong:?}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

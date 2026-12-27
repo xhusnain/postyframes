@@ -47,6 +47,41 @@ impl World {
         out
     }
 
+    fn around(&self, who: &[usize], t: f64) -> Option<[(f64, f64); 3]> {
+        let pick: Vec<bool> = (0..self.things.len()).map(|k| who.contains(&k)).collect();
+        let all = self.places_only(|| self.any_of(t, true, Some(&pick), true));
+        let mut out = [(f64::MAX, f64::MIN); 3];
+        for l in all.of(|_| true).filter(|l| pick.get(l.who) == Some(&true)) {
+            for p in &l.p {
+                let p = p.map(f64::from);
+                (0..3).for_each(|k| out[k] = (out[k].0.min(p[k]), out[k].1.max(p[k])));
+            }
+        }
+        (out[0].0 <= out[0].1).then_some(out)
+    }
+
+    pub fn reflections(&self) -> Vec<usize> {
+        let boxes: Vec<Option<[(f64, f64); 3]>> = self.props.iter().map(|p| if p.named { self.around(&p.who, 0.0) } else { None }).collect();
+        let size = |r: (f64, f64)| r.1 - r.0;
+        let mirrored = |i: usize| {
+            let Some(low) = boxes[i] else { return false };
+            boxes.iter().enumerate().any(|(j, high)| {
+                let Some(high) = high.filter(|_| j != i) else { return false };
+                let near = size(low[0]).max(size(low[1])).max(size(low[2])) * 0.03;
+                let same = [0, 2].iter().all(|k| (low[*k].0 - high[*k].0).abs() <= near && (low[*k].1 - high[*k].1).abs() <= near) && (size(low[1]) - size(high[1])).abs() <= near;
+                let gap = high[1].0 - low[1].1;
+                if !same || gap < -near || gap > size(low[1]) * 0.5 {
+                    return false;
+                }
+                let level = (low[1].1 + high[1].0) / 2.0;
+                (0..self.things.len()).filter(|k| !self.props[i].who.contains(k) && !self.props[j].who.contains(k)).any(|k| {
+                    self.around(&[k], 0.0).is_some_and(|f| size(f[1]) <= near && (f[1].0 - level).abs() <= near && size(f[0]) >= size(low[0]) * 1.5 && size(f[2]) >= size(low[2]) * 1.5)
+                })
+            })
+        };
+        (0..self.props.len()).filter(|i| mirrored(*i)).collect()
+    }
+
     pub fn strays(&self, w: usize, h: usize) -> Vec<Stray> {
         const RATE: f64 = 15.0;
         let fell = |k: &usize| self.things[*k].inside.iter().any(|g| matches!(self.groups[*g].pos[0], Num::Path(..)));

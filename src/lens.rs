@@ -39,7 +39,8 @@ pub fn read(film: &Film) -> Vec<Lens> {
             }
             all > 0 && inside * 100 > all * 95 && own < around * 0.9
         });
-        let main = spots.lead.or_else(|| (0..spots.names.len()).filter(|i| spots.names[*i].1 && !part(&spots.names[*i].0) && !vast(*i) && spots.effort[*i] > 0.25 && there(*i) && !held(*i)).max_by(|a, b| spots.effort[*a].total_cmp(&spots.effort[*b])));
+        let echo = spots.world.get().as_ref().as_ref().map_or(vec![], |x| x.reflections());
+        let main = spots.lead.filter(|i| !echo.contains(i)).or_else(|| (0..spots.names.len()).filter(|i| spots.names[*i].1 && !echo.contains(i) && !part(&spots.names[*i].0) && !vast(*i) && spots.effort[*i] > 0.25 && there(*i) && !held(*i)).max_by(|a, b| spots.effort[*a].total_cmp(&spots.effort[*b])));
         let mut size = vec![];
         let mut seen = vec![];
         if let Some(i) = main {

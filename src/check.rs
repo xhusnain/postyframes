@@ -1208,7 +1208,8 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
         if whole.iter().any(|(o, k)| *o == id && *k != i && s.names[i].0.strip_prefix(s.names[*k].0.as_str()).is_some_and(|r| r.starts_with('-'))) {
             continue;
         }
-        if n as f64 / film.fps as f64 >= 1.0 && !strayed.iter().any(|x| x.0 == id && x.1 == s.names[i].0) {
+        let echo = s.world.get().as_ref().as_ref().is_some_and(|x| x.reflections().contains(&i));
+        if !echo && n as f64 / film.fps as f64 >= 1.0 && !strayed.iter().any(|x| x.0 == id && x.1 == s.names[i].0) {
             let sides: Vec<&str> = [(r.x0 < 0.0, "left"), (r.x1 > w, "right"), (r.y0 < 0.0, "top"), (r.y1 > h, "bottom")].iter().filter(|x| x.0).map(|x| x.1).collect();
             if sides.is_empty() {
                 continue;
