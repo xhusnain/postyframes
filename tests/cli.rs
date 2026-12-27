@@ -17132,3 +17132,161 @@ fn the_first_thing_falls_into_its_own_close_shot_however_many_come_after_it() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn zz_probe_issues() {
+    {
+        let d = temp("i162");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><h1>For {{who | nobody}}</h1></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap(), "--set", "whp=Ada"]);
+        println!("#### 162 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i163");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="30"><scene id="s" duration="3s"><svg id="plot" viewBox="0 0 1920 1080" style="position:absolute; inset:0px"><rect x="300" y="200" width="{500 + 200*t}" height="600" fill="#d9542b"/><text x="300" y="900" font-size="30" fill="#111111">Jan</text></svg></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 163 check code {:?}\n{}", r.0, r.1);
+        let r = run(&["read", d.join("f.html").to_str().unwrap()]);
+        println!("#### 163 read code {:?}\n{}", r.0, r.1);
+        let r = run(&["look", d.join("f.html").to_str().unwrap()]);
+        println!("#### 163 look code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i164");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="30"><scene id="s" duration="4s" style="background:#f4efe4"><svg viewBox="0 0 1920 1080" style="position:absolute; inset:0px"><text x="1200" y="890" text-anchor="middle" font-size="80" font-weight="600" fill="#1d2b2a">Jun</text></svg></scene></film>"###).unwrap();
+        let r = run(&["look", d.join("f.html").to_str().unwrap()]);
+        println!("#### 164 look code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i165");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><style>.note { position: absolute; left: 100px; top: 800px; font-size: 4fu; margin: 0px }</style><scene id="s" duration="6s"><h1 style="position: absolute; left: 100px; top: 100px; font-size: 200px; margin: 0px">Title</h1><p class="note">Invented numbers, for illustration</p><camera to="9% 70%" at="2s" time="1s" zoom="2.4"/><camera to="all" at="4s" time="1s"/></scene></film>"###).unwrap();
+        let r = run(&["why", d.join("f.html").to_str().unwrap(), "too-small"]);
+        println!("#### 165 why code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i166");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><svg id="plot" viewBox="0 0 1920 1080" style="position:absolute; inset:0px"><rect id="jan" x="300" y="300" width="300" height="600" fill="#d9542b"/></svg><camera to="#jan" at="1s"/></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 166 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i1671");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><h1>A</h1><script>const x = await (await fetch("a.csv")).text();</script></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 167.1 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i1673");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><bars look="columns" data="Jan: 620, 410 | Feb: 560, 372"/></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 167.3 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i1674");
+        std::fs::write(d.join("f.html"), r###"<film width="1080" height="1080" fps="10"><source name="csv" value="house_a.csv"/><source name="rows" from="{{csv}}" at="*" as="{month}: {before}"/><scene duration="2s"><h1>{{rows}}</h1></scene></film>"###).unwrap();
+        std::fs::write(d.join("house_a.csv"), r###"month,before
+Jan,3
+"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 167.4 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i1675");
+        std::fs::write(d.join("f.html"), r###"<film width="1920" height="1080" fps="10"><scene id="s" duration="3s"><svg viewBox="0 0 1920 1080" style="position: absolute; inset: 0px"><repeat n="3" as="i"><rect x="{100 + i*}" y="300" width="100" height="400" fill="#d9542b"/></repeat></svg></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 167.5 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i147");
+        std::fs::write(d.join("unfold.md"), r###"# Film 1: T
+Vertical, 4 seconds.
+Words in order: "$25"
+Movement: the receipt unfolds; the lid opens.
+"###).unwrap();
+        std::fs::write(d.join("b.html"), r###"<film width="1080" height="1920" fps="10"><scene duration="4s"><div id="receipt" style="width:200px;height:200px;background:#333"></div><div id="lid" style="width:200px;height:50px;background:#555"></div><h1>$25</h1></scene></film>"###).unwrap();
+        let r = run(&["brief", d.join("unfold.md").to_str().unwrap(), d.join("b.html").to_str().unwrap()]);
+        println!("#### 147 brief code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i197");
+        std::fs::write(d.join("brief.md"), r###"# Nook
+
+- **Shape:** Square (1080x1080).
+- **Length:** 9 seconds.
+- **On-screen words, in order:** "Made for you" / "Nook"
+- **Mood:** calm.
+- **Colours:** #101828, #ff6a3d, #fdf6ec
+- **What is seen and moves:** A small sailboat glides over a calm lake between hills. The light turns from day to evening. The camera circles slowly and holds for the close.
+"###).unwrap();
+        let r = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        println!("#### 197 start code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i199");
+        std::fs::write(d.join("brief.md"), r###"# Nook
+
+- **Shape:** Square (1080x1080).
+- **Length:** 9 seconds.
+- **On-screen words, in order:** "Made for you" / "Nook"
+- **Mood:** calm.
+- **Colours:** #101828, #ff6a3d, #fdf6ec
+- **What is seen and moves:** A real 3D scene. A vintage photo camera stands on a table. The camera circles it slowly.
+"###).unwrap();
+        let r = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        println!("#### 199 start code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i200");
+        std::fs::write(d.join("brief.md"), r###"# Nook
+
+- **Shape:** Square (1080x1080).
+- **Length:** 9 seconds.
+- **On-screen words, in order:** "Made for you" / "Nook"
+- **Mood:** calm.
+- **Colours:** #101828, #ff6a3d, #fdf6ec
+- **What is seen and moves:** A round speaker stands on a table.
+"###).unwrap();
+        let r = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        println!("#### 200 start code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i206");
+        std::fs::write(d.join("f.html"), r###"<film width="1080" height="1080" fps="30" lang="de"><scene duration="3s"><bars data="Aug: 1.720 | Sep: 1.840 | Okt: 980"/></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 206 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i207");
+        std::fs::write(d.join("f.html"), r###"<film width="1080" height="1080" fps="30"><scene duration="3s" style="background: #123d31; color: #f6eedd"><h1 style="position: absolute; left: 80px; top: 160px; margin: 0px; font-size: 260px; line-height: 1">49 €</h1><svg viewBox="0 0 400 400" style="position: absolute; left: 140px; top: 160px; width: 800px"><rect x="100" y="50" width="200" height="300" fill="#6fae94"/></svg></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 207 check code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i208");
+        std::fs::write(d.join("f.html"), r###"<film width="1080" height="1080" fps="30" lang="de"><source name="power" from="data.json" at="power" as="0.000"/><scene duration="2s"><h1 fit="1">{{power}} MWh</h1></scene></film>"###).unwrap();
+        std::fs::write(d.join("data.json"), r###"{"power": 1840}"###).unwrap();
+        let r = run(&["read", d.join("f.html").to_str().unwrap()]);
+        println!("#### 208 read code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i210");
+        std::fs::write(d.join("brief.md"), r###"A 20 second advert in 9:16 for the Tidemug, a travel mug. It opens with the question "Cold tea again?". It holds 57 °C for 6 hours. It ends with the price, 49 euros, and the address tidemug.example.
+"###).unwrap();
+        let r = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        println!("#### 210 start code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i211");
+        std::fs::write(d.join("brief.md"), r###"30 Sekunden. "Hallo"
+"###).unwrap();
+        let r = run(&["start", d.join("brief.md").to_str().unwrap(), "-o", d.join("film.html").to_str().unwrap()]);
+        println!("#### 211 start code {:?}\n{}", r.0, r.1);
+    }
+    {
+        let d = temp("i2122");
+        std::fs::write(d.join("f.html"), r###"<film width="640" height="360" fps="10"><scene duration="2s"><let a="ramp(t, 0, 1)"/><h1>A</h1></scene></film>"###).unwrap();
+        let r = run(&["check", d.join("f.html").to_str().unwrap()]);
+        println!("#### 212.2 check code {:?}\n{}", r.0, r.1);
+    }
+    panic!("shown");
+}
