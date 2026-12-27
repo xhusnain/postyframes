@@ -681,8 +681,8 @@ impl Stage<'_> {
     fn next(&self) -> bool {
         let lands = |a: &Actor| a.fall.as_ref().is_some_and(|f| f.0 == "lands");
         let wide = self.ask.size.0 > self.ask.size.1 * 1.2;
-        let fits = wide && self.place == Place::Plain && self.legs.is_empty() && self.on.is_empty() && self.ask.main >= 4.0;
-        fits && lands(&self.cast[self.hero]) && self.cast.iter().filter(|a| lands(a)).count() > 1
+        let fits = self.place == Place::Plain && self.legs.is_empty() && self.on.is_empty() && self.ask.main >= 4.0;
+        fits && lands(&self.cast[self.hero]) && self.cast.iter().filter(|a| lands(a)).count() > if wide { 1 } else { 3 }
     }
 
     fn aside(&self) -> Option<usize> {

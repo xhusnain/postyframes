@@ -16563,3 +16563,42 @@ fn the_first_thing_falls_into_its_own_close_shot_however_many_come_after_it() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn zz_look_at_falling_drafts() {
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("seen/drafts");
+    std::fs::create_dir_all(&out).unwrap();
+    let briefs = [
+        ("one", "Tall (1080x1920)", "A cardboard box drops onto the floor."),
+        ("two", "Tall (1080x1920)", "Two cardboard boxes drop onto the floor one after another."),
+        ("four", "Tall (1080x1920)", "Four cardboard boxes land on the floor one by one."),
+        ("five", "Tall (1080x1920)", "Five cardboard boxes land on the floor one by one."),
+        ("seven", "Tall (1080x1920)", "Seven cardboard boxes land on the floor one by one."),
+        ("five-wide", "Wide (1920x1080)", "Five cardboard boxes land on the floor one by one."),
+        ("five-mixed", "Tall (1080x1920)", "A ball, a mug, a book, a gift and a box drop onto the floor one after another."),
+        ("quiet-bread", "Tall (1080x1920)", "A loaf of bread lies on a wooden board in a kitchen and steam rises from it. The camera comes closer and holds for the close."),
+        ("quiet-lamp", "Wide (1920x1080)", "A desk lamp stands on a desk beside a stack of books. The light comes on."),
+        ("quiet-speaker", "Square (1080x1080)", "A round speaker stands on a table. The camera circles it slowly."),
+    ];
+    for (name, shape, seen) in briefs {
+        let (b, f) = (out.join(format!("{name}.md")), out.join(format!("{name}.html")));
+        std::fs::write(&b, format!("# Brief\nEach film is a real 3D scene.\n\n## 1. Nook (boxes)\n- **Shape:** {shape}. **Length:** 9 seconds.\n- **On-screen words, in order:** \"Pack less stress\" / \"We carry it all\" / \"Nook\"\n- **Mood:** Friendly, cheerful\n- **Colours:** Cardboard (#C99A62), teal (#1F8A8C), cream (#FFF6E6), coral (#F2705B)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        let checked = run(&["check", f.to_str().unwrap()]);
+        let first = run(&["facts", f.to_str().unwrap(), "--at", "0.1"]);
+        std::fs::write(out.join(format!("{name}.txt")), format!("{seen}\nstart {code} check {}\n{said}\n{}\n{}\n", checked.0, checked.1, first.1)).unwrap();
+        run(&["sheet", f.to_str().unwrap(), "-o", out.join(format!("{name}.png")).to_str().unwrap()]);
+        run(&["still", f.to_str().unwrap(), "--at", "0.1", "-o", out.join(format!("{name}-first.png")).to_str().unwrap()]);
+    }
+    for (name, size, seen) in [("lamp-wide", "1920x1080", "Five boxes land on the floor. A lamp switches on."), ("lamp-tall", "1080x1920", "Five boxes land on the floor. A lamp switches on."), ("lamp-square", "1080x1080", "Five boxes land on the floor. A lamp switches on."), ("eight", "1920x1080", "Five boxes land on the floor. Three gifts land beside them."), ("plain-five-wide", "1920x1080", "Five boxes land on the floor.")] {
+        let (b, f) = (out.join(format!("{name}.md")), out.join(format!("{name}.html")));
+        std::fs::write(&b, format!("# Boxes\n\n- **Size:** {size}, 8 seconds\n- **Colours:** cream #f6ead8, navy #17324d, red #c13724\n- **On-screen words, in order:** \"Look at this\" \"Two for one\"\n- **What is seen and moves:** A 3D film in a real 3D world. {seen}\n- **Close:** \"Boxes\"\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        let checked = run(&["check", f.to_str().unwrap()]);
+        std::fs::write(out.join(format!("{name}.txt")), format!("{seen}\nstart {code} check {}\n{said}\n{}\n", checked.0, checked.1)).unwrap();
+        run(&["sheet", f.to_str().unwrap(), "-o", out.join(format!("{name}.png")).to_str().unwrap()]);
+        run(&["still", f.to_str().unwrap(), "--at", "0.1", "-o", out.join(format!("{name}-first.png")).to_str().unwrap()]);
+    }
+}
