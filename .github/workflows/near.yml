@@ -69,6 +69,7 @@ jobs:
           chmod +x both/old both/new
           cp both/photo.png tests-tmp/small/photo.png
           cp both/clear.webm tests-tmp/clear.webm
+          ffmpeg -v error -y -f lavfi -i sine=frequency=300:duration=60 docs/knowledge/what-people-notice/pond.mp3
           bash tests-tmp/compare.sh both/old both/new ${{ matrix.part }} 6
       - uses: actions/upload-artifact@v4
         if: always()
