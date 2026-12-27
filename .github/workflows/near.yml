@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [near, all, release]
+        what: [near, all, all-nocap, release]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -40,12 +40,16 @@ jobs:
           cat > /tmp/build.sh <<'X'
           set -e
           export RUSTC_WRAPPER=/tmp/wrap
+          on_end() { c=$?; if [ $c != 0 ]; then echo "== stopped with $c"; sort -rn /tmp/rustc.log | head -5; cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.events; fi; }
+          trap on_end EXIT
+          trap 'exit 143' TERM
           show() {
             echo "== $1: $2 s"
             echo "largest compiler processes (MB, s, crate, kind)"
             sort -rn /tmp/rustc.log | head -8 | awk '{printf "%d %s %s %s\n", $1/1024, $2, $3, $4}'
             echo "cgroup peak MB: $(($(cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.peak)/1048576))"
-            du -sm target target/release/deps target/release/build ~/.cargo/registry 2>/dev/null
+            du -sm target ~/.cargo/registry || true
+            du -m --max-depth=3 target | sort -rn | head -8 || true
           }
           step() {
             : > /tmp/rustc.log
@@ -64,9 +68,9 @@ jobs:
               sed -i '0,/fn temp(/s//fn  temp(/' tests/cli.rs
               near step "only tests/cli.rs changed" cargo test --release --locked --no-run --test cli
               ;;
-            all)
+            all|all-nocap)
               near step "cold: every test program" cargo test --release --locked --no-run
-              ls -S -l target/release/deps | head -15
+              find target -type f -size +80M -printf "%s %p\n" | sort -rn | head -15
               ;;
             release)
               step "cold: full release program, lto, one unit" cargo build --release --locked --bin postyframes --timings
@@ -76,7 +80,11 @@ jobs:
               ;;
           esac
           X
-          sudo systemd-run --scope -q -p MemoryMax=8G -p MemorySwapMax=0 sudo -u "$USER" env PATH="$PATH" HOME="$HOME" WHAT="$WHAT" CARGO_INCREMENTAL=0 bash /tmp/build.sh
+          cap="-p MemoryMax=8G -p MemorySwapMax=0"
+          if [ "$WHAT" = all-nocap ]; then cap=; fi
+          sudo systemd-run --scope -q $cap sudo -u "$USER" env PATH="$PATH" HOME="$HOME" WHAT="$WHAT" CARGO_INCREMENTAL=0 bash /tmp/build.sh
+      - if: always()
+        run: sudo dmesg | grep -i -E "out of memory|oom-kill|Killed process" | cut -c1-250 | head -10 || true
       - if: matrix.what == 'release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
