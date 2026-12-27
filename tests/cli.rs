@@ -17635,3 +17635,30 @@ fn brief_reads_a_drop_of_water_as_the_drop_and_leaves_the_order_for_the_video_al
     assert!(low.contains("falls or drops: \"then a drop of 30%") && low.contains("falls or drops: \"we watch the fall of the leaves") && low.contains("spins: \"the coin makes a spin"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+fn pictured(name: &str) -> (PathBuf, impl Fn(&str) -> Vec<u8>) {
+    let d = temp(name);
+    let to = d.clone();
+    (d, move |body: &str| {
+        let (f, o) = (to.join("f.html"), to.join("o.png"));
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"30\"><style>film {{ background: #ffffff; color: #101010 }} .c {{ position: absolute; left: 20px; top: 20px; width: 360px; height: 240px }} p {{ margin: 0px; font-size: 40px }}</style><scene duration=\"2s\" style=\"padding: 0px\">{body}</scene></film>")).unwrap();
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "1.5", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{body}\n{said}");
+        std::fs::read(&o).unwrap()
+    })
+}
+
+#[test]
+fn ins_samp_var_and_dfn_look_as_in_a_browser() {
+    let (d, shot) = pictured("ins-samp");
+    for (new, old) in [("ins", "u"), ("samp", "code"), ("var", "i"), ("dfn", "i")] {
+        let line = |tag: &str| format!("<p class=\"c\">Price <{tag}>fifteen euro</{tag}> now</p>");
+        assert!(shot(&line(new)) == shot(&line(old)), "{new} is not drawn as {old}");
+        assert!(shot(&line(new)) != shot(&line("span")), "{new} is drawn as plain text");
+    }
+    let f = d.join("z.html");
+    std::fs::write(&f, "<film><scene duration=\"1s\"><p>Price <inz>15</inz></p></scene></film>").unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 1 && said.contains("inz"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
