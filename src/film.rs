@@ -828,6 +828,9 @@ impl Loader<'_> {
                 self.fail("style", place, format!("{}: {m}", d.name));
             }
         }
+        if let Err(m) = style::frame(&mut s, &mut lay) {
+            self.fail("style", place, m);
+        }
         self.backs(&mut s, place);
         if parent.hidden && !s.hidden {
             self.fail("style", place, "visibility: visible inside a hidden element is not supported. Take it out of the hidden element, or hide the others one by one");
