@@ -16689,4 +16689,5 @@ fn zz_probe_close() {
             println!("{tag}\n{}", run(&["read", out.to_str().unwrap()]).1);
         }
     }
+    panic!("shown");
 }
