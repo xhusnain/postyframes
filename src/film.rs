@@ -391,7 +391,7 @@ pub const PACKED: [&[u8]; 5] = [
 ];
 
 const SILENT: [&str; 9] = ["steam", "moves", "style", "voice", "audio", "sound", "camera", "story", crate::marks::TAG];
-const INLINE: [&str; 20] = ["s", "del", "span", "b", "strong", "em", "i", "a", "br", "u", "mark", "small", "code", "kbd", "q", "time", "cite", "abbr", "sub", "sup"];
+const INLINE: [&str; 24] = ["s", "del", "span", "b", "strong", "em", "i", "a", "br", "u", "mark", "small", "code", "kbd", "q", "time", "cite", "abbr", "sub", "sup", "ins", "samp", "var", "dfn"];
 const BLOCK: [&str; 43] = ["world", "lottie", "captions", "div", "section", "header", "footer", "nav", "main", "article", "aside", "address", "h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "img", "figure", "figcaption", "blockquote", "scene", "label", "svg", "video", "pre", "hr", "button", "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "td", "th"];
 
 const SIZES: [&str; 15] = ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "d", "points"];
@@ -421,12 +421,12 @@ fn defaults(tag: &str) -> &'static str {
         "th" => "padding:0.3em 0.6em; font-weight:700",
         "hr" => "width:100%; height:0.06em; flex-shrink:0; background:currentColor",
         "button" => "display:flex; align-items:center; justify-content:center; padding:0.5em 1em; border-radius:0.4em; background:rgba(128, 128, 128, 0.25)",
-        "em" | "i" | "cite" | "address" => "font-style:italic",
-        "u" => "text-decoration:underline",
+        "em" | "i" | "cite" | "address" | "var" | "dfn" => "font-style:italic",
+        "u" | "ins" => "text-decoration:underline",
         "s" | "del" => "text-decoration:line-through",
         "small" | "figcaption" => "font-size:0.75em",
         "sub" | "sup" => "font-size:0.65em",
-        "code" | "pre" | "kbd" => "font-family: monospace",
+        "code" | "pre" | "kbd" | "samp" => "font-family: monospace",
         _ => "",
     }
 }
