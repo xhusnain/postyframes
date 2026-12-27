@@ -25,6 +25,7 @@ jobs:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
+      RUSTUP_AUTO_INSTALL: "0"
       TESTS: ${{ inputs.tests }}
       FILM: ${{ inputs.film }}
     steps:
@@ -41,6 +42,9 @@ jobs:
           restore-keys: |
             near-${{ hashFiles('Cargo.lock') }}-${{ github.ref_name }}-
             near-${{ hashFiles('Cargo.lock') }}-
+      - run: tools/linux.sh && docker build -t pf-check . && docker run --rm pf-check --version && ! grep -E "auto-installed" /dev/null
+        env:
+          RUSTUP_AUTO_INSTALL: "0"
       - run: rustup toolchain install --no-self-update
       - run: cargo check --release --locked --tests
       - if: inputs.browser == 'yes'
