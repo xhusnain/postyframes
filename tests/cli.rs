@@ -16322,3 +16322,35 @@ fn glass_that_moves_or_turns_under_focus_is_drawn_alike_by_the_chip_and_the_proc
     assert!(far < 0.005, "{far}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn zz_look_at_flat_drafts() {
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("seen/drafts");
+    std::fs::create_dir_all(&out).unwrap();
+    let briefs = [
+        "A round speaker stands on a table.",
+        "A mug stands on a desk beside a laptop. Steam rises from the mug.",
+        "A light blue mug rises. A spoon drops into it.",
+        "A round clock hangs on the wall and turns. A calendar slides in.",
+        "A table lamp stands on a desk and lights up. A book slides in beside it.",
+        "A warm light glows over a kitchen table. A cake appears.",
+        "A pile of gold lands on a desk. A wallet slides in.",
+        "A paper bag arrives on the counter. An apple drops into the bag.",
+        "A speaker announces a sale. A tag swings.",
+        "A small round speaker on a shelf plays. A plant grows beside it.",
+        "A small sailboat glides over a calm lake between hills.",
+        "A dog runs to its bone. A light turns on.",
+    ];
+    let mut all = String::new();
+    for (i, seen) in briefs.iter().enumerate() {
+        let (b, f, s) = (out.join(format!("{i:02}.md")), out.join(format!("{i:02}.html")), out.join(format!("{i:02}.png")));
+        std::fs::write(&b, format!("# Nook\n\n- **Shape:** Square (1080x1080).\n- **Length:** 9 seconds.\n- **On-screen words, in order:** \"Made for you\" / \"Nook\"\n- **Mood:** calm.\n- **Colours:** #101828, #ff6a3d, #fdf6ec\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        let drawn: Vec<String> = std::fs::read_to_string(&f).unwrap_or_default().split("<thing name=\"").skip(1).map(|x| x[..x.find('"').unwrap()].to_string()).collect();
+        let checked = run(&["check", f.to_str().unwrap()]);
+        all += &format!("{i:02} {seen}\n   start {code}, check {}, things {drawn:?}\n{said}\n{}\n", checked.0, checked.1);
+        run(&["sheet", f.to_str().unwrap(), "-o", s.to_str().unwrap()]);
+    }
+    std::fs::write(out.join("all.txt"), &all).unwrap();
+}
