@@ -17132,3 +17132,27 @@ fn the_first_thing_falls_into_its_own_close_shot_however_many_come_after_it() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn zz_read_all_briefs() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let out = root.join("seen/briefs");
+    std::fs::create_dir_all(&out).unwrap();
+    let film = temp("all-briefs").join("f.html");
+    std::fs::write(&film, "<film width=\"1080\" height=\"1920\" fps=\"30\"><scene duration=\"4s\"><h1 id=\"title\">Hi</h1><div id=\"box\" motion=\"fall\" style=\"width: 100px; height: 100px; background: red\"></div></scene></film>").unwrap();
+    let mut files: Vec<_> = std::fs::read_dir(root.join("briefs-in")).unwrap().map(|f| f.unwrap().path()).collect();
+    files.sort();
+    for f in files {
+        let name = f.file_stem().unwrap().to_string_lossy().to_string();
+        let mut all = String::new();
+        for n in 1..=8 {
+            let (code, said) = run(&["brief", f.to_str().unwrap(), film.to_str().unwrap(), "--film", &n.to_string()]);
+            if code > 1 {
+                if n == 1 { all += &said; }
+                break;
+            }
+            all += &format!("== {n} {code}\n{said}");
+        }
+        std::fs::write(out.join(format!("{name}.txt")), all).unwrap();
+    }
+}
