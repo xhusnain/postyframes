@@ -17716,3 +17716,26 @@ fn flex_flow_is_direction_and_wrap() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn grid_column_start_and_the_other_three_place_one_edge() {
+    let (d, shot) = pictured("grid-lines");
+    let one = |css: &str| format!("<div class=\"c\" style=\"display: grid; grid-template-columns: 90px 90px 90px 90px; grid-template-rows: 80px 80px 80px\"><div style=\"background: #d9542b; {css}\"></div><div style=\"background: #2c6fbb\"></div></div>");
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("grid-column-start: 2; grid-column-end: 4; grid-row-start: 2; grid-row-end: 3", "grid-column: 2 / 4; grid-row: 2 / 3");
+    same("grid-column-start: 3", "grid-column: 3 / auto");
+    same("grid-row-end: 3", "grid-row: auto / 3");
+    same("grid-column-start: -3; grid-column-end: -1", "grid-column: 3 / 5");
+    same("grid-column-start: span 2", "grid-column: 1 / 3");
+    same("grid-column-end: -1; grid-column-start: span 3", "grid-column: 2 / 5");
+    same("grid-row-start: 2; grid-row-end: span 2", "grid-row: 2 / 4");
+    same("grid-column: 2 / 4; grid-column-end: 5", "grid-column: 2 / 5");
+    assert!(shot(&one("grid-column-start: 3")) != shot(&one("")));
+    let f = d.join("bad.html");
+    for css in ["grid-column-start: 0", "grid-column-end: 1.5", "grid-row-start: span 0", "grid-row-end: 2 3"] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"display: grid\"><p style=\"{css}\">x</p></div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains("span 2"), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
