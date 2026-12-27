@@ -17635,3 +17635,67 @@ fn brief_reads_a_drop_of_water_as_the_drop_and_leaves_the_order_for_the_video_al
     assert!(low.contains("falls or drops: \"then a drop of 30%") && low.contains("falls or drops: \"we watch the fall of the leaves") && low.contains("spins: \"the coin makes a spin"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_number_pattern_that_is_not_understood_is_said() {
+    let d = temp("pattern");
+    let f = d.join("f.html");
+    let file = f.to_str().unwrap();
+    std::fs::write(d.join("prices.json"), r#"{"pro":{"monthly":1840}}"#).unwrap();
+    let warned = |form: &str| {
+        std::fs::write(&f, PRICED.replace(r##"as="$0""##, &format!("as=\"{form}\""))).unwrap();
+        run(&["check", file]).1.lines().filter(|l| l.contains("warning") && l.contains("is not a pattern")).collect::<Vec<_>>().join("\n")
+    };
+    for form in ["#.##0", "#,##0", "0 000", "0'000", "0.000.000", "0,0,00 x 0"] {
+        let said = warned(form);
+        assert!(said.contains(&format!("as=\"{form}\"")) && said.contains("as=\"0,000\"") && said.contains("as=\"0.000,00\""), "{form}: {said}");
+    }
+    for form in ["0", "$0", "0,000", "0.00", "0.000,00", "$0,000.00", "#0", "0%", "0 MWh", "0 of 100", "No. 0"] {
+        assert_eq!(warned(form), "", "{form}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_words_a_brief_opens_with_do_not_become_the_close() {
+    let d = temp("opens-with");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let start = |brief: &str| {
+        std::fs::write(&b, brief).unwrap();
+        let _ = std::fs::remove_file(&f);
+        run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()])
+    };
+    let mug = "A 20 second advert in 9:16 for the Tidemug, a travel mug. It opens with the question \"Cold tea again?\". It holds 57 °C for 6 hours. It ends with the price, 49 euros, and the address tidemug.example.\n";
+    let (code, said) = start(mug);
+    assert!(code == 0 && said.contains("0.0–3.0 s  \"Cold tea again?\"") && said.contains("the close: \"Your name\""), "{said}");
+    assert!(said.contains("3.0–16.6 s has no words (13.6 of 20 s)") && !said.contains("the last text as the close"), "{said}");
+    let (code, checked) = run(&["check", f.to_str().unwrap()]);
+    assert_eq!(code, 0, "{checked}");
+    let (_, said) = start(&format!("Brand: Tidemug\n{mug}"));
+    assert!(said.contains("\"Cold tea again?\"\n") && said.contains("the close: \"Tidemug\""), "{said}");
+    let (_, said) = start("A 20 second advert. It ends with \"Cold tea no more\".\n");
+    assert!(said.contains("the close: \"Cold tea no more\"") && said.contains("0.0–16.6 s has no words (16.6 of 20 s)"), "{said}");
+    let (_, said) = start("A 9 second advert. Words: \"One\" \"Two\" \"Harbor\"\n");
+    assert!(!said.contains("has no words"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_length_in_an_unknown_word_is_said_to_be_not_understood() {
+    let d = temp("unit");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let start = |brief: &str| {
+        std::fs::write(&b, brief).unwrap();
+        let _ = std::fs::remove_file(&f);
+        run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]).1
+    };
+    for (brief, shown) in [("30 seconden. \"Hallo\"", "30 seconden"), ("30 sekunder. \"Hej\"", "30 sekunder"), ("Een film van 30 seconden, 9:16. \"Hallo\"", "30 seconden"), ("30 sekuntia. \"Hei\"", "30 sekuntia"), ("45 saniye. \"Merhaba\"", "45 saniye")] {
+        let said = start(brief);
+        assert!(said.contains(&format!("\"{shown}\" was not understood as a length")) && said.contains(&format!("\"{} s\"", &shown[..2])) && !said.contains("no length is named"), "{brief}: {said}");
+    }
+    for brief in ["An advert for the harbour ferry. \"Hello\"", "We pack 12 eggs in every box. \"Hello\"", "Read 3 secrets of good coffee. \"Hello\""] {
+        let said = start(brief);
+        assert!(said.contains("no length is named"), "{brief}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
