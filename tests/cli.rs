@@ -16678,7 +16678,7 @@ fn zz_probe_close() {
     let (f, out) = (d.join("page.html"), d.join("film.html"));
     for (name, head) in [("Lumo Lamps", "Light for every house"), ("The Old Harbour Lamp and Lantern Company", "Light for every house on the water")] {
         let _ = std::fs::remove_file(&out);
-        std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{name}</title><meta property=\"og:site_name\" content=\"{name}\"></head><body><main><h1>{head}</h1><h2>Every order is free to return</h2><h2>Made by our own people</h2></main></body></html>")).unwrap();
+        std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{name}</title><meta property=\"og:site_name\" content=\"{name}\"></head><body><main><h1>{head}</h1><h2>Every lamp is mended for free</h2><h2>Shades sewn in our own shop</h2></main></body></html>")).unwrap();
         let (_, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
         let film = std::fs::read_to_string(&out).unwrap();
         println!("SAID {said}\nAGAIN {:?}", film.lines().find(|l| l.trim_start().starts_with("again:")));
