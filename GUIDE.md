@@ -287,7 +287,7 @@ Or around the words themselves: `Your team loses <mark look="ring">eleven hours<
 
 **Words behind a person.** `postyframes cutout clip.mp4 -o person.webm` cuts the person out of a clip on your own computer and says how much of the picture they fill, where they stand and where the outline jumps. Then three layers, both clips with the same place, size, `skip`, `speed` and `until`: `<video src="clip.mp4" style="position: absolute; left: 0px; top: 0px; width: 1080px"/>`, the `<h1>`, `<video src="person.webm" style="position: absolute; left: 0px; top: 0px; width: 1080px"/>`. Place the word so that the person covers a part of it and it can still be read. It works best on one person who talks to the camera; busy streets and several people go wrong. Hair that flies or floats is cut off, whole locks of it, and the numbers do not notice: look at a few pictures.
 
-What it needs comes once with `postyframes fetch cutout`. Some training pictures of its model come from sets whose own terms do not allow commercial use of the pictures. Nobody has settled whether that touches the finished model.
+What it needs comes once with `postyframes fetch cutout`. The model is Longpipe xl (MIT), from https://huggingface.co/Longpipe/longpipe The rights to its training pictures are not all clear: some of the sources hold pictures that do not allow commercial use, and some were collected from the web without clear rights. Nobody has settled whether that touches the finished model. What its maker says: https://longpipe.dev/docs/licensing If that matters for your work, ask a lawyer, or use a clip that already has a clear background.
 
 ## Things that move together
 

@@ -14,8 +14,6 @@ const TALK: u32 = 1;
 const TAG: &str = "cutout-v1";
 const SITE: &str = "https://github.com/xhusnain/postyframes/releases/download";
 const BRING: &str = "`postyframes fetch cutout`";
-const TRAINING: &str = "Parts of its training data are not fully documented, and some pictures come from sets whose own terms do not allow commercial use of them. Nobody has settled whether that touches the finished model";
-const MODEL_LICENCE: &str = include_str!("../cutout/MODEL-LICENCE.txt");
 const PART_LICENCE: &str = concat!(include_str!("../LICENSE"), "\n", include_str!("../cutout/THIRD-PARTY.txt"));
 const LIMIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 120 });
 const LIMITS: &str = "Works best on one person who talks to the camera. Hair that flies or floats is cut off, whole locks of it, and the numbers above do not notice. Busy streets and several people go wrong too: look at some pictures before you use it.";
@@ -55,6 +53,9 @@ struct Net {
 struct Model {
     title: &'static str,
     licence: &'static str,
+    licence_file: &'static str,
+    licence_text: &'static str,
+    doubts: &'static str,
     page: &'static str,
     home: &'static str,
     from: &'static str,
@@ -65,6 +66,9 @@ struct Model {
 const MODEL: Model = Model {
     title: "Longpipe xl",
     licence: "MIT",
+    licence_file: "longpipe-licence.txt",
+    licence_text: include_str!("../cutout/MODEL-LICENCE.txt"),
+    doubts: "The rights to its training pictures are not all clear: some of the sources hold pictures that do not allow commercial use, and some were collected from the web without clear rights. Nobody has settled whether that touches the finished model.",
     page: "https://longpipe.dev/docs/licensing",
     home: "https://huggingface.co/Longpipe/longpipe",
     from: "https://huggingface.co/Longpipe/longpipe/resolve/521aefefe13e238aeb8bab0916e6dfe2456bbdd1/onnx/xl",
@@ -125,12 +129,12 @@ fn may_run(_: &Path) -> Result<(), String> {
 }
 
 fn terms() -> String {
-    format!("The model is {} ({}), from {}\n{TRAINING}: {}", MODEL.title, MODEL.licence, MODEL.home, MODEL.page)
+    format!("The model is {} ({}), from {}\n{} What its maker says: {}\nIf that matters for your work, ask a lawyer, or use a clip that already has a clear background.", MODEL.title, MODEL.licence, MODEL.home, MODEL.doubts, MODEL.page)
 }
 
 fn licences(dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("can't write to {}: {e}", dir.display()))?;
-    for (name, text) in [("longpipe-licence.txt", MODEL_LICENCE), ("postyframes-cutout-licences.txt", PART_LICENCE)] {
+    for (name, text) in [(MODEL.licence_file, MODEL.licence_text), ("postyframes-cutout-licences.txt", PART_LICENCE)] {
         fs::write(dir.join(name), text).map_err(|e| format!("can't write to {}: {e}", dir.display()))?;
     }
     Ok(())
@@ -1064,7 +1068,7 @@ fn main() {
     }
 
     #[test]
-    fn the_licences_are_saved_and_two_lines_say_where_the_model_is_from() {
+    fn the_licences_are_saved_and_the_notice_is_said_the_same_in_the_guide() {
         let d = temp("cutout-licences");
         licences(&d.join("cutout")).unwrap();
         let read = |n: &str| fs::read_to_string(d.join("cutout").join(n)).unwrap();
@@ -1072,7 +1076,8 @@ fn main() {
         assert!(read("postyframes-cutout-licences.txt").contains("Apache License") && read("postyframes-cutout-licences.txt").contains("Works of others in postyframes-cutout"));
         let said = terms();
         let lines: Vec<&str> = said.lines().collect();
-        assert!(lines.len() == 2 && lines[0].ends_with("from https://huggingface.co/Longpipe/longpipe") && lines[1].starts_with("Parts of its training data are not fully documented") && lines[1].ends_with(": https://longpipe.dev/docs/licensing"), "{said}");
+        assert!(lines.len() == 3 && lines[0].ends_with("from https://huggingface.co/Longpipe/longpipe") && lines[1].contains("do not allow commercial use") && lines[1].contains("without clear rights") && lines[1].ends_with("https://longpipe.dev/docs/licensing") && lines[2].starts_with("If that matters for your work, ask a lawyer"), "{said}");
+        assert!(include_str!("../GUIDE.md").contains(&lines.join(" ")), "the guide has to say the same: {}", lines.join(" "));
         let _ = fs::remove_dir_all(d);
     }
 

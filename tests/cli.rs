@@ -695,6 +695,35 @@ fn cutting_out_takes_no_other_program_and_says_what_is_missing() {
 }
 
 #[test]
+fn the_model_is_in_no_package_of_ours() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap().replace('\r', "");
+    let release = read(".github/workflows/release.yml");
+    let mut packed: Vec<&str> = release.lines().filter_map(|l| l.trim().strip_prefix("mkdir pack && cp ").or_else(|| l.trim().strip_prefix("cp ")).or_else(|| l.trim().strip_prefix("Copy-Item "))).flat_map(|l| l.split(' ')).map(|w| w.trim_end_matches(',')).filter(|w| !w.starts_with("pack")).collect();
+    packed.sort();
+    packed.dedup();
+    let known = ["GUIDE.md", "LICENSE", "README.md", "licenses/THIRD-PARTY.txt", "matrix.also", "matrix.target", "target/${{", "target/wasm32-unknown-unknown/release/postyframes_web.wasm", "}}/release/postyframes", "}}/release/postyframes.exe"];
+    assert!(!packed.is_empty() && packed.iter().all(|w| known.contains(w)), "a release packs something new, look that no model is in it: {packed:?}");
+    for p in [".github/workflows/release.yml", ".github/workflows/npm.yml", "npm/fill.mjs", "npm/platforms.json", "npm/postyframes/package.json", "tools/release-check.sh", "Dockerfile", "install.sh"] {
+        let text = read(p).to_ascii_lowercase();
+        assert!(![".onnx", ".tflite", "longpipe", "huggingface.co/longpipe"].iter().any(|w| text.contains(w)), "{p} names a model");
+    }
+    let release = read(".github/workflows/cutout.yml").replace("no-model.onnx", "");
+    assert!(![".onnx", "longpipe", "huggingface"].iter().any(|w| release.to_ascii_lowercase().contains(w)), "cutout.yml brings a model into its release");
+    let mut folders = vec![root.clone()];
+    while let Some(d) = folders.pop() {
+        for f in std::fs::read_dir(d).unwrap().flatten().map(|f| f.path()) {
+            let name = f.file_name().unwrap().to_string_lossy().to_ascii_lowercase();
+            if f.is_dir() && !["target", ".git", ".postyframes"].contains(&name.as_str()) {
+                folders.push(f);
+            } else {
+                assert!(![".onnx", ".tflite"].iter().any(|e| name.ends_with(e)), "a model lies in the repository: {}", f.display());
+            }
+        }
+    }
+}
+
+#[test]
 fn the_cutout_workflows_are_fixed_to_what_was_read() {
     let read = |p: &str| std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(p)).unwrap().replace('\r', "");
     let release = read(".github/workflows/cutout.yml");
