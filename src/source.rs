@@ -38,7 +38,7 @@ pub struct Patch {
     pub text: String,
 }
 
-const HANDED: [&str; 11] = ["color", "font-size", "font-family", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "text-wrap"];
+const HANDED: [&str; 12] = ["color", "font-size", "font-family", "font-weight", "font-style", "line-height", "letter-spacing", "word-spacing", "text-align", "text-transform", "white-space", "text-wrap"];
 const INSIDE: [&str; 12] = ["steam", "mesh", "thing", "group", "model", "light", "shot", "mood", "morph", "coat", "particles", "text"];
 
 pub fn gather(path: &Path) -> Result<Files, String> {

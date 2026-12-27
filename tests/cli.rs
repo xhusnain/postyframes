@@ -17739,3 +17739,48 @@ fn grid_column_start_and_the_other_three_place_one_edge() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn word_spacing_moves_words_apart_as_in_a_browser() {
+    let (d, shot) = pictured("word-spacing");
+    let gap = |px: i32| format!("<span style=\"letter-spacing: {px}px\"> </span>");
+    let same = |a: &str, b: &str| assert!(shot(a) == shot(b), "{a}\n{b}");
+    let line = |css: &str, words: &str| format!("<p class=\"c\" style=\"{css}\">{words}</p>");
+    same(&line("word-spacing: 20px", "moon tide moon"), &line("", &format!("moon{0}tide{0}moon", gap(20))));
+    same(&line("word-spacing: -8px", "moon tide moon"), &line("", &format!("moon{0}tide{0}moon", gap(-8))));
+    same(&line("word-spacing: 0.5em", "moon tide"), &line("word-spacing: 20px", "moon tide"));
+    same(&line("word-spacing: normal", "moon tide"), &line("", "moon tide"));
+    same("<div class=\"c\" style=\"font-size: 40px; word-spacing: 0.5em\"><p style=\"font-size: 80px\">on it</p></div>", "<div class=\"c\" style=\"font-size: 40px\"><p style=\"font-size: 80px; word-spacing: 20px\">on it</p></div>");
+    assert!(shot(&line("word-spacing: 20px", "moon tide")) != shot(&line("", "moon tide")));
+    let four = "aaaa aaaa aaaa aaaa";
+    let two = format!("aaaa{0}aaaa<br>aaaa{0}aaaa", gap(40));
+    for align in ["left", "center", "right"] {
+        let css = format!("font-family: monospace; width: 340px; text-decoration: underline; text-align: {align}");
+        same(&line(&format!("{css}; word-spacing: 40px"), four), &line(&css, &two));
+    }
+    let arabic = "dir=\"rtl\" class=\"c\"";
+    same(&format!("<p {arabic} style=\"word-spacing: 30px\">مرحبا بك هنا</p>"), &format!("<p {arabic}>مرحبا{0}بك{0}هنا</p>", gap(30)));
+    let split = |css: &str| format!("<p class=\"c\" split=\"words\" style=\"animation: fade 0.2s both; {css}\">moon tide moon</p>");
+    same(&split("word-spacing: 20px"), &line("word-spacing: 20px", "moon tide moon"));
+    let f = d.join("w.html");
+    std::fs::write(&f, "<film width=\"600\" height=\"600\"><scene duration=\"1s\"><h1 id=\"plain\" style=\"font-size: 40px\">one two six</h1><h1 id=\"wide\" style=\"font-size: 40px; word-spacing: 20px\">one two six</h1><div style=\"width: 300px\"><h1 fit=\"1\" style=\"font-size: 60px; word-spacing: 60px\">one two six</h1></div></scene></film>").unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let (_, facts) = run(&["facts", f.to_str().unwrap(), "--at", "0.5"]);
+    let width = |id: &str| -> f64 { facts.lines().find(|l| l.contains(id)).unwrap_or_else(|| panic!("{id} missing in\n{facts}")).split("  ").find(|p| p.contains('×')).unwrap().split('×').next().unwrap().trim().parse().unwrap() };
+    assert!((width("#wide") - width("#plain") - 40.0).abs() <= 1.0, "{facts}");
+    std::fs::write(d.join("w.json"), r#"{"words": [["on", 0.0, 0.4], ["it", 0.4, 0.9]], "length": 1}"#).unwrap();
+    let widest = |css: &str| {
+        let o = d.join("c.png");
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\"><style>film {{ background: #808080 }}</style><scene duration=\"1s\"><captions look=\"plain\" words=\"w.json\" style=\"{css}\"/></scene></film>")).unwrap();
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.8", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let p = image::open(&o).unwrap().to_rgb8();
+        let ground = p.get_pixel(0, 0).0;
+        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0 != ground)).collect();
+        inked.windows(2).map(|w| w[1] - w[0]).max().unwrap() as i64
+    };
+    let grown = widest("word-spacing: 40px") - widest("");
+    assert!((39..=41).contains(&grown), "{grown}");
+    let _ = std::fs::remove_dir_all(d);
+}

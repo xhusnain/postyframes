@@ -534,10 +534,10 @@ impl Text {
     }
 }
 
-type Kin = (String, [f64; 5], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
+type Kin = (String, [f64; 6], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -3836,6 +3836,7 @@ impl Fonts {
                 StyleProperty::FontStyle(if s.italic { FontStyle::Italic } else { FontStyle::Normal }),
                 StyleProperty::LineHeight(LineHeight::FontSizeRelative(s.line)),
                 StyleProperty::LetterSpacing(s.spacing * s.size as f32 * k),
+                StyleProperty::WordSpacing(s.word * k),
                 StyleProperty::Underline(s.underline),
                 StyleProperty::FontFeatures(FontFeatures::Source(if s.tabular { "\"tnum\" 1" } else { "" }.into())),
             ]
@@ -3870,6 +3871,7 @@ impl Fonts {
                     font_style: if base.italic { FontStyle::Italic } else { FontStyle::Normal },
                     line_height: LineHeight::FontSizeRelative(base.line),
                     letter_spacing: base.spacing * base.size as f32 * k,
+                    word_spacing: base.word * k,
                     has_underline: base.underline,
                     font_features: FontFeatures::Source(if base.tabular { "\"tnum\" 1" } else { "" }.into()),
                     text_wrap_mode: if base.nowrap { TextWrapMode::NoWrap } else { TextWrapMode::Wrap },

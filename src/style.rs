@@ -201,6 +201,7 @@ pub struct Style {
     pub holder: usize,
     pub line: f32,
     pub spacing: f32,
+    pub word: f32,
     pub align: Align,
     pub case: u8,
     pub nowrap: bool,
@@ -276,6 +277,7 @@ impl Style {
             holder: 0,
             line: 1.3,
             spacing: 0.0,
+            word: 0.0,
             align: Align::Start,
             case: 0,
             nowrap: false,
@@ -1388,6 +1390,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         }
         "vertical-align" => s.sits = Some(Sit::read(v, u)?),
         "letter-spacing" => s.spacing = if v == "normal" { 0.0 } else { (u.px(v)? / s.size) as f32 },
+        "word-spacing" => s.word = if v == "normal" { 0.0 } else { u.px(v)? as f32 },
         "text-align" => {
             s.align = match v {
                 "left" | "start" => Align::Start,
