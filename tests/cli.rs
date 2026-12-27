@@ -17653,7 +17653,7 @@ fn a_mirror_image_under_a_floor_is_not_named_as_cut_off() {
     let said = check("2.8", true);
     assert!(said.contains("#crate") && !said.contains("#echo"), "{said}");
     for name in ["logo-sting", "product-turntable"] {
-        let film = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates").join(name).join("film.html");
+        let film = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("templates").join(name).join("film.html");
         let said = run(&["check", film.to_str().unwrap()]).1;
         let wrong: Vec<&str> = said.lines().filter(|l| l.contains("cut-") && (l.contains("#mirrored") || l.contains("#reflection"))).collect();
         assert!(wrong.is_empty(), "{name}: {wrong:?}");
