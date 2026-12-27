@@ -5,26 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
-  whole:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev pkg-config
       - run: rustup toolchain install --no-self-update
-      - name: The whole suite on 8 GB, built with -j 2
+      - name: Why is nothing incremental here
         shell: bash
         run: |
-          cat > /tmp/build.sh <<'X'
-          export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-          start=$(date +%s)
-          cargo test --release --locked --no-fail-fast -j 2
-          c=$?
-          g=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
-          echo "RESULT whole exit $c, $(($(date +%s) - start)) s, cgroup peak $(($(cat $g/memory.peak) / 1048576)) MB, target $(du -sm target | cut -f1) MB"
-          cat $g/memory.events
-          exit $c
-          X
-          sudo systemd-run --scope -q -p MemoryMax=8G -p MemorySwapMax=0 -p OOMPolicy=continue sudo -u "$USER" env PATH="$PATH" HOME="$HOME" bash /tmp/build.sh
+          env | grep -E "^(CARGO|RUST|CI=)" | sed 's/^/PROBE env /'
+          for f in $HOME/.cargo/config* /etc/cargo/config* ../.cargo/config* .cargo/config*; do [ -f "$f" ] && { echo "PROBE file $f"; sed 's/^/PROBE   /' "$f"; }; done
+          unset CARGO_INCREMENTAL
+          timeout 600 cargo build --locked -v 2>&1 | grep "crate-name postyframes " | grep -o -E "\-C incremental=[^ ]*|\-C debuginfo=[^ ]*|\-C opt-level=[^ ]*" | sed 's/^/PROBE rustc /'
+          echo "PROBE folders"; du -sm target/debug/incremental target/debug 2>&1 | sed 's/^/PROBE /'
