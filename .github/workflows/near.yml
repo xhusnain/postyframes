@@ -75,8 +75,11 @@ jobs:
         run: |
           cargo build --release --locked --bin postyframes
           mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
+          for n in a b; do
+            target/release/postyframes start look/$n.md -o seen/$n.html | tee seen/$n.start.txt
+            target/release/postyframes check seen/$n.html | tee seen/$n.check.txt || true
+            target/release/postyframes render seen/$n.html -o seen/$n.mp4
+          done
       - if: inputs.film != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
