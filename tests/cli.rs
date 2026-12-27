@@ -16616,3 +16616,13 @@ fn start_keeps_nastaliq_rows_clear_of_a_latin_row_above_them() {
     assert!(code == 0 && !checked.contains("on top of each other") && !checked.contains("no-sign"), "{checked}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn zz_name_probe() {
+    let d = temp("probe");
+    let (f, out) = (d.join("page.html"), d.join("film.html"));
+    for title in ["灯町照明商店オンラインショップ｜日本の灯りを元気にする！", "灯町照明商店｜日本の灯り", "灯町照明商店オンラインショップ | 日本の灯りを元気にする"] {
+        std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>{title}</title><link rel=\"alternate\" hreflang=\"en\" href=\"https://lumo.example/en/\"></head><body><main><h1>灯町照明商店オンラインショップ</h1><h2>すべての灯りを手でつくります</h2></main></body></html>")).unwrap();
+        println!("PROBE {}", run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]).1.lines().nth(1).unwrap_or(""));
+    }
+}
