@@ -17756,7 +17756,9 @@ fn word_spacing_moves_words_apart_as_in_a_browser() {
     let two = format!("aaaa{0}aaaa<br>aaaa{0}aaaa", gap(40));
     for align in ["left", "center", "right"] {
         let css = format!("font-family: monospace; width: 340px; text-decoration: underline; text-align: {align}");
-        same(&line(&format!("{css}; word-spacing: 40px"), four), &line(&css, &two.replace("<span style=\"", "<span style=\"text-decoration: underline; ")));
+        same(&line(&format!("{css}; word-spacing: 40px"), four), &line(&format!("{css}; word-spacing: 40px"), "aaaa aaaa<br>aaaa aaaa"));
+        let bare = css.replace("text-decoration: underline; ", "");
+        same(&line(&format!("{bare}; word-spacing: 40px"), four), &line(&bare, &two));
     }
     let arabic = "dir=\"rtl\" class=\"c\"";
     same(&format!("<p {arabic} style=\"word-spacing: 30px\">مرحبا بك هنا</p>"), &format!("<p {arabic}>مرحبا{0}بك{0}هنا</p>", gap(30)));
