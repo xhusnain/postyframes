@@ -17785,3 +17785,12 @@ fn word_spacing_moves_words_apart_as_in_a_browser() {
     assert!((39..=41).contains(&grown), "{grown}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn pictures_for_the_lead() {
+    std::fs::create_dir_all(concat!(env!("CARGO_MANIFEST_DIR"), "/seen")).unwrap();
+    for n in ["182", "183", "184", "185", "186"] {
+        let (code, said) = run(&["still", &format!("pictures/{n}.html"), "--at", "0.5", "--big", "-o", &format!("seen/{n}.png")]);
+        assert_eq!(code, 0, "{said}");
+    }
+}
