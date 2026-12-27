@@ -975,7 +975,7 @@ fn main() {
         let count: f64 = text.split(" pictures, ").next().unwrap().rsplit(' ').next().unwrap().parse().unwrap();
         let long: f64 = text.split(" a second, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
         assert!((long - 2.0).abs() < 0.15 && count > 20.0, "{text}");
-        for at in [0.4, 1.0, 1.6] {
+        for at in [0.12, 1.0, 1.87] {
             lies_on(&clip, &person, at, (480, 270));
         }
         ffmpeg(&["-i", from, "-vf", "format=yuv444p,crop=301:201:80:20", "-c:v", "libx264", "-c:a", "copy"], &clip);
@@ -1009,8 +1009,9 @@ fn main() {
         }
         let why = cutting(&home, "", &clip, &d.join("person.mp4")).unwrap_err();
         assert!(why.contains("has to end in .webm"), "{why}");
-        let why = cutting(&d.join("own/none"), "", &clip, &person);
-        assert!(why.is_err(), "{why:?}");
+        fs::create_dir(d.join("empty")).unwrap();
+        let why = cutting(&d.join("empty"), "", &clip, &person).unwrap_err();
+        assert!(why.contains("could not be started"), "{why}");
         ffmpeg(&["-i", clip.to_str().unwrap(), "-c:v", "libvpx-vp9", "-an"], &d.join("same.webm"));
         let why = cutting(&home, "", &d.join("same.webm"), &d.join("same.webm")).unwrap_err();
         assert!(why.contains("so nothing was written over it. Give another name with -o"), "{why}");
