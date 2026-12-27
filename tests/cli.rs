@@ -17778,8 +17778,7 @@ fn word_spacing_moves_words_apart_as_in_a_browser() {
         let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.8", "-o", o.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
         let p = image::open(&o).unwrap().to_rgb8();
-        let ground = p.get_pixel(0, 0).0;
-        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0 != ground)).collect();
+        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0.iter().any(|c| *c > 200))).collect();
         inked.windows(2).map(|w| w[1] - w[0]).max().unwrap() as i64
     };
     let grown = widest("word-spacing: 40px") - widest("");
