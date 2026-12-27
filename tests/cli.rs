@@ -16606,13 +16606,36 @@ fn start_keeps_nastaliq_rows_clear_of_a_latin_row_above_them() {
     let (f, out) = (d.join("page.html"), d.join("film.html"));
     std::fs::create_dir_all(d.join("fonts")).unwrap();
     std::fs::copy(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/films/fonts/NotoNastaliqUrdu.ttf"), d.join("fonts/NotoNastaliqUrdu.ttf")).unwrap();
-    std::fs::write(&f, "<!DOCTYPE html><html lang=\"ur\"><head><meta charset=\"utf-8\"><title>Lumopedia</title><meta property=\"og:site_name\" content=\"Lumopedia\"></head><body><main><h1>Lumopedia، الجھنیں، گنگناتی کتابیں</h1><h2>ہر گھر کے لیے چراغ</h2><h2>آگ سے محفوظ کتابیں</h2></main></body></html>").unwrap();
-    let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
-    assert_eq!(code, 0, "{said}");
-    let film = std::fs::read_to_string(&out).unwrap().replace("font: \"Bricolage Grotesque\",", "font: \"Bricolage Grotesque\\\", \\\"Noto Nastaliq Urdu\",");
-    assert!(film.contains("Noto Nastaliq Urdu"), "{film}");
-    std::fs::write(&out, film).unwrap();
-    let (code, checked) = run(&["check", out.to_str().unwrap()]);
-    assert!(code == 0 && !checked.contains("on top of each other") && !checked.contains("no-sign"), "{checked}");
+    for lang in [" lang=\"ur\"", "", " lang=\"pa-Arab\""] {
+        let _ = std::fs::remove_file(&out);
+        std::fs::write(&f, format!("<!DOCTYPE html><html{lang}><head><meta charset=\"utf-8\"><title>Lumopedia</title><meta property=\"og:site_name\" content=\"Lumopedia\"></head><body><main><h1>Lumopedia، الجھنیں، گنگناتی کتابیں</h1><h2>ہر گھر کے لیے چراغ</h2><h2>آگ سے محفوظ کتابیں</h2></main></body></html>")).unwrap();
+        let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
+        assert_eq!(code, 0, "{said}");
+        let film = std::fs::read_to_string(&out).unwrap().replace("font: \"Bricolage Grotesque\",", "font: \"Bricolage Grotesque\\\", \\\"Noto Nastaliq Urdu\",");
+        assert!(film.contains("Noto Nastaliq Urdu"), "{film}");
+        std::fs::write(&out, film).unwrap();
+        let (code, checked) = run(&["check", out.to_str().unwrap()]);
+        assert!(code == 0 && !checked.contains("on top of each other") && !checked.contains("no-sign"), "{checked}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_line_close_keeps_the_name_large_and_gives_way_where_the_line_would_be_small() {
+    let d = temp("lineclose");
+    let (f, out) = (d.join("page.html"), d.join("film.html"));
+    let seen = |name: &str, head: &str| {
+        let _ = std::fs::remove_file(&out);
+        std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{name}</title><meta property=\"og:site_name\" content=\"{name}\"></head><body><main><h1>{head}</h1><h2>Every lamp is mended for free</h2><h2>Shades sewn in our own shop</h2></main></body></html>")).unwrap();
+        let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
+        assert!(code == 0 && said.contains("the close shows again: "), "{said}");
+        run(&["read", out.to_str().unwrap()]).1
+    };
+    let size = |read: &str, words: &str| read.lines().filter(|l| l.contains(&format!("\"{words}\""))).filter_map(|l| l.strip_suffix(" px")?.rsplit(' ').next()?.parse::<f64>().ok()).fold(0.0, f64::max);
+    let short = seen("Lumo Lamps", "Light for every house");
+    let (name, line) = (size(&short, "Lumo Lamps"), size(&short, "Light for every house"));
+    assert!(name >= 300.0 && line >= 130.0 && line <= name * 0.75, "{short}");
+    let long = seen("The Old Harbour Lamp and Lantern Company", "Light for every house on the water");
+    assert!(size(&long, "Light for every house on the water") == 0.0, "{long}");
     let _ = std::fs::remove_dir_all(d);
 }
