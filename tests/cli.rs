@@ -17774,11 +17774,11 @@ fn word_spacing_moves_words_apart_as_in_a_browser() {
     std::fs::write(d.join("w.json"), r#"{"words": [["on", 0.0, 0.4], ["it", 0.4, 0.9]], "length": 1}"#).unwrap();
     let widest = |css: &str| {
         let o = d.join("c.png");
-        std::fs::write(&f, format!("<film width=\"400\" height=\"400\"><style>film {{ background: #808080 }}</style><scene duration=\"1s\"><captions look=\"plain\" words=\"w.json\" style=\"{css}\"/></scene></film>")).unwrap();
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\"><style>film {{ background: #000000 }}</style><scene duration=\"1s\"><captions look=\"plain\" words=\"w.json\" style=\"{css}\"/></scene></film>")).unwrap();
         let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.8", "-o", o.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
         let p = image::open(&o).unwrap().to_rgb8();
-        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0.iter().any(|c| *c > 200))).collect();
+        let inked: Vec<u32> = (0..p.width()).filter(|x| (0..p.height()).any(|y| p.get_pixel(*x, y).0.iter().any(|c| *c > 40))).collect();
         inked.windows(2).map(|w| w[1] - w[0]).max().unwrap() as i64
     };
     let grown = widest("word-spacing: 40px") - widest("");
