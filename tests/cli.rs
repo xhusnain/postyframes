@@ -16290,3 +16290,39 @@ fn glass_that_moves_or_turns_under_focus_is_drawn_alike_by_the_chip_and_the_proc
     assert!(far < 0.005, "{far}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn zz_break_tidy_overviews() {
+    let d = temp("break-tidy");
+    let f = d.join("o.html");
+    std::fs::write(&f, "<film width=\"320\" height=\"240\" fps=\"30\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>").unwrap();
+    let (code, said) = run(&["render", f.to_str().unwrap(), "-o", d.join("o.mp4").to_str().unwrap(), "--draft"]);
+    assert_eq!(code, 0, "{said}");
+    let home = d.join(".postyframes");
+    let made = home.join("o-sheet.png");
+    let bytes = std::fs::read(&made).unwrap();
+    let put = |n: &str, b: &[u8]| std::fs::write(home.join(n), b).unwrap();
+    std::fs::copy(&made, home.join("renamed-sheet.png")).unwrap();
+    std::fs::copy(&made, home.join("o copy-sheet.png")).unwrap();
+    std::fs::copy(&made, home.join("O2-SHEET.png")).unwrap();
+    let plain = image::open(&made).unwrap();
+    plain.save(home.join("old0937-sheet.png")).unwrap();
+    plain.save(home.join("mine-sheet.png")).unwrap();
+    put("half-sheet.png", &bytes[..bytes.len() / 2]);
+    put("tail-sheet.png", &[&bytes[..], b"x"].concat());
+    put("text-sheet.png", b"not a picture");
+    let folder = d.to_str().unwrap();
+    let (code, said) = run(&["tidy", folder, "--yes"]);
+    println!("{said}");
+    assert_eq!(code, 0, "{said}");
+    assert!(!made.exists(), "the overview stayed");
+    for n in ["renamed", "o copy", "old0937", "mine", "half", "tail", "text"] {
+        assert!(home.join(format!("{n}-sheet.png")).exists(), "{n} is gone");
+    }
+    assert!(home.join("O2-SHEET.png").exists());
+    put("o-sheet.png", &std::fs::read(home.join("old0937-sheet.png")).unwrap());
+    let (code, said) = run(&["render", f.to_str().unwrap(), "-o", d.join("o.mp4").to_str().unwrap(), "--draft"]);
+    assert_eq!(code, 0, "{said}");
+    let (_, said) = run(&["tidy", folder, "--yes"]);
+    assert!(!made.exists(), "an old overview, drawn again, stayed: {said}");
+}
