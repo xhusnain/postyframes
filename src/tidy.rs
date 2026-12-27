@@ -208,7 +208,7 @@ fn items(cache: &Path, store: bool) -> Vec<Item> {
             continue;
         }
         let kind = match kind(&n, store) {
-            Overviews if !ours(&p) => Other,
+            Overviews if false && !ours(&p) => Other,
             k => k,
         };
         out.push(item(p, kind));
