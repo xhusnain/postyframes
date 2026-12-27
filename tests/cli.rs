@@ -18361,3 +18361,12 @@ fn a_coat_of_cloth_shines_like_the_same_cloth_on_a_shape() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn pictures_for_the_lead() {
+    std::fs::create_dir_all(concat!(env!("CARGO_MANIFEST_DIR"), "/seen")).unwrap();
+    for n in ["knit", "velvet", "silk"] {
+        let (code, said) = run(&["still", &format!("pictures/{n}.html"), "--at", "0.5", "--big", "-o", &format!("seen/{n}.png")]);
+        assert_eq!(code, 0, "{said}");
+    }
+}
