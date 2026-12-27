@@ -1215,6 +1215,10 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         }
         "grid-column" => l.grid_column = span(v)?,
         "grid-row" => l.grid_row = span(v)?,
+        "grid-column-start" => l.grid_column.start = end(name, v)?,
+        "grid-column-end" => l.grid_column.end = end(name, v)?,
+        "grid-row-start" => l.grid_row.start = end(name, v)?,
+        "grid-row-end" => l.grid_row.end = end(name, v)?,
         "overflow" => {
             s.clip = match v {
                 "hidden" | "clip" => true,
@@ -1605,6 +1609,23 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         _ => return Err(format!("\"{name}\" is not supported")),
     }
     Ok(())
+}
+
+fn end(name: &str, v: &str) -> Result<GridPlacement, String> {
+    let bad = || format!("{v} is not a grid line. Write a number (-1 is the last line), a span or a name, like {name}: 2 or {name}: span 2");
+    let v = v.trim();
+    if let Some(n) = v.strip_prefix("span ") {
+        return n.trim().parse::<u16>().ok().filter(|n| *n > 0).map(taffy::prelude::span).ok_or_else(bad);
+    }
+    if v == "auto" {
+        Ok(taffy::prelude::auto())
+    } else if let Ok(n) = v.parse::<i16>() {
+        if n == 0 { Err(bad()) } else { Ok(taffy::prelude::line(n)) }
+    } else if v.starts_with(char::is_alphabetic) && !v.contains(' ') && v != "span" {
+        Ok(GridPlacement::NamedLine(v.into(), 0))
+    } else {
+        Err(bad())
+    }
 }
 
 fn span(v: &str) -> Result<taffy::Line<GridPlacement>, String> {
