@@ -17662,3 +17662,36 @@ fn ins_samp_var_and_dfn_look_as_in_a_browser() {
     assert!(code == 1 && said.contains("inz"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn border_width_sets_each_side_as_in_a_browser() {
+    let (d, shot) = pictured("border-width");
+    let one = |css: &str| format!("<div class=\"c\" style=\"background: #2c6fbb; {css}\"><p style=\"height: 50%; background: #ffcc66\">Word</p></div>");
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("border-color: #d9542b; border-style: solid; border-width: 12px", "border: 12px solid #d9542b");
+    same("border-width: 12px; border-style: solid; color: #d9542b", "color: #d9542b; border: 12px solid #d9542b");
+    same("border: 4px solid #d9542b; border-width: 12px", "border: 12px solid #d9542b");
+    same("border-width: 12px; border: 4px solid #d9542b", "border: 4px solid #d9542b");
+    same("border: solid #d9542b; border-width: thick", "border: 5px solid #d9542b");
+    same("border: 12px solid #d9542b; border-width: 0px", "");
+    same("border: none; border-width: 12px", "");
+    same("border-width: 12px", "");
+    same("border: 2px solid #d9542b; border-width: 4px 20px", "border: 2px solid #d9542b; border-width: 4px 20px 4px 20px");
+    same("border: 2px solid #d9542b; border-width: 4px 20px 8px", "border: 2px solid #d9542b; border-width: 4px 20px 8px 20px");
+    same("border-top: 6px solid #d9542b; border-width: 10px", "border-top: 10px solid #d9542b");
+    let drawn = one("border-style: solid; border-color: #d9542b; border-width: 4px 8px 12px 16px");
+    let built = "<div class=\"c\" style=\"background: #d9542b\"><div style=\"position: absolute; left: 16px; top: 4px; width: 336px; height: 224px; background: #2c6fbb\"><p style=\"height: 50%; background: #ffcc66\">Word</p></div></div>";
+    assert!(shot(&drawn) == shot(built));
+    let seen = |css: &str, x: u32, y: u32| image::load_from_memory(&shot(&one(css))).unwrap().to_rgb8().get_pixel(x, y).0;
+    let two = "border-style: solid; border-color: #000000; border-left: 40px solid #ff0000; border-width: 40px";
+    assert_eq!((seen(two, 30, 80), seen(two, 80, 30)), ([255, 0, 0], [0, 0, 0]));
+    let turned = "border-radius: 60px; border-style: solid; border-color: #000000; border-width: 6px 30px";
+    assert_eq!((seen(turned, 22, 22), seen(turned, 35, 140), seen(turned, 200, 23)), ([255, 255, 255], [0, 0, 0], [0, 0, 0]));
+    let f = d.join("bad.html");
+    for (css, way) in [("border-width: wide", "border-width: 4px"), ("border-width: -2px", "border-width: 4px"), ("border-width: 1px 2px 3px 4px 5px", "one to four"), ("border: 4px dashed #000; border-width: 4px 8px", "one width")] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"{css}\">x</div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains(way), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

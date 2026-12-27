@@ -133,6 +133,30 @@ pub enum Cut {
     Shape(Arc<[(Len, Len)]>),
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Frame {
+    pub widths: Option<[f64; 4]>,
+    pub lined: [bool; 4],
+    pub colors: [Option<Color>; 4],
+    pub ring: bool,
+}
+
+pub fn frame(s: &mut Style, l: &mut taffy::Style) -> Result<(), String> {
+    let Some(given) = s.frame.widths else { return Ok(()) };
+    let wide: [f64; 4] = std::array::from_fn(|i| if s.frame.lined[i] { given[i] } else { 0.0 });
+    let tint: [Color; 4] = std::array::from_fn(|i| s.frame.colors[i].unwrap_or(s.color));
+    let [top, right, bottom, left] = wide.map(|w| taffy::prelude::length(w as f32));
+    l.border = taffy::Rect { left, right, top, bottom };
+    let even = wide.iter().all(|w| *w == wide[0]) && (wide[0] == 0.0 || tint.iter().all(|c| *c == tint[0]));
+    if !even && s.dashes != 0 {
+        return Err("a dashed or dotted border needs one width and one colour on all four sides. Give border-width one size, or use border-style: solid".into());
+    }
+    s.border = (if even { wide[0] } else { 0.0 }, tint[0]);
+    s.edges = std::array::from_fn(|i| if even { (0.0, Color::TRANSPARENT) } else { (wide[i], tint[i]) });
+    s.frame.ring = !even;
+    Ok(())
+}
+
 #[derive(Clone, Debug)]
 pub struct Style {
     pub color: Color,
@@ -148,6 +172,7 @@ pub struct Style {
     pub border: (f64, Color),
     pub dashes: u8,
     pub edges: [(f64, Color); 4],
+    pub frame: Frame,
     pub shadows: Vec<([f64; 4], Color)>,
     pub opacity: f64,
     pub blur: f64,
@@ -222,6 +247,7 @@ impl Style {
             border: (0.0, Color::TRANSPARENT),
             dashes: 0,
             edges: [(0.0, Color::TRANSPARENT); 4],
+            frame: Frame::default(),
             shadows: vec![],
             opacity: 1.0,
             blur: 0.0,
@@ -294,6 +320,7 @@ impl Style {
             border: (0.0, Color::TRANSPARENT),
             dashes: 0,
             edges: [(0.0, Color::TRANSPARENT); 4],
+            frame: Frame::default(),
             shadows: vec![],
             opacity: 1.0,
             blur: 0.0,
@@ -1241,27 +1268,49 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         }
         "table-layout" if v == "auto" => {}
         "table-layout" => return Err(format!("{v} is not supported: columns fit their content. Give the cells of one row a width: th {{ width: 25% }}")),
-        "border-color" => s.border.1 = if v.eq_ignore_ascii_case("currentcolor") { s.color } else { color(v)? },
-        "border-style" => s.dashes = match v {
-            "solid" | "none" => 0,
-            "dashed" => 1,
-            "dotted" => 2,
-            _ => return Err(format!("border-style: {v} is not supported. Use solid, dashed or dotted")),
-        },
+        "border-color" => {
+            s.border.1 = if v.eq_ignore_ascii_case("currentcolor") { s.color } else { color(v)? };
+            s.frame.colors = [Some(s.border.1); 4];
+        }
+        "border-style" => {
+            s.dashes = match v {
+                "solid" | "none" => 0,
+                "dashed" => 1,
+                "dotted" => 2,
+                _ => return Err(format!("border-style: {v} is not supported. Use solid, dashed or dotted")),
+            };
+            s.frame.lined = [v != "none"; 4];
+        }
+        "border-width" => {
+            s.frame.widths = Some(sides(v, |x| {
+                let wide = match x {
+                    "thin" => Some(1.0),
+                    "medium" => Some(3.0),
+                    "thick" => Some(5.0),
+                    x => u.px(x).ok().filter(|w| *w >= 0.0),
+                };
+                wide.ok_or_else(|| format!("{x} is not a width. Write border-width: 4px, or two to four for top, right, bottom and left: 4px 8px"))
+            })?);
+        }
         "border" => {
             if v == "none" {
                 s.border.0 = 0.0;
             }
+            s.frame = Frame { lined: [true; 4], ..Frame::default() };
             for p in split_top(v, ' ') {
                 match p.as_str() {
-                    "solid" | "none" => s.dashes = 0,
+                    "solid" => s.dashes = 0,
+                    "none" => (s.dashes, s.frame.lined) = (0, [false; 4]),
                     "dashed" => s.dashes = 1,
                     "dotted" => s.dashes = 2,
                     "double" => return Err("border style double is not supported. Use solid, dashed or dotted".into()),
                     p => match u.px(p) {
                         Ok(w) => s.border.0 = w,
-                        Err(_) if p.eq_ignore_ascii_case("currentcolor") => s.border.1 = s.color,
-                        Err(_) => s.border.1 = color(p)?,
+                        Err(_) if p.eq_ignore_ascii_case("currentcolor") => (s.border.1, s.frame.colors) = (s.color, [Some(s.color); 4]),
+                        Err(_) => {
+                            s.border.1 = color(p)?;
+                            s.frame.colors = [Some(s.border.1); 4];
+                        }
                     },
                 }
             }
@@ -1269,14 +1318,18 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             l.border = taffy::Rect { left: b, right: b, top: b, bottom: b };
         }
         "border-top" | "border-right" | "border-bottom" | "border-left" => {
-            let (mut w, mut c) = (0.0, s.color);
+            let (mut w, mut c, mut given, mut seen) = (0.0, s.color, None, true);
             for p in split_top(v, ' ') {
                 match p.as_str() {
-                    "solid" | "none" => {}
+                    "solid" => {}
+                    "none" => seen = false,
                     "dashed" | "dotted" | "double" => return Err(format!("border style {p} works on the whole border, not on one side. Use border: 4px {p} #000, or solid here")),
                     p => match u.px(p) {
                         Ok(x) => w = x,
-                        Err(_) => c = color(p)?,
+                        Err(_) => {
+                            c = color(p)?;
+                            given = Some(c);
+                        }
                     },
                 }
             }
@@ -1288,6 +1341,10 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             };
             *side = taffy::prelude::length(w as f32);
             s.edges[i] = (w, c);
+            (s.frame.lined[i], s.frame.colors[i]) = (seen, given);
+            if let Some(all) = &mut s.frame.widths {
+                all[i] = w;
+            }
         }
         "box-shadow" => {
             s.shadows.clear();

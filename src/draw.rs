@@ -450,10 +450,29 @@ pub fn pose(s: &Style, moves: &[Move], t: f64, area: Rect) -> Pose {
 }
 
 fn oval(r: Rect, (a, b): ([crate::style::Len; 4], [crate::style::Len; 4]), grow: f64) -> BezPath {
+    let c = ovals(r, (a, b), grow);
+    curved(r, std::array::from_fn(|i| if c[i].0 > 0.0 { ((c[i].0 + grow).max(0.0), (c[i].1 + grow).max(0.0)) } else { (0.0, 0.0) }))
+}
+
+fn ovals(r: Rect, (a, b): ([crate::style::Len; 4], [crate::style::Len; 4]), grow: f64) -> [(f64, f64); 4] {
     let (w, h) = (r.width() - 2.0 * grow, r.height() - 2.0 * grow);
     let (x, y) = (a.map(|v| v.of(w).max(0.0)), b.map(|v| v.of(h).max(0.0)));
     let k = [w / (x[0] + x[1]), w / (x[2] + x[3]), h / (y[0] + y[3]), h / (y[1] + y[2])].into_iter().filter(|v| v.is_finite()).fold(1.0, f64::min);
-    let c: [(f64, f64); 4] = std::array::from_fn(|i| if x[i] > 0.0 && y[i] > 0.0 { ((x[i] * k + grow).max(0.0), (y[i] * k + grow).max(0.0)) } else { (0.0, 0.0) });
+    std::array::from_fn(|i| if x[i] > 0.0 && y[i] > 0.0 { (x[i] * k, y[i] * k) } else { (0.0, 0.0) })
+}
+
+fn bends(s: &Style, r: Rect) -> [(f64, f64); 4] {
+    if let Some(b) = s.oval {
+        return ovals(r, (s.radius, b), 0.0);
+    }
+    let most = r.width().min(r.height()) / 2.0;
+    s.radius.map(|x| {
+        let v = x.of(r.width()).min(most).max(0.0);
+        (v, v)
+    })
+}
+
+fn curved(r: Rect, c: [(f64, f64); 4]) -> BezPath {
     let bow = 1.0 - 0.5522847498;
     let mut p = BezPath::new();
     p.move_to((r.x0 + c[0].0, r.y0));
@@ -479,6 +498,39 @@ fn round(s: &Style, r: Rect, grow: f64) -> BezPath {
         if v > 0.0 { (v + grow).max(0.0) } else { 0.0 }
     });
     RoundedRect::from_rect(r, RoundedRectRadii::new(c[0], c[1], c[2], c[3])).to_path(0.1)
+}
+
+fn framed(s: &Style, r: Rect, m: Affine, a: f32, ops: &mut Vec<Op>) {
+    let w: [f64; 4] = std::array::from_fn(|i| s.edges[i].0);
+    let inner = Rect::new(r.x0 + w[3], r.y0 + w[0], r.x1 - w[1], r.y1 - w[2]);
+    let mut ring = round(s, r, 0.0);
+    if inner.width() > 0.0 && inner.height() > 0.0 {
+        let outer = bends(s, r);
+        let beside = [(w[3], w[0]), (w[1], w[0]), (w[1], w[2]), (w[3], w[2])];
+        let left = std::array::from_fn(|i| {
+            let (x, y) = (outer[i].0 - beside[i].0, outer[i].1 - beside[i].1);
+            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+        });
+        ring.extend(curved(inner, left));
+    }
+    let tints: Vec<_> = s.edges.iter().filter(|e| e.0 > 0.0).map(|e| e.1).collect();
+    let Some(first) = tints.first() else { return };
+    if tints.iter().all(|c| c == first) {
+        ops.push(Op::Draw(Shape2::Even(ring), Paint::Solid(*first), m, a));
+        return;
+    }
+    let ends = |r: Rect| [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
+    let (out, within) = (ends(r), ends(inner));
+    for (i, (_, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0) {
+        let next = (i + 1) % 4;
+        let mut part = BezPath::new();
+        part.move_to(out[i]);
+        [out[next], within[next], inner.center(), within[i]].into_iter().for_each(|p| part.line_to(p));
+        part.close_path();
+        ops.push(Op::Clip(part, m));
+        ops.push(Op::Draw(Shape2::Even(ring.clone()), Paint::Solid(*c), m, a));
+        ops.push(Op::Pop);
+    }
 }
 
 fn covered(s: &Style, ground: Option<Tint>) -> bool {
@@ -1382,7 +1434,10 @@ impl Walk<'_> {
             self.shot.ops.push(Op::Pop);
         }
         let b = own;
-        for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0) {
+        if s.frame.ring {
+            framed(s, own, m, a, &mut self.shot.ops);
+        }
+        for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
             self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
         }
