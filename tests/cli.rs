@@ -17695,3 +17695,24 @@ fn border_width_sets_each_side_as_in_a_browser() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn flex_flow_is_direction_and_wrap() {
+    let (d, shot) = pictured("flex-flow");
+    let one = |css: &str| format!("<div class=\"c\" style=\"display: flex; gap: 10px; align-content: flex-start; align-items: flex-start; {css}\">{}</div>", "<div style=\"width: 100px; height: 60px; flex-shrink: 0; background: #2c6fbb\"></div><div style=\"width: 130px; height: 60px; flex-shrink: 0; background: #d9542b\"></div>".repeat(3));
+    let same = |a: &str, b: &str| assert!(shot(&one(a)) == shot(&one(b)), "{a}\n{b}");
+    same("flex-flow: row wrap", "flex-direction: row; flex-wrap: wrap");
+    same("flex-flow: wrap column", "flex-direction: column; flex-wrap: wrap");
+    same("flex-flow: column", "flex-direction: column");
+    same("flex-flow: row-reverse wrap-reverse", "flex-direction: row-reverse; flex-wrap: wrap-reverse");
+    same("flex-direction: column; flex-wrap: wrap; flex-flow: wrap", "flex-direction: row; flex-wrap: wrap");
+    same("flex-direction: column; flex-wrap: wrap; flex-flow: column", "flex-direction: column; flex-wrap: nowrap");
+    assert!(shot(&one("flex-flow: row wrap")) != shot(&one("")));
+    let f = d.join("bad.html");
+    for (css, way) in [("flex-flow: sideways", "row-reverse"), ("flex-flow: row column", "one direction")] {
+        std::fs::write(&f, format!("<film><scene duration=\"1s\"><div style=\"display: flex; {css}\"><p>x</p></div></scene></film>")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 1 && said.contains(way), "{css}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

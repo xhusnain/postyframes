@@ -33,7 +33,7 @@ fn logical(name: &str) -> Option<(&str, &str, Option<bool>)> {
 }
 
 pub fn known(name: &str) -> bool {
-    name == "font" || logical(name).is_some()
+    name == "font" || name == "flex-flow" || logical(name).is_some()
 }
 
 fn font(v: &str) -> Result<Vec<(String, String)>, String> {
@@ -67,9 +67,29 @@ fn font(v: &str) -> Result<Vec<(String, String)>, String> {
     Ok([("font-style", style.to_string()), ("font-weight", weight.to_string()), ("font-variant-numeric", "normal".into()), ("font-size", size), ("line-height", line), ("font-family", family)].map(|(k, v)| (k.to_string(), v)).to_vec())
 }
 
+fn flow(v: &str) -> Result<Vec<(String, String)>, String> {
+    let (mut way, mut wrap) = (None, None);
+    for w in split_top(v, ' ') {
+        let slot = match w.as_str() {
+            "row" | "row-reverse" | "column" | "column-reverse" => &mut way,
+            "nowrap" | "wrap" | "wrap-reverse" => &mut wrap,
+            _ => return Err(format!("{w} is not known. Write a direction (row, row-reverse, column, column-reverse), a wrap (nowrap, wrap, wrap-reverse) or one of each, like flex-flow: row wrap")),
+        };
+        if slot.replace(w).is_some() {
+            return Err(format!("\"{v}\" says the same thing twice. Write one direction and one wrap, like flex-flow: row wrap"));
+        }
+    }
+    if way.is_none() && wrap.is_none() {
+        return Err("flex-flow is empty. Write it like flex-flow: row wrap".into());
+    }
+    Ok([("flex-direction", way.unwrap_or_else(|| "row".into())), ("flex-wrap", wrap.unwrap_or_else(|| "nowrap".into()))].map(|(k, v)| (k.to_string(), v)).to_vec())
+}
+
 pub fn long(d: &Decl, value: &str, rtl: bool) -> Result<Vec<Decl>, String> {
     let made = if d.name == "font" {
         font(value)?
+    } else if d.name == "flex-flow" {
+        flow(value)?
     } else if let Some((base, kind, one)) = logical(&d.name) {
         let name = |start: bool| if base == "inset" { side(kind, start, rtl).to_string() } else { format!("{base}-{}", side(kind, start, rtl)) };
         match one {
