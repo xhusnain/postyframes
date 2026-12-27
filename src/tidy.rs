@@ -123,9 +123,6 @@ pub fn overview(picture: image::RgbImage, to: &Path) -> Result<(), String> {
 
 fn ours(p: &Path) -> bool {
     let read = || -> std::io::Result<bool> {
-        if !fs::metadata(p)?.is_file() {
-            return Ok(false);
-        }
         let mut f = fs::File::open(p)?;
         let mut tail = [0; 4 + MARK + END.len()];
         let Some(size) = f.metadata()?.len().checked_sub((MARK + END.len()) as u64).filter(|s| *s >= 4) else { return Ok(false) };
