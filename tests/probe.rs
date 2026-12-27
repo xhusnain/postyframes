@@ -17,8 +17,19 @@ fn folder(name: &str) -> PathBuf {
     d
 }
 
+fn cpu() -> f64 {
+    let s = std::fs::read_to_string("/proc/self/stat").unwrap();
+    let v: Vec<f64> = s.rsplit_once(") ").unwrap().1.split_whitespace().skip(13).take(2).map(|v| v.parse().unwrap()).collect();
+    (v[0] + v[1]) / 100.0
+}
+
 #[test]
 fn probe_1_check_time() {
+    for n in 0..3 {
+        let before = cpu();
+        let (code, _, s) = run(&["check", "templates/recipe-in-four-steps/film.html"]);
+        println!("PROBE CPU check {n}: wall {s:.1} s processor {:.1} s code {code:?}", cpu() - before);
+    }
     for n in 0..2 {
         let (code, text, s) = run(&["check", "templates/recipe-in-four-steps/film.html"]);
         println!("PROBE check run {n}: {s:.1} s code {code:?}\n{text}");
@@ -34,7 +45,7 @@ fn probe_1_check_time() {
 #[test]
 fn probe_2_olive_oil() {
     let d = folder("olive");
-    for f in std::fs::read_dir(root().join("templates/recipe-in-four-steps")).unwrap().flatten() {
+    for f in std::fs::read_dir(root().join("templates/recipe-in-four-steps")).unwrap().flatten().filter(|f| f.path().is_file()) {
         std::fs::copy(f.path(), d.join(f.file_name())).unwrap();
     }
     std::fs::create_dir_all(root().join("seen")).unwrap();
