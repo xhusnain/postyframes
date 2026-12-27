@@ -17338,3 +17338,23 @@ fn the_camera_goes_to_a_shape_in_a_drawing_and_follows_it() {
     assert!(text.contains("#jan is 320×80 px, so at zoom 8 it does not fit in the frame. Use zoom up to 2.0"), "{text}");
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn zz_probe_last() {
+    let d = temp("last");
+    let (f, b, out) = (d.join("f.html"), d.join("brief.md"), d.join("film.html"));
+    std::fs::write(&f, r###"<film width="1920" height="1080" fps="30"><scene id="s" duration="3s"><svg id="plot" viewBox="0 0 1920 1080" style="position:absolute; inset:0px"><rect id="jan" x="300" y="300" width="300" height="600" fill="#d9542b"/></svg><camera to="#jan" at="1s"/></scene></film>"###).unwrap();
+    std::fs::write(&b, r###"# Nook
+
+- **Shape:** Square (1080x1080).
+- **Length:** 9 seconds.
+- **On-screen words, in order:** "Made for you" / "Nook"
+- **Mood:** calm.
+- **Colours:** #101828, #ff6a3d, #fdf6ec
+- **What is seen and moves:** A real 3D scene. A vintage photo camera stands on a table. The camera circles it slowly.
+"###).unwrap();
+    println!("#### 166 {:?}", run(&["check", f.to_str().unwrap()]));
+    println!("#### 199 {}", run(&["start", b.to_str().unwrap(), "-o", out.to_str().unwrap()]).1);
+    println!("{}", std::fs::read_to_string(&out).unwrap().lines().filter(|l| l.contains("<thing")).collect::<Vec<_>>().join("\n"));
+    panic!("shown");
+}
