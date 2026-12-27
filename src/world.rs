@@ -442,9 +442,32 @@ enum Skin {
     Grass,
     Fabric,
     Rock,
+    Knit,
+    Velvet,
+    Silk,
 }
 
-const SKINS: [(&str, Skin); 10] = [("wood", Skin::Wood), ("planks", Skin::Planks), ("stone", Skin::Stone), ("marble", Skin::Marble), ("brushed", Skin::Brushed), ("crust", Skin::Crust), ("brick", Skin::Brick), ("grass", Skin::Grass), ("fabric", Skin::Fabric), ("rock", Skin::Rock)];
+const SKINS: [(&str, Skin); 13] = [("wood", Skin::Wood), ("planks", Skin::Planks), ("stone", Skin::Stone), ("marble", Skin::Marble), ("brushed", Skin::Brushed), ("crust", Skin::Crust), ("brick", Skin::Brick), ("grass", Skin::Grass), ("fabric", Skin::Fabric), ("rock", Skin::Rock), ("knit", Skin::Knit), ("velvet", Skin::Velvet), ("silk", Skin::Silk)];
+
+fn stitch(q: V3, n: V3) -> f32 {
+    let m = n.map(f32::abs);
+    let (x, y) = if m[1] > m[0] && m[1] > m[2] { (q[0], q[2]) } else if m[0] > m[2] { (q[2], q[1]) } else { (q[0], q[1]) };
+    let u = x * 14.0;
+    let e = ((u - u.floor()) * 2.0 - 1.0).abs();
+    let v = y * 18.0 - e * 0.9;
+    let f = v - v.floor();
+    4.0 * f * (1.0 - f) * (0.3 + 2.8 * e * (1.0 - e))
+}
+
+fn glow_edge(skin: Skin, base: V3, facing: f32) -> V3 {
+    let (least, more, white) = match skin {
+        Skin::Velvet => (0.5, 1.9, 0.05),
+        Skin::Silk => (0.8, 0.9, 0.1),
+        _ => return base,
+    };
+    let r = 1.0 - facing.abs().min(1.0);
+    base.map(|v| (v * (least + more * r * r) + white * r * r).clamp(0.0, 1.0))
+}
 
 fn pore(q: V3, b: f32, held: &mut Option<Cube>) -> f32 {
     let k = (1.0 - b * 180.0).clamp(0.0, 1.0);
@@ -569,6 +592,13 @@ impl Surface {
                 let v = 0.92 + big * 0.5 + layer * 0.06;
                 [v, v * 0.985, v * 0.97]
             }
+            Skin::Knit => {
+                let h = 0.51 + (stitch(q, n) - 0.51) * fine(36.0);
+                let fuzz = hair(q.map(|v| v * 120.0), 120.0);
+                grey(0.66 + h * 0.46 + fuzz * 0.07 + cloud(q.map(|v| v * 3.0), 3, b * 3.0) * 0.08)
+            }
+            Skin::Velvet => grey(0.94 + cloud(q.map(|v| v * 2.2), 3, b * 2.2) * 0.24 + hair(q.map(|v| v * 110.0), 110.0) * 0.07),
+            Skin::Silk => grey(0.98 + cloud([q[0] * 1.2, q[1] * 2.6, q[2] * 1.2], 3, b * 2.6) * 0.1),
         }
     }
 
@@ -603,6 +633,10 @@ impl Surface {
                 wave(x * 180.0) * wave(y * 180.0) * fine(75.0) * 0.002
             }
             Skin::Rock => cloud_in(q.map(|v| v * 2.2), 4, b * 2.2, held) * 0.07,
+            Skin::Knit => stitch(q, n) * fine(36.0) * 0.012,
+            Skin::Velvet if fine(70.0) > 0.0 => noise_in(q.map(|v| v * 70.0), &mut held[0]) * fine(70.0) * 0.0006,
+            Skin::Velvet => 0.0,
+            Skin::Silk => cloud_in([q[0] * 1.2, q[1] * 2.6, q[2] * 1.2], 3, b * 2.6, held) * 0.11,
         }
     }
 }
@@ -3515,7 +3549,8 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             None if sea.is_some() => Some(0.55),
             None if tag == "mesh" => Some(match skin {
                 Some(Skin::Crust) => 0.12,
-                Some(Skin::Stone | Skin::Rock | Skin::Brick | Skin::Fabric | Skin::Grass) => 0.05,
+                Some(Skin::Stone | Skin::Rock | Skin::Brick | Skin::Fabric | Skin::Grass | Skin::Knit | Skin::Velvet) => 0.05,
+                Some(Skin::Silk) => 0.5,
                 Some(Skin::Marble) => 0.7,
                 None if g("shape").is_some_and(crate::scenery::leafy) => 0.04,
                 None if g("fur").is_some() => 0.08,
@@ -4987,6 +5022,7 @@ impl World {
                 }
                 n = norm(sub(n, add(mul(t1, s1), mul(t2, s2))));
                 across = sf.along().map(|i| cross(n, add(mul(t1, o1[i]), mul(t2, o2[i]))));
+                base = glow_edge(sf.skin, base, dot(n, view));
             }
             let mist = th.emit.is_some() && uv[0] > 0.5;
             let pooled = pond.as_ref().filter(|p| p.on[sb.who as usize] && smooth_n[1] > 0.7);
@@ -7189,12 +7225,12 @@ pub fn spots(world: &World, frames: usize, fps: f64, w: usize, h: usize) -> Vec<
 }
 
 pub fn schema() -> serde_json::Value {
-    let surfaces: Vec<&str> = SKINS.iter().map(|s| s.0).chain(["water (plane only)"]).collect();
+    let surfaces: Vec<&str> = SKINS.iter().map(|s| s.0).chain(["water (plane)"]).collect();
     serde_json::json!({
-        "units": "y is up, floor 0, 1 unit about one object. pos, turn (degrees), scale: \"x y z\". pos: bottom of thing model text flame lathe cut pressed mountain; middle of box, torus, plain: y = half their height",
+        "units": "y is up, floor 0, 1 unit: one object. pos, turn (degrees), scale: \"x y z\". pos: bottom of thing model text flame lathe cut pressed mountain; middle of box, torus, plain: y = half their height",
         "formulas": "turn=\"0 {t*40} 0\". Also pos scale opacity sway, mesh size bend wave, light to reach cone beam, light and flame power, particles rate speed spread size, model speed, shot angle height, camera look fov sun haze spot stars, joints; no others",
         "world": {"light": "day, golden, studio, soft, night or space (stars): sets sun to spot", "sun": "from x y z", "sunlight, sky, ground": "colours", "background": "#a, or sky #above #horizon", "haze": "distance", "stars": "0 to 6", "spot": "pool of light, units", "window": "sun through 3x3 panes, blinds or door; window-on id, window-size \"w h\", window-soft 2 degrees", "wet": "0 to 1, floors", "focus": "soft: far blurs", "camera, look": "x y z without shot", "orbit": "8s a turn", "fov": "35", "shadows": "off", "aa": "1 to 4 (2)"},
-        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera flies there, looks at on", "by": "degrees", "over": "seconds", "angle": "degrees", "height": "low, eye, high, top or degrees", "clear": "top 30%, left 45%, or words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s or words", "time": "seconds, 0 cuts", "still": "stays put", "drift": "degrees/s after"},
+        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera flies it, looks at on", "by": "degrees", "over": "seconds", "angle": "degrees", "height": "low, eye, high, top or degrees", "clear": "top 30%, left 45%, or words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s or words", "time": "seconds, 0 cuts", "still": "stays put", "drift": "degrees/s after"},
         "mood": "<mood at=\"3s\" over=\"4s\" light=\"golden\"/> or sun to spot",
         "morph": "<morph on=\"ball\" to=\"vase\" at=\"2s\"/>",
         "coat": "<coat on color at over way edge/>: new material",
@@ -7202,8 +7238,8 @@ pub fn schema() -> serde_json::Value {
         "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> phone, laptop: screen=\"app.mp4\" (or .png; screen-start screen-skip screen-loop screen-volume screen-glare screen-fit=contain) or a <skin> inside. Lists: postyframes things 3d [name]",
         "mesh": {"shape": {"box": "round=0.08", "torus": "tube=0.1 arc=180", "disc": "inner=0.6", "for places": "grass flowers ferns stones (n, tones, clear) leaves fir hills woods curtain sweep", "lathe": "profile=\"radius height, …\"", "body": "cuts=\"x wide high lift, …\" round", "pipe": "path=\"x y z, …\" tube sharp", "leaf": "bend", "cut": "d=\"M0 0 …\" round", "pressed": "d=outline, then shapes, deep=0.04 ink=#floor", "mountain": "seed snow", "cloth, rope, chain": "moves=\"flag\": guide falls", "flag": "wave wind", "sea": "length wind shore", "plain": "sphere cylinder capsule cone wedge pyramid plane"}, "size": "wide high deep", "detail": "8 to 256", "surface": surfaces, "wet": "plane", "grain": "pattern size", "texture": "label.png", "fur": "hair, 0.03", "flat": "sharp faces", "thin": "light shines through", "inside it": "<skin width=\"1024\" height=\"512\">HTML</skin>"},
         "mesh, model, text": {"color": "#a, or #a #b {ramp(t, 1, 2)}", "shine, metal, opacity": "0 to 1", "glass": "real; or =water", "glow": "bright; a small one lights what is near, light=off: not", "from, to": "seconds or words", "avoid": "words: keeps off", "id": "name"},
-        "path": "on thing, group, mesh, model, text: path=\"0 0 0, 3 0 1 2s, #id\" time at loop ease, turn: looks where it goes (front +x), lean: into curves, ground: over hills. Slows in corners; same point twice waits. {travelled}: how far",
-        "model": "<model src=\"x.glb\" play=\"Run, Walk 6s\" speed=\"1\"/> 1 unit large; fit=\"none\": its own size",
+        "path": "on thing, group, mesh, model, text: path=\"0 0 0, 3 0 1 2s, #id\" time at loop ease, turn: faces its way (front +x), lean: into curves, ground: over hills. Slows in corners; same point twice waits. {travelled}: how far",
+        "model": "<model src=\"x.glb\" play=\"Run, Walk 6s\" speed=\"1\"/> 1 unit large; fit=\"none\": own size",
         "text": "<text size=\"1\" fit=\"6 widest\" depth=\"0.2\" edge=\"#side\" round font weight>Halo</text>",
         "group": "<group id pos turn scale opacity from to> moves as one; float: on the sea; join=\"#cup\": goes on from last scene",
         "light": "<light pos color power reach/>; to cone=\"50\" beam=\"0.3\": a spotlight",

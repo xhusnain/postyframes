@@ -128,6 +128,15 @@ static float close(float3 q, float b) {
     return fibre * 0.05f - pore(q, b) * 0.19f;
 }
 
+static float stitch(float3 q, float3 n) {
+    float2 p = bricks(q, n);
+    float u = p.x * 14.0f;
+    float e = abs((u - floor(u)) * 2.0f - 1.0f);
+    float v = p.y * 18.0f - e * 0.9f;
+    float f = v - floor(v);
+    return 4.0f * f * (1.0f - f) * (0.3f + 2.8f * e * (1.0f - e));
+}
+
 static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
     float3 q = p / th.grain;
     float b = blur / th.grain;
@@ -188,6 +197,12 @@ static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
             float w = sin(u.x * 180.0f) * sin(u.y * 180.0f) * fine(b, 75.0f);
             return float3(0.96f + w * 0.09f + cloud(q * 3.0f, 3, b * 3.0f) * 0.1f);
         }
+        case 10: {
+            float h = 0.51f + (stitch(q, n) - 0.51f) * fine(b, 36.0f);
+            return float3(0.66f + h * 0.46f + hair(q * 120.0f, b, 120.0f) * 0.07f + cloud(q * 3.0f, 3, b * 3.0f) * 0.08f);
+        }
+        case 11: { return float3(0.94f + cloud(q * 2.2f, 3, b * 2.2f) * 0.24f + hair(q * 110.0f, b, 110.0f) * 0.07f); }
+        case 12: { return float3(0.98f + cloud(q * float3(1.2f, 2.6f, 1.2f), 3, b * 2.6f) * 0.1f); }
         default: {
             float big = cloud(q * 2.2f, 5, b * 2.2f);
             float v = 0.92f + big * 0.5f + sin(q.y * 9.0f + big * 4.0f) * fine(b, 3.0f) * 0.06f;
@@ -222,6 +237,9 @@ static float high(const device Thing &th, float3 p, float3 n, float blur) {
             return sin(u.x * 180.0f) * sin(u.y * 180.0f) * fine(b, 75.0f) * 0.002f;
         }
         case 9: return cloud(q * 2.2f, 4, b * 2.2f) * 0.07f;
+        case 10: { return stitch(q, n) * fine(b, 36.0f) * 0.012f; }
+        case 11: { return hair(q * 70.0f, b, 70.0f) * 0.0006f; }
+        case 12: { return cloud(q * float3(1.2f, 2.6f, 1.2f), 3, b * 2.6f) * 0.11f; }
         default: return 0.0f;
     }
 }
@@ -764,6 +782,11 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
             base += (float3(0.9f, 0.93f, 0.97f) - base) * c;
         }
         n = unit(n - (t1 * s1 + t2 * s2));
+        if (th.skin >= 11) {
+            float r = 1.0f - min(abs(dot(n, view)), 1.0f);
+            float3 e = th.skin == 11 ? float3(0.5f, 1.9f, 0.05f) : float3(0.8f, 0.9f, 0.1f);
+            base = clamp(base * (e.x + e.y * r * r) + e.z * r * r, 0.0f, 1.0f);
+        }
         if (th.flags & WOOD) {
             uint i = th.skin == 0 ? th.along : 2;
             across = cross(n, t1 * o1[i] + t2 * o2[i]);

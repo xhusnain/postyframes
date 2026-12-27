@@ -547,7 +547,7 @@ pub fn guess(words: &str) -> (Option<usize>, Option<&'static Named>) {
     for w in words.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-').flat_map(|w| std::iter::once(w).chain(w.split('-'))).filter(|w| w.len() > 2) {
         let w = w.trim_end_matches(|c: char| c.is_ascii_digit());
         out.1 = out.1.or_else(|| thing(w));
-        out.0 = out.0.or_else(|| match w { "planks" | "crust" if w == "planks" => stuff("wood"), "brushed" => stuff("steel"), "marble" | "rock" => stuff("stone"), _ => stuff(w) });
+        out.0 = out.0.or_else(|| match w { "planks" | "crust" if w == "planks" => stuff("wood"), "brushed" => stuff("steel"), "marble" | "rock" => stuff("stone"), "knit" | "velvet" | "silk" => stuff("fabric"), _ => stuff(w) });
     }
     out
 }

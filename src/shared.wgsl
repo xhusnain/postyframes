@@ -194,6 +194,15 @@ fn close(q: vec3f, b: f32) -> f32 {
     return fibre * 0.05 - pore(q, b) * 0.19;
 }
 
+fn stitch(q: vec3f, n: vec3f) -> f32 {
+    let p = bricks(q, n);
+    let u = p.x * 14.0;
+    let e = abs((u - floor(u)) * 2.0 - 1.0);
+    let v = p.y * 18.0 - e * 0.9;
+    let f = v - floor(v);
+    return 4.0 * f * (1.0 - f) * (0.3 + 2.8 * e * (1.0 - e));
+}
+
 fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
     let grain = things[who].grain;
     let along = things[who].along;
@@ -262,6 +271,12 @@ fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
             let w = sin(u.x * 180.0) * sin(u.y * 180.0) * fine(b, 75.0);
             return vec3f(0.96 + w * 0.09 + cloud(q * 3.0, 3, b * 3.0) * 0.1);
         }
+        case 10u: {
+            let h = 0.51 + (stitch(q, n) - 0.51) * fine(b, 36.0);
+            return vec3f(0.66 + h * 0.46 + hair(q * 120.0, b, 120.0) * 0.07 + cloud(q * 3.0, 3, b * 3.0) * 0.08);
+        }
+        case 11u: { return vec3f(0.94 + cloud(q * 2.2, 3, b * 2.2) * 0.24 + hair(q * 110.0, b, 110.0) * 0.07); }
+        case 12u: { return vec3f(0.98 + cloud(q * vec3f(1.2, 2.6, 1.2), 3, b * 2.6) * 0.1); }
         default: {
             let big = cloud(q * 2.2, 5, b * 2.2);
             let v = 0.92 + big * 0.5 + sin(q.y * 9.0 + big * 4.0) * fine(b, 3.0) * 0.06;
@@ -302,6 +317,9 @@ fn high(who: u32, p: vec3f, n: vec3f, blur: f32) -> f32 {
             return sin(u.x * 180.0) * sin(u.y * 180.0) * fine(b, 75.0) * 0.002;
         }
         case 9u: { return cloud(q * 2.2, 4, b * 2.2) * 0.07; }
+        case 10u: { return stitch(q, n) * fine(b, 36.0) * 0.012; }
+        case 11u: { return hair(q * 70.0, b, 70.0) * 0.0006; }
+        case 12u: { return cloud(q * vec3f(1.2, 2.6, 1.2), 3, b * 2.6) * 0.11; }
         default: { return 0.0; }
     }
 }
@@ -1023,6 +1041,11 @@ fn shade(id: u32, k: vec3f) -> Shaded {
             base += (vec3f(0.9, 0.93, 0.97) - base) * c;
         }
         n = unit(n - (t1 * s1 + t2 * s2));
+        if (things[who].skin >= 11u) {
+            let r = 1.0 - min(abs(dot(n, view)), 1.0);
+            let e = select(vec3f(0.8, 0.9, 0.1), vec3f(0.5, 1.9, 0.05), things[who].skin == 11u);
+            base = clamp(base * (e.x + e.y * r * r) + e.z * r * r, vec3f(0.0), vec3f(1.0));
+        }
         if (has(bits, WOOD)) {
             let i = select(2u, things[who].along, things[who].skin == 0u);
             across = cross(n, t1 * o1[i] + t2 * o2[i]);

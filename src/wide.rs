@@ -388,7 +388,26 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
             let v = 0.92 + big * 0.5 + layer * 0.06;
             [v, v * 0.985, v * 0.97]
         }
+        Skin::Knit => {
+            let h = 0.51 + (stitch(q, n) - 0.51) * fine(36.0);
+            let fuzz = hair(times(q, [120.0; 3]), 120.0);
+            [0.66 + h * 0.46 + fuzz * 0.07 + fog(times(q, [3.0; 3]), 3, b * 3.0) * 0.08; 3]
+        }
+        Skin::Velvet => [0.94 + fog(times(q, [2.2; 3]), 3, b * 2.2) * 0.24 + hair(times(q, [110.0; 3]), 110.0) * 0.07; 3],
+        Skin::Silk => [0.98 + fog(times(q, [1.2, 2.6, 1.2]), 3, b * 2.6) * 0.1; 3],
     }
+}
+
+#[inline(always)]
+fn stitch<S: Simd>(q: V<S>, n: V<S>) -> F<S> {
+    let m = [n[0].abs(), n[1].abs(), n[2].abs()];
+    let (top, side) = (m[1].simd_gt(m[0]) & m[1].simd_gt(m[2]), m[0].simd_gt(m[2]));
+    let (x, y) = (top.select(q[0], side.select(q[2], q[0])), top.select(q[2], q[1]));
+    let u = x * 14.0;
+    let e = ((u - u.floor()) * 2.0 - 1.0).abs();
+    let v = y * 18.0 - e * 0.9;
+    let f = v - v.floor();
+    4.0 * f * (1.0 - f) * (0.3 + 2.8 * e * (1.0 - e))
 }
 
 #[inline(always)]
@@ -429,6 +448,9 @@ fn high<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>, held: &mut Cu
             wave(s, x * 180.0) * wave(s, y * 180.0) * fine(75.0) * 0.002
         }
         Skin::Rock => cloud(s, times(q, [2.2; 3]), 4, b * 2.2, held) * 0.07,
+        Skin::Knit => stitch(q, n) * fine(36.0) * 0.012,
+        Skin::Velvet => hair(times(q, [70.0; 3]), 70.0, 0.0006),
+        Skin::Silk => cloud(s, times(q, [1.2, 2.6, 1.2]), 3, b * 2.6, held) * 0.11,
     }
 }
 
@@ -865,6 +887,15 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
             let bent = norm(s, sub(n, add(mul(t1, s1), mul(t2, s2))));
             n = bent;
             across = sf.along().map(|i| cross(n, add(mul(t1, o1[i]), mul(t2, o2[i]))));
+            let edge = match sf.skin {
+                Skin::Velvet => Some((0.5, 1.9, 0.05)),
+                Skin::Silk => Some((0.8, 0.9, 0.1)),
+                _ => None,
+            };
+            if let Some((least, more, white)) = edge {
+                let r = 1.0 - dot(n, toward).abs().min(1.0);
+                base = three!(c, hold(base[c] * (least + more * r * r) + white * r * r, 0.0, 1.0));
+            }
         }
     }
     let pooled = d.job.pond.filter(|p| p.on[sb.who as usize]).map(|p| (p, smooth_n[1].simd_gt(0.7))).filter(|p| p.1.any_true());
