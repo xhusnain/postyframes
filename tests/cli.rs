@@ -17635,3 +17635,21 @@ fn brief_reads_a_drop_of_water_as_the_drop_and_leaves_the_order_for_the_video_al
     assert!(low.contains("falls or drops: \"then a drop of 30%") && low.contains("falls or drops: \"we watch the fall of the leaves") && low.contains("spins: \"the coin makes a spin"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_horn_that_blows_is_not_played_as_bone_without_a_word() {
+    let d = temp("horn");
+    let f = d.join("f.html");
+    let check = |words: &str| {
+        std::fs::write(&f, format!("<film width=\"320\" height=\"240\" fps=\"10\"><scene duration=\"2s\"><h1>Hi</h1><sound make=\"{words}\"/></scene></film>")).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("sound-words")).collect::<Vec<_>>().join("\n")
+    };
+    for words in ["car horn", "party horn", "Air horns, loud"] {
+        let said = check(words);
+        assert!(said.contains("is the material") && said.contains("\"ding\""), "{words}: {said}");
+    }
+    for words in ["horn on wood", "bone on stone", "glass bottle on stone"] {
+        assert_eq!(check(words), "", "{words}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
