@@ -43,6 +43,9 @@ jobs:
             near-${{ hashFiles('Cargo.lock') }}-
       - run: rustup toolchain install --no-self-update
       - run: cargo check --release --locked --tests
+      - run: |
+          python3 tools/licences.py cutout --check
+          cargo test --release --locked --manifest-path cutout/Cargo.toml
       - if: inputs.browser == 'yes'
         run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
       - if: inputs.tests != ''
