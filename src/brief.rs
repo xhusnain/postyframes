@@ -812,7 +812,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool) -> Result<(String, Strin
     }
     let apart = price.filter(|_| free.is_none()).map(|p| {
         let size = (named_size * 0.7).max(w.min(h) * 0.055).round();
-        format!("    <p class=\"word\" style=\"top: {:.0}px; height: {:.0}px; font-size: {size}px; font-weight: 700; animation: rise 0.4s soft 0.6s both\">{}</p>\n", h * 0.8, size * 1.3, safe(&p))
+        format!("    <p class=\"word\" style=\"left: 0px; width: {w}px; margin: 0px; text-align: center; top: {:.0}px; height: {:.0}px; font-size: {size}px; font-weight: 700; animation: rise 0.4s soft 0.6s both\">{}</p>\n", h * 0.8, size * 1.3, safe(&p))
     });
     film += &format!("  </scene>\n  <scene id=\"close\" duration=\"{close:.1}s\" enter=\"{}\"{inside}>\n    <ending name=\"{}\"{} font=\"film\" style=\"font-size: {named_size}px\">\n{}    </ending>\n{}  </scene>\n</film>\n", if found.is_some() { "open #stage 0.6s" } else { "wipe 0.6s" }, safe(&title), tag.as_ref().filter(|_| apart.is_none()).map_or(String::new(), |t| format!(" line=\"{}\"", safe(t))), found.map_or(String::new(), |(_, name)| format!("      <svg viewBox=\"0 0 100 100\" style=\"width: {mark}\"><thing name=\"{name}\" x=\"50\" y=\"50\" size=\"100\" colors=\"#{main_hue} #{other} #fff8ee #{dark}\"/></svg>\n")), apart.clone().unwrap_or_default());
     plan += &format!("  {main:>4.1}–{dur:.1} s  the close: \"{title}\"{}\n", tag.as_ref().map_or(String::new(), |t| format!(" with \"{t}\" under it")));
