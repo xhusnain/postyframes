@@ -17685,6 +17685,13 @@ fn border_width_sets_each_side_as_in_a_browser() {
     let seen = |css: &str, x: u32, y: u32| image::load_from_memory(&shot(&one(css))).unwrap().to_rgb8().get_pixel(x, y).0;
     let two = "border-style: solid; border-color: #000000; border-left: 40px solid #ff0000; border-width: 40px";
     assert_eq!((seen(two, 30, 80), seen(two, 80, 30)), ([255, 0, 0], [0, 0, 0]));
+    let joined = "border-style: solid; border-color: #000000; border-left: 40px solid #ff0000; border-width: 40px";
+    let picture = image::load_from_memory(&shot(&one(joined))).unwrap().to_rgb8();
+    for step in 1..39 {
+        for (x, y) in [(379 - step, 20 + step), (379 - step, 259 - step)] {
+            assert_eq!(picture.get_pixel(x, y).0, [0, 0, 0], "a line shows where two black sides meet, at {x} {y}");
+        }
+    }
     let turned = "border-radius: 60px; border-style: solid; border-color: #000000; border-width: 6px 30px";
     assert_eq!((seen(turned, 22, 22), seen(turned, 35, 140), seen(turned, 200, 23)), ([255, 255, 255], [0, 0, 0], [0, 0, 0]));
     let f = d.join("bad.html");

@@ -521,12 +521,14 @@ fn framed(s: &Style, r: Rect, m: Affine, a: f32, ops: &mut Vec<Op>) {
     }
     let ends = |r: Rect| [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
     let (out, within) = (ends(r), ends(inner));
-    for (i, (_, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0) {
-        let next = (i + 1) % 4;
+    for (_, c) in tints.iter().enumerate().filter(|t| !tints[..t.0].contains(t.1)) {
         let mut part = BezPath::new();
-        part.move_to(out[i]);
-        [out[next], within[next], inner.center(), within[i]].into_iter().for_each(|p| part.line_to(p));
-        part.close_path();
+        for i in (0..4).filter(|i| s.edges[*i].0 > 0.0 && s.edges[*i].1 == *c) {
+            let next = (i + 1) % 4;
+            part.move_to(out[i]);
+            [out[next], within[next], inner.center(), within[i]].into_iter().for_each(|p| part.line_to(p));
+            part.close_path();
+        }
         ops.push(Op::Clip(part, m));
         ops.push(Op::Draw(Shape2::Even(ring.clone()), Paint::Solid(*c), m, a));
         ops.push(Op::Pop);
