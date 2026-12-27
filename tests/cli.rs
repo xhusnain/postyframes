@@ -16671,3 +16671,51 @@ fn start_writes_the_language_of_a_page_that_names_none_only_when_its_letters_are
     assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn zz_compare_drafts() {
+    let pages: [(&str, &str, &str); 18] = [
+        ("en-shop", "en", "Lumo Lamps|Light for every house|14,000 tiles painted by hand|Under 5 minutes to light|Every lamp is mended for free"),
+        ("en-app", "en", "Quill|An app for your terminal|Write notes without leaving the keyboard|Works on every system you use|Free and open for everybody"),
+        ("en-long", "en", "Harbour Bakery|Bread from our own oven, baked every morning before the town wakes up|Rye, wheat and spelt|Cakes for the weekend|We deliver by bicycle"),
+        ("de", "de", "Lampen Werk|Altes Licht neu erleben|Jede Lampe im Haus brennt noch|Reparaturen in fünf Tagen|Glas und Draht von Hand"),
+        ("fr", "fr", "Atelier Lumière|Une lampe pour chaque maison|Réparée à la main dans notre atelier|Des abat-jour cousus ici|Livraison à vélo"),
+        ("es", "es", "Casa Faro|Luz para cada casa del barrio|Lámparas reparadas a mano|Pantallas cosidas aquí|Abierto todos los días"),
+        ("vi", "vi", "Đèn Nhà|Ánh sáng cho mọi ngôi nhà|Sửa đèn bằng tay mỗi ngày|Giao hàng bằng xe đạp|Mở cửa cả tuần"),
+        ("ja", "ja", "灯町照明|すべての灯りを手でつくります|古いランプも直せます|自転車でお届けします|毎日営業しています"),
+        ("zh", "zh", "灯町商店|为每个家庭点亮灯光|旧灯也可以修好|每天营业|自行车送货上门"),
+        ("th", "th", "บ้านโคมไฟ|แสงสว่างสำหรับทุกบ้าน|ซ่อมโคมไฟด้วยมือทุกวัน|ส่งของด้วยจักรยาน|เปิดทุกวัน"),
+        ("hi", "hi", "दीप घर|हर घर के लिए रोशनी|पुराने दीये भी ठीक होते हैं|साइकिल से पहुँचाते हैं|हर दिन खुला"),
+        ("ar", "ar", "بيت المصابيح|نور لكل بيت في المدينة|نصلح المصابيح القديمة باليد|التوصيل بالدراجة|مفتوح كل يوم"),
+        ("fa", "fa", "خانه چراغ|روشنایی برای هر خانه|چراغ‌های کهنه را تعمیر می‌کنیم|پیک با دوچرخه|هر روز باز است"),
+        ("he", "he", "בית המנורות|אור לכל בית בעיר|מתקנים מנורות ישנות ביד|משלוח באופניים|פתוח כל יום"),
+        ("ru", "ru", "Дом Ламп|Свет для каждого дома|Чиним старые лампы вручную|Доставляем на велосипеде|Открыто каждый день"),
+        ("ur", "ur", "Lumopedia|Lumopedia، الجھنیں، گنگناتی کتابیں|ہر گھر کے لیے چراغ|آگ سے محفوظ کتابیں|مفت ترسیل ہر روز"),
+        ("ur-plain", "ur", "چراغ گھر|ہر گھر کے لیے روشنی|پرانے لیمپ ہاتھ سے ٹھیک کرتے ہیں|سائیکل سے ترسیل|ہر دن کھلا"),
+        ("ur-mixed", "ur", "Qalam|Qalam ایپ سے لکھنا آسان|14,000 کہانیاں محفوظ|مفت اور کھلی ایپ|Android اور iPhone پر"),
+    ];
+    for (id, lang, text) in pages {
+        let d = temp(id);
+        let (f, out) = (d.join("page.html"), d.join("film.html"));
+        let mut part = text.split('|');
+        let (name, head) = (part.next().unwrap(), part.next().unwrap());
+        let rest: String = part.map(|p| format!("<h2>{p}</h2>")).collect();
+        std::fs::write(&f, format!("<!DOCTYPE html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{name}</title><meta property=\"og:site_name\" content=\"{name}\"></head><body><main><h1>{head}</h1>{rest}</main></body></html>")).unwrap();
+        let (code, said) = run(&["start", f.to_str().unwrap(), "-o", out.to_str().unwrap(), "--no-music"]);
+        if code != 0 {
+            println!("CMP {id} start failed {}", said.replace('\n', " "));
+            continue;
+        }
+        let (_, checked) = run(&["check", out.to_str().unwrap()]);
+        for l in checked.lines().filter(|l| l.starts_with("error") || l.contains("frames checked")) {
+            println!("CMP {id} check {}", l.replace(d.to_str().unwrap(), ""));
+        }
+        for at in ["0.6", "1.6", "3", "4.5", "6", "7.4", "8.4"] {
+            let png = d.join(format!("{at}.png"));
+            let (code, _) = run(&["still", out.to_str().unwrap(), "--at", at, "-o", png.to_str().unwrap()]);
+            let sum = std::fs::read(&png).unwrap_or_default().iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3));
+            println!("CMP {id} still {at} {code} {sum:x}");
+        }
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
