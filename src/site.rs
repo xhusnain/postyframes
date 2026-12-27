@@ -681,6 +681,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
         return Err(format!("{file} is not the page itself but an error or a gate (\"{}\"). {instead}", if title.is_empty() { head.as_str() } else { title.as_str() }));
     }
     let bits: Vec<&str> = [" | ", "｜", " – ", " — ", " -- ", " - ", " · ", ": "].iter().fold(vec![title.as_str()], |b, s| b.into_iter().flat_map(|x| x.split(*s)).collect()).into_iter().map(str::trim).filter(|b| !b.is_empty()).collect();
+    eprintln!("PROBE full={:?} title={:?} bits={:?}", full_title, title, bits);
     let company = ld.iter().find(|v| kind(v, &["Organization", "LocalBusiness", "Restaurant", "Store", "SoftwareApplication", "WebSite", "Person", "Event", "School", "Dentist", "Physician", "MedicalClinic", "CafeOrCoffeeShop", "MobileApplication", "Brand"]));
     let plain = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
     let told_name = |key: &str| every(&all, "meta").into_iter().filter(|m| m.value().attr("name").or(m.value().attr("property")).is_some_and(|n| n.eq_ignore_ascii_case(key))).filter_map(|m| m.value().attr("content")).map(|v| decoded(clean(v)).split_whitespace().collect::<Vec<_>>().join(" ")).find(|n| thoughts::named(n));
@@ -705,6 +706,7 @@ pub fn read(file: &str, text: &str, out: &Path, shelf: &Path, links: &Links) -> 
     } else {
         (name, name_from)
     };
+    eprintln!("PROBE chosen={:?} from={}", name, name_from);
     let spoken = every(&all, "h1, h2, h3, p, li").iter().map(words).collect::<Vec<_>>().join(" ");
     let heads: Vec<String> = every(&all, "h1").iter().map(words).collect();
     let titles: Vec<&str> = bits.iter().copied().chain(heads.iter().map(String::as_str)).collect();
