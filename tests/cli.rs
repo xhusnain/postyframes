@@ -17699,3 +17699,19 @@ fn a_length_in_an_unknown_word_is_said_to_be_not_understood() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn brief_says_the_length_it_compared() {
+    let d = temp("brief-length");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    std::fs::write(&f, r#"<film width="320" height="320" fps="10"><scene duration="10.5s"><h1>Hello</h1></scene></film>"#).unwrap();
+    let said = |brief: &str| {
+        std::fs::write(&b, brief).unwrap();
+        run(&["brief", b.to_str().unwrap(), f.to_str().unwrap()]).1
+    };
+    let text = said("Make a 10 second advert. \"Hello\"\n");
+    assert!(text.contains("ok     length 10.5 s, the brief asks for 10 s"), "{text}");
+    let text = said("Make an advert. \"Hello\"\n");
+    assert!(!text.contains("ok     length"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
