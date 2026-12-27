@@ -305,6 +305,7 @@ fn still(a: &Fact, b: Option<&Fact>) -> bool {
 
 #[derive(Default)]
 struct Word {
+    rested: f64,
     from: f64,
     to: f64,
     size: f64,
@@ -668,6 +669,9 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                     e.inside |= inside;
                     if inside {
                         e.size = if e.size.is_finite() { e.size.max(a.3) } else { a.3 };
+                        if rests {
+                            e.rested = e.rested.max(a.3);
+                        }
                     }
                     if m.lens && !film.scenes[a.0.0].looks.is_empty() {
                     } else if rests && cut > 3.0 && !inside {
@@ -947,7 +951,8 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     }
     let mut inked: Vec<(Id, usize, f64)> = vec![];
     let seen: std::collections::BTreeSet<String> = lettered.iter().filter(|(_, w)| w.inside).map(|((id, piece), _)| said(*id, *piece)).collect();
-    for ((id, piece), Word { from, to, size, cut, by, near, tight, calm, away, far, inside }) in &lettered {
+    for ((id, piece), Word { from, to, size, rested, cut, by, near, tight, calm, away, far, inside }) in &lettered {
+        let size = if *rested > 0.0 { rested } else { size };
         let (one, place) = (said(*id, *piece), film.scenes[id.0].id.clone());
         let real = one.contains('{') || one.chars().filter(|c| c.is_alphanumeric()).count() >= 2;
         if let Some(t) = calm.filter(|_| real && !node(*id).quiet) {
