@@ -13932,7 +13932,7 @@ fn a_thing_of_the_library_is_as_loud_as_its_volume_says() {
     let loud = |name: &str, body: &str| {
         let f = d.join(format!("{name}.html"));
         std::fs::write(&f, format!(r##"<film width="320" height="180" fps="10"><scene duration="3s" style="padding:0px">{body}<sound make="soft breeze"/></scene></film>"##)).unwrap();
-        run(&["hear", f.to_str().unwrap()]).1.lines().find(|l| l.contains("wood")).unwrap_or_else(|| panic!("{name}")).split("peak ").nth(1).unwrap().split(' ').next().unwrap().parse::<f64>().unwrap()
+        run(&["hear", f.to_str().unwrap()]).1.lines().find(|l| l.contains("wood") && l.contains("peak ")).unwrap_or_else(|| panic!("{name}")).split("peak ").nth(1).unwrap().split(' ').next().unwrap().parse::<f64>().unwrap()
     };
     let world = |thing: &str| format!(r##"<world style="position:absolute; inset:0px"><mesh shape="box" size="9 0.1 9" pos="0 -0.05 0"/>{thing}</world>"##);
     for (name, body) in [
