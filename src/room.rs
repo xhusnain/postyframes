@@ -205,6 +205,15 @@ unsafe impl GlobalAlloc for Counted {
     }
 }
 
+pub fn thrifty() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    for (name, kind, value) in [("MALLOC_MMAP_THRESHOLD_", libc::M_MMAP_THRESHOLD, 1 << 20), ("MALLOC_TRIM_THRESHOLD_", libc::M_TRIM_THRESHOLD, 4 << 20), ("MALLOC_ARENA_MAX", libc::M_ARENA_MAX, 2)] {
+        if std::env::var_os(name).is_none() {
+            unsafe { libc::mallopt(kind, value) };
+        }
+    }
+}
+
 pub fn relieve() {
     #[cfg(target_os = "macos")]
     {

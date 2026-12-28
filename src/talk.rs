@@ -1,4 +1,4 @@
-use crate::{clip, face, film, hear, past, sound, trim, watch};
+use crate::{atword, clip, face, film, hear, past, sound, trim, watch};
 use std::path::{Path, PathBuf};
 
 pub fn is(file: &str) -> bool {
@@ -115,7 +115,12 @@ pub fn start(file: &Path, out: Option<&str>, size: Option<(u32, u32)>) -> Result
     let words = known.list.as_ref().map_or(String::new(), |l| format!(" words=\"{}\"", attr(l)));
     let drop = if rests.out.is_empty() && known.words.is_empty() { String::new() } else { format!("\n    drop=\"{}\"", listed(&rests.out)) };
     let captions = if known.words.is_empty() { "" } else { "\n  <captions/>" };
-    let text = format!("<film width=\"{fw}\" height=\"{fh}\" fps=\"{fps}\">\n<scene id=\"talk\" duration=\"video\">\n  <video id=\"clip\" src=\"{}\"{words} volume=\"1\"{close}{drop}\n    style=\"position: absolute; left: 0px; top: 0px; width: {fw}px; height: {fh}px; object-fit: cover{spot}\"/>{captions}\n</scene>\n</film>\n", attr(&name));
+    let cut = |t: f64| t - rests.out.iter().map(|r| (r.to.min(t) - r.from).max(0.0)).sum::<f64>();
+    let looks = face::faces(file, 0.0, long).unwrap_or_default();
+    let stage = atword::Stage { size: (fw as f64, fh as f64), clip: (w, h), across: across.unwrap_or(50.0) / 100.0, near: if close.is_empty() { 1.0 } else { near }, face: seen, faces: &looks };
+    let pictures = atword::find(dir, &known.words, cut, long, &stage);
+    let shown_too = &pictures.tags;
+    let text = format!("<film width=\"{fw}\" height=\"{fh}\" fps=\"{fps}\">\n<scene id=\"talk\" duration=\"video\">\n  <video id=\"clip\" src=\"{}\"{words} volume=\"1\"{close}{drop}\n    style=\"position: absolute; left: 0px; top: 0px; width: {fw}px; height: {fh}px; object-fit: cover{spot}\"/>{shown_too}{captions}\n</scene>\n</film>\n", attr(&name));
     film::room_for(&out)?;
     std::fs::write(&out, text).map_err(|e| format!("can't write {}: {e}", out.display()))?;
     past::start(&out, file);
@@ -150,6 +155,9 @@ pub fn start(file: &Path, out: Option<&str>, size: Option<(u32, u32)>) -> Result
                 said += &format!("Not cut, only suggested. Add what is in drop=\"…\" to the drop of the film, with | between:\n{hints}");
             }
         }
+    }
+    if known.missing.is_none() {
+        said += &pictures.said;
     }
     said += &match (seen.is_some(), close.is_empty()) {
         (true, false) => format!("Close-ups:{close} comes closer to the face at a cut and goes back at a later one, at least 4 s apart. Without it the picture stays as it is\n"),

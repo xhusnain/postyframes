@@ -1132,7 +1132,7 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         } else { spec = power(max(dot(n, mid), 0.0), gleam) * shine * 0.6 * beam; }
     }
     let away = 1.0 - facing;
-    let rim = away * away * away * 0.12;
+    let rim = away * away * away * select(0.12, 0.0, m.rough > 1.0);
     var pool = 1.0;
     let edge5 = sq(sq(away)) * away;
     if (has(s.flags, SPOT)) {

@@ -14,6 +14,7 @@ macro_rules! eprintln {
 mod alive;
 mod asked;
 mod area;
+mod atword;
 mod farm;
 mod key;
 mod net;
@@ -79,6 +80,7 @@ mod past;
 mod plot;
 mod preview;
 mod review;
+mod proof;
 mod render;
 mod retell;
 mod room;
@@ -1000,6 +1002,7 @@ fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String
         println!("This film has {errors} error{}. Run: postyframes check {file}", if errors == 1 { "" } else { "s" });
     }
     println!("The sheet shows {} s, left to right, then down. One moment larger: postyframes still {file} --at {:.1} -o a.png", render::moments(film).iter().map(|t| format!("{t:.1}")).collect::<Vec<_>>().join(" "), (film.dur * 5.0).floor() / 10.0);
+    println!("{}", d.tested);
     println!("Look at the whole film before you hand it over: {}", overview(film, out, &home, d.looks)?.display());
     Ok(())
 }
@@ -2334,6 +2337,7 @@ fn idle(set: &[(String, String)]) -> Vec<String> {
 }
 
 fn main() -> ExitCode {
+    room::thrifty();
     let given: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().replacen("--threads=", "--threads ", 1)).collect();
     if let Some(n) = given.join(" ").split(' ').skip_while(|a| *a != "--threads").nth(1).and_then(threads) {
         unsafe { std::env::set_var("PF_CORES", n.to_string()) };
@@ -2374,6 +2378,7 @@ fn main() -> ExitCode {
         }
     }
     match done {
+        Ok(_) if proof::faulted() => ExitCode::from(guard::done(proof::CODE)),
         Ok(true) => ExitCode::from(guard::done(0)),
         Ok(false) => ExitCode::from(guard::done(1)),
         Err(e) => {

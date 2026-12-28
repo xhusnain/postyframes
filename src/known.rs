@@ -45,7 +45,7 @@ pub const THING: [&str; 42] = ["screen", "screen-start", "screen-skip", "screen-
 const READY: [Row; 3] = [("name", Free), ("colors", Free), ("float", Flag)];
 const MESH: [Row; 3] = [("shape", Free), ("size", Size), ("night", Flag)];
 const MOVES: [Row; 2] = [("name", Free), ("values", Free)];
-const SHAPED: [(Row, &str); 41] = [
+const SHAPED: [(Row, &str); 43] = [
     (("round", Plain), "box cut sweep body"),
     (("tube", Number), "torus pipe rope chain"),
     (("arc", Plain), "torus"),
@@ -84,6 +84,8 @@ const SHAPED: [(Row, &str); 41] = [
     (("snow", Plain), "mountain"),
     (("grain", Plain), "mountain"),
     (("fur", Plain), "sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("hair", Plain), "sphere capsule body lathe"),
+    (("part", Plain), "sphere capsule body lathe"),
     (("lie", Free), "sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
     (("bare", Free), "sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
     (("thick", Plain), "sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
@@ -342,9 +344,9 @@ fn look(tag: &str, place: &str, attrs: &[(&str, &str)], out: &mut Vec<Said>) {
                     say(false, format!("{k} does nothing without a surface, like surface=\"stone\""));
                 }
             }
-            if tag == "mesh" && own("fur").is_none() {
+            if tag == "mesh" && own("fur").is_none() && own("hair").is_none() {
                 for k in ["tones", "seed", "lie", "bare", "thick"].iter().filter(|k| own(k).is_some() && SHAPED.iter().any(|s| s.0.0 == "fur" && s.1.split(' ').any(|x| x == shape))) {
-                    say(false, format!("{k} does nothing on a {shape} without fur, like fur=\"0.02\""));
+                    say(false, format!("{k} does nothing on a {shape} without fur or hair, like fur=\"0.02\""));
                 }
             }
             if own("thin").is_some() && matches!(shape, "box" | "sphere" | "cylinder" | "capsule" | "cone" | "torus" | "wedge" | "pyramid") {

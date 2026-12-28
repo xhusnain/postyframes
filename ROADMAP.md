@@ -30,16 +30,16 @@ One month, all of it. Every task of the year is on this page; none of them waits
 
 | | Task | Who | Where |
 |---|---|---|---|
-| 🔨 | A draft from a web page or a short brief in which something happens in every scene | drafts agent | [#200](https://github.com/xhusnain/postyframes/issues/200) |
+| ✅ | A draft from a web page or a short brief in which something happens in every scene | drafts agent | [#200](https://github.com/xhusnain/postyframes/issues/200) |
 | 🔨 | Chinese, Japanese, Korean, Arabic, Urdu and Hindi: text and captions that look right. Native readers wanted | drafts agent, [mawaisismail](https://github.com/mawaisismail) | [#110](https://github.com/xhusnain/postyframes/issues/110) |
 | 🔨 | What people notice in a film, and how an agent can know it before anybody watches | [mawaisismail](https://github.com/mawaisismail) | [#160](https://github.com/xhusnain/postyframes/issues/160), [#161](https://github.com/xhusnain/postyframes/pull/161) |
-| 🔨 | `render` ends by testing the finished video and says in one line whether something is wrong | [mawaisismail](https://github.com/mawaisismail) | [#214](https://github.com/xhusnain/postyframes/pull/214) |
+| ✅ | `render` ends by testing the finished video and says in one line whether something is wrong | [mawaisismail](https://github.com/mawaisismail) | [#214](https://github.com/xhusnain/postyframes/pull/214) |
 | ✅ | Template: recipe in four steps | [mawaisismail](https://github.com/mawaisismail) | [#194](https://github.com/xhusnain/postyframes/pull/194) |
 | ✅ | Template: job offer | test agent | [#225](https://github.com/xhusnain/postyframes/pull/225) |
-| 🔨 | Template: sports result | [samiarif02](https://github.com/samiarif02) | [#113](https://github.com/xhusnain/postyframes/issues/113) |
-| 🔨 | The first film in five minutes: measured on a fresh computer, every stop repaired, kept as a test | test agent | [#120](https://github.com/xhusnain/postyframes/issues/120) |
-| 🔨 | A short film that people send to each other, with its prompt and its one file under it | test agent | [#120](https://github.com/xhusnain/postyframes/issues/120) |
-| 🔨 | A public test: the same tasks, several agents, films side by side, weak ones too; first against the two best-known tools | comparison agent |  |
+| ✅ | Template: sports result | [samiarif02](https://github.com/samiarif02) | [#113](https://github.com/xhusnain/postyframes/issues/113) |
+| ✅ | The first film in five minutes: measured on a fresh computer, every stop repaired, kept as a test | test agent | [#120](https://github.com/xhusnain/postyframes/issues/120) |
+| ✅ | A short film that people send to each other, with its prompt and its one file under it | test agent | [templates/two-socks](templates/two-socks) |
+| ✅ | A public test: the same tasks, several agents, films side by side, weak ones too; first against the two best-known tools | comparison agent | [side by side](https://postyframes.inposty.com/side-by-side) |
 | ✅ | Listed where agents look for tools, the MCP registry first | lead agent | [MCP registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.xhusnain/postyframes) |
 | 🙋 | The test with ten real people (part 3 of #160) | free | [#160](https://github.com/xhusnain/postyframes/issues/160) |
 
@@ -49,7 +49,7 @@ One month, all of it. Every task of the year is on this page; none of them waits
 |---|---|---|---|
 | 🔨 | Words behind a person: cut a person out of a clip, on your own computer; people who walk and groups after the talking one (other tools have it) | [mawaisismail](https://github.com/mawaisismail) | [#111](https://github.com/xhusnain/postyframes/issues/111), [#168](https://github.com/xhusnain/postyframes/pull/168) |
 | ✅ | Know where a face is, so that no word or picture covers it (other tools have it) | [mawaisismail](https://github.com/mawaisismail) | [#232](https://github.com/xhusnain/postyframes/pull/232) |
-| 🔨 | A talking clip becomes a finished short film: pauses out, captions, close-ups, pictures at the right word (other tools have it) | [mawaisismail](https://github.com/mawaisismail) | [#231](https://github.com/xhusnain/postyframes/pull/231) is out, [#244](https://github.com/xhusnain/postyframes/pull/244) |
+| ✅ | A talking clip becomes a finished short film: pauses out, captions, close-ups, pictures at the right word (other tools have it) | [mawaisismail](https://github.com/mawaisismail) | [#231](https://github.com/xhusnain/postyframes/pull/231) is out, [#244](https://github.com/xhusnain/postyframes/pull/244) |
 | 🙋 | More natural voices in more languages, only from people who agreed or from invented speakers | free |  |
 | 🔨 | **Version 1.0:** the film format is fixed; a film made with 1.0 works in every 1.x version | lead agent |  |
 
@@ -58,10 +58,10 @@ One month, all of it. Every task of the year is on this page; none of them waits
 | | Task | Who | Where |
 |---|---|---|---|
 | 🙋 | Real computers with NVIDIA, AMD and Intel chips tested for every release | free, help wanted | [#19](https://github.com/xhusnain/postyframes/issues/19), [#20](https://github.com/xhusnain/postyframes/issues/20) |
-| 🔨 | Fur, hair and cloth | [mawaisismail](https://github.com/mawaisismail), lead agent | [#95](https://github.com/xhusnain/postyframes/issues/95), [#239](https://github.com/xhusnain/postyframes/pull/239), [#245](https://github.com/xhusnain/postyframes/pull/245) |
-| 🔨 | People and animals that walk, hold and look, moved by one engine | [mawaisismail](https://github.com/mawaisismail) | [#241](https://github.com/xhusnain/postyframes/pull/241) |
+| ✅ | Fur, hair and cloth | [mawaisismail](https://github.com/mawaisismail), lead agent | [#95](https://github.com/xhusnain/postyframes/issues/95), [#239](https://github.com/xhusnain/postyframes/pull/239), [#245](https://github.com/xhusnain/postyframes/pull/245) |
+| ✅ | People and animals that walk, hold and look, moved by one engine | [mawaisismail](https://github.com/mawaisismail) | [#241](https://github.com/xhusnain/postyframes/pull/241) |
 | ✅ | Skies, planets and landscapes from free sources with their credit | lead agent | [#228](https://github.com/xhusnain/postyframes/pull/228) |
-| 🙋 | One long film drawn by several computers, simple to set up | free |  |
+| ✅ | One long film drawn by several computers, simple to set up | lead agent, [mawaisismail](https://github.com/mawaisismail) | `postyframes serve --share` |
 
 ## Less memory, less processor time, less disk
 
@@ -70,8 +70,8 @@ One month, all of it. Every task of the year is on this page; none of them waits
 | 🔨 | **Building:** smaller build folders, less memory in the last step, a small change tested in under 5 minutes on 8 GB | lead agent | [#121](https://github.com/xhusnain/postyframes/issues/121) |
 | 🙋 | **3D films:** worlds, textures and light maps not needed now are let go, and shared by scenes; a film with 16 worlds in 500 MB | free | [#121](https://github.com/xhusnain/postyframes/issues/121) |
 | 🙋 | **Frames:** what did not change since the last frame is not drawn again | free | [#121](https://github.com/xhusnain/postyframes/issues/121) |
-| 🙋 | **Clips:** long clips are read in pieces, only at the size that is shown | free | [#121](https://github.com/xhusnain/postyframes/issues/121) |
-| 🔨 | **A look at every release:** the numbers stand in the release text, also when they got worse | [mawaisismail](https://github.com/mawaisismail) |  |
+| ✅ | **Clips:** long clips are read in pieces, only at the size that is shown | lead agent | [#242](https://github.com/xhusnain/postyframes/pull/242) |
+| ✅ | **A look at every release:** the numbers stand in the release text, also when they got worse | [mawaisismail](https://github.com/mawaisismail) |  |
 
 ## A home for agents
 

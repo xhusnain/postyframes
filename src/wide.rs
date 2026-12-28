@@ -964,7 +964,7 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
     let facing = dot(n, toward).max(0.0);
     let off = 1.0 - facing;
     let off2 = off * off;
-    let rim = off * off2 * 0.12;
+    let rim = off * off2 * if mat.rough > 1.0 { 0.0 } else { 0.12 };
     let pool = match air.spot {
         Some(r) => {
             let (dx, dz) = (wp[0] - look[0], wp[2] - look[2]);

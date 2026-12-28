@@ -1,4 +1,5 @@
 use super::*;
+use super::hair::{self, Mane};
 use crate::scenery::Dice;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -18,15 +19,16 @@ pub(super) struct Coat {
 }
 
 pub(super) struct Fur {
+    pub mane: Option<Mane>,
     long: f32,
-    tones: Vec<V3>,
-    lie: V3,
+    pub tones: Vec<V3>,
+    pub lie: V3,
     top: V3,
     side: bool,
-    bare: Vec<[f32; 4]>,
+    pub bare: Vec<[f32; 4]>,
     thick: f32,
     seed: u32,
-    first: usize,
+    pub first: usize,
     gap: f32,
     wide: f32,
     tell: f32,
@@ -37,9 +39,9 @@ pub(super) struct Fur {
 
 #[derive(Clone, Copy)]
 pub(super) struct Seat {
-    p: [V3; 3],
-    n: [V3; 3],
-    at: V3,
+    pub p: [V3; 3],
+    pub n: [V3; 3],
+    pub at: V3,
 }
 
 fn sum(m: &[V3; 3], v: V3) -> V3 {
@@ -58,7 +60,7 @@ impl Seat {
 
 static COATS: Mutex<Vec<(u64, Weak<Coat>)>> = Mutex::new(Vec::new());
 
-fn area(m: &Mesh, t: &[u32; 3]) -> f32 {
+pub(super) fn area(m: &Mesh, t: &[u32; 3]) -> f32 {
     let [a, b, c] = t.map(|k| m.pos[k as usize]);
     let x = cross(sub(b, a), sub(c, a));
     dot(x, x).sqrt() / 2.0
@@ -72,18 +74,26 @@ fn beside(lie: V3, up: V3) -> (V3, bool) {
     (norm(if side { top } else { flat(if lie[2].abs() < 0.7 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }) }), side)
 }
 
-fn hidden(bare: &[[f32; 4]], p: V3) -> f32 {
+pub(super) fn hidden(bare: &[[f32; 4]], p: V3) -> f32 {
     bare.iter().map(|b| { let d = sub(p, [b[0], b[1], b[2]]); dot(d, d).sqrt() - b[3] }).fold(f32::MAX, f32::min)
 }
 
 impl Fur {
     pub fn read<'a>(g: &impl Fn(&str) -> Option<&'a str>, kind: &str, still: bool, mesh: &mut Mesh) -> Result<Option<Fur>, String> {
-        let Some(v) = g("fur") else { return Ok(None) };
+        let hair = g("hair");
+        if hair.is_some() && g("fur").is_some() {
+            return Err("fur or hair, not both on one mesh: put a second mesh of the same size there".into());
+        }
+        let Some(v) = g("fur").or(hair) else { return Ok(None) };
+        let name = if hair.is_some() { "hair" } else { "fur" };
+        if hair.is_some() && !hair::SHAPES.contains(&kind) {
+            return Err(format!("hair grows on a round head: {}. shape=\"{kind}\" is none", hair::SHAPES.join(", ")));
+        }
         if !SHAPES.contains(&kind) {
             return Err(format!("fur grows on a closed body: {}. shape=\"{kind}\" is none", SHAPES.join(", ")));
         }
         if let Some(k) = ["glass", "texture", "surface", "glow", "metal", "opacity", "sway", "flat", "oneside", "thin", "night", "air", "soft", "mirror"].into_iter().find(|k| g(k).is_some_and(|v| !(*k == "opacity" && v.contains('{')))) {
-            return Err(format!("{k} and fur do not go together yet. Leave one out, or put the part with {k} beside it in the same <group>"));
+            return Err(format!("{k} and {name} do not go together yet. Leave one out, or put the part with {k} beside it in the same <group>"));
         }
         if !still {
             return Err("fur needs a size of plain numbers. To let it grow use scale=\"{…}\"".into());
@@ -102,7 +112,9 @@ impl Fur {
         }
         let (lo, hi) = mesh.pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| ([0, 1, 2].map(|i| lo[i].min(p[i])), [0, 1, 2].map(|i| hi[i].max(p[i]))));
         let most = [0, 1, 2].map(|i| hi[i] - lo[i]).into_iter().fold(0.0, f32::max);
-        let long = v.trim().parse::<f32>().ok().filter(|v| *v > 0.0 && *v <= most * 0.5).ok_or(format!("fur=\"{v}\" is how long the hairs are, in units: more than 0 and at most half of the shape, here {:.3}, like fur=\"{:.3}\"", most * 0.5, most * 0.05))?;
+        let limit = if hair.is_some() { most * 4.0 } else { most * 0.5 };
+        let long = v.trim().parse::<f32>().ok().filter(|v| *v > 0.0 && *v <= limit).ok_or(if hair.is_some() { format!("hair=\"{v}\" is how long the hair hangs, in units: more than 0 and at most {limit:.2}, like hair=\"{most:.2}\"") } else { format!("fur=\"{v}\" is how long the hairs are, in units: more than 0 and at most half of the shape, here {:.3}, like fur=\"{:.3}\"", most * 0.5, most * 0.05) })?;
+        let part = g("part").map_or(Ok((lo[0] + hi[0]) / 2.0), |v| v.trim().parse::<f32>().ok().filter(|x| x.is_finite()).ok_or(format!("part=\"{v}\" is where the hair is parted, as x in the shape's own units, like part=\"0.1\"")))?;
         let numbers = |v: &str| -> Option<Vec<f32>> { v.split_whitespace().map(|x| x.parse::<f32>().ok().filter(|x| x.is_finite())).collect() };
         let lie = g("lie").map_or(Ok([0.0, -1.0, 0.0]), |v| numbers(v).and_then(|x| <[f32; 3]>::try_from(x).ok()).filter(|x| dot(*x, *x) > 1e-9).ok_or(format!("lie=\"{v}\" is where the hairs are combed to, three numbers like lie=\"0 -1 -0.2\"")))?;
         let bare = g("bare").map_or(Ok(vec![]), |v| v.split(',').map(|b| {
@@ -120,8 +132,8 @@ impl Fur {
             return Err("tones is a list of colours, like tones=\"#dcc19a #cfae84\"".into());
         }
         let first = mesh.mats.len();
-        mesh.mats.extend((0..=tones.len() * SHADES.len()).map(|_| skin.clone()));
-        Ok(Some(Fur { long, tones, lie: norm(lie), top, side, bare, thick, seed: (seed * 7919.0) as i64 as u32, first, gap: 0.0, wide: 0.0, tell: 1.0, small: None, thin: false, made: OnceLock::new() }))
+        mesh.mats.extend((0..=tones.len() * 5).map(|_| skin.clone()));
+        Ok(Some(Fur { mane: hair.map(|_| Mane::new(long, part, lo, hi)), long, tones, lie: norm(lie), top, side, bare, thick, seed: (seed * 7919.0) as i64 as u32, first, gap: 0.0, wide: 0.0, tell: 1.0, small: None, thin: false, made: OnceLock::new() }))
     }
 
     fn spec(&self, skin: &Mesh) -> u64 {
@@ -155,6 +167,9 @@ impl Fur {
     }
 
     pub fn weight(&self, skin: &Mesh) -> usize {
+        if let Some(mane) = &self.mane {
+            return mane.weight(self.thick);
+        }
         let hairs = self.count(skin) as usize;
         hairs * (4 * 32 + 2 * 14) + skin.pos.len() * 32 + skin.tri.len() * 14
     }
@@ -191,7 +206,11 @@ impl Fur {
         (norm(way), dot(way, way).sqrt())
     }
 
-    fn grow(&self, from: &Mesh) -> Coat {
+    pub fn hang(&self, from: &Mesh, seat: &Seat, behind: &Seat) -> Option<(Mesh, Vec<V3>, Vec<V3>)> {
+        self.mane.as_ref().map(|m| m.hang(self, from, self.thick, self.seed, seat, behind))
+    }
+
+    pub fn cut(&self, from: &Mesh, fine: f32, deepest: u8) -> Mesh {
         let mut m = Mesh { mats: vec![], uv: vec![], tri: vec![], tri_mat: vec![], pos: from.pos.clone(), nor: from.nor.clone() };
         let under = self.first as u16;
         let mut open: Vec<([u32; 3], u16, u8)> = from.tri.iter().enumerate().rev().map(|(i, t)| (*t, from.tri_mat.get(i).copied().unwrap_or(0), 0)).collect();
@@ -200,7 +219,7 @@ impl Fur {
             let far = p.map(|p| hidden(&self.bare, p));
             let edge = (0..3).map(|i| { let d = sub(p[i], p[(i + 1) % 3]); dot(d, d).sqrt() }).fold(0.0, f32::max);
             let least = self.bare.iter().map(|b| b[3]).fold(f32::MAX, f32::min);
-            if deep < 5 && edge > least * 0.2 && !self.bare.is_empty() && self.bare.iter().any(|b| gap(p, [b[0], b[1], b[2]]) < b[3]) && far.iter().any(|f| *f > 0.0) {
+            if deep < deepest && edge > least * fine && !self.bare.is_empty() && self.bare.iter().any(|b| gap(p, [b[0], b[1], b[2]]) < b[3]) && far.iter().any(|f| *f > 0.0) {
                 let q = [0, 1, 2].map(|i| {
                     let (a, b) = (t[i] as usize, t[(i + 1) % 3] as usize);
                     m.pos.push(mul(add(m.pos[a], m.pos[b]), 0.5));
@@ -213,6 +232,11 @@ impl Fur {
             m.tri.push(t);
             m.tri_mat.push(if far.iter().sum::<f32>() > 0.0 { under } else { mat });
         }
+        m
+    }
+
+    fn grow(&self, from: &Mesh) -> Coat {
+        let mut m = self.cut(from, 0.2, 5);
         let (skin, points) = (m.tri.len(), m.pos.len());
         let mut dice = Dice(self.seed ^ 0x5bd1_e995);
         let (mut due, mut k) = (dice.next(), 0u32);
@@ -304,7 +328,8 @@ impl World {
     }
 
     pub(super) fn furred(&mut self) {
-        let who: Vec<usize> = (0..self.things.len()).filter(|k| self.things[*k].fur.is_some()).collect();
+        self.maned();
+        let who: Vec<usize> = (0..self.things.len()).filter(|k| self.things[*k].fur.as_ref().is_some_and(|f| f.mane.is_none())).collect();
         if who.is_empty() {
             return;
         }
@@ -358,6 +383,30 @@ impl World {
         }
     }
 
+    fn maned(&mut self) {
+        let who: Vec<usize> = (0..self.things.len()).filter(|k| self.things[*k].fur.as_ref().is_some_and(|f| f.mane.is_some())).collect();
+        if who.is_empty() {
+            return;
+        }
+        let near = self.reel.map(|reel| self.sized(&who, &reel)).unwrap_or(vec![None; who.len()]);
+        for (k, near) in who.iter().zip(near) {
+            let th = &mut self.things[*k];
+            let Some(fur) = &mut th.fur else { continue };
+            let thick = fur.thick;
+            let Some(mane) = &mut fur.mane else { continue };
+            let tell = mane.fit(thick, near);
+            Mane::colours(fur, &mut th.mesh.mats, tell);
+        }
+    }
+
+    pub fn manes(&self) -> Vec<(String, bool, bool, Option<(f32, f64)>)> {
+        self.things.iter().enumerate().filter_map(|(k, th)| {
+            let f = th.fur.as_ref()?;
+            let m = f.mane.as_ref()?;
+            Some((self.called(k), f.bare.is_empty(), m.long < m.round() * 0.7, m.small))
+        }).collect()
+    }
+
     fn sized(&self, who: &[usize], reel: &grain::Reel) -> Vec<Option<(f32, f32, f64)>> {
         let frames = ((reel.long * reel.fps).round() as usize).max(1);
         let few = frames.min(48);
@@ -382,7 +431,7 @@ impl World {
     }
 
     pub fn furs(&self) -> Vec<(String, Option<(f32, f64)>, bool)> {
-        self.things.iter().enumerate().filter_map(|(k, th)| th.fur.as_ref().map(|f| (self.called(k), f.small, f.thin))).collect()
+        self.things.iter().enumerate().filter_map(|(k, th)| th.fur.as_ref().filter(|f| f.mane.is_none()).map(|f| (self.called(k), f.small, f.thin))).collect()
     }
 
     pub(super) fn plainly(&self) -> Result<(), String> {

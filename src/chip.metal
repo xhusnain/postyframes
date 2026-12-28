@@ -855,7 +855,7 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         slim = 1.0f - 0.3f * dot(across, across);
     }
     float spec = beam * shine > 0.0f ? power(max(dot(n, mid), 0.0f), gleam) * shine * 0.6f * beam * slim : 0.0f;
-    float away = 1.0f - facing, rim = away * away * away * 0.12f, pool = 1.0f;
+    float away = 1.0f - facing, rim = away * away * away * (mat.rough > 1.0f ? 0.0f : 0.12f), pool = 1.0f;
     float edge5 = sq(sq(away)) * away;
     if (s.flags & SPOT) {
         float d = length(wp.xz - look.xz), c = clamp((d - s.spot) / (0.8f * s.spot), 0.0f, 1.0f);

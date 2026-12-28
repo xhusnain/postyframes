@@ -258,6 +258,7 @@ captions { display: none }
 .pf-box p { background: rgba(12,12,16,0.88); color: #fff; padding: 0.35em 0.6em; border-radius: 0.4em }
 .pf-plain p { filter: drop-shadow(0px 0.04em 0.14em rgba(0,0,0,0.55)) }
 .pf-karaoke p { background: rgba(12,12,16,0.88); color: #85858f; padding: 0.35em 0.6em; border-radius: 0.4em; --say: #fff }
+.pf-urdu p { line-height: 1.9; letter-spacing: 0; padding: 0.8em 0.6em 0.4em }
 .pf-word p { font-size: 15fu; line-height: 1; letter-spacing: -0.03em }
 .pf-tall .pf-word p { font-size: 13fu }
 @keyframes pf-in { from { opacity: 0 } to { opacity: 1 } }

@@ -1198,6 +1198,18 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 let text = format!("{who}{}: this fur needs more hairs than the engine draws (60,000 on one mesh, 200,000 in a world), so they stand further apart and are wider. A longer fur or a smaller thick needs fewer", more(thin.len()));
                 out.push(Problem { error: false, code: "fur-many", text, place: scene.id.clone(), time: None });
             }
+            let manes = held.as_ref().as_ref().map_or(vec![], |x| x.manes());
+            let told: [(&str, &dyn Fn(&(String, bool, bool, Option<(f32, f64)>)) -> bool, &str); 3] = [
+                ("hair-face", &|m| m.1, "hair grows over the face too, as no place is bare: give bare=\"x y z reach\" where the face is, in the shape's own units"),
+                ("hair-short", &|m| m.2, "hair this short stands round the head like a cap. Make hair longer than half the head is wide, or use fur"),
+                ("hair-small", &|m| m.3.is_some(), "the head is too small on the frame for strands, so the hair looks like one smooth piece and can flicker. Bring it nearer"),
+            ];
+            for (code, has, say) in told {
+                let found: Vec<&(String, bool, bool, Option<(f32, f64)>)> = manes.iter().filter(|m| has(m)).collect();
+                if let Some(first) = found.first() {
+                    out.push(Problem { error: false, code, text: format!("{}{}: {say}", first.0, more(found.len())), place: scene.id.clone(), time: None });
+                }
+            }
             if let Some((hz, dist, a, b)) = held.as_ref().as_ref().and_then(|x| x.hazed(film.scenes.get(i + 1).map_or(film.dur, |n| n.start) - scene.start, film.w as usize, film.h as usize)) {
                 let want = (dist * 4.0).ceil().max(20.0);
                 let text = format!("haze ({hz:.1}) ends nearer than the object of the shot ({dist:.1} units away), so it hides the scene. haze is a distance, not a density: use haze=\"{want:.0}\" or higher");

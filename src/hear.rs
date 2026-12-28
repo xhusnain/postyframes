@@ -1455,6 +1455,69 @@ fn unheard(ears: &Ears) -> Vec<(f64, String)> {
     said
 }
 
+const FIRST: usize = 5;
+const EARLY: f64 = -0.15;
+const LATE: f64 = 0.15;
+
+fn begins(text: &str) -> String {
+    text.split(". ").next().unwrap_or(text).trim_end_matches('.').to_string()
+}
+
+fn sounds(ears: &Ears, t: f64) -> bool {
+    let at = |t: f64| ((t.max(0.0) * 100.0) as usize).min(ears.energy.len());
+    ears.energy[at(t - 0.3)..at(t + 0.3)].iter().any(|e| lufs(*e as f64) > -55.0)
+}
+
+fn astray(ears: &Ears) -> Vec<(f64, String)> {
+    let effect = |p: &&Part| matches!(p.sort, Sort::Effect | Sort::File) && p.lead && !p.energy.is_empty() && p.late.is_none() && instant(p) >= 0.05 && !p.made.as_ref().is_some_and(|r| crate::matter::bed(r.act));
+    let all: Vec<&Part> = ears.parts.iter().filter(effect).collect();
+    let mut out = vec![];
+    for p in &all {
+        let at = instant(p);
+        if nearest(p, &ears.events, 0.2, 0.0).is_some_and(|n| (EARLY..=LATE).contains(&n.0)) || ears.events.iter().any(|e| e.from + 0.1 < at && at < e.to + 0.1 && e.to - e.from > 0.45) {
+            continue;
+        }
+        let Some(e) = ears.events.iter().filter(|e| (LATE..=0.5).contains(&(at - e.from)) && e.from > 0.01).min_by(|a, b| a.weight.total_cmp(&b.weight).then(b.from.total_cmp(&a.from))) else { continue };
+        if all.iter().any(|q| !std::ptr::eq(*q, *p) && (EARLY..=LATE).contains(&(instant(q) - e.from))) {
+            continue;
+        }
+        let d = at - e.from;
+        out.push((d, format!("{} at {at:.2} s comes {d:.2} s after {}. Start it {d:.2} s earlier", p.name, does(e, false))));
+    }
+    out
+}
+
+fn belated(ears: &Ears) -> Vec<(f64, String)> {
+    let level = |a: f64, b: f64| lufs(mean(&ears.energy[((a.max(0.0) * 100.0) as usize).min(ears.energy.len())..((b.max(0.0) * 100.0) as usize).min(ears.energy.len())]));
+    let brief = |t: f64| level(t + 0.3, t + 0.45) < level(t - 0.15, t - 0.02).max(-60.0) + 3.0;
+    let word = |t: f64| ears.words.iter().any(|w| (w.1 - 0.12..=w.2 + 0.08).contains(&t));
+    let own: Vec<f64> = ears.parts.iter().map(|p| p.onset).filter(|t| if ears.words.len() > 3 { !word(*t) } else { brief(*t) }).collect();
+    let meets = |t: f64| ears.events.iter().any(|e| (e.from - t).abs() <= 0.15 || (e.rest - t).abs() <= 0.15);
+    let mut out = vec![];
+    for e in ears.events.iter().filter(|e| e.weight < 0.015 && e.from > 0.3) {
+        if ears.parts.iter().any(|p| (p.onset - e.from).abs() <= 0.15) {
+            continue;
+        }
+        let Some(t) = own.iter().copied().find(|t| (0.2..=0.6).contains(&(t - e.from)) && !meets(*t)) else { continue };
+        if own.iter().any(|o| *o != t && (o - t).abs() < 1.2) {
+            continue;
+        }
+        out.push((t - e.from, format!("a sound begins at {t:.2} s, {:.2} s after {} at {:.2} s, and none begins there. If it belongs to it, it comes too late", t - e.from, does(e, false), e.from)));
+    }
+    out
+}
+
+fn first(ears: &Ears) -> Vec<String> {
+    let mut out: Vec<String> = mistakes(ears).into_iter().map(|w| begins(&w.1)).collect();
+    let mut off = if ears.film { astray(ears) } else { belated(ears) };
+    off.sort_by(|a, b| b.0.total_cmp(&a.0));
+    out.extend(off.into_iter().map(|o| o.1));
+    if let Some(gap) = ears.voice.first().filter(|_| !ears.film).map(|v| v.at - v.to).filter(|g| *g < HARD) {
+        out.push(format!("the words stand only {gap:.0} dB over what is behind them, which is hard to hear"));
+    }
+    out
+}
+
 fn spoken(words: &[(String, f64, f64)], a: f64, b: f64) -> String {
     let said: Vec<&str> = words.iter().filter(|w| w.2 > a + 0.01 && w.1 < b - 0.01).map(|w| w.0.as_str()).collect();
     if said.is_empty() { String::new() } else { format!(" \"{}{}\"", said[..said.len().min(10)].join(" "), if said.len() > 10 { " …" } else { "" }) }
@@ -1472,6 +1535,16 @@ pub fn text(ears: &Ears) -> String {
     }
     let head = if ears.film { format!("{} sound{}, as the finished video will sound", ears.parts.len(), if ears.parts.len() == 1 { "" } else { "s" }) } else { "a finished file, measured".into() };
     out += &format!("{}  {:.1} s, {head}\n", ears.name, ears.seconds);
+    let urgent = first(ears);
+    if urgent.is_empty() {
+        out += "Look at first: nothing here looks wrong.\n";
+    } else {
+        out += "Look at first, the worst on top:\n";
+        urgent.iter().take(FIRST).enumerate().for_each(|(k, w)| out += &format!("{}. {w}.\n", k + 1));
+        if urgent.len() > FIRST {
+            out += &format!("and {} more of this kind, below.\n", urgent.len() - FIRST);
+        }
+    }
     out += &format!("Loudness {} LUFS, true peak {} dBTP at {:.2} s{}. Loudest around {:.1} s ({} LUFS).", show(ears.loud), show(ears.peak.0), ears.peak.1, if ears.film { " (calculated; the written file is measured at the end of render)" } else { "" }, ears.top.1, show(ears.top.0));
     if let Some(w) = why(ears) {
         out += &format!(" {w}\n");
@@ -1559,8 +1632,13 @@ pub fn text(ears: &Ears) -> String {
         louder(ears).iter().for_each(|l| out += &format!("{l}\n"));
     }
     let marks = if ears.picture { unheard(ears) } else { vec![] };
-    if !marks.is_empty() {
-        out += &format!("\nHappens on screen with no sound of its own: {}.\n", marks.iter().map(|m| format!("{:.2} s {}", m.0, m.1)).collect::<Vec<_>>().join("; "));
+    let list = |v: &[(f64, String)]| v.iter().map(|m| format!("{:.2} s {}", m.0, m.1)).collect::<Vec<_>>().join("; ");
+    let (masked, bare): (Vec<_>, Vec<_>) = marks.into_iter().partition(|m| !ears.film && sounds(ears, m.0));
+    if !bare.is_empty() {
+        out += &format!("\nHappens on screen with no sound of its own: {}.\n", list(&bare));
+    }
+    if !masked.is_empty() {
+        out += &format!("\nHappens on screen while other sound plays: {}. No sound begins clearly there. A finished file holds only the mix, so a soft sound under voice or music can't be told apart: there may be one. With the film itself it can: postyframes hear film.html.\n", list(&masked));
     }
     if ears.film && !ears.voice.is_empty() {
         let state = |o: f64| if o.round() < HARD { " HARD TO HEAR" } else if o.round() < EFFORT { " takes effort" } else { "" };

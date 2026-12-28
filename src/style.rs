@@ -200,6 +200,7 @@ pub struct Style {
     pub sits: Option<Sit>,
     pub holder: usize,
     pub line: f32,
+    pub lined: bool,
     pub spacing: f32,
     pub word: f32,
     pub align: Align,
@@ -276,6 +277,7 @@ impl Style {
             sits: None,
             holder: 0,
             line: 1.3,
+            lined: false,
             spacing: 0.0,
             word: 0.0,
             align: Align::Start,
@@ -1382,6 +1384,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "font-style" => s.italic = v != "normal",
         "font-variant-numeric" => s.tabular = v.contains("tabular-nums"),
         "line-height" => {
+            s.lined = true;
             s.line = match number(v) {
                 Ok(n) => n as f32,
                 Err(_) if v == "normal" => 1.2,

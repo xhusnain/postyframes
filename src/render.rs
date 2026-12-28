@@ -34,6 +34,8 @@ pub struct Done {
     pub drawn: usize,
     pub chip: Option<bool>,
     pub times: String,
+    pub tested: String,
+    pub bad: crate::proof::Spoiled,
     pub looks: Vec<(f64, Look)>,
 }
 
@@ -335,6 +337,21 @@ pub fn stills(film: &Film, looks: Vec<(f64, Look)>, size: (u32, u32)) -> Result<
             },
         })
         .collect()
+}
+
+fn fed(seen: &[u8], (w, h): (usize, usize), rgba: bool, image: &mut Vec<u8>) {
+    if rgba {
+        image.clear();
+        image.extend_from_slice(seen);
+        crate::even::even(image, w);
+        unmix(image);
+    } else {
+        yuv_into(seen, w, h, image);
+    }
+}
+
+fn noted(image: &[u8], size: (usize, usize), rgba: bool) -> crate::proof::Note {
+    if rgba { crate::proof::of_rgba(image, size) } else { crate::proof::of_yuv(image, size) }
 }
 
 fn ffmpeg(args: &[&str]) -> Command {
@@ -659,6 +676,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         let [held, lists] = chip::stored().map(|b| b as f64 / 1048576.0);
         format!("{frames:.2} s making frames (added over all threads; of it {ready:.2} handing over to the chip, {chip:.2} waiting for the chip, {read:.2} reading back), {colours:.2} s changing colours, {encoder:.2} s waiting for the encoder to take frames, {end:.2} s for it to finish; memory held on the chip {held:.0} MB, {lists:.0} of it for see-through things; the chip was started {} times", chip::starts())
     };
+    let sides = (film.w as usize, film.h as usize);
     let spare: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(vec![]);
     let all = std::thread::available_parallelism().map_or(4, |n| n.get());
     let free = room::free();
@@ -752,6 +770,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                     Some(e) => Some(e.stdin.take().ok_or("ffmpeg did not start")?),
                     None => None,
                 };
+                let note: std::sync::OnceLock<crate::proof::Note> = std::sync::OnceLock::new();
                 let jobs: Vec<(usize, usize)> = frames.iter().enumerate().filter(|(k, key)| *k == 0 || frames[k - 1] != **key).map(|(k, key)| (k, key.1)).collect();
                 let picture = |k: usize, n: usize| -> Vec<u8> {
                     let t = (a + k) as f64 / fps as f64;
@@ -775,15 +794,11 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                         }
                         let begun = Instant::now();
                         let mut image = spare.lock().map_or(vec![], |mut s| s.pop().unwrap_or_default());
-                        if input == "rgba" {
-                            image.clear();
-                            image.extend_from_slice(seen);
-                            crate::even::even(&mut image, film.w as usize);
-                            unmix(&mut image);
-                        } else {
-                            yuv_into(seen, film.w as usize, film.h as usize, &mut image);
-                        }
+                        fed(seen, sides, input == "rgba", &mut image);
                         add(1, begun);
+                        if k == 0 && own.is_none() {
+                            let _ = note.set(noted(&image, sides, input == "rgba"));
+                        }
                         c.hold = rgba;
                         image
                     })
@@ -850,6 +865,9 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                     let _ = fs::remove_file(&part);
                     return Err(String::new());
                 }
+                if let Some(note) = note.get() {
+                    crate::proof::keep(path, note);
+                }
                 fs::rename(&part, path).map_err(|e| e.to_string())?;
                 let done = told.fetch_add(1, Ordering::Relaxed) + 1;
                 let (todo, tenth) = (pieces.len() - ready, (pieces.len() - ready).div_ceil(10));
@@ -897,7 +915,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         return Err(e);
     }
     if set.part.is_some() || set.only.is_some() {
-        return Ok(Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), looks: vec![] });
+        return Ok(Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), tested: String::new(), bad: Default::default(), looks: vec![] });
     }
     crate::beat::now(format!("putting {title} together"));
     CANVAS.take();
@@ -906,7 +924,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     crate::reuse::shrink(0);
     let caught = caught.into_inner().unwrap_or_default();
     let looks = spots.iter().map(|&(i, k)| ((i * fps + k) as f64 / fps as f64, caught.get(&source(i, k)).map_or_else(|| Look::Kept(plan[i].1.clone(), k), |x| Look::Drawn(x.clone())))).collect();
-    let done = Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), looks };
+    let mut done = Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), tested: String::new(), bad: Default::default(), looks };
     let ending = if gif { "gif".into() } else { out.extension().map_or("mp4".into(), |e| e.to_string_lossy().to_string()) };
     let fresh = out.with_file_name(format!(".{}-{}.{ending}", out.file_stem().map_or("film".into(), |s| s.to_string_lossy().to_string()), std::process::id()));
     let mp4 = gif.then(|| cache.join(format!("gif-{}.mp4", std::process::id())));
@@ -918,7 +936,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         }
         format!("could not write {}: {e}", out.display())
     };
-    let mut used: HashSet<PathBuf> = plan.iter().map(|p| p.1.clone()).collect();
+    let mut used: HashSet<PathBuf> = plan.iter().flat_map(|p| [p.1.clone(), crate::proof::beside(&p.1)]).collect();
     let end = |used: &HashSet<PathBuf>| -> Result<(), String> {
         fs::rename(&fresh, out).map_err(|e| failed(e.to_string()))?;
         let now = SystemTime::now();
@@ -954,6 +972,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         if !film.cues.is_empty() && !gif {
             eprintln!("warning: the film's sound was left out. Mixing sound needs ffmpeg; the picture was written with Cisco's OpenH264 encoder");
         }
+        done.tested = "Not tested: a video of the OpenH264 encoder is not tested yet. Look at it before you hand it over".into();
         return Ok(done);
     }
     let list = cache.join(format!("list-{}.txt", std::process::id()));
@@ -997,6 +1016,26 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     if let Some(m) = &mp4 {
         finish_gif(m)?;
     }
+    crate::beat::now(format!("testing {title} against the film"));
+    let begun = Instant::now();
+    let told = if gif {
+        crate::proof::gif(&fresh, &title, sides, total as f64 / fps as f64)
+    } else {
+        let notes: Vec<Option<crate::proof::Note>> = plan.iter().map(|p| crate::proof::known(&p.1)).collect();
+        let tested = crate::proof::Film { size: sides, fps, frames: total, sound: sound.as_deref(), same_sound: kind != "webm", pictures: !set.small };
+        let key = |n: usize| plan[n / fps].0[n % fps].0;
+        let mut canvas = None;
+        let mut draw = |n: usize| {
+            let (mut rgba, mut image) = (vec![], vec![]);
+            let seen = canvas.get_or_insert_with(|| Canvas::new(film)).picture(film, n as f64 / fps as f64, plan[n / fps].0[n % fps].1, open, &mut rgba);
+            fed(seen, sides, input == "rgba", &mut image);
+            noted(&image, sides, input == "rgba")
+        };
+        crate::proof::finished(&fresh, &title, &tested, &notes, &key, &mut draw)
+    };
+    done.times += &format!("; {:.2} s testing the finished video, farthest picture {} of 255", begun.elapsed().as_secs_f64(), told.farthest);
+    done.bad.0 = told.fault.flatten().and_then(|t| plan.get((t as usize).min(plan.len().saturating_sub(1)))).map(|p| p.1.clone());
+    done.tested = told.line;
     end(&used)?;
     Ok(done)
 }

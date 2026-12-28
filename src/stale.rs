@@ -214,6 +214,9 @@ fn origin(way: &Way) -> String {
 }
 
 pub fn remember(film: &str, out: &str, way: &Way, values: &[(String, String)]) -> Result<(), String> {
+    if crate::proof::faulted() {
+        return Ok(());
+    }
     let film = Path::new(film);
     let dir = home(film);
     let text = template(film)?;

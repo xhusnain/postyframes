@@ -61,3 +61,7 @@ strip = true
 
 [profile.dev]
 opt-level = 2
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
