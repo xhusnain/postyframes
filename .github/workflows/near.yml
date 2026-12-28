@@ -26,7 +26,7 @@ jobs:
   near:
     if: github.event_name != 'schedule' || github.repository == 'xhusnain/postyframes'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -67,16 +67,12 @@ jobs:
         timeout-minutes: 100
         shell: bash
         run: |
-          new=$(git log -1 --format=%B | sed -n 's/^NEW=//p'); old=$(git log -1 --format=%B | sed -n 's/^OLD=//p')
-          one=$(git log -1 --format=%B | sed -n 's/^FILMS=//p'); eq=$(git log -1 --format=%B | sed -n 's/^EQUAL=//p'); n=$(git log -1 --format=%B | sed -n 's/^RUNS=//p')
+          new=$(git log -1 --format=%B | sed -n 's/^NEW=//p')
           mkdir -p /tmp/p; cp -r tools /tmp/tools
-          for v in old new; do git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY ${!v}; git checkout -qf FETCH_HEAD; cargo build --release --locked --bin postyframes; cp target/release/postyframes /tmp/p/$v; done
+          git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $new; git checkout -qf FETCH_HEAD; cargo build --release --locked --bin postyframes; cp target/release/postyframes /tmp/p/plain
+          printf '#!/bin/bash\nexec env MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=4194304 /tmp/p/plain "$@"\n' > /tmp/p/blocks
+          printf '#!/bin/bash\nexec env MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=4194304 MALLOC_ARENA_MAX=2 /tmp/p/plain "$@"\n' > /tmp/p/arenas
+          chmod +x /tmp/p/blocks /tmp/p/arenas; /tmp/p/blocks version; /tmp/p/arenas version
           cp /tmp/tools/measure_a.py /tmp/tools/measure_worlds.py /tmp/tools/worlds16.py tools/
-          python3 tools/worlds16.py /tmp/b 1080x1920
-          for k in $eq; do
-            [ -d /tmp/b/$k ] || { mkdir /tmp/b/$k; if [ $k = nursery ]; then cp examples/nursery.html /tmp/b/$k/film.html; else cp -r templates/$k/. /tmp/b/$k/; fi; }
-            for v in old new; do (cd /tmp/b/$k; /tmp/p/$v render film.html -o /tmp/$v.mp4 > /tmp/log 2>&1 || tail -5 /tmp/log; rm -rf .postyframes; ffmpeg -v error -i /tmp/$v.mp4 -map 0:v -f framemd5 - > /tmp/$v.md5); done
-            if cmp /tmp/old.md5 /tmp/new.md5; then echo "EQUAL $k $(grep -vc '^#' /tmp/new.md5) pictures"; else echo "DIFFERENT $k"; fi
-          done
           cd tools
-          for k in $one; do python3 measure_worlds.py 1080x1920 $k /tmp/p/old /tmp/p/new --runs $n --cores 4; done
+          for v in blocks arenas; do python3 measure_worlds.py 1080x1920 different /tmp/p/plain /tmp/p/$v --runs 4 --cores 4; done
