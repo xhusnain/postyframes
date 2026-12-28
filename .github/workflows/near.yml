@@ -67,12 +67,9 @@ jobs:
         timeout-minutes: 100
         shell: bash
         run: |
-          new=$(git log -1 --format=%B | sed -n 's/^NEW=//p')
           mkdir -p /tmp/p; cp -r tools /tmp/tools
-          git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $new; git checkout -qf FETCH_HEAD; cargo build --release --locked --bin postyframes; cp target/release/postyframes /tmp/p/plain
-          printf '#!/bin/bash\nexec env MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=4194304 /tmp/p/plain "$@"\n' > /tmp/p/blocks
-          printf '#!/bin/bash\nexec env MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=4194304 MALLOC_ARENA_MAX=2 /tmp/p/plain "$@"\n' > /tmp/p/arenas
-          chmod +x /tmp/p/blocks /tmp/p/arenas; /tmp/p/blocks version; /tmp/p/arenas version
+          for k in OLD NEW; do c=$(git log -1 --format=%B "$GITHUB_SHA" | sed -n "s/^$k=//p"); git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $c; git checkout -qf FETCH_HEAD; cargo build --release --locked --bin postyframes; cp target/release/postyframes /tmp/p/$k; done
           cp /tmp/tools/measure_a.py /tmp/tools/measure_worlds.py /tmp/tools/worlds16.py tools/
           cd tools
-          for v in blocks arenas; do python3 measure_worlds.py 1080x1920 different /tmp/p/plain /tmp/p/$v --runs 4 --cores 4; done
+          python3 measure_worlds.py 1080x1920 different /tmp/p/OLD /tmp/p/NEW --runs 4 --cores 4
+          python3 measure_a.py /tmp/p/OLD /tmp/p/NEW --runs 4 --cores 4
