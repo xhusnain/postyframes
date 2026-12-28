@@ -347,7 +347,8 @@ fn mix(a: Q, b: Q, k: f64) -> Q {
 pub type Ground<'a> = &'a dyn Fn(&str, V) -> Option<f64>;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Gait {
+pub struct Gait<'a> {
+    pub clock: Option<&'a [f64]>,
     pub phase: f64,
     pub beat: Option<f64>,
     pub lift: Option<f64>,
@@ -360,7 +361,7 @@ pub fn walk(l: &Line, it: usize, site: &Site, jumps: &[(f64, Option<f64>)], grav
     let id = l.args.get(1).filter(|a| a.starts_with('#')).ok_or_else(|| format!("\"{}\": say under what it walks, on=#body", l.text))?;
     let on = site.thing(id, l)?;
     let given = |k: &str| l.get(k).map(|_| l.num(k, 0.0)).transpose();
-    let gait = Gait { phase: if l.num("side", 1.0)? < 0.0 { 0.5 } else { 0.0 }, beat: given("beat")?, lift: given("lift")?, weight: l.num("weight", 0.0)?, roll: 0.2 };
+    let gait = Gait { clock: None, phase: if l.num("side", 1.0)? < 0.0 { 0.5 } else { 0.0 }, beat: given("beat")?, lift: given("lift")?, weight: l.num("weight", 0.0)?, roll: 0.2 };
     stride(&l.text, id, on, gait, it, site, jumps, gravity, ground)
 }
 
@@ -406,6 +407,12 @@ pub fn stride(text: &str, id: &str, on: usize, gait: Gait, it: usize, site: &Sit
     let phase = gait.phase;
     let round = 2.0 / beat;
     let down = facts::DOWN;
+    let turned = |s: usize| gait.clock.map_or(s as f64 / RATE / round, |c| c[s.min(c.len() - 1)]);
+    let when = |x: f64| -> f64 {
+        let Some(c) = gait.clock.filter(|c| c.len() > 1) else { return x * round };
+        let i = c.partition_point(|v| *v <= x).clamp(1, c.len() - 1);
+        (i as f64 - 1.0 + (x - c[i - 1]) / (c[i] - c[i - 1]).max(1e-9)) / RATE
+    };
     let mut plants: Vec<(V, f64, Q)> = vec![];
     let start = ground(id, [rest[0], hip[1], rest[2]]);
     let flat = [0.0, 0.0, 0.0, 1.0];
@@ -423,8 +430,8 @@ pub fn stride(text: &str, id: &str, on: usize, gait: Gait, it: usize, site: &Sit
         ([p[0], p[1] + y - from, p[2]], q.map(|x| x / n))
     };
     let mut was = false;
-    for k in 0..=((end as f64 / RATE / round) as usize + 3) {
-        let t = (k as f64 - 1.0 + phase + down / 2.0) * round;
+    for k in 0..=(turned(end) as usize + 3) {
+        let t = when(k as f64 - 1.0 + phase + down / 2.0);
         let (at, a) = pose(t);
         let off = rot(yaw(a), sub(rest, mid));
         let (spot, lay) = lies([at[0] + off[0], rest[1], at[2] + off[2]], at[1] - 0.3 * tall);
@@ -445,7 +452,7 @@ pub fn stride(text: &str, id: &str, on: usize, gait: Gait, it: usize, site: &Sit
     let side = if len(aside) > 1e-6 { unit(aside) } else { [0.0; 3] };
     let (mut over, mut lead, mut base) = (vec![], vec![], vec![]);
     let mut drive: Vec<(V, Q, bool)> = (0..=end).map(|s| {
-        let x = s as f64 / RATE / round - phase;
+        let x = turned(s) - phase;
         let k = x.floor();
         let part = x - k;
         let (from, a, lay) = plant(k);
@@ -458,7 +465,9 @@ pub fn stride(text: &str, id: &str, on: usize, gait: Gait, it: usize, site: &Sit
             let way = level(sub(to, from));
             let climb = to[1] - from[1];
             let much = (len(way) / (0.25 * tall)).min(1.0);
-            let ease = u * u * (3.0 - 2.0 * u);
+            let edge = if gait.clock.is_some() { (climb.abs() / (0.1 * tall)).min(1.0) } else { 0.0 };
+            let go = if edge > 0.0 { u + ((if climb > 0.0 { (u - 0.3) / 0.7 } else { u / 0.7 }).clamp(0.0, 1.0) - u) * edge } else { u };
+            let ease = go * go * (3.0 - 2.0 * go);
             let mut at = add(from, mul(way, ease));
             let sooner = if climb > 0.0 { (1.6 * u).min(1.0) } else { (1.6 * u - 0.6).max(0.0) };
             at[1] += climb * sooner * sooner * (3.0 - 2.0 * sooner);
@@ -501,7 +510,7 @@ pub fn stride(text: &str, id: &str, on: usize, gait: Gait, it: usize, site: &Sit
     let mut steps: Vec<(f64, f64, V)> = vec![];
     for (s, v) in drive.iter().enumerate() {
         let t = s as f64 / RATE;
-        let part = { let x = t / round - phase; x - x.floor() };
+        let part = { let x = turned(s) - phase; x - x.floor() };
         if v.0[1] - base[s] > 1e-9 || part >= down && len(sub(drive[(s + 1).min(end)].0, v.0)) > 1e-12 {
             continue;
         }

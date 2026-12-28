@@ -4841,6 +4841,13 @@ fn the_help_lists_every_command_and_a_slip_gets_the_nearest_one() {
     assert!(code == 0 && one.starts_with("  render  film.html -o film.mp4") && one.contains("--on render1") && one.contains("--draft") && !one.contains("stale   films/") && one.len() < 2500 && help.contains(one.lines().next().unwrap()), "{one}");
 }
 
+#[cfg(unix)]
+#[test]
+fn the_table_for_a_release_is_honest_about_what_got_worse() {
+    let o = Command::new("python3").args(["-B", "tools/release_table_test.py"]).current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap();
+    assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+}
+
 #[test]
 fn render_ends_with_the_sheet_to_look_at() {
     let d = temp("render-sheet");
@@ -17525,7 +17532,7 @@ fn start_names_the_numbers_it_did_not_place_and_reads_a_length_in_other_language
         String::from_utf8(o.stdout).unwrap()
     };
     let said = start("A 20 second advert in 9:16 for the Tidemug, a travel mug. It opens with the question \"Cold tea again?\". It holds 57 °C for 6 hours. It ends with the price, 49 euros, and the address tidemug.example.\n");
-    assert!(said.contains("not on screen: \"57 °C\", \"6 hours\", \"49 euros\", \"tidemug.example\". start places only") && !said.contains("Every word of the brief is placed"), "{said}");
+    assert!(said.contains("not on screen: \"57 °C\", \"6 hours\". start places only") && !said.contains("Every word of the brief is placed"), "{said}");
     let said = start("A 20 second advert in 9:16 at 30 fps, 1080x1920. At 3 s the lid turns, from 5 to 8 seconds it steams. Colours: #123d31, #f6eedd. The picture is mug.png. \"Warm for 6 hours\" \"49 € at tidemug.example\". It stays warm for 6 hours and costs 49 €, see tidemug.example.\n");
     assert!(!said.contains("not on screen:"), "{said}");
     for (brief, long) in [
@@ -17540,6 +17547,29 @@ fn start_names_the_numbers_it_did_not_place_and_reads_a_length_in_other_language
         let said = start(brief);
         assert!(said.contains(&format!(", {long} s (\"")) && !said.contains("no length is named"), "{brief}: {said}");
     }
+    for brief in [
+        "30秒",
+        "30秒の動画、9:16。 \"こんにちは\"",
+        "30秒。9:16。 \"こんにちは\"",
+        "これは30秒の広告です。 \"こんにちは\"",
+        "一个30秒的视频，9:16。 \"你好\"",
+        "时长：30秒。 \"你好\"",
+        "３０秒の動画、9:16。 \"こんにちは\"",
+        "30 초 광고, 9:16. \"안녕\"",
+        "30초짜리 영상. \"안녕\"",
+        "30 सेकंड का वीडियो, 9:16। \"नमस्ते\"",
+        "فيديو مدته 30 ثانية، 9:16. \"مرحبا\"",
+        "30 سیکنڈ کی ویڈیو، 9:16۔ \"سلام\"",
+        "Ролик на 30 секунд, 9:16. \"Привет\"",
+        "30-секундный ролик. \"Привет\"",
+    ] {
+        let said = start(brief);
+        assert!(said.contains(", 30 s (\"") && !said.contains("no length is named") && !said.contains("not understood"), "{brief}: {said}");
+    }
+    let said = start("マグは30秒で温まる。 \"こんにちは\"");
+    assert!(said.contains("10 s, because \"30秒\" is not clearly"), "{said}");
+    let said = start("年齢は30초반. \"안녕\"");
+    assert!(said.contains("10 s, no length is named"), "{said}");
     let said = start("A film for a mug, 9:16. After 5 seconds the lid closes. \"Hello\"");
     assert!(said.contains("Assumed: 10 s, because \"5 seconds\" is not clearly the length of the film"), "{said}");
     let said = start("A film for a mug, 9:16. \"Hello\"");

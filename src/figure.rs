@@ -100,6 +100,7 @@ pub struct Build {
     pub arms: Vec<Arm>,
     pub head: Option<Head>,
     pub eye: V,
+    pub chin: f64,
     pub front: Option<V>,
     pub ahead: V,
     pub side: V,
@@ -207,7 +208,7 @@ impl Build {
         let front = (toward.abs() > 0.012 * tall).then(|| mul(way, toward.signum()));
         let ahead = front.unwrap_or_else(|| mul(way, if going.is_some_and(|g| dot(g, way) < 0.0) || going.is_none() && way[0] + way[2] < 0.0 { -1.0 } else { 1.0 }));
         let right = cross(ahead, UP);
-        let mut out = Build { bones, kids: kids.clone(), legs: vec![], arms: vec![], head: None, eye: middle(&every), front, ahead, side: right, floor, tall };
+        let mut out = Build { bones, kids: kids.clone(), legs: vec![], arms: vec![], head: None, eye: middle(&every), chin: f64::MAX, front, ahead, side: right, floor, tall };
         for roots in &pairs {
             for r in roots {
                 let along = pairs[0][0].0;
@@ -225,6 +226,7 @@ impl Build {
         if let Some(h) = head {
             let skull: Vec<V> = under(h).iter().flat_map(|k| out.bones[*k].skin.iter().copied()).collect();
             out.eye = middle(&skull);
+            out.chin = skull.iter().filter(|p| dot(sub(**p, out.eye), ahead) > 0.0).map(|p| p[1]).fold(f64::MAX, f64::min);
             out.head = Some(Head { bone: h, neck: out.bones[h].parent.filter(|p| named_neck(&out.bones[*p].name)) });
         }
         Ok(out)
@@ -468,12 +470,14 @@ impl Build {
         self.origin(self.arms[arm].joints[0])
     }
 
-    pub fn carries(&self, arm: usize, seen: bool) -> V {
+    pub fn carries(&self, arm: usize, seen: bool, above: f64) -> V {
         let a = &self.arms[arm];
         let inward = if a.left { self.side } else { mul(self.side, -1.0) };
         let (ahead, down, across) = if a.joints.len() == 1 { (0.88, 0.45, 0.1) } else { (0.56, 0.42, 0.12) };
         let down = if seen { 0.4 * down } else { down };
-        add(self.shoulder(arm), mul(add(add(mul(self.ahead, ahead), mul(UP, -down)), mul(inward, across)), a.long))
+        let at = add(self.shoulder(arm), mul(add(add(mul(self.ahead, ahead), mul(UP, -down)), mul(inward, across)), a.long));
+        let lowest = self.shoulder(arm)[1] - 0.8 * a.long;
+        [at[0], at[1].min((self.chin - above - 0.03 * self.tall).max(lowest)), at[2]]
     }
 
     fn grasp(&self, now: &mut [M], h: &Reach) {
@@ -683,6 +687,28 @@ pub fn even(v: &[f64], near: usize) -> Vec<f64> {
 pub fn held(v: &[f64], near: usize) -> Vec<f64> {
     let top: Vec<f64> = (0..v.len()).map(|k| v[k.saturating_sub(near)..(k + near + 1).min(v.len())].iter().copied().fold(f64::MIN, f64::max)).collect();
     even(&top, near)
+}
+
+pub fn clear(v: &[f64], near: usize) -> Vec<f64> {
+    even(&even(&highest(v, 2 * near), near), near)
+}
+
+fn highest(v: &[f64], near: usize) -> Vec<f64> {
+    let mut line = std::collections::VecDeque::new();
+    let mut next = 0;
+    (0..v.len()).map(|k| {
+        while next < (k + near + 1).min(v.len()) {
+            while line.back().is_some_and(|i: &usize| v[*i] <= v[next]) {
+                line.pop_back();
+            }
+            line.push_back(next);
+            next += 1;
+        }
+        while line.front().is_some_and(|i| i + near < k) {
+            line.pop_front();
+        }
+        v[line[0]]
+    }).collect()
 }
 
 pub fn swing(pace: f64) -> (f64, f64) {

@@ -33,6 +33,10 @@ const SHADES: [&str; 14] = ["dark", "light", "pale", "deep", "bright", "soft", "
 pub const SECONDS: [&str; 15] = ["s", "sec", "secs", "second", "seconds", "sek", "sekunde", "sekunden", "seconde", "secondes", "segundo", "segundos", "secondo", "secondi", "sekündiger"];
 const MINUTES: [&str; 9] = ["min", "mins", "minute", "minutes", "minuten", "minuto", "minutos", "minuti", "minütiger"];
 
+const FAR: [&str; 20] = ["秒", "秒間", "秒钟", "秒鐘", "초", "초간", "초짜리", "सेकंड", "सेकेंड", "सेकण्ड", "ثانية", "ثوان", "ثانیہ", "سیکنڈ", "секунд", "секунды", "секунда", "секундный", "секундного", "секундную"];
+const FAR_MADE: [&str; 17] = ["動画", "映像", "広告", "视频", "影片", "广告", "영상", "광고", "वीडियो", "विज्ञापन", "فيديو", "إعلان", "ویڈیو", "اشتہار", "видео", "ролик", "реклам"];
+const FAR_LONG: [&str; 14] = ["長さ", "时长", "時長", "길이", "अवधि", "लंबाई", "المدة", "مدة", "دورانیہ", "مدت", "длина", "длительность", "хронометраж", "尺"];
+
 struct Part {
     number: Option<usize>,
     text: String,
@@ -211,9 +215,41 @@ fn pieces(line: &str) -> Vec<String> {
     cuts.windows(2).map(|w| line[w[0]..w[1]].trim().to_string()).filter(|p| !p.is_empty()).collect()
 }
 
+fn glued(text: &str) -> String {
+    let all: Vec<char> = text.chars().map(|c| if ('０'..='９').contains(&c) { char::from((c as u32 - '０' as u32) as u8 + b'0') } else { c }).collect();
+    let starts = |i: usize, word: &str| word.chars().enumerate().all(|(k, c)| all.get(i + k) == Some(&c));
+    let mut out = String::new();
+    let mut i = 0;
+    while i < all.len() {
+        if !all[i].is_ascii_digit() {
+            out.push(all[i]);
+            i += 1;
+            continue;
+        }
+        let end = i + all[i..].iter().take_while(|c| c.is_ascii_digit() || **c == '.').count();
+        let gap = usize::from(all.get(end) == Some(&' '));
+        let unit = FAR.iter().filter(|w| starts(end + gap, w)).max_by_key(|w| w.chars().count());
+        if unit.is_some() && out.chars().next_back().is_some_and(|c| !c.is_ascii() && c.is_alphabetic()) {
+            out.push(' ');
+        }
+        out.extend(&all[i..end]);
+        i = end;
+        if let Some(word) = unit.filter(|w| w.starts_with(['秒', '초'])) {
+            let next = all.get(end + gap + word.chars().count());
+            if next.is_some_and(|c| c.is_alphabetic() && !"速반대".contains(*c)) {
+                out.extend(&all[end..end + gap]);
+                out.push_str(word);
+                out.push(' ');
+                i = end + gap + word.chars().count();
+            }
+        }
+    }
+    out
+}
+
 fn tokens(text: &str) -> Vec<String> {
-    let low = text.to_lowercase().replace(['×', '*'], "x").replace(['–', '—'], "-");
-    let all: Vec<String> = low.split(|c: char| c.is_whitespace() || ",;()[]/\"“”".contains(c)).map(|w| w.trim_matches(['.', '!', ':']).to_string()).filter(|w| !w.is_empty()).collect();
+    let low = glued(&text.to_lowercase()).replace(['×', '*'], "x").replace(['–', '—'], "-");
+    let all: Vec<String> = low.split(|c: char| c.is_whitespace() || ",;()[]/\"“”，。、：；！？（）「」『』।،؛۔؟".contains(c)).map(|w| w.trim_matches(['.', '!', ':']).to_string()).filter(|w| !w.is_empty()).collect();
     let mut out: Vec<String> = vec![];
     let mut i = 0;
     while i < all.len() {
@@ -269,7 +305,7 @@ fn amount(w: &str) -> Option<(f64, String)> {
 }
 
 fn unit(w: &str) -> Option<f64> {
-    if SECONDS.contains(&w) { Some(1.0) } else if MINUTES.contains(&w) { Some(60.0) } else { None }
+    if SECONDS.contains(&w) || FAR.contains(&w) { Some(1.0) } else if MINUTES.contains(&w) { Some(60.0) } else { None }
 }
 
 fn lengths(all: &[String], bare: bool) -> Vec<(f64, String, usize, usize)> {
@@ -367,7 +403,7 @@ fn facts(n: &mut Notes, text: &str, sure: bool) -> bool {
     }
     let sized = sizes(&all, sure);
     let long = lengths(&all, sure && sized.is_empty());
-    let own = |f: &(f64, String, usize, usize)| sure || all.get(f.3).is_some_and(|w| w == "long") || all[f.3..].iter().take(3).any(|w| noun(w)) || f.2 > 1 && ["of", "von", "de", "di"].contains(&all[f.2 - 1].as_str()) && noun(&all[f.2 - 2]);
+    let own = |f: &(f64, String, usize, usize)| sure || all.get(f.3).is_some_and(|w| w == "long") || all[f.3..].iter().take(3).any(|w| noun(w)) || f.2 > 1 && ["of", "von", "de", "di"].contains(&all[f.2 - 1].as_str()) && noun(&all[f.2 - 2]) || FAR.iter().any(|w| f.1.ends_with(w)) && (all[f.2.saturating_sub(3)..all.len().min(f.3 + 3)].iter().any(|w| FAR_MADE.iter().any(|m| w.contains(m))) || tokens(&outside(text)).iter().all(|w| *w == f.1 || f.1.split(' ').any(|x| x == w) || FAR_LONG.contains(&w.as_str()) || exact(w).is_some() || shaped(w).is_some()));
     let long = long.into_iter().find(own);
     let some = !sized.is_empty() || long.is_some();
     if n.size.is_none() && !sized.is_empty() {
@@ -927,8 +963,10 @@ fn on_screen(film: &str) -> String {
     while let Some(i) = rest.find('<') {
         out += &rest[..i];
         let tail = &rest[i..];
-        let shut = [("<!--", "-->"), ("<style", "</style>"), ("<note", "</note>"), ("<expect", "</expect>")].iter().find(|k| tail.starts_with(k.0)).map_or(">", |k| k.1);
-        let end = tail.find(shut).map_or(tail.len(), |k| k + shut.len());
+        let tag = tail.find('>').map_or(tail.len(), |k| k + 1);
+        let inside = [("<style", "</style>"), ("<note", "</note>"), ("<expect", "</expect>")].iter().find(|k| tail.starts_with(k.0) && !tail[..tag].ends_with("/>"));
+        let shut = if tail.starts_with("<!--") { Some("-->") } else { inside.map(|k| k.1) };
+        let end = shut.map_or(tag, |s| tail.find(s).map_or(tail.len(), |k| k + s.len()));
         if tail.starts_with("<ending") {
             out += &format!(" {} ", &tail[..end]);
         } else {

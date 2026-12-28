@@ -113,6 +113,7 @@ const TURNS: f64 = 0.5;
 const REACHES: f64 = 0.7;
 const RESTS: f64 = 0.4;
 const LIFTS: f64 = 1.0;
+const QUICKEST: f64 = 3.6;
 
 fn whole(s: &Seat, fit: ([f32; 3], f32), settle: f64) -> M {
     let k = fit.1 as f64;
@@ -187,13 +188,28 @@ impl World {
             return Ok(());
         }
         let leg = b.legs.iter().map(|l| l.reach()).fold(f64::MAX, f64::min) * unit;
-        let most = 4.4 * (0.85f64 / leg).sqrt();
-        let usual = 2.0 * fast / (1.9 * leg * crate::exact::pow(fast * fast / (EARTH * leg), 0.3));
-        let beat = usual.max(facts::DOWN * fast / (0.4 * leg)).clamp(0.3, most.min(12.0).max(0.3));
-        let trot = b.legs.len() > 2 && fast * fast / (EARTH * leg) > 0.5;
-        let fixed: Vec<f64> = place.iter().map(|m| m[1][3]).collect();
+        let own = (0.85f64 / leg).sqrt();
+        let most = (QUICKEST * own).clamp(0.3, 12.0);
+        let least = (1.5 * own).max(0.3).min(most);
         let way = self.rides.iter().find(|r| self.bearers(r).0.contains(&who));
         let field = way.and_then(|r| r.lie.get()).map(|l| l.field.clone());
+        let (stretch, open) = if field.is_some() { (2.0, 0.4) } else { (2.4, 0.47) };
+        let beats = |v: f64| {
+            let usual = if v > 1e-6 { 2.0 * v / (stretch * leg * crate::exact::pow(v * v / (EARTH * leg), 0.34)) } else { 0.0 };
+            usual.max(facts::DOWN * v / (open * leg)).clamp(least, most)
+        };
+        let beat = beats(fast);
+        let speeds: Vec<f64> = (0..count).map(|k| {
+            let (a, b) = (k.saturating_sub(wide / 2), (k + wide / 2).min(count - 1));
+            level(sub(over[b], over[a])) * RATE / (b - a).max(1) as f64
+        }).collect();
+        let clock: Vec<f64> = figure::clear(&speeds, (0.3 * RATE) as usize).iter().scan(0.0, |sum, v| {
+            let now = *sum;
+            *sum += beats(*v) / 2.0 / RATE;
+            Some(now)
+        }).collect();
+        let trot = b.legs.len() > 2 && fast * fast / (EARTH * leg) > 0.5;
+        let fixed: Vec<f64> = place.iter().map(|m| m[1][3]).collect();
         let ground = |_: &str, p: V| field.as_ref().and_then(|f| f.under(p[0] as f32, p[2] as f32, p[1] as f32)).map(|y| y.0 as f64);
         let dot3 = |at: V| Body::wall(vec![Part::Ball(add(at, [0.0, 1e-4, 0.0]), 1e-4)], 0.5, 0.0);
         let mut body = dot3(over[0]);
@@ -215,7 +231,7 @@ impl World {
                 (_, true, left, hind) => if left == hind { 0.0 } else { 0.5 },
                 (_, _, left, hind) => (if left { 0.0 } else { 0.5 }) + if hind { 0.0 } else { 0.25 },
             };
-            let w = stride("walk", &name, 0, Gait { phase, beat: Some(beat), lift: None, weight: 0.0, roll: 0.0 }, 1, &site, &[], EARTH, &ground)?;
+            let w = stride("walk", &name, 0, Gait { clock: Some(&clock), phase, beat: Some(beat), lift: None, weight: 0.0, roll: 0.0 }, 1, &site, &[], EARTH, &ground)?;
             let far: Vec<f64> = w.steps.windows(2).map(|s| len(sub(s[1].2, s[0].2))).collect();
             longest = far.iter().copied().fold(longest, f64::max);
             taken += far.iter().filter(|x| **x > 0.05 * leg).count();
@@ -249,7 +265,7 @@ impl World {
             }
         }
         let slides = slip.0 > 0.02 * leg;
-        f.told = format!("  {name}  walks on {} legs: {taken} steps, {} long at most, {} a second; {}", b.legs.len(), neat(longest), neat(beat * b.legs.len() as f64 / 2.0), if slides { format!("a foot slides by up to {} while it is down, at {} s", neat(slip.0), neat(slip.1 as f64 / RATE)) } else { "no foot slides while it is down".to_string() });
+        f.told = format!("  {name}  walks on {} legs: {taken} steps, {} long at most, up to {} a second; {}", b.legs.len(), neat(longest), neat(beat * b.legs.len() as f64 / 2.0), if slides { format!("a foot slides by up to {} while it is down, at {} s", neat(slip.0), neat(slip.1 as f64 / RATE)) } else { "no foot slides while it is down".to_string() });
         let stretch = facts::DOWN * fast / beat / leg;
         let at = when as f64 / RATE;
         if stretch > 0.52 {
@@ -353,31 +369,57 @@ impl World {
         let (_, grip) = beside(arm);
         let undo = |k: usize| back(&place[k]);
         let start = put(&undo(first), grip);
-        let rest = b.carries(arm, f.looks.iter().any(|l| l.who.as_deref() == Some(id.as_str())));
+        let above = (hi[1] - grip[1]) / unit.max(1e-9);
+        let rest = b.carries(arm, f.looks.iter().any(|l| l.who.as_deref() == Some(id.as_str())), above);
         let shoulder = b.shoulder(arm);
-        let rest = if from > 0.0 {
+        let across = |y: f64| {
             let off = sub(rest, shoulder);
-            let high = off[1].max(start[1] - shoulder[1] - dip(first)[1]);
+            let high = y - shoulder[1];
             let far = 0.98 * b.span(arm).1;
             let (flat, free) = (len([off[0], 0.0, off[2]]), (far * far - high * high).max(0.0).sqrt());
             let u = (free / flat.max(1e-9)).min(1.0);
             add(shoulder, [off[0] * u, high, off[2] * u])
-        } else {
-            rest
+        };
+        let moving = |k: usize| {
+            let u = (k - first) as f64 / RATE / LIFTS;
+            (figure::eased(1.5 * u), figure::eased((u - 0.25) / 0.75))
         };
         let reach = b.span(arm).1 * unit;
         let short = far(arm) - reach;
         let got = from <= 0.0 || short <= 0.0;
+        let high: Vec<f64> = if from > 0.0 && got {
+            let room = 0.5 * size[0].max(size[2]) + len(sub(grip, centre));
+            let over = |s: &(V, V), p: V, room: f64| [0, 2].iter().all(|i| p[*i] > s.0[*i] - room && p[*i] < s.1[*i] + room);
+            let stands = put(&place[first], b.hips());
+            let near: Vec<(V, V)> = (0..self.things.len()).filter(|i| *i != who && !things.contains(i) && self.things[*i].figure.is_none()).map(|i| self.extent(&[i], from)).filter(|s| !over(s, stands, 0.0) && s.0[1] < lo[1]).collect();
+            let need: Vec<f64> = (0..count).map(|k| {
+                if k <= first {
+                    return start[1];
+                }
+                let carry = rest[1] + dip(k)[1];
+                let (_, level) = moving(k);
+                let spots = [carry, carry.max(start[1])].map(|y| {
+                    let to = across(y - dip(k)[1]);
+                    put(&place[k], [start[0] + (to[0] - start[0]) * level, y, start[2] + (to[2] - start[2]) * level])
+                });
+                let floor = near.iter().filter(|s| spots.iter().any(|p| over(s, *p, room))).filter_map(|s| {
+                    if s.1[1] <= lo[1] + 0.05 * size[1] { Some(s.1[1].min(lo[1])) } else { over(s, centre, 0.0).then_some(lo[1]) }
+                }).fold(f64::MIN, f64::max);
+                carry.max(carry + (floor + grip[1] - lo[1] - spots[0][1]) / unit.max(1e-9))
+            }).collect();
+            figure::clear(&need, (0.1 * RATE) as usize)
+        } else {
+            vec![]
+        };
         let points: Vec<V> = (0..count).map(|k| {
             if from > 0.0 && (k <= first || !got) {
                 return put(&undo(k), grip);
             }
-            let to = add(rest, dip(k));
             if from <= 0.0 {
-                return to;
+                return add(rest, dip(k));
             }
-            let u = (k - first) as f64 / RATE / LIFTS;
-            let (up, level) = (figure::eased(1.5 * u), figure::eased((u - 0.25) / 0.75));
+            let (up, level) = moving(k);
+            let to = add(across(high[k] - dip(k)[1]), dip(k));
             let gone = sub(to, start);
             [start[0] + gone[0] * level, start[1] + gone[1] * up, start[2] + gone[2] * level]
         }).collect();
@@ -653,6 +695,45 @@ mod tests {
         assert!(err(&glb, "falls", "hold #cup 1s").contains("moved by weight"));
         assert!(err(&glb, "", "hold #pot 1s").contains("#pot is not in this world"));
         assert!(err(&made::glb(&made::dog(), false), "", "hold #cup 1s").contains("four legs"));
+    }
+
+    #[test]
+    fn a_slow_way_gets_slow_steps_also_when_it_goes_on_faster() {
+        let glb = made::glb(&made::person(false), false);
+        let w = world("pace", &glb, &walker("path=\"-2 0 0, -1 0 0 3s, 1.4 0 0 4.8s\" does=\"walk\"").replace("\"4s\"", "\"4.8s\"")).unwrap();
+        let mut lifts: Vec<f64> = [11, 14].iter().flat_map(|foot| {
+            let up: Vec<bool> = (0..285).map(|k| corners(&w, *foot, k as f64 / 60.0).iter().map(|p| p[1]).fold(f64::MAX, f64::min) > 0.02).collect();
+            (1..up.len()).filter(|k| up[*k] && !up[*k - 1]).map(|k| k as f64 / 60.0).collect::<Vec<_>>()
+        }).collect();
+        lifts.sort_by(f64::total_cmp);
+        let pace = |a: f64, b: f64| {
+            let own: Vec<f64> = lifts.iter().copied().filter(|t| *t >= a && *t < b).collect();
+            assert!(own.len() > 2, "{lifts:?}");
+            (own.len() - 1) as f64 / (own[own.len() - 1] - own[0])
+        };
+        let (slow, quick) = (pace(0.4, 2.8), pace(3.2, 4.7));
+        assert!((0.9..2.3).contains(&slow) && quick > 1.2 * slow && quick < 3.7, "{slow} and {quick} steps a second: {lifts:?}");
+        assert!(w.figures().all(|f| f.wrong().is_empty()), "{:?}", w.figures().flat_map(|f| f.wrong().to_vec()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_thing_taken_from_high_up_is_carried_below_the_face() {
+        let glb = made::glb(&made::person(true), false);
+        let post = "<mesh id=\"post\" shape=\"box\" size=\"0.1 1.55 0.1\" pos=\"0.55 0.775 0.2\"></mesh><mesh id=\"cup\" shape=\"cylinder\" size=\"0.08 0.1 0.08\" pos=\"0.55 1.6 0.2\"></mesh>";
+        let w = world("face", &glb, &format!("{post}{}", walker("path=\"-2 0 0, 0 0 0 2s, 0 0 0 2.8s, -2 0 0 4.8s\" does=\"walk, hold #cup 2.4s\"").replace("\"4s\"", "\"4.8s\""))).unwrap();
+        assert!(w.figures().any(|f| f.told().contains("holds #cup")), "{:?}", w.figures().flat_map(|f| f.wrong().to_vec()).collect::<Vec<_>>());
+        let cup = w.things.iter().position(|t| t.head.contains("cup")).unwrap();
+        let mut was = None;
+        for k in 0..142 {
+            let t = 2.42 + k as f64 / 60.0;
+            let (lo, hi) = w.extent(&[cup], t);
+            let over = [0, 2].iter().all(|i| hi[*i] > [0.5, 0.0, 0.15][*i] && lo[*i] < [0.6, 0.0, 0.25][*i]);
+            assert!(!over || lo[1] > 1.549, "the cup is in the post at {t}: {}", lo[1]);
+            let chin = corners(&w, 2, t).iter().map(|p| p[1]).fold(f64::MAX, f64::min);
+            assert!(t < 3.9 || hi[1] < chin && lo[1] > 0.9, "the cup is before the face at {t}: {} and {chin}", hi[1]);
+            assert!(was.is_none_or(|y: f64| (y - lo[1]).abs() < 0.03), "the cup jumps at {t}");
+            was = Some(lo[1]);
+        }
     }
 
     #[test]
