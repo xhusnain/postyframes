@@ -1076,7 +1076,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     crate::guard::file(&list);
     let names: String = plan.iter().filter_map(|p| p.1.file_name()).map(|n| format!("file '{}'\n", n.to_string_lossy())).collect();
     fs::write(&list, names).map_err(|e| e.to_string())?;
-    let sound = if gif || film.cues.is_empty() { None } else { Some(crate::sound::track(&film.cues, film.loud, total as f64 / film.fps as f64, film.back > 0.0, cache)?) };
+    let sound = if gif || film.cues.is_empty() { None } else { Some(crate::sound::mix_into(if set.master.is_some() { "wav" } else { "m4a" }, &film.cues, film.loud, total as f64 / film.fps as f64, film.back > 0.0, cache)?) };
     used.extend(sound.clone());
     let (list_name, sound_name) = (list.to_string_lossy().to_string(), sound.as_ref().map(|s| s.to_string_lossy().to_string()));
     crate::beat::now(if set.small { format!("putting {title} together in a small file") } else { format!("putting {title} together") });

@@ -1495,7 +1495,11 @@ fn ready(out: &Path) -> bool {
 }
 
 pub fn track(cues: &[Cue], loud: bool, seconds: f64, circle: bool, cache: &Path) -> Result<PathBuf, String> {
-    let brought = place(cues, loud, seconds, circle, cache);
+    mix_into("m4a", cues, loud, seconds, circle, cache)
+}
+
+pub fn mix_into(kind: &str, cues: &[Cue], loud: bool, seconds: f64, circle: bool, cache: &Path) -> Result<PathBuf, String> {
+    let brought = place(cues, loud, seconds, circle, cache).with_extension(kind);
     crate::using::opened(cache, &brought);
     if ready(&brought) {
         return Ok(brought);
@@ -1505,7 +1509,7 @@ pub fn track(cues: &[Cue], loud: bool, seconds: f64, circle: bool, cache: &Path)
         return Err("a voice of this film has no sound, so the film would be silent there".into());
     }
     let cues = &here[..];
-    let out = place(cues, loud, seconds, circle, cache);
+    let out = place(cues, loud, seconds, circle, cache).with_extension(kind);
     crate::using::opened(cache, &out);
     if ready(&out) {
         return Ok(out);
@@ -1530,7 +1534,7 @@ pub fn track(cues: &[Cue], loud: bool, seconds: f64, circle: bool, cache: &Path)
         made?;
     }
     let (raw, pour): (&Path, Option<&Feed>) = if small { (&file, None) } else { (Path::new("-"), Some(&feed)) };
-    let part = out.with_extension(format!("{}.part.m4a", std::process::id()));
+    let part = out.with_extension(format!("{}.part.{kind}", std::process::id()));
     crate::guard::file(&part);
     let done = level_and_write(raw, pour, &part, seconds, spares(cues, loud), circle.then(|| seam(cues, seconds).map_or(RAMP, |s| s.ramp())));
     let _ = fs::remove_file(&file);
@@ -1560,7 +1564,8 @@ fn level_and_write(raw: &Path, pour: Option<&Feed>, part: &Path, seconds: f64, s
         tries += 1;
         crate::beat::now(format!("writing the sound at the right loudness, try {tries}"));
         let af = format!("{room}volume={gain:.2}dB,aresample=192000,alimiter=limit={limit:.4}:attack=2:release=60:level=disabled,aresample=48000{whole}{ends}");
-        let made = fed(Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", "48000", "-i"]).arg(raw).args(["-af", &af, "-c:a", "aac", "-b:a", "192k"]).arg(part), pour)?;
+        let coding: &[&str] = if part.extension().is_some_and(|e| e == "wav") { &["-c:a", "pcm_s24le"] } else { &["-c:a", "aac", "-b:a", "192k"] };
+        let made = fed(Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", "48000", "-i"]).arg(raw).args(["-af", &af]).args(coding).arg(part), pour)?;
         if !made.status.success() {
             return Err("the sound could not be written".into());
         }

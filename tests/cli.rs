@@ -22441,6 +22441,12 @@ fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
         }
         assert!(!told.contains("color_range=pc"), "{kind}: {told}");
     }
+    std::fs::write(dir.join("b.html"), SLOPE.replace("</scene>", "<sound name=\"ding\"/></scene>")).unwrap();
+    let (code, said) = run(&["render", &path("b.html"), "-o", &path("b.mov"), "--master", "422"]);
+    assert!(code == 0 && !said.contains("FAULT") && !said.contains("not the one"), "{said}");
+    let sound = Command::new("ffprobe").args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,sample_rate", "-of", "default=nw=1"]).arg(dir.join("b.mov")).output().unwrap();
+    let sound = String::from_utf8_lossy(&sound.stdout);
+    assert!(sound.contains("codec_name=pcm_s24le") && sound.contains("sample_rate=48000"), "{sound}");
     let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("a.mp4")]);
     assert_eq!(code, 0, "{said}");
     let levels = |file: String| row_of_light(file.as_ref(), 320).into_iter().collect::<std::collections::BTreeSet<_>>().len();
