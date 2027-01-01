@@ -84,6 +84,10 @@ fn clear(words: &[&str], text: &str, doing: bool) -> bool {
             }
             let after = all.get(i + 1);
             let many = !words.contains(w) && w.ends_with('s');
+            let several = all[i.saturating_sub(3)..i].iter().any(|b| ["two", "three", "four", "five", "six", "ten", "many", "several", "some"].contains(b));
+            if doing && many && !several && i > 0 && !LOOKS.contains(&all[i - 1]) && !crate::meant::COUNTS.contains(&all[i - 1]) {
+                return false;
+            }
             let head = many || after.is_none_or(|n| NEXT.contains(n) || crate::plot::deed(n) || n.ends_with('s') || n.ends_with("ing") || n.ends_with("ly"));
             head && (counted && !after.is_some_and(|n| crate::meant::COUNTS.contains(n)) || !doing)
         })
@@ -93,7 +97,8 @@ fn clear(words: &[&str], text: &str, doing: bool) -> bool {
 pub fn for_brief(text: &str) -> Vec<(&'static str, &'static str, &'static str)> {
     let low = text.to_lowercase();
     let tokens: Vec<&str> = low.split(|c: char| !c.is_alphanumeric() && c != '-').collect();
-    let more = crate::drawn::all().iter().filter(|t| !WHERE.split(' ').any(|p| p == t.0) && tokens.iter().any(|w| *w == t.0 || w.strip_suffix('s') == Some(t.0) || w.strip_suffix("es") == Some(t.0)) && (t.0.contains('-') || clear(&[t.0], text, crate::drawn::does(t.0)))).map(|t| (t.0, "", t.2));
+    let round = ["ring of ", "rings of "].iter().any(|k| low.contains(k));
+    let more = crate::drawn::all().iter().filter(|t| !(round && t.0 == "ring") && !WHERE.split(' ').any(|p| p == t.0) && tokens.iter().any(|w| *w == t.0 || w.strip_suffix('s') == Some(t.0) || w.strip_suffix("es") == Some(t.0)) && (t.0.contains('-') || clear(&[t.0], text, crate::drawn::does(t.0)))).map(|t| (t.0, "", t.2));
     crate::things::all().into_iter().filter_map(|(name, also, body)| {
         let Some((same, _)) = also.split_once('~') else { return Some((name, also, body)) };
         let words: Vec<&str> = std::iter::once(name).chain(same.split_whitespace()).collect();
