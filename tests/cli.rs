@@ -22523,11 +22523,12 @@ fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
 {"type":"FRAME","name":"One","absoluteBoundingBox":{"x":100,"y":50,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0.06,"g":0.08,"b":0.1,"a":1}}],"children":[
 {"type":"TEXT","name":"Title","characters":"Open late","absoluteBoundingBox":{"x":140,"y":90,"width":500,"height":80},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}],"style":{"fontFamily":"Nowhere Sans","fontSize":64,"fontWeight":700}},
 {"type":"VECTOR","name":"Mark","absoluteBoundingBox":{"x":140,"y":300,"width":40,"height":40},"fills":[]}]},
-{"type":"FRAME","name":"Two","absoluteBoundingBox":{"x":900,"y":50,"width":640,"height":360},"fills":[],"children":[]}]}]}}"##).unwrap();
+{"type":"FRAME","name":"Two","absoluteBoundingBox":{"x":900,"y":50,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0.9,"g":0.4,"b":0.1,"a":1}}],"children":[{"type":"ELLIPSE","name":"Dot","absoluteBoundingBox":{"x":1160,"y":170,"width":120,"height":120},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}]}]},
+{"type":"FRAME","name":"Three","absoluteBoundingBox":{"x":1700,"y":50,"width":640,"height":360},"fills":[],"children":[]}]}]}}"##).unwrap();
     let film = dir.join("out/from-file.html");
     let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
-    for part in ["a Figma file", "640×360, 2 frames", "1 piece of text", "\"Mark\"", "geometry=paths", "Nowhere Sans"] {
+    for part in ["a Figma file", "640×360, 2 frames", "1 piece of text", "\"Mark\"", "geometry=paths", "Nowhere Sans", "empty frame"] {
         assert!(said.contains(part), "no {part} in:\n{said}");
     }
     let page = std::fs::read_to_string(&film).unwrap();

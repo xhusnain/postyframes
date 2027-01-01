@@ -252,7 +252,7 @@ fn fitted(inner: &str, own: (f64, f64), film: (f64, f64)) -> String {
     let scale = (film.0 / own.0).min(film.1 / own.1);
     let (x, y) = ((film.0 - own.0 * scale) / 2.0, (film.1 - own.1 * scale) / 2.0);
     let moved = if (scale - 1.0).abs() < 0.001 && x.abs() < 1.0 && y.abs() < 1.0 { String::new() } else { format!("; transform: translate({}px, {}px) scale({}); transform-origin: 0px 0px", short(x), short(y), super::eval::shown((scale * 10000.0).round() / 10000.0)) };
-    format!("<scene duration=\"{HOLD}s\" style=\"padding: 0px\">\n<div style=\"position: absolute; left: 0px; top: 0px; width: {}px; height: {}px{moved}\">\n{inner}</div>\n</scene>\n", short(own.0), short(own.1))
+    format!("<scene duration=\"{HOLD}s\" camera=\"1.04\" style=\"padding: 0px\">\n<div style=\"position: absolute; left: 0px; top: 0px; width: {}px; height: {}px{moved}\">\n{inner}</div>\n</scene>\n", short(own.0), short(own.1))
 }
 
 fn drawing(made: &mut Made, file: &Path) -> Result<(String, (f64, f64)), String> {
@@ -324,6 +324,10 @@ pub fn start(design: &Design, to: &Path) -> Result<String, String> {
             }
             for f in all {
                 let (x, y, w, h) = size(f);
+                if f["children"].as_array().is_some_and(Vec::is_empty) && shown(&f["fills"]).next().is_none() {
+                    made.lose(f, "an empty frame is left out");
+                    continue;
+                }
                 let mut inner = String::new();
                 made.node(f, (x, y), &mut inner, 0);
                 parts.push((inner, (w, h)));
@@ -350,7 +354,7 @@ pub fn start(design: &Design, to: &Path) -> Result<String, String> {
     let (film, left) = super::cure(film, to, &mut report);
     std::fs::write(to, &film).map_err(|e| format!("can't write {}: {e}", to.display()))?;
     let n = parts.len();
-    let mut out = format!("Wrote {} from a Figma {}: {}×{}, {n} frame{} as scene{} of {HOLD} s each, {words} piece{} of text kept as text. Nothing moves yet: give each scene its movements.\n", to.display(), if matches!(design, Design::Json(_)) { "file" } else { "SVG export" }, film_size.0, film_size.1, if n == 1 { "" } else { "s" }, if n == 1 { "" } else { "s" }, if words == 1 { "" } else { "s" });
+    let mut out = format!("Wrote {} from a Figma {}: {}×{}, {n} frame{} as scene{} of {HOLD} s each, {words} piece{} of text kept as text. Only a slow camera drift moves: give each scene its movements.\n", to.display(), if matches!(design, Design::Json(_)) { "file" } else { "SVG export" }, film_size.0, film_size.1, if n == 1 { "" } else { "s" }, if n == 1 { "" } else { "s" }, if words == 1 { "" } else { "s" });
     out += &report.said(25);
     if let Some(e) = left {
         out += &format!("The film can't be used yet: {e}\n");
