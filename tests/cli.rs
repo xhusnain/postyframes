@@ -21538,6 +21538,18 @@ fn check_remembers_what_it_measured_but_never_an_old_picture() {
 }
 
 #[test]
+fn many_small_moving_parts_over_a_large_one_are_checked_quickly() {
+    let d = temp("manyparts");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="320" height="320" fps="30"><scene duration="6s" style="padding:0px"><world light="soft" camera="0 6 14" look="0 1 0" style="position:absolute; inset:0px"><mesh id="bed" shape="box" size="12 1 12" pos="0 0.5 0" color="#654"/><repeat n="500" as="i"><mesh shape="cone" size="0.16 0.5 0.16" pos="{-5.5 + 0.4*(i % 28) + 0.3*sin(t*2 + i)} {1.1 + 0.1*sin(t*3 + i)} {-5 + 0.4*floor(i/28)}" color="#5a8"/></repeat></world></scene></film>"##).unwrap();
+    let begun = std::time::Instant::now();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 0 && text.contains("180 frames checked"), "{text}");
+    assert!(begun.elapsed().as_secs() < 90, "{:?}", begun.elapsed());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn parts_that_run_into_each_other_are_named_with_the_moment_that_still_works() {
     let d = temp("clash");
     let f = d.join("f.html");
