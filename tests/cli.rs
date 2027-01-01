@@ -8535,6 +8535,38 @@ fn filmed_leather_has_no_lone_bright_specks_where_it_turns_away() {
 }
 
 #[test]
+fn a_soft_glow_has_no_edge_and_no_rings() {
+    let d = temp("soft-glow");
+    let film = |name: &str, body: &str| {
+        let f = d.join(format!("{name}.html"));
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s" style="padding:0px"><world camera="0 0 6" look="0 0 0" background="#000000" light="night" style="position:absolute; inset:0px">{body}</world></scene></film>"##)).unwrap();
+        f
+    };
+    for size in ["3", "3 3 0.05"] {
+        let (f, png) = (film("ball", &format!(r##"<mesh shape="sphere" size="{size}" color="#ffc440" glow="soft"/>"##)), d.join("ball.png"));
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let p = image::open(&png).unwrap().to_rgb8();
+        let (mid, row) = (p.width() / 2, p.height() / 2);
+        let line: Vec<i32> = (mid..p.width()).map(|x| p.get_pixel(x, row)[0] as i32).collect();
+        assert!(line[0] > 200, "{size}: {line:?}");
+        assert!(line.windows(2).all(|w| (w[0] - w[1]).abs() <= 9), "{size}: {line:?}");
+        assert!(line.windows(2).all(|w| w[1] <= w[0] + 2), "{size}: {line:?}");
+        let below = |k: i32| line.iter().position(|v| *v < k).unwrap();
+        assert!(below(4) - below(40) >= 12, "{size}: {line:?}");
+    }
+    for (body, says) in [
+        (r#"<mesh shape="box" size="1" glow="soft"/>"#, "only a ball can be one"),
+        (r#"<mesh shape="sphere" size="1" glow="soft {t}"/>"#, "stands in opacity"),
+        (r#"<mesh shape="sphere" size="1" glow="soft" metal="1"/>"#, "Leave metal out"),
+    ] {
+        let (code, said) = run(&["check", film("bad", body).to_str().unwrap()]);
+        assert!(code != 0 && said.contains(says), "{said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
     let d = temp("ways");
     image::RgbImage::from_fn(1024, 512, |x, y| {
@@ -8560,6 +8592,7 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
         ("cloth", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.2 0.9 0.9" pos="-1.4 0.45 0" round="0.12" color="#8a4b2a" surface="leather"/><mesh shape="box" size="1.2 0.9 0.9" pos="0 0.45 0" round="0.12" color="#cfc3ae" surface="fabric"/><mesh shape="cylinder" size="1.1 0.8 1.1" pos="1.4 0.4 0" color="#8d9094" metal="1" surface="brushed"/><mesh shape="box" size="1 0.5 0.6" pos="-0.7 0.25 1.4" color="#a9713f" surface="wood"/><mesh shape="sphere" size="0.6" pos="0.7 0.3 1.4" color="#d9a07e" surface="skin"/>"##.to_string()),
         ("points", r#"light="night" aa="3""#, r##"<mesh shape="sphere" size="1.1" pos="-1 0.9 0" color="#ffb040" glow/><mesh shape="torus" size="1.2" pos="0.9 0.8 0" turn="70 20 0" color="#d8b040" metal="1" shine="0.8"/><mesh shape="box" size="4 0.2 2" pos="0 0.1 0" color="#4a5a48" surface="grass"/>"##.to_string()),
         ("points-glass", r#"light="day" aa="3""#, format!(r##"{ground}<mesh shape="sphere" size="0.5" pos="-0.9 1.9 0" color="#ffb040" glow/><mesh shape="sphere" size="1.4" pos="0.3 0.9 0.4" color="#cfe8ff" opacity="0.3" shine="0.95"/>"##)),
+        ("soft-glow", r#"light="studio""#, r##"<mesh shape="sphere" size="2.4 2.4 0.1" pos="0 0.9 -0.5" color="#ffc440" glow="soft" opacity="0.8"/><mesh shape="sphere" size="2" pos="0 0.9 0" color="#e89b1c" shine="1" opacity="0.25"/><mesh shape="box" size="0.3 0.8 0.2" pos="0 0.9 0" color="#2a1206"/>"##.to_string()),
         ("fur", r#"light="day""#, format!(r##"{ground}<group pos="{{t*0.2}} 0 0" scale="{{1 + t*0.2}}"><mesh shape="sphere" size="1.6 1.4 1.5" pos="0 0.8 0" turn="0 {{t*40}} 0" color="#f8e6c6" fur="0.08" tones="#dcc19a #cfae84" bare="0.3 0.2 0.6 0.2"/></group>"##)),
     ];
     for (name, world, body) in films {

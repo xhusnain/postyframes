@@ -4153,6 +4153,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             }
             mesh.mats[0].glow = true;
         }
+        let gentle = fire::gentle(tag, &g, &mut mesh).map_err(|m| format!("{place} {m}"))?;
         let heat = fire::heat(g("glow"), things.len()).map_err(|m| format!("{place} {m}"))?;
         if g("glow").is_some() && heat.is_none() {
             mesh.mats.iter_mut().for_each(|m| m.glow = true);
@@ -4299,12 +4300,12 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         let mirrored = inside.iter().any(|k: &usize| groups[*k].scale.iter().enumerate().any(|(i, v)| (scenery || i == 1) && matches!(v, Num::Still(v) if *v < 0.0)));
         let far = inside.iter().any(|k: &usize| groups[*k].far);
         let soft = g("soft").is_some() && !["falls", "lands", "push", "hang", "tips", "moves"].iter().any(|k| g(k).is_some());
-        let air = one("air", 0.0)?;
+        let air = if gentle { -fire::GENTLE } else { one("air", 0.0)? };
         if g("air").is_some() && !(0.005..=4.0).contains(&air) {
             return Err(format!("{place} air=\"{}\" is how thick the glow round a ball is, as a share of the ball: 0.05 is a planet's air, 1 the glow of a sun", g("air").unwrap_or("")));
         }
         let night = g("night").is_some();
-        if soft || air > 0.0 || night {
+        if soft || air != 0.0 || night {
             mesh.mats.iter_mut().for_each(|m| m.blend = true);
         }
         let sway = g("sway").map(|v| nums(v, 1, 0.0).map_err(|m| format!("{place} sway: {m}"))).transpose()?.map(|mut v| (v.remove(0), mesh.pos.iter().map(|p| p[1].abs()).fold(0.0, f32::max).max(1e-4)));
@@ -6551,8 +6552,8 @@ impl World {
                             let mat = mat_of(sb.who as usize, sb.mat);
                             if mat.glow {
                                 let th = &self.things[sb.who as usize];
-                                let cover = if th.emit.is_some() || th.flame.is_some() { 0.0 } else { 1.0 - (1.0 - smooth(0.95, 0.99, alpha * fade)).powi(2) };
-                                let a = alpha * fade * power(facing, 0.8);
+                                let cover = if th.emit.is_some() || th.flame.is_some() || th.air < 0.0 { 0.0 } else { 1.0 - (1.0 - smooth(0.95, 0.99, alpha * fade)).powi(2) };
+                                let a = alpha * fade * power(facing, if th.air < 0.0 { -th.air } else { 0.8 });
                                 let a = a + (alpha * fade - a) * cover;
                                 let d = px[i];
                                 let d = if d[3] == 0.0 { back_px(x, y).map_or([0.0; 4], |b| [b[0], b[1], b[2], 1.0]) } else { d };

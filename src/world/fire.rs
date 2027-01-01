@@ -1,10 +1,30 @@
-use super::{colour, lathe, morph::twin, nums, smooth, Ink, Lit, Lits, Mat, Mesh, Num, Run, Tex, Thing, World, V3};
+use super::{colour, lathe, morph::twin, norm, nums, smooth, Ink, Lit, Lits, Mat, Mesh, Num, Run, Tex, Thing, World, V3};
 
 pub struct Heat {
     pub who: usize,
     pub color: Option<V3>,
     pub much: Num,
     pub me: usize,
+}
+
+pub const GENTLE: f32 = 9.0;
+
+pub fn gentle<'a>(tag: &str, g: &impl Fn(&str) -> Option<&'a str>, mesh: &mut Mesh) -> Result<bool, String> {
+    let Some(rest) = g("glow").and_then(|v| v.trim().strip_prefix("soft")) else { return Ok(false) };
+    if !rest.trim().is_empty() {
+        return Err(format!("glow=\"soft{rest}\": how strong a soft glow is stands in opacity: glow=\"soft\" opacity=\"{}\"", if rest.contains('{') { rest.trim() } else { "0.6" }));
+    }
+    if tag != "mesh" || g("shape") != Some("sphere") {
+        return Err("glow=\"soft\" is a light without an edge, and only a ball can be one: <mesh shape=\"sphere\" size=\"2\" glow=\"soft\" color=\"#ffc440\"/>. Put it behind or inside the thing that shall shine".into());
+    }
+    if let Some(k) = ["air", "night", "glass", "surface", "metal", "fur", "texture"].into_iter().find(|k| g(k).is_some()) {
+        return Err(format!("{k} does nothing on glow=\"soft\": it is only light. Leave {k} out"));
+    }
+    let half = (0..3).map(|i| mesh.pos.iter().map(|p| p[i].abs()).fold(1e-6, f32::max)).collect::<Vec<_>>();
+    for (n, p) in mesh.nor.iter_mut().zip(&mesh.pos) {
+        *n = norm([0, 1, 2].map(|i| p[i] / half[i]));
+    }
+    Ok(true)
 }
 
 pub fn heat(said: Option<&str>, who: usize) -> Result<Option<Heat>, String> {

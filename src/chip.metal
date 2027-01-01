@@ -1321,7 +1321,7 @@ fragment Layers see_through(Corner c [[stage_in]], ALL_BUFFERS, texture2d<float,
         else if (mat.flags & GLOW) d = 0.0f;
     }
     if (mat.flags & GLOW) {
-        float full = alpha * fade, cover = (th.flags & (EMIT | FLAME)) ? 0.0f : 1.0f - sq(1.0f - smooth(0.95f, 0.99f, full)), a = full * power(v.facing, 0.8f);
+        float full = alpha * fade, cover = (th.flags & (EMIT | FLAME)) || th.air < 0.0f ? 0.0f : 1.0f - sq(1.0f - smooth(0.95f, 0.99f, full)), a = full * power(v.facing, th.air < 0.0f ? -th.air : 0.8f);
         a += (full - a) * cover;
         float under = d.w * (1.0f - cover), na = min(under + a, 1.0f);
         had.px = float4((d.xyz * under + col * a) / max(na, 1e-6f), na);
