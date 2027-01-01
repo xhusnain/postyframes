@@ -22723,3 +22723,16 @@ fn css_that_stopped_a_film_before_is_drawn() {
     assert!(code != 0 && said.contains("display: flex"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_script_finds_the_names_that_mo_js_and_p5_ask_for_while_loading() {
+    let (d, f) = page_film("page-names", r##"<scene duration="1s" style="padding: 0px"><p id="p">no</p><script>
+const kinds = [HTMLDivElement, HTMLFormElement, HTMLLinkElement, HTMLBodyElement, HTMLTableRowElement];
+const stop = new AbortController();
+stop.abort();
+document.querySelector("#p").textContent = kinds.length + " " + stop.signal.aborted + " " + Intl.getCanonicalLocales("en")[0];
+</script></scene>"##);
+    let facts = page_facts(&f, "0.5");
+    assert!(facts.contains("5 true en"), "{facts}");
+    let _ = std::fs::remove_dir_all(d);
+}

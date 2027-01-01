@@ -287,6 +287,7 @@ class Element extends Node {
 class HTMLElement extends Element {}
 class HTMLFormElement extends HTMLElement {}
 class HTMLInputElement extends HTMLElement {}
+const HTMLKinds = Object.fromEntries("Link Body Paragraph FieldSet Legend Label Button UList OList LI Heading Quote Pre BR Font HR Mod Param Map Table TableCaption TableCell Object TableCol TableSection TableRow".split(" ").map((k) => [`HTML${k}Element`, class extends HTMLElement {}]));
 class SVGElement extends Element {
   get ownerSVGElement() { let n = this.parentNode; while (n && n.localName !== "svg") n = n.parentNode; return n ?? null; }
   get viewportElement() { return this.ownerSVGElement; }
@@ -663,6 +664,7 @@ G.Date = class Date extends Real { constructor(...a) { if (a.length) super(...a)
 
 const document = new Document();
 const outside = (name, way) => { G[name] = function () { no(name, way); }; };
+Object.assign(G, HTMLKinds);
 Object.assign(G, { window: G, self: G, top: G, parent: G, frames: G, document, Node, Element, HTMLElement, HTMLFormElement, HTMLInputElement, SVGElement, SVGGraphicsElement, SVGGeometryElement, SVGPathElement, SVGSVGElement, SVGTextElement, SVGTextContentElement: SVGTextElement, HTMLImageElement, HTMLStyleElement, HTMLTemplateElement, MutationObserver, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement, HTMLInputElement: class {}, HTMLIFrameElement: class {}, HTMLTextAreaElement: class {}, HTMLSelectElement: class {}, HTMLAnchorElement: class {}, HTMLVideoElement: class {}, HTMLMediaElement: class {}, Document, DocumentFragment, Text, Comment, CharacterData, EventTarget, Event, CustomEvent: Event, MouseEvent: Event, KeyboardEvent: Event, PointerEvent: Event, TouchEvent: Event, NodeList: Array, HTMLCollection: Array, CSSStyleDeclaration: Decl, CSSStyleSheet: Sheet, NodeFilter: { SHOW_ALL: -1, SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 }, Image: function (w, h) { const i = make("img", HTML); if (w) i.width = w; if (h) i.height = h; return i; } });
 Object.defineProperty(G, "HTMLCanvasElement", { get: HTMLCanvasElement, configurable: true });
 Object.assign(G, { devicePixelRatio: 1, pageXOffset: 0, pageYOffset: 0, scrollX: 0, scrollY: 0, screenX: 0, screenY: 0, navigator: { userAgent: "PostyFrames", platform: "PostyFrames", vendor: "", language: "en-US", languages: ["en-US"], maxTouchPoints: 0, onLine: false, hardwareConcurrency: 1 }, location: { href: "film.html", protocol: "file:", host: "", hostname: "", pathname: "/film.html", search: "", hash: "", origin: "null", reload() {} }, history: { pushState() {}, replaceState() {} }, matchMedia: (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }), scrollTo() {}, getSelection: () => null, CSS: { supports: () => true, escape: (s) => String(s).replace(/[^\w\u00a0-\uffff-]/g, "\\$&").replace(/^(\d)/, "\\3$1 ") } });
@@ -736,6 +738,9 @@ if (typeof G.Intl === "undefined") {
   G.Intl = { Segmenter: class { constructor(l, o = {}) { this.kind = o.granularity || "grapheme"; } segment(v) { return [...v.matchAll(this.kind === "word" ? /[\p{L}\p{N}\p{M}'’]+|[^\p{L}\p{N}\p{M}'’]/gu : this.kind === "sentence" ? /[^.!?]+[.!?]*\s*/g : pieces)].map((m) => ({ segment: m[0], index: m.index, isWordLike: /[\p{L}\p{N}]/u.test(m[0]) })); } }, NumberFormat: function (l, o) { english(l); return { format: form(o), resolvedOptions: () => ({ locale: "en-US", ...o }) }; }, DateTimeFormat: function (l, o = {}) { return { format: (d) => new G.Date(d).toLocaleDateString(), resolvedOptions: () => ({ locale: "en-US", timeZone: "UTC", ...o }) }; } };
   Number.prototype.toLocaleString = function (l, o) { english(l); return form(o)(this); };
 }
+
+G.Intl.getCanonicalLocales ||= (l) => [].concat(l ?? []).map(String);
+G.AbortController ||= class { constructor() { this.signal = { aborted: false, addEventListener() {}, removeEventListener() {} }; } abort() { this.signal.aborted = true; } };
 
 const vary = (el) => [...el.attrs.keys()].map((k) => [k, el.getAttribute(k)]);
 const css2svg = (el, css) => {
