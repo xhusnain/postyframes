@@ -168,7 +168,7 @@ mod tests {
     use super::*;
 
     fn road() -> (Line, f64) {
-        line(&BezPath::from_svg("M 0 0 H 100 V 100").unwrap())
+        walked(&BezPath::from_svg("M 0 0 H 100 V 100").unwrap(), false)
     }
 
     #[test]
