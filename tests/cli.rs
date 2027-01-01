@@ -5628,7 +5628,7 @@ fn the_guide_comes_in_chapters_and_loses_nothing() {
     assert!(js.starts_with("## JavaScript\n") && js.contains("## JavaScript libraries") && js.contains("three.js") && !core.contains("three.js") && core.contains("`postyframes guide js`"), "{js}");
     assert!(falls.starts_with("## Things that fall") && !core.contains("## Things that fall"), "{falls}");
     assert!(data.starts_with("One film, many versions:") && data.contains("## Films that stay true") && data.contains("## Many languages"), "{data}");
-    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &run(&["parts"]).1].map(|t| t.as_str()).concat();
+    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &whole("css"), &run(&["parts"]).1].map(|t| t.as_str()).concat();
     let lost: Vec<&str> = all.lines().filter(|l| l.len() > 3 && !parts.contains(l.trim())).collect();
     assert!(lost.iter().all(|l| all.find(l) > all.find("\n## Parts\n") && all.find(l) < all.find("\n## Scenes\n")), "{lost:#?}");
     assert!(solid.starts_with("## 3D worlds") && solid.contains("<shot") && !solid.contains("## JavaScript") && !core.contains("## JavaScript"), "{solid}");
@@ -14844,7 +14844,7 @@ fn shadows_outlines_masks_polygons_and_conic_gradients_look_like_css_on_any_numb
         (".b { clip-path: polygon(0% 0%, 100% 100%) }", "at least three corners"),
         (".b { clip-path: polygon(0% 0%, 100%, 0% 100%) }", "is not a corner"),
         (".b { text-shadow: 4px #000 }", "needs right, down and blur"),
-        (".b { outline: 2px dashed #000 }", "Use solid"),
+        (".b { outline: 2px double #000 }", "Use solid, dashed or dotted"),
     ] {
         film(css, "<div class=\"b\">Hi</div>");
         let text = run(&["check", f.to_str().unwrap()]).1;
@@ -22435,7 +22435,7 @@ fn css_written_in_other_ways_draws_the_same_picture() {
         ("border: thick solid #c00", "border: 5px solid #c00"),
         ("border: 8px solid; border-color: #c00 #0c0 #00c #000", "border-style: solid; border-width: 8px; border-color: #c00 #0c0 #00c #000"),
         ("border-bottom: thin solid #000", "border-bottom: 1px solid #000"),
-        ("clip-path: path(\"M0 0 L200 0 L100 120 Z\")", "clip-path: polygon(0px 0px, 200px 0px, 100px 120px)"),
+        ("clip-path: path('M0 0 L200 0 L100 120 Z')", "clip-path: polygon(0px 0px, 200px 0px, 100px 120px)"),
         ("animation-name: grow; animation-duration: 2s; animation-timing-function: linear", "animation: grow 2s linear"),
         ("overflow-x: hidden; white-space: nowrap", "overflow: hidden; white-space: nowrap"),
         ("font-family: 'Nowhere Sans', 'Instrument Serif'", "font-family: 'Instrument Serif'"),
@@ -22494,5 +22494,25 @@ fn counted_and_named_content_and_other_lines_under_words_are_drawn() {
         assert!(!seen.contains(&now), "{kind}");
         seen.push(now);
     }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_canvas_takes_gradients_and_shadows_as_chart_libraries_draw_them() {
+    let (d, f) = page_film("canvas-charts", r##"<scene duration="1s" style="padding: 0px"><canvas id="k" width="320" height="240" style="position: absolute; left: 0px; top: 0px"></canvas><script>
+const c = document.querySelector("#k").getContext("2d");
+const g = c.createLinearGradient(0, 0, 320, 0);
+g.addColorStop(0, "#ff0000"); g.addColorStop(1, "#0000ff");
+c.fillStyle = g; c.fillRect(0, 0, 320, 60);
+c.shadowColor = "#000000"; c.shadowOffsetY = 80; c.fillStyle = "#00ff00"; c.fillRect(100, 80, 60, 40);
+</script></scene>"##);
+    let o = d.join("a.png");
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let p = image::open(&o).unwrap().to_rgba8();
+    let (left, right) = (p.get_pixel(5, 30).0, p.get_pixel(314, 30).0);
+    assert!(left[0] > 220 && left[2] < 30 && right[2] > 220 && right[0] < 30, "{left:?} {right:?}");
+    assert_eq!(p.get_pixel(130, 100).0, [0, 255, 0, 255]);
+    assert_eq!(p.get_pixel(130, 180).0, [0, 0, 0, 255]);
     let _ = std::fs::remove_dir_all(d);
 }

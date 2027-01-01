@@ -1011,7 +1011,7 @@ const put = (r, up) => {
       if (last) last.gone = f;
       run.push({ svg: now, born: f, gone: "-" });
     });
-    more = defs + runs.map((run) => { let was = null; return run.map((x) => { if (!x.svg) { was = null; return ""; } const clips = whole ? [] : /^(?:<g clip-path="[^"]*">)*/.exec(x.svg)[0].split(/(?=<g )/).filter(Boolean), body = x.svg.slice(clips.join("").length, clips.length ? -4 * clips.length : undefined), kind = /^<(\w+)/.exec(body)?.[1], id = ++uids, clip = clips.pop() ?? "<g>", out = `${clips.join("")}${clip.slice(0, -1)} class="canvas" data-pf="${id} ${x.born} ${x.gone} ${was && was[1] === kind ? was[0] : "-"}">${body}</g>${"</g>".repeat(clips.length)}`; was = [id, kind]; return out; }).join(""); }).join("");
+    more = (defs && `<defs>${defs}</defs>`) + runs.map((run) => { let was = null; return run.map((x) => { if (!x.svg) { was = null; return ""; } const clips = whole ? [] : /^(?:<g clip-path="[^"]*">)*/.exec(x.svg)[0].split(/(?=<g )/).filter(Boolean), body = x.svg.slice(clips.join("").length, clips.length ? -4 * clips.length : undefined), kind = /^<(\w+)/.exec(body)?.[1], id = ++uids, clip = clips.pop() ?? "<g>", out = `${clips.join("")}${clip.slice(0, -1)} class="canvas" data-pf="${id} ${x.born} ${x.gone} ${was && was[1] === kind ? was[0] : "-"}">${body}</g>${"</g>".repeat(clips.length)}`; was = [id, kind]; return out; }).join(""); }).join("");
   }
   const open = `<${tag}${[...a].filter(([, v]) => v !== null).map(([k, v]) => ` ${k}="${quoted(v)}"`).join("")}>`;
   return VOID.has(tag) ? open : `${open}${more || inner()}</${tag}>`;

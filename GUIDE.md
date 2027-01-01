@@ -822,7 +822,8 @@ function wave(t, frame) {
 | Library | |
 |---|---|
 | d3, d3 maps with topojson, Observable Plot, GSAP (SplitText, DrawSVG, MotionPath), anime.js 3 and 4, Motion, SVG.js, Rough.js, Vivus, flubber, dagre, matter.js, simplex-noise, SplitType, Typed.js, jQuery, React 18 (browser build, `React.createElement`) | works |
-| Chart.js, ECharts, p5 in 2D, Snap.svg | works partly: no shadows, blend modes, image pixels or pattern fills on a canvas, and no 3D |
+| Chart.js 4 and ECharts 5 and 6 (canvas or SVG renderer; their own animation plays), with gradients and shadows | works |
+| p5 in 2D, Snap.svg | works partly: no blend modes, image pixels or pattern fills on a canvas, and no 3D |
 | three.js from r147 on, with its controls, geometries and GLTFLoader | works, see below |
 | Other WebGL (write a `<world>`), KaTeX, d3-cloud, textures.js, and code that waits for clicks or the network | does not |
 
