@@ -1962,6 +1962,7 @@ pub fn build(ask: &Ask) -> Made {
         }
         let (a, b) = (starts[j], starts[j + 1].max(starts[j] + 0.5));
         let step = (b - a) / acts.len().max(1) as f64;
+        let before = s.did.len();
         for (n, c) in acts.iter().enumerate() {
             let t = a + step * n as f64;
             if c.contains("evening") && c.contains("day") || c.contains("gets dark") || c.contains("sun sets") {
@@ -1990,7 +1991,7 @@ pub fn build(ask: &Ask) -> Made {
                 s.link(&was, i, n == 0 && crate::plot::caused(x) || crate::plot::caused(c) || n > 0 && crate::plot::caused(acts[n - 1]));
             }
         }
-        if !acts.is_empty() && busy[j] {
+        if !acts.is_empty() && (busy[j] || s.did.iter().skip(before).any(|d| d == "mesh")) {
             story.push(format!("{:.1} s {}", a, sentences[j].chars().take(60).collect::<String>()));
         }
     }
