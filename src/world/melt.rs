@@ -1,8 +1,9 @@
 use super::{V3, add, cross, dot, mul, norm, sub};
-use std::collections::HashMap;
 
 const FAR: f32 = 6.0;
 const MOST: usize = 6_000_000;
+const WIDE: usize = 16;
+const LEAF: usize = 4;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Bone {
@@ -26,6 +27,12 @@ struct Field {
     n: [usize; 3],
     far: Vec<f32>,
     of: Vec<u16>,
+    edge: Vec<[usize; 3]>,
+}
+
+struct Near {
+    far: f32,
+    of: usize,
 }
 
 impl Bone {
@@ -51,6 +58,24 @@ impl Bone {
     }
 }
 
+fn melted(each: &[(usize, f32)], soft: f32) -> Near {
+    let (mut sum, mut best) = (0.0, Near { far: f32::MAX, of: 0 });
+    let mut rest = each;
+    while let Some((kind, _)) = rest.first() {
+        let many = rest.iter().take_while(|e| e.0 == *kind).count();
+        let d = rest[..many].iter().fold(f32::MAX, |a, e| a.min(e.1));
+        if d < best.far {
+            best = Near { far: d, of: *kind };
+        }
+        sum += if soft > 0.0 { (-d / soft).clamp(-60.0, 60.0).exp() } else { 0.0 };
+        rest = &rest[many..];
+    }
+    if soft > 0.0 && best.far.abs() < 40.0 * soft {
+        best.far = -soft * sum.ln();
+    }
+    best
+}
+
 impl Field {
     fn new(bones: &[Bone], soft: f32, cell: f32) -> Option<Field> {
         let edge = cell * 2.5 + soft;
@@ -60,49 +85,70 @@ impl Field {
         let lo = lo.map(|v| (v / cell).floor() * cell);
         let n = [0, 1, 2].map(|i| ((hi[i] - lo[i]) / cell).ceil() as usize + 2);
         let all = n[0] * n[1] * n[2];
-        let mut f = Field { lo, cell, n, far: vec![0.0; all], of: vec![0; all] };
-        let mut near = vec![f32::MAX; all];
-        let reach = soft * FAR + cell * 2.5;
-        let mut kinds: Vec<usize> = bones.iter().map(|b| b.of).collect();
-        kinds.sort_unstable();
-        kinds.dedup();
-        let mut own = vec![f32::MAX; all];
-        for kind in kinds {
-            let mut touched = vec![];
-            for b in bones.iter().filter(|b| b.of == kind) {
-                let (from, to) = f.span(b.room(reach));
-                for z in from[2]..to[2] {
-                    for y in from[1]..to[1] {
-                        for x in from[0]..to[0] {
-                            let (k, d) = (f.at(x, y, z), b.away(f.place(x, y, z)));
-                            if d < reach {
-                                if own[k] == f32::MAX {
-                                    touched.push(k as u32);
-                                }
-                                own[k] = own[k].min(d);
-                            }
-                        }
-                    }
+        let mut f = Field { lo, cell, n, far: vec![0.0; all], of: vec![0; all], edge: vec![] };
+        let mut sorted = bones.to_vec();
+        sorted.sort_by_key(|b| b.of);
+        for z in (0..n[2]).step_by(WIDE) {
+            for y in (0..n[1]).step_by(WIDE) {
+                for x in (0..n[0]).step_by(WIDE) {
+                    f.fill([x, y, z], WIDE, &sorted, soft);
                 }
             }
-            for k in touched {
-                let k = k as usize;
-                let d = own[k];
-                own[k] = f32::MAX;
-                if d < near[k] {
-                    (near[k], f.of[k]) = (d, kind as u16);
-                }
-                f.far[k] += if soft > 0.0 { (-(d / soft).max(-60.0)).exp() } else { 0.0 };
-            }
-        }
-        for (v, near) in f.far.iter_mut().zip(&near) {
-            *v = if *near == f32::MAX { reach } else if soft > 0.0 && *near > -50.0 * soft { -soft * v.ln() } else { *near };
         }
         Some(f)
     }
 
-    fn span(&self, (lo, hi): (V3, V3)) -> ([usize; 3], [usize; 3]) {
-        ([0, 1, 2].map(|i| ((lo[i] - self.lo[i]) / self.cell).floor().max(0.0) as usize), [0, 1, 2].map(|i| (((hi[i] - self.lo[i]) / self.cell).ceil().max(0.0) as usize + 1).min(self.n[i])))
+    fn fill(&mut self, from: [usize; 3], wide: usize, bones: &[Bone], soft: f32) {
+        if (0..3).any(|i| from[i] >= self.n[i]) {
+            return;
+        }
+        let half = wide as f32 * 0.5;
+        let mid = [0, 1, 2].map(|i| self.lo[i] + (from[i] as f32 + half) * self.cell);
+        let round = half * self.cell * 3f32.sqrt();
+        let each: Vec<(usize, f32)> = bones.iter().map(|b| (b.of, b.away(mid))).collect();
+        let here = melted(&each, soft);
+        let to = [0, 1, 2].map(|i| (from[i] + wide).min(self.n[i]));
+        if here.far.abs() > round + 3.0 * self.cell {
+            for z in from[2]..to[2] {
+                for y in from[1]..to[1] {
+                    let a = self.at(from[0], y, z);
+                    self.far[a..a + to[0] - from[0]].fill(here.far);
+                }
+            }
+            return;
+        }
+        let nearest = each.iter().fold(f32::MAX, |a, e| a.min(e.1));
+        let mut kept: Vec<Bone> = Vec::with_capacity(bones.len());
+        for run in each.chunk_by(|a, b| a.0 == b.0) {
+            let best = run.iter().fold(f32::MAX, |a, e| a.min(e.1));
+            if best <= nearest + FAR * soft + 2.0 * round {
+                let at = (run.as_ptr() as usize - each.as_ptr() as usize) / size_of::<(usize, f32)>();
+                kept.extend(run.iter().enumerate().filter(|(_, e)| e.1 <= best + 2.0 * round).map(|(k, _)| bones[at + k]));
+            }
+        }
+        if wide > LEAF {
+            let half = wide / 2;
+            for c in 0..8 {
+                self.fill([from[0] + (c & 1) * half, from[1] + (c >> 1 & 1) * half, from[2] + (c >> 2) * half], half, &kept, soft);
+            }
+            return;
+        }
+        self.edge.push(from);
+        let mut each = vec![(0, 0.0); kept.len()];
+        for z in from[2]..to[2] {
+            for y in from[1]..to[1] {
+                for x in from[0]..to[0] {
+                    let p = self.place(x, y, z);
+                    each.iter_mut().zip(&kept).for_each(|(e, b)| *e = (b.of, b.away(p)));
+                    let (k, near) = (self.at(x, y, z), melted(&each, soft));
+                    (self.far[k], self.of[k]) = (near.far, near.of as u16);
+                }
+            }
+        }
+    }
+
+    fn cells(&self) -> impl Iterator<Item = [usize; 3]> {
+        self.edge.iter().flat_map(|e| (0..LEAF * LEAF * LEAF).map(|k| [e[0] + k % LEAF, e[1] + k / LEAF % LEAF, e[2] + k / (LEAF * LEAF)])).filter(|c| (0..3).all(|i| c[i] + 1 < self.n[i]))
     }
 
     fn at(&self, x: usize, y: usize, z: usize) -> usize {
@@ -110,7 +156,7 @@ impl Field {
     }
 
     fn place(&self, x: usize, y: usize, z: usize) -> V3 {
-        [x, y, z].iter().zip(self.lo).map(|(k, lo)| lo + *k as f32 * self.cell).collect::<Vec<_>>().try_into().unwrap()
+        [self.lo[0] + x as f32 * self.cell, self.lo[1] + y as f32 * self.cell, self.lo[2] + z as f32 * self.cell]
     }
 
     fn slope(&self, p: [usize; 3]) -> V3 {
@@ -126,66 +172,58 @@ impl Field {
 pub fn skin(bones: &[Bone], soft: f32, cell: f32) -> Skin {
     let mut out = Skin::default();
     let Some(f) = Field::new(bones, soft, cell) else { return out };
-    let mut made: HashMap<usize, u32> = HashMap::new();
+    let mut made = vec![0u32; f.far.len()];
     let corner = |c: usize| [c & 1, c >> 1 & 1, c >> 2];
-    for z in 0..f.n[2] - 1 {
-        for y in 0..f.n[1] - 1 {
-            for x in 0..f.n[0] - 1 {
-                let v: [f32; 8] = std::array::from_fn(|c| f.far[f.at(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))]);
-                let inside = v.iter().filter(|d| **d < 0.0).count();
-                if inside == 0 || inside == 8 {
-                    continue;
+    for [x, y, z] in f.cells() {
+        let v: [f32; 8] = std::array::from_fn(|c| f.far[f.at(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))]);
+        let inside = v.iter().filter(|d| **d < 0.0).count();
+        if inside == 0 || inside == 8 {
+            continue;
+        }
+        let (mut sum, mut many) = ([0.0; 3], 0.0);
+        for a in 0..8 {
+            for bit in [1, 2, 4] {
+                let b = a | bit;
+                if b != a && (v[a] < 0.0) != (v[b] < 0.0) {
+                    let k = v[a] / (v[a] - v[b]);
+                    let (p, q) = (corner(a).map(|c| c as f32), corner(b).map(|c| c as f32));
+                    sum = add(sum, add(p, mul(sub(q, p), k)));
+                    many += 1.0;
                 }
-                let (mut sum, mut many) = ([0.0; 3], 0.0);
-                for a in 0..8 {
-                    for bit in [1, 2, 4] {
-                        let b = a | bit;
-                        if b != a && (v[a] < 0.0) != (v[b] < 0.0) {
-                            let k = v[a] / (v[a] - v[b]);
-                            let (p, q) = (corner(a).map(|c| c as f32), corner(b).map(|c| c as f32));
-                            sum = add(sum, add(p, mul(sub(q, p), k)));
-                            many += 1.0;
-                        }
-                    }
-                }
-                let on = mul(sum, 1.0 / many);
-                let mut lean = [0.0; 3];
-                for c in 0..8 {
-                    let p = corner(c);
-                    let w: f32 = (0..3).map(|i| if p[i] == 1 { on[i] } else { 1.0 - on[i] }).product();
-                    lean = add(lean, mul(f.slope([x + p[0], y + p[1], z + p[2]]), w));
-                }
-                let near = (0..8).min_by(|a, b| v[*a].total_cmp(&v[*b])).map(corner).unwrap();
-                made.insert(f.at(x, y, z), out.pos.len() as u32);
-                out.pos.push(add(f.place(x, y, z), mul(on, f.cell)));
-                out.nor.push(norm(lean));
-                out.of.push(f.of[f.at(x + near[0], y + near[1], z + near[2])] as usize);
             }
         }
+        let on = mul(sum, 1.0 / many);
+        let mut lean = [0.0; 3];
+        for c in 0..8 {
+            let p = corner(c);
+            let w: f32 = (0..3).map(|i| if p[i] == 1 { on[i] } else { 1.0 - on[i] }).product();
+            lean = add(lean, mul(f.slope([x + p[0], y + p[1], z + p[2]]), w));
+        }
+        let near = (0..8).min_by(|a, b| v[*a].total_cmp(&v[*b])).map(corner).unwrap();
+        out.pos.push(add(f.place(x, y, z), mul(on, f.cell)));
+        made[f.at(x, y, z)] = out.pos.len() as u32;
+        out.nor.push(norm(lean));
+        out.of.push(f.of[f.at(x + near[0], y + near[1], z + near[2])] as usize);
     }
-    for z in 1..f.n[2] - 1 {
-        for y in 1..f.n[1] - 1 {
-            for x in 1..f.n[0] - 1 {
-                let here = f.far[f.at(x, y, z)] < 0.0;
-                for (next, round) in [
-                    ([x + 1, y, z], [[x, y - 1, z - 1], [x, y, z - 1], [x, y, z], [x, y - 1, z]]),
-                    ([x, y + 1, z], [[x - 1, y, z - 1], [x - 1, y, z], [x, y, z], [x, y, z - 1]]),
-                    ([x, y, z + 1], [[x - 1, y - 1, z], [x, y - 1, z], [x, y, z], [x - 1, y, z]]),
-                ] {
-                    if here == (f.far[f.at(next[0], next[1], next[2])] < 0.0) {
-                        continue;
-                    }
-                    let Some(mut q) = round.iter().map(|c| made.get(&f.at(c[0], c[1], c[2])).copied()).collect::<Option<Vec<u32>>>() else { continue };
-                    if !here {
-                        q.reverse();
-                    }
-                    let side = |a: usize, b: usize| {
-                        let d = sub(out.pos[q[a] as usize], out.pos[q[b] as usize]);
-                        dot(d, d)
-                    };
-                    out.tri.extend(if side(0, 2) <= side(1, 3) { [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] } else { [[q[1], q[2], q[3]], [q[1], q[3], q[0]]] });
-                }
+    for [x, y, z] in f.cells().filter(|c| c.iter().all(|k| *k > 0)) {
+        let here = f.far[f.at(x, y, z)] < 0.0;
+        for (next, round) in [([x + 1, y, z], [[x, y - 1, z - 1], [x, y, z - 1], [x, y, z], [x, y - 1, z]]), ([x, y + 1, z], [[x - 1, y, z - 1], [x - 1, y, z], [x, y, z], [x, y, z - 1]]), ([x, y, z + 1], [[x - 1, y - 1, z], [x, y - 1, z], [x, y, z], [x - 1, y, z]])] {
+            if here == (f.far[f.at(next[0], next[1], next[2])] < 0.0) {
+                continue;
             }
+            let mut q = round.map(|c| made[f.at(c[0], c[1], c[2])]);
+            if q.contains(&0) {
+                continue;
+            }
+            q = q.map(|k| k - 1);
+            if !here {
+                q.reverse();
+            }
+            let side = |a: usize, b: usize| {
+                let d = sub(out.pos[q[a] as usize], out.pos[q[b] as usize]);
+                dot(d, d)
+            };
+            out.tri.extend(if side(0, 2) <= side(1, 3) { [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] } else { [[q[1], q[2], q[3]], [q[1], q[3], q[0]]] });
         }
     }
     out
@@ -194,6 +232,7 @@ pub fn skin(bones: &[Bone], soft: f32, cell: f32) -> Skin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     fn ball(at: V3, r: f32, of: usize) -> Bone {
         Bone { from: at, to: at, thick: [r, r], of }
