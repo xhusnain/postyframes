@@ -956,7 +956,7 @@ fn bar(angle: f32, w: f32, up: f32, tall: f32) -> f32 {
     if (k > 9.0 || (tall <= 0.0 && abs(up) > 0.95)) { return 0.0; }
     return exp(-k);
 }
-fn studio(r: vec3f, shine: f32) -> vec3f {
+fn studio(r: vec3f, shine: f32, broad: f32) -> vec3f {
     let blur = clamp(1.0 - shine, 0.0, 1.0);
     if (has(s.airs[0].has, PANO)) { return pano(0u, r, blur); }
     let up = r.y;
@@ -979,9 +979,9 @@ fn studio(r: vec3f, shine: f32) -> vec3f {
     if (far <= 12.0) { strip = exp(-far) * ease(0.75, 0.35, abs(r.x)) * 1.2; }
     let az = atan2(r.x, r.z) - s.home;
     let tall = ease(0.75, 0.45, abs(up));
-    let w = 0.07 + 0.25 * blur;
+    let w = 0.07 + 0.25 * blur + broad;
     let light = min(s.bright, 1.0);
-    let strips = (bar(az - 0.9, w, up, tall) * 2.4 + bar(az + 1.7, w, up, tall) * 1.4 + bar(az + 0.5, w + 0.42, up, tall) * 0.5) * tall;
+    let strips = (bar(az - 0.9, w, up, tall) * 2.4 + bar(az + 1.7, w, up, tall) * 1.4 + bar(az + 0.5, w + 0.42, up, tall) * 0.5) * tall * (1.0 - 1.5 * broad);
     let lift = 0.2 + 0.5 * power(max(up, 0.0), 0.7) + 0.35 * light;
     let dark = 1.0 - (0.5 * light + 0.1) * max(bar(az - 0.3, 0.16 + 0.3 * blur, up, tall), bar(az + 2.4, 0.4 + 0.3 * blur, up, tall)) * ease(0.95, 0.6, abs(up));
     let low = s.airs[0].ground * (0.2 + 0.3 * light);
@@ -1286,7 +1286,7 @@ fn shade(id: u32, k: vec3f) -> Shaded {
             col = (col + (vec3f(1.5, 1.1, 0.55) - col) * core) * (1.0 - blue * 0.6) + vec3f(0.02, 0.06, 0.25) * blue;
         }
         var glare = vec3f(0.0);
-        if (has(m.flags, SCREEN) && m.metal > 0.0) { glare = studio(n * (2.0 * dot(n, view)) - view, 0.97) * (m.metal * (0.3 + 0.7 * (0.05 + 0.95 * pow(1.0 - facing, 4.0)))); }
+        if (has(m.flags, SCREEN) && m.metal > 0.0) { glare = studio(n * (2.0 * dot(n, view)) - view, 0.97, 0.0) * (m.metal * (0.3 + 0.7 * (0.05 + 0.95 * pow(1.0 - facing, 4.0)))); }
         return aired(bits, wp, col, glare, facing);
     }
     var felt = vec3f(m.rough, m.metal, 1.0);
@@ -1375,15 +1375,17 @@ fn shade(id: u32, k: vec3f) -> Shaded {
     let bounce = n * (2.0 * dot(n, view)) - view;
     if (metal > 0.0 || shine > 0.55) {
         var env = vec3f(0.0);
-        let sharp = select(shine, min(shine, 0.74), has(s.flags, GENTLE) && metal <= 0.0);
+        let gentle = has(s.flags, GENTLE) && metal <= 0.0;
+        let sharp = select(shine, min(shine, 0.74), gentle);
+        let broad = select(0.0, 0.3, gentle);
         if (has(bits, SKIN) && (things[who].skin == 14u || (things[who].skin == 13u && has(s.flags, FILMED)))) {
             for (var i = -3; i <= 3; i++) {
                 let far = f32(abs(i));
                 let m = unit(n + across * (f32(i) * 0.15));
-                env += studio(m * (2.0 * dot(m, view)) - view, sharp) * select(select(select(0.054, 0.123, far < 2.5), 0.203, far < 1.5), 0.24, far < 0.5);
+                env += studio(m * (2.0 * dot(m, view)) - view, sharp, broad) * select(select(select(0.054, 0.123, far < 2.5), 0.203, far < 1.5), 0.24, far < 0.5);
             }
         } else {
-            env = studio(bounce, sharp);
+            env = studio(bounce, sharp, broad);
         }
         if (bounce.y < 0.15 && has(s.flags, FLOOR)) {
             let c = ease(0.06 + 0.2 * (1.0 - shine), -0.05 - 0.2 * (1.0 - shine), bounce.y);
@@ -1466,7 +1468,7 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         gloss += c * (fall * gl) * (1.0 + (base - 1.0) * metal) + metal * base * c * (fall * soft);
     }
     if (has(m.flags, BLEND) && shine > 0.6) {
-        let env = studio(bounce, select(0.97, 0.74, has(s.flags, GENTLE)));
+        let env = studio(bounce, select(0.97, 0.74, has(s.flags, GENTLE)), select(0.0, 0.3, has(s.flags, GENTLE)));
         gloss += (max(env - 0.95, vec3f(0.0)) * select(1.6, 0.7, has(s.flags, GENTLE)) + env * 0.09) * (0.35 + 0.65 * (0.05 + 0.95 * sq(sq(away))));
     }
     if (!has(bits, EMIT) && !has(s.flags, TRUE_TO)) { col = rich(col); }
@@ -1989,7 +1991,7 @@ fn beyond(o: vec3f, d: vec3f) -> vec3f {
         let t = (s.ground_y - o.y) / d.y;
         if (d.y < -0.01 && t > 0.0 && all(abs(o.xz + d.xz * t - s.floor_mid) < s.floor_half)) { return s.soil; }
     }
-    let room = studio(d, 0.6);
+    let room = studio(d, 0.6, 0.0);
     let b = back_dir(d);
     if (b.w > 0.0) { return b.xyz * 0.85 + room * 0.15; }
     return room;
@@ -2121,7 +2123,7 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
     if (gone.hit) {
         let view = unit(s.eye - gone.at);
         let facing = clamp(dot(gone.n, view), 0.0, 1.0);
-        let env = studio(gone.n * (2.0 * dot(gone.n, view)) - view, 0.97);
+        let env = studio(gone.n * (2.0 * dot(gone.n, view)) - view, 0.97, 0.0);
         let spark = power(max(dot(gone.n, unit(s.airs[0].sun + view)), 0.0), 260.0) * 1.6;
         let m = 1.0 - facing;
         let fr = 0.04 + 0.96 * sq(sq(m)) * m;

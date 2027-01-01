@@ -1670,6 +1670,7 @@ struct Rig {
 }
 
 const GENTLE: f32 = 0.74;
+const BROAD: f32 = 0.3;
 
 impl Rig {
     fn frame(&self) -> (V3, V3) {
@@ -6052,13 +6053,13 @@ impl World {
             let amb = amb.map(|a| a * (0.1 + 0.9 * pool) * (1.0 - 0.65 * air.dim * (1.0 - lit) * smooth(0.0, 0.4, dot(n, air.sun).abs())));
             let col = if metal > 0.0 || shine > 0.55 {
                 let bounce = sub(mul(n, 2.0 * dot(n, view)), view);
-                let sharp = if rig.gentle && metal <= 0.0 { shine.min(GENTLE) } else { shine };
+                let (sharp, broad) = if rig.gentle && metal <= 0.0 { (shine.min(GENTLE), BROAD) } else { (shine, 0.0) };
                 let mut env = match across.filter(|_| satin) {
                     Some(c) => SMEAR.iter().fold([0.0; 3], |sum, (by, k)| {
                         let n = norm(add(n, mul(c, *by)));
-                        add(sum, mul(self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), sharp), *k))
+                        add(sum, mul(self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), sharp, broad), *k))
                     }),
-                    None => self.studio(&air, bright, &rig, bounce, sharp),
+                    None => self.studio(&air, bright, &rig, bounce, sharp, broad),
                 };
                 if bounce[1] < 0.15 {
                     if let (Some(f), Some(c)) = (&floor, soil) {
@@ -6149,8 +6150,8 @@ impl World {
             }
             if mat.blend && shine > 0.6 {
                 let bounce = sub(mul(n, 2.0 * dot(n, view)), view);
-                let (sharp, spark) = if rig.gentle { (GENTLE, 0.7) } else { (0.97, 1.6) };
-                let env = self.studio(&air, bright, &rig, bounce, sharp);
+                let (sharp, spark, broad) = if rig.gentle { (GENTLE, 0.7, BROAD) } else { (0.97, 1.6, 0.0) };
+                let env = self.studio(&air, bright, &rig, bounce, sharp, broad);
                 let fr = 0.05 + 0.95 * (1.0 - facing).powi(4);
                 gloss = [0, 1, 2].map(|c| gloss[c] + ((env[c] - 0.95).max(0.0) * spark + env[c] * 0.09) * (0.35 + 0.65 * fr));
             }
@@ -6163,7 +6164,7 @@ impl World {
                     c = [0, 1, 2].map(|i| (c[i] + ([1.5, 1.1, 0.55][i] - c[i]) * core) * (1.0 - blue * 0.6) + [0.02, 0.06, 0.25][i] * blue);
                 }
                 let glare = mat.screen.filter(|g| *g > 0.0).map_or([0.0; 3], |g| {
-                    let env = self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), 0.97);
+                    let env = self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), 0.97, 0.0);
                     env.map(|e| e * g * (0.3 + 0.7 * (0.05 + 0.95 * (1.0 - facing).powi(4))))
                 });
                 (c, glare)
@@ -6459,7 +6460,7 @@ impl World {
                                 return c;
                             }
                         }
-                        let studio = self.studio(&air, bright, &rig, way.d, 0.6);
+                        let studio = self.studio(&air, bright, &rig, way.d, 0.6, 0.0);
                         back_dir(way.d).map_or(studio, |b| [0, 1, 2].map(|c| b[c] * 0.85 + studio[c] * 0.15))
                     };
                     let kinds = |who: u32| {
@@ -6470,7 +6471,7 @@ impl World {
                     let gleam = |at: V3, n: V3| -> (V3, f32) {
                         let view = norm(sub(eye, at));
                         let facing = dot(n, view).clamp(0.0, 1.0);
-                        let env = self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), 0.97);
+                        let env = self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), 0.97, 0.0);
                         let spark = dot(n, norm(add(air.sun, view))).max(0.0).powf(260.0) * 1.6;
                         let fr = 0.04 + 0.96 * (1.0 - facing).powi(5);
                         ([0, 1, 2].map(|c| env[c] * fr * 0.85 + (env[c] - 1.3).max(0.0) * 0.16 + spark * air.sunlight[c]), 1.0 - fr)
@@ -7164,7 +7165,7 @@ impl World {
         out
     }
 
-    fn studio(&self, air: &Air, bright: f32, rig: &Rig, r: V3, shine: f32) -> [f32; 3] {
+    fn studio(&self, air: &Air, bright: f32, rig: &Rig, r: V3, shine: f32, broad: f32) -> [f32; 3] {
         let blur = (1.0 - shine).clamp(0.0, 1.0);
         if let Some((k, turn)) = air.pano {
             return self.panos[k as usize].seen(r, turn, blur);
@@ -7192,12 +7193,12 @@ impl World {
             if d < -turn / 2.0 { d + turn } else { d }
         };
         let tall = smooth(0.75, 0.45, up.abs());
-        let w = 0.07 + 0.25 * blur;
+        let w = 0.07 + 0.25 * blur + broad;
         let bar = |at: f32, w: f32| {
             let k = (wrap(az - home - at) / w).powi(2);
             if k > 9.0 || tall <= 0.0 && up.abs() > 0.95 { 0.0 } else { grown(-k) }
         };
-        let strips = (bar(0.9, w) * 2.4 + bar(-1.7, w) * 1.4 + bar(-0.5, w + 0.42) * 0.5) * tall;
+        let strips = (bar(0.9, w) * 2.4 + bar(-1.7, w) * 1.4 + bar(-0.5, w + 0.42) * 0.5) * tall * (1.0 - 1.5 * broad);
         let lift = 0.2 + 0.5 * power(up.max(0.0), 0.7) + 0.35 * bright.min(1.0);
         let flag = 1.0 - (0.5 * bright.min(1.0) + 0.1) * bar(0.3, 0.16 + 0.3 * blur).max(bar(-2.4, 0.4 + 0.3 * blur)) * smooth(0.95, 0.6, up.abs());
         let seen = air.zenith.map(|z| {

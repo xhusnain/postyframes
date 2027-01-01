@@ -199,6 +199,10 @@ fn number(v: f32) -> String {
 }
 
 impl Object {
+    pub fn heading(&self) -> Option<f64> {
+        if self.nose { Some(0.0) } else { self.turn.map(|_| 90.0) }
+    }
+
     fn offered(&self) -> bool {
         self.from != 'q' && !COARSE.contains(&self.name) && !LABELLED.contains(&self.name)
     }

@@ -712,6 +712,19 @@ pub fn stands() -> Option<(String, [f64; 3])> {
     MAIN.with_borrow(|m| m.stand().map(|s| (s.0, s.2)))
 }
 
+const RAILS: [&str; 3] = ["train", "locomotive", "railcar"];
+const WHEELS: [&str; 22] = ["tractor", "car", "van", "truck", "lorry", "pickup", "bus", "taxi", "jeep", "ambulance", "motorcycle", "motorbike", "scooter", "bicycle", "bike", "cart", "buggy", "bulldozer", "tram", "digger", "racer", "limousine"];
+
+pub fn course() -> Option<(f64, bool)> {
+    MAIN.with_borrow(|m| {
+        let (o, _) = m.own?;
+        let told = split(&m.word);
+        let has = |list: &[&str]| list.iter().any(|k| told.iter().any(|w| w == k) || o.name.split('-').any(|w| w == *k));
+        let rails = has(&RAILS);
+        (rails || has(&WHEELS)).then_some((o.heading()?, rails))
+    })
+}
+
 pub fn found() -> bool {
     MAIN.with_borrow(|m| m.own.is_some())
 }

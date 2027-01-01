@@ -903,7 +903,21 @@ pub fn clashing(film: &Film) -> Vec<Problem> {
             let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &n.kind else { continue };
             let held = spots.world.get();
             let Some(world) = held.as_ref() else { continue };
+            let whole = Some((s.start, s.start + film.reads(s)));
+            if let Some((name, n)) = world.stacked_glow(film.reads(s)) {
+                out.push(Problem { error: false, code: "stacked-glow", text: format!("{n} see-through glowing balls stand in each other around {name}: each edge shows as a ring. One ball does it without rings: glow=\"soft\" on the largest, opacity about 0.8, and take the others out"), place: s.id.clone(), time: whole });
+            }
+            if let Some((name, n)) = world.striped() {
+                let more = if n > 1 { format!(" and {} more like it", n - 1) } else { String::new() };
+                out.push(Problem { error: false, code: "hard-shine", text: format!("{name}{more}: the lamps show in it as hard white stripes, like seams. gloss=\"soft\" on the <world> makes them broad and soft"), place: s.id.clone(), time: whole });
+            }
             let all = world.clashes(film.reads(s));
+            let (walls, all): (Vec<_>, Vec<_>) = all.into_iter().partition(|c| c.wall.is_some());
+            if let Some(c) = walls.iter().min_by(|x, y| x.from.total_cmp(&y.from)) {
+                let more = if walls.len() > 1 { format!(". {} more pass a wall like this", walls.len() - 1) } else { String::new() };
+                let text = format!("{} {} {} at {:.1} s, and that is solid there: no opening, in full view. Leave an opening in its way (build that side from two or three boxes around a hole, or take the side away), or let it pass where the camera can't see it{more}", c.a, if c.wall == Some(true) { "goes into" } else { "comes out of" }, c.b, s.start + (c.from + c.to) / 2.0);
+                out.push(Problem { error: false, code: "through-wall", text, place: s.id.clone(), time: Some((s.start + c.from, s.start + c.to)) });
+            }
             for c in all.iter().take(1) {
                 let lets: Vec<String> = c.lets.iter().take(3).map(|(n, a, b)| format!("{n} is {a:.2} there and {b:.2} at the worst")).collect();
                 let lets = if lets.is_empty() { String::new() } else { format!(" ({})", lets.join(", ")) };

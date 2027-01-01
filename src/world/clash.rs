@@ -9,6 +9,9 @@ const APART: f32 = 0.004;
 const DEEP: f32 = 0.05;
 const SWALLOWED: f32 = 0.9;
 const SEEN: f32 = 0.02;
+const STEP: f64 = 0.05;
+const MOMENTS: usize = 60;
+const INSIDE: f32 = 0.5;
 
 type Bounds = (V3, V3);
 type Spans = Vec<Vec<(f32, f32)>>;
@@ -22,6 +25,7 @@ pub struct Clash {
     pub part: f32,
     pub deep: f32,
     pub lets: Vec<(String, f32, f32)>,
+    pub wall: Option<bool>,
 }
 
 fn frame(c: &[V3; 8]) -> Option<[V3; 3]> {
@@ -187,6 +191,67 @@ impl World {
         out
     }
 
+    pub fn stacked_glow(&self, long: f64) -> Option<(String, usize)> {
+        let t = long / 2.0;
+        let at = self.at_all(t);
+        let round: Vec<(usize, V3, f32)> = (0..self.things.len()).filter(|k| {
+            let th = &self.things[*k];
+            th.emit.is_none() && th.kind.contains("sphere") && !th.mesh.mats.is_empty() && th.mesh.mats.iter().all(|m| m.glow && m.texture.is_none() && m.alpha < 0.5 && m.blend)
+        }).filter_map(|k| {
+            let b = bounds(World::corners(self, k, t, &at).iter())?;
+            let v = sub(b.1, b.0);
+            Some((k, mul(super::add(b.0, b.1), 0.5), v[0].max(v[1]).max(v[2])))
+        }).collect();
+        let around = |one: &(usize, V3, f32)| round.iter().filter(|o| { let v = sub(o.1, one.1); dot(v, v).sqrt() < one.2.max(o.2) * 0.2 }).count();
+        round.iter().map(|o| (around(o), o)).filter(|(n, _)| *n >= 4).max_by(|x, y| x.0.cmp(&y.0).then(x.1.2.total_cmp(&y.1.2))).map(|(n, o)| (self.told(&[o.0], false), n))
+    }
+
+    pub fn striped(&self) -> Option<(String, usize)> {
+        if !self.filmed || self.gentle {
+            return None;
+        }
+        let all: Vec<usize> = (0..self.things.len()).filter(|k| {
+            let th = &self.things[*k];
+            th.glass.is_none() && !th.liquid && ["lathe", "cylinder", "capsule"].iter().any(|w| th.kind.contains(w)) && th.mesh.mats.iter().any(|m| m.blend && !m.glow && m.metal <= 0.0 && m.alpha > 0.3 && m.rough < 0.3)
+        }).collect();
+        all.first().map(|k| (self.told(&[*k], false), all.len()))
+    }
+
+    fn through_a_wall(&self, small: &[usize], large: &[usize], near: &[f64], long: f64) -> Option<((Option<usize>, Option<usize>), Clash)> {
+        let middle = |t: f64, at: &[super::Pose]| bounds(small.iter().flat_map(|k| World::corners(self, *k, t, at)).collect::<Vec<_>>().iter());
+        let (from, to) = ((near.first()? - PACE).max(0.0), (near.last()? + PACE).min(long - 0.02));
+        let count = (((to - from) / STEP) as usize).clamp(2, MOMENTS);
+        let times: Vec<f64> = (0..=count).map(|i| from + (to - from) * i as f64 / count as f64).collect();
+        let shown = |t: f64, who: &[usize]| { let f = self.fades(t); who.iter().all(|k| f[*k] > 0.9) };
+        let parts: Vec<(f32, f32)> = times.iter().map(|t| if shown(*t, small) { let l = self.lap(*t, small, large); (l.0, l.1) } else { (-1.0, 0.0) }).collect();
+        let far = ((PACE / ((to - from) / count as f64)).ceil() as usize).max(1);
+        let (i, j, into) = (0..times.len()).flat_map(|i| (1..=far * 2).map(move |d| (i, i + d))).filter(|(_, j)| *j < times.len()).find_map(|(i, j)| {
+            let (x, y) = (parts[i].0, parts[j].0);
+            if !(0.0..APART).contains(&x.min(y)) || x.max(y) < INSIDE { None } else { Some((i, j, y > x)) }
+        })?;
+        let (out, held) = if into { (i, j) } else { (j, i) };
+        let boxed = |k: usize| middle(times[k], &self.at_all(times[k]));
+        let (free, deep) = (boxed(out)?, boxed(held)?);
+        let center = |b: &Bounds| mul(super::add(b.0, b.1), 0.5);
+        let way = sub(center(&free), center(&deep));
+        let gone = dot(way, way).sqrt();
+        let size = { let v = sub(free.1, free.0); dot(v, v).sqrt() };
+        let grown = { let v = sub(deep.1, deep.0); (dot(v, v).sqrt() - size).abs() > size * 0.25 };
+        if grown || gone < size * 0.25 || way[1].abs() > (way[0] * way[0] + way[2] * way[2]).sqrt() {
+            return None;
+        }
+        let view = self.view_by(times[out], 1000, (1000.0 / self.wide).round() as usize, &Default::default());
+        let seen = bounds([0, 1, 2, 3, 4, 5, 6, 7].map(|c| [0, 1, 2].map(|a| if c >> a & 1 == 0 { free.0[a] } else { free.1[a] })).iter()).and_then(|b| World::frame_of(&view, &[0, 1, 2, 3, 4, 5, 6, 7].map(|c| [0, 1, 2].map(|a| if c >> a & 1 == 0 { b.0[a] } else { b.1[a] })))).is_some_and(|b| super::keep::meets(&b.0, &[0.0, 0.0, 1.0, 1.0]) && (b.0[2] - b.0[0]).max(b.0[3] - b.0[1]) > SEEN);
+        let eye = sub(view.eye, center(&free));
+        if !seen || dot(eye, way) < -0.2 * gone * dot(eye, eye).sqrt() {
+            return None;
+        }
+        let whole = |k: &usize| { let c = World::corners(self, *k, times[held], &self.at_all(times[held])); bounds(c.iter()).map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0))) };
+        let main = small.iter().copied().max_by(|x, y| whole(x).total_cmp(&whole(y)));
+        let wall = large.iter().copied().map(|k| (self.lap(times[held], small, &[k]).0, k)).max_by(|x, y| x.0.total_cmp(&y.0)).filter(|w| w.0 >= INSIDE)?;
+        Some(((main, Some(wall.1)), Clash { from: times[i], to: times[j], touch: times[i], a: String::new(), b: String::new(), part: parts[held].0, deep: parts[held].1, lets: vec![], wall: Some(into) }))
+    }
+
     pub fn clashes(&self, long: f64) -> Vec<Clash> {
         let firm = self.firm_things();
         let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).collect();
@@ -207,8 +272,13 @@ impl World {
             let across = |i: usize, p: usize| boxes[i][p].map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0)).sqrt());
             let sizes = |i: usize| (across(i, a).min(across(i, b)), across(i, a).max(across(i, b)));
             let uneven = |i: usize| { let (small, large) = sizes(i); small * 4.0 < large };
-            if !both.iter().any(|i| near(*i, a, b)) || both.iter().all(|i| uneven(*i)) {
+            if !both.iter().any(|i| near(*i, a, b)) {
                 return None;
+            }
+            if both.iter().all(|i| uneven(*i)) {
+                let (small, large) = if across(both[0], a) < across(both[0], b) { (a, b) } else { (b, a) };
+                let whole = |p: usize| parts[p].iter().map(|k| firm[*k]).collect::<Vec<_>>();
+                return self.through_a_wall(&whole(small), &whole(large), &both.iter().filter(|i| near(**i, a, b)).map(|i| times[*i]).collect::<Vec<_>>(), long);
             }
             let live = |i: usize, p: usize| parts[p].iter().map(|k| firm[*k]).filter(|k| fades[i][*k] > 0.9).collect::<Vec<_>>();
             let mut last: Option<(Vec<V3>, (f32, f32, f32))> = None;
@@ -279,14 +349,14 @@ impl World {
             let who = (bigger(&p), bigger(&q));
             let end = bad.last().map_or(worst.0, |f| f.0);
             let lets = self.lets.iter().map(|(n, v)| (n.clone(), v.at(lo), v.at(times[worst.0]))).filter(|(_, x, y)| x.is_finite() && y.is_finite() && (x - y).abs() > 0.02 * x.abs().max(y.abs()).max(0.05)).collect();
-            Some((who, Clash { from: times[bad[0].0] - 0.02, to: (times[end] - 0.02 + PACE).min(long), touch: lo, a: String::new(), b: String::new(), part: worst.1.0, deep: worst.1.1, lets }))
+            Some((who, Clash { from: times[bad[0].0] - 0.02, to: (times[end] - 0.02 + PACE).min(long), touch: lo, a: String::new(), b: String::new(), part: worst.1.0, deep: worst.1.1, lets, wall: None }))
         };
         let pairs: Vec<(usize, usize)> = (0..parts.len()).flat_map(|a| (a + 1..parts.len()).map(move |b| (a, b))).collect();
         let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(meet).collect();
         let name = |k: Option<usize>| k.map_or(String::new(), |k| self.told(&[k], false));
         let kind = |n: &str| n.split([',', '(']).nth(usize::from(n.contains('('))).unwrap_or(n).split(" in line").next().unwrap_or("").to_lowercase();
         let mut out: Vec<Clash> = met.into_iter().map(|(who, c)| Clash { a: name(who.0), b: name(who.1), ..c }).filter(|c| !(c.a.contains("sphere") && kind(&c.a) == kind(&c.b))).collect();
-        out.sort_by(|x, y| y.part.total_cmp(&x.part));
+        out.sort_by(|x, y| x.wall.is_some().cmp(&y.wall.is_some()).then(y.part.total_cmp(&x.part)));
         out
     }
 }
