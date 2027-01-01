@@ -1125,7 +1125,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         crate::proof::gif(&fresh, &title, sides, total as f64 / fps as f64)
     } else {
         let notes: Vec<Option<crate::proof::Note>> = plan.iter().map(|p| crate::proof::known(&p.1)).collect();
-        let tested = crate::proof::Film { size: sides, fps, frames: total, sound: sound.as_deref(), same_sound: kind != "webm", pictures: !set.small };
+        let tested = crate::proof::Film { size: sides, fps, frames: total, sound: sound.as_deref(), same_sound: kind != "webm" && set.master.is_none(), pictures: !set.small };
         let key = |n: usize| plan[n / fps].0[n % fps].0;
         let mut canvas = None;
         let mut draw = |n: usize| {
