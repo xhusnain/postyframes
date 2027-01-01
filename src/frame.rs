@@ -56,6 +56,7 @@ fn heads(sentence: &str) -> Vec<String> {
         }
         let last = said.last()?.clone();
         let verb = !many && said.len() == 1 && last.ends_with('s') && !last.ends_with("ss") && ["one", "each", "every", "another"].contains(&first.as_str());
+        let verb = verb || first == "the" && last.ends_with('s') && crate::plot::deed(&last);
         let word = singular(&last);
         let counted = COUNTS.contains(&said[0].as_str()) && !last.ends_with('s');
         (!verb && !counted && word.len() > 2 && word.chars().all(|c| c.is_ascii_lowercase() || c == '-') && !NONE.contains(&word.as_str())).then_some(word)
@@ -99,6 +100,9 @@ pub fn things(seen: &str, film: &str) -> Vec<Thing> {
 }
 
 fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
+    if crate::meant::found() {
+        return false;
+    }
     let named = title.split_once('(').and_then(|t| t.1.split([')', ' ']).rfind(|w| !w.is_empty())).map(|w| singular(&w.to_lowercase()));
     if named.is_some_and(|w| library(&w, film).is_some() || built(&w, film).is_some()) {
         return false;

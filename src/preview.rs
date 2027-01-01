@@ -265,6 +265,54 @@ fn route(state: &State, s: &TcpStream, a: &Ask, r: &mut BufReader<&TcpStream>, p
     }
 }
 
+const HELD: &str = "PF_PREVIEW_HELD";
+
+struct Beside {
+    film: PathBuf,
+    edit: bool,
+    port: String,
+    child: std::process::Child,
+}
+
+static OPEN: Mutex<Vec<Beside>> = Mutex::new(vec![]);
+
+pub fn beside(film: &str, edit: bool) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    if film.is_empty() {
+        return Err("which film? Give film, the path of the .html file".into());
+    }
+    let whole = std::fs::canonicalize(film).map_err(|e| format!("{film} can't be opened: {e}"))?;
+    let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+    open.retain_mut(|b| b.child.try_wait().is_ok_and(|e| e.is_none()));
+    let at = match open.iter().find(|b| b.film == whole && b.edit == edit) {
+        Some(b) => b.port.clone(),
+        None => {
+            let me = std::env::current_exe().map_err(|e| e.to_string())?;
+            let mut child = Command::new(me).arg(if edit { "edit" } else { "preview" }).arg(film).env(HELD, "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("the preview could not be started: {e}"))?;
+            let mut line = String::new();
+            if let Some(o) = child.stdout.as_mut() {
+                let _ = std::io::BufRead::read_line(&mut BufReader::new(o), &mut line);
+            }
+            let Some(port) = line.split("127.0.0.1:").nth(1).and_then(|l| l.split_whitespace().next()).map(String::from) else {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("the preview could not be started: no free port between 4700 and 4719".into());
+            };
+            open.push(Beside { film: whole, edit, port: port.clone(), child });
+            port
+        }
+    };
+    let does = if edit { "There they can move, time and change things: every change goes into the film, with a way back (the back tool)" } else { "It follows the film: what you save, they see" };
+    Ok(format!("Give the person this address, on this computer: http://127.0.0.1:{at}\n{does}. What they write there for the film, review(film: {film}) tells. It stays open until this session ends."))
+}
+
+pub fn closed() {
+    for mut b in OPEN.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+        let _ = b.child.kill();
+        let _ = b.child.wait();
+    }
+}
+
 pub fn serve(path: &str, size: Option<(u32, u32)>, edit: bool) -> Result<bool, String> {
     let (listener, port) = watching::PORTS.into_iter().find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok().map(|l| (l, p))).ok_or("no free port between 4700 and 4719")?;
     let state = Arc::new(State { path: path.into(), size, seen: Mutex::new(None), told: Mutex::new(None), token: token(), nonce: token(), pages: Pages::default(), edit, work: Mutex::default(), traced: Mutex::new(None) });
@@ -272,6 +320,12 @@ pub fn serve(path: &str, size: Option<(u32, u32)>, edit: bool) -> Result<bool, S
         println!("Open http://127.0.0.1:{port}  Move, time and change things there: every change goes into {path}, with a way back (`postyframes back {path}`). Agents can work on the same file meanwhile. Stop with Ctrl+C");
     } else {
         println!("Open http://127.0.0.1:{port}  It updates when you save the film. What you type there for the film, `postyframes review {path}` tells. Stop with Ctrl+C");
+    }
+    if std::env::var_os(HELD).is_some() {
+        std::thread::spawn(|| {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+            std::process::exit(0);
+        });
     }
     for s in listener.incoming().flatten() {
         let state = state.clone();

@@ -4076,12 +4076,13 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                     return Err(format!("{place} src must be a local .glb or .gltf file"));
                 }
                 speed = nums(g("speed").unwrap_or("1"), 1, 1.0).map_err(|m| format!("{place} speed: {m}"))?.remove(0);
+                let paint = g("paint").map(|v| crate::style::color(v).map(|c| [0, 1, 2].map(|i| c.components[i]))).transpose().map_err(|m| format!("{place} paint: {m}"))?;
                 let own = match g("fit").map(str::trim) {
                     None => false,
                     Some("none") => true,
                     Some(v) => return Err(format!("{place} fit=\"{v}\": a model takes fit=\"none\", which keeps the size and the origin of its file. Without fit it is 1 unit large and stands on y 0; scale=\"2\" makes it larger")),
                 };
-                let (m, r, big) = crate::model::load(dir, src, g("play").or(g("data-rest")), own, g("does").is_some(), filmed || a("data-raw-world").is_some(), g("says")).map_err(|m| format!("{place} {m}"))?;
+                let (m, r, big) = crate::model::load(dir, src, g("play").or(g("data-rest")), own, g("does").is_some(), filmed || a("data-raw-world").is_some(), g("says"), paint).map_err(|m| format!("{place} {m}"))?;
                 if own {
                     owns.push((things.len(), big));
                 }

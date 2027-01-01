@@ -82,9 +82,11 @@ mod mcp;
 mod named;
 mod note;
 mod page;
+mod paint;
 mod shelf;
 mod edit;
 mod points;
+mod comments;
 mod cutlist;
 mod reach;
 mod cloud;
@@ -319,6 +321,7 @@ Finish
                                     --live: no video file, the browser draws the film itself
                                     --slides: a talk. Each scene is a slide that waits for a key, with a window for the speaker
                                     --save (with --live): a button that saves the film as .mp4 in the browser
+                                    --comments: people click the picture and write what should change. review film.html --add '<link>' brings it in
   captions film.html -o film.srt    the spoken words as a subtitle file for YouTube, LinkedIn or Vimeo. -o film.vtt for a website.
                                     render film.html -o film.mp4 --captions srt writes it beside the video
 
@@ -385,6 +388,15 @@ const STYLES: [(&str, &str, &str); 3] = [
     ("poster", "huge words on loud colours, for events, sales and openings", include_str!("../styles/poster.html")),
 ];
 
+fn with_comments(page: &str, on: bool, title: &str, film: &film::Film, file: &str) -> String {
+    if !on {
+        return page.to_string();
+    }
+    let mark = std::fs::read_to_string(file).map(|t| comments::mark(&t)).unwrap_or_default();
+    let more = json!({"film": mark, "size": [film.w, film.h], "title": title});
+    page.replace("</body>", &format!("<script type=\"module\">\n  import {{ talk }} from \"./comments.js\";\n  talk({more});\n</script>\n</body>"))
+}
+
 fn src_voices(src: &str) -> Vec<String> {
     src.split("<voice").skip(1).filter_map(|v| v.split_once("</voice>")).flat_map(|v| film::changeable(v.0)).map(|v| v.0).collect()
 }
@@ -417,6 +429,8 @@ struct Args {
     live: bool,
     slides: bool,
     save: bool,
+    comments: bool,
+    add: Option<String>,
     answers: Option<String>,
     film: Option<usize>,
     on: Option<String>,
@@ -442,7 +456,7 @@ struct Args {
 
 impl Args {
     fn none() -> Args {
-        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, slides: false, save: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
+        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, slides: false, save: false, comments: false, add: None, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
     }
 }
 
@@ -469,6 +483,8 @@ fn args() -> Result<Args, String> {
             "--live" => a.live = true,
             "--slides" => (a.live, a.slides) = (true, true),
             "--save" => a.save = true,
+            "--comments" => a.comments = true,
+            "--add" => a.add = Some(it.pop_front().ok_or("--add needs the link or the file with the comments, like --add \"https://…#c=…\"")?),
             "--answers" => a.answers = Some(it.pop_front().ok_or("--answers needs a file, like --answers a.json")?),
             "--fill" => a.fill = true,
             "--setup" => a.setup = true,
@@ -1779,6 +1795,14 @@ fn run() -> Result<bool, String> {
         return preview::serve(a.files.first().ok_or("which film? Give the .html file")?, a.size, command == "edit");
     }
     if command == "review" {
+        if let Some(what) = &a.add {
+            let file = a.files.first().ok_or("which film? Give the .html file")?;
+            let (film, _) = film::load(Path::new(file), a.size)?;
+            if film.scenes.is_empty() {
+                return Err(format!("the film can't be read now, so the comments can't be placed. Run: postyframes check {file}"));
+            }
+            println!("{}", comments::add(Path::new(file), &film, what)?);
+        }
         return review::run(a.files.first().ok_or("which film? Give the .html file")?, a.size, a.close, a.reason.as_deref(), a.all, a.json);
     }
     if a.close.is_some() || a.reason.is_some() {
@@ -2234,11 +2258,14 @@ fn run() -> Result<bool, String> {
             if dir.extension().is_some() {
                 return Err("embed writes a folder: -o folder".into());
             }
+            if a.slides && a.comments {
+                return Err("--comments goes with a film, not with --slides: write the folder twice, once with each".into());
+            }
             if a.save && !a.live {
                 return Err("--save goes with --live: without --live the folder already holds the video file".into());
             }
             std::fs::create_dir_all(&dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
-            ["index.html", "poster.jpg", "poster.png", "film.html", "film.json", "film.mp4", "film.webm", "sound.json", "sound.m4a", "postyframes.wasm", "postyframes.js", "save.js", LICENCES].iter().try_for_each(|n| film::free(dir.join(n)))?;
+            ["index.html", "poster.jpg", "poster.png", "film.html", "film.json", "film.mp4", "film.webm", "sound.json", "sound.m4a", "postyframes.wasm", "postyframes.js", "save.js", "comments.js", LICENCES].iter().try_for_each(|n| film::free(dir.join(n)))?;
             let title: String = Path::new(file).file_stem().map_or("film".into(), |s| s.to_string_lossy().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect());
             let frame = format!("<iframe src=\"{}/index.html\" style=\"width: 100%; aspect-ratio: {} / {}; border: 0\" allow=\"fullscreen\" loading=\"lazy\" title=\"{title}\"></iframe>", dir.file_name().map_or("embed".into(), |n| n.to_string_lossy().to_string()), film.w, film.h);
             if a.live {
@@ -2320,8 +2347,12 @@ fn run() -> Result<bool, String> {
                 std::fs::write(dir.join("postyframes.js"), include_str!("player.js")).map_err(|e| format!("can't write the player: {e}"))?;
                 std::fs::write(dir.join("save.js"), include_str!("save.js")).map_err(|e| format!("can't write the player: {e}"))?;
                 let talk = a.slides.then(|| slides::plan(open.as_deref().unwrap_or(&written), &film)).transpose()?;
-                let page = talk.as_ref().map(|t| slides::page(&title, &film, t)).unwrap_or_else(|| include_str!("live.html").replace("__SAVE__", if a.save { " save" } else { "" }).replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()));
+                let page = talk.as_ref().map(|t| slides::page(&title, &film, t)).unwrap_or_else(|| with_comments(include_str!("live.html"), a.comments, &title, &film, file).replace("__SAVE__", if a.save { " save" } else { "" }).replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()));
                 std::fs::write(dir.join("index.html"), page).map_err(|e| format!("can't write the page: {e}"))?;
+            if a.comments {
+                std::fs::write(dir.join("comments.js"), include_str!("comments.js")).map_err(|e| format!("can't write the page: {e}"))?;
+                println!("{}  people can write on this film: they click the picture, say what should change and send the link or the file back. Put the folder on any web space: the comments travel in the link after the #, no server sees them. Then: postyframes review {file} --add \"<the link>\"", dir.join("index.html").display());
+            }
                 if let Some(t) = &talk {
                     let (n, stops) = (t.as_array().map_or(0, Vec::len), t.as_array().into_iter().flatten().filter_map(|s| s["stops"].as_array()).map(Vec::len).sum::<usize>());
                     let noted = t.as_array().into_iter().flatten().filter(|s| s["note"].as_str().is_some_and(|n| !n.is_empty())).count();
@@ -2352,8 +2383,12 @@ fn run() -> Result<bool, String> {
             let px = render::over_grey(draw::Canvas::new(&film).average(&film, (film.dur * 0.6).min(film.dur - 0.01), 1, 0.0));
             let poster = image::RgbaImage::from_raw(film.w as u32, film.h as u32, px).ok_or("the picture could not be made")?;
             image::DynamicImage::ImageRgba8(poster).to_rgb8().save(dir.join("poster.jpg")).map_err(|e| format!("can't write the poster: {e}"))?;
-            let page = include_str!("player.html").replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()).replace("__VIDEO__", &format!("film.{kind}")).replace("__POSTER__", "poster.jpg").replace("__SOUND__", if film.cues.is_empty() { "false" } else { "true" });
+            let page = with_comments(include_str!("player.html"), a.comments, &title, &film, file).replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()).replace("__VIDEO__", &format!("film.{kind}")).replace("__POSTER__", "poster.jpg").replace("__SOUND__", if film.cues.is_empty() { "false" } else { "true" });
             std::fs::write(dir.join("index.html"), page).map_err(|e| format!("can't write the page: {e}"))?;
+            if a.comments {
+                std::fs::write(dir.join("comments.js"), include_str!("comments.js")).map_err(|e| format!("can't write the page: {e}"))?;
+                println!("{}  people can write on this film: they click the picture, say what should change and send the link or the file back. Put the folder on any web space: the comments travel in the link after the #, no server sees them. Then: postyframes review {file} --add \"<the link>\"", dir.join("index.html").display());
+            }
             println!("{}  the player page, with film.{kind} and poster.jpg beside it. Put the folder on your site, then:", dir.join("index.html").display());
             println!("{frame}");
             println!("Add ?autoplay to the address to start it muted. Space plays and pauses, the arrows step a second.");

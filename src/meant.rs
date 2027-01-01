@@ -80,6 +80,8 @@ pub fn naming(text: &str) -> HashSet<String> {
     out
 }
 
+const LARGE: [&str; 12] = ["car", "van", "truck", "bus", "food-truck", "ferry", "sailboat", "airplane", "house", "tower", "lighthouse", "wind-turbine"];
+
 #[derive(Clone, Copy, PartialEq)]
 enum Means {
     Same(&'static str),
@@ -450,7 +452,7 @@ impl Main {
             return None;
         }
         if let Some((o, long)) = self.own {
-            return Some((self.id.clone(), o.sized(long), o.size.map(|v| (v * long / o.long()) as f64)));
+            return Some((self.id.clone(), painted(o, &self.word, o.sized(long)), o.size.map(|v| (v * long / o.long()) as f64)));
         }
         let size = self.shape().1;
         let id = &self.id;
@@ -564,7 +566,8 @@ impl Main {
             }
         }
         let more = if out.is_empty() { String::new() } else { format!("  Also in the brief and not in the draft, because the library has no such object: {}\n", out.join(", ")) };
-        more + &rain(&all, film)
+        let beside: String = crate::objects::told(seen).into_iter().filter(|(w, o)| film.contains(&format!("id=\"{}\"", w.replace(' ', "-"))) && self.own.is_none_or(|m| m.0.name != o.name) && film.contains(&format!("name=\"{}\"", o.name))).map(|(w, o)| format!("  #{} is {} {w} by {}, beside the main thing: move it where the brief wants it\n", w.replace(' ', "-"), o.sort().trim_end_matches(" one"), o.author())).collect();
+        beside + &more + &rain(&all, film)
     }
 }
 
@@ -707,6 +710,56 @@ pub fn finish(world: String) -> String {
 
 pub fn stands() -> Option<(String, [f64; 3])> {
     MAIN.with_borrow(|m| m.stand().map(|s| (s.0, s.2)))
+}
+
+pub fn found() -> bool {
+    MAIN.with_borrow(|m| m.own.is_some())
+}
+
+fn painted(o: &crate::objects::Object, word: &str, tag: String) -> String {
+    let first = split(word).first().cloned().unwrap_or_default();
+    let hue = BRIEF.with_borrow(|all| {
+        all.iter().enumerate().filter(|(_, w)| **w == first || crate::stage::one(w) == first).find_map(|(i, _)| {
+            let near = all[i.saturating_sub(3)..i].iter().rev().take_while(|w| !COUNTS.contains(&w.as_str()));
+            near.filter_map(|w| crate::asked::HUES.iter().find(|h| h.0 == w)).next()
+        })
+    });
+    match hue.filter(|h| !o.finished() && !o.colors.split(' ').any(|c| c == h.0)) {
+        Some(h) => tag.replacen("/>", &format!(" paint=\"#{}\"/>", h.1), 1),
+        None => tag,
+    }
+}
+
+pub struct Beside {
+    pub id: String,
+    pub raw: String,
+    pub size: [f64; 3],
+}
+
+const SMALL: f32 = 0.3;
+
+pub fn beside(seen: &str, hero: [f64; 3]) -> Vec<Beside> {
+    let all = split(seen);
+    let main = MAIN.with_borrow(|m| m.clone());
+    let big = |form: Option<&str>| form.is_some_and(|l| ["wheels", "hull", "wings", "cross", "tall", "house"].iter().any(|k| l.starts_with(&format!("# {k} "))));
+    let large = big(main.form) || main.ready.is_some_and(|k| LARGE.contains(&k));
+    crate::objects::told(seen).into_iter().filter_map(|(word, o)| {
+        let last = word.rsplit(' ').next()?;
+        let counted = all.iter().enumerate().any(|(i, w)| {
+            let before = &all[i.saturating_sub(3)..i];
+            crate::stage::one(w) == last && before.iter().any(|b| COUNTS.contains(&b.as_str())) && !before.iter().any(|b| ["no", "not", "without", "like", "of"].contains(&b.as_str()))
+        });
+        if !counted || !o.here() || main.own.is_some_and(|m| m.0.name == o.name) || split(&main.word).iter().any(|w| w == last) {
+            return None;
+        }
+        let shape = match find(&word.replace(' ', "-")).or_else(|| find(last)) {
+            Some(Means::Form(l)) => Main { form: Some(l), ..Main::default() },
+            _ => Main::default(),
+        };
+        let long = shape.long() * if large && !big(shape.form) { SMALL } else { 0.7 };
+        let long = long.min(hero.iter().fold(0.0, |a: f64, b| a.max(*b)) as f32 * 0.8);
+        Some(Beside { id: word.replace(' ', "-"), raw: painted(o, &word, o.sized(long)), size: o.size.map(|v| (v * long / o.long()) as f64) })
+    }).take(2).collect()
 }
 
 pub fn raw() -> Option<(String, String)> {

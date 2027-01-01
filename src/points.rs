@@ -98,6 +98,12 @@ pub fn write(src: &Source, i: usize, id: &str, list: &[Point]) -> Vec<Patch> {
     out
 }
 
+pub fn shift(x: f64, y: f64) -> String {
+    let one = |v: f64, more: &str, less: &str| (v.abs() >= 0.5).then(|| format!("{:.0} px {}", v.abs(), if v > 0.0 { more } else { less }));
+    let all: Vec<String> = [one(x, "right", "left"), one(y, "down", "up")].into_iter().flatten().collect();
+    if all.is_empty() { "at its place".into() } else { all.join(", ") }
+}
+
 pub fn free(src: &Source, like: &str) -> String {
     let base = like.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end_matches('-');
     (2..).map(|n| format!("{base}-{n}")).find(|n| src.files.iter().all(|f| !f.1.contains(&format!("\"{n}\"")) && !f.1.contains(&format!("#{n}")))).unwrap()

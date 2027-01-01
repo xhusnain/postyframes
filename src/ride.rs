@@ -8,10 +8,6 @@ pub type Line = Vec<(f64, f64, f64, f64)>;
 
 const STEP: f64 = 1.0 / 60.0;
 
-pub fn line(path: &BezPath) -> (Line, f64) {
-    walked(path, false)
-}
-
 pub fn walked(path: &BezPath, lifts: bool) -> (Line, f64) {
     let (mut line, mut far): (Line, f64) = (vec![], 0.0);
     for s in path.segments() {

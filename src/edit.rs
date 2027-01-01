@@ -437,7 +437,7 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             let (dx, dy) = (finite(v, "x")?, finite(v, "y")?);
             base.trace.get_or_init(|| base.src.trace(film, &base.path, base.size));
             set(base, now, i, "move", &format!("{} {}", short(dx, 1), short(dy, 1)))?;
-            Ok(format!("{who} moved {} px right, {} px down", short(dx, 0), short(dy, 0)))
+            Ok(format!("{who} moved {}", points::shift(dx, dy)))
         }
         "size" => {
             let k = finite(v, "by")?.clamp(0.05, 20.0);
@@ -540,7 +540,7 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             list.sort_by(|a, b| a.at.total_cmp(&b.at));
             let patches = points::write(&now.src, i, &id, &list);
             now.put(patches);
-            Ok(format!("{who}: key point at {} s, {} px right, {} px down, {} times its size", short(p.at, 2), short(p.x, 0), short(p.y, 0), short(p.size, 2)))
+            Ok(format!("{who}: key point at {} s, {}{}", short(p.at, 2), points::shift(p.x, p.y), if (p.size - 1.0).abs() > 0.004 { format!(", {} times its size", short(p.size, 2)) } else { String::new() }))
         }
         "split" => {
             if matches!(tag.name.as_str(), "scene" | "film" | "sound" | "voice") || base.src.within(i, "svg") || base.src.within(i, "world") {

@@ -113,6 +113,7 @@ mod mouth;
 mod moves;
 mod note;
 mod around;
+mod paint;
 mod parts;
 mod palm;
 mod someone;

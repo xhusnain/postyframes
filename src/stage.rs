@@ -875,6 +875,14 @@ impl Stage<'_> {
                 ("frame", _) => self.cast[i].at = [0.0, 0.0, -big[2] / 2.0 - d / 2.0 - 1.5],
                 ("pizza-box", _) => (self.cast[i].at, self.cast[i].face) = ([0.0, 0.0, 0.0], if tall { -6.0 } else { 78.0 }),
                 ("crumbs", _) => {}
+                ("found", _) => {
+                    let n = i - self.row(i)[0];
+                    let s = if n == 0 { 1.0 } else { -1.0 };
+                    let x = if tall { big[0] * 0.27 } else { big[0] * 0.44 + w / 2.0 };
+                    let z = big[2] / 2.0 + d / 2.0 + 0.35;
+                    let z = room.map_or(z, |deep| z.min((deep - d) / 2.0).max(0.0));
+                    (self.cast[i].at, self.cast[i].face) = ([s * x, 0.0, z], -s * 18.0);
+                }
                 _ if hops && !self.cast[i].extra && self.cast[i].said == 1 => {
                     let [x, z] = [[1.25, 0.75], [-1.3, 0.8], [1.35, -0.75], [-1.35, -0.7], [0.0, 1.5]][i % 5];
                     self.cast[i].at = [x, 0.0, z];
@@ -1748,6 +1756,14 @@ pub fn build(ask: &Ask) -> Made {
         } else {
             let (id, raw) = crate::meant::nothing();
             s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size: [1.4, 1.4, 1.2], at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
+        }
+    }
+    if !chess {
+        let big = s.cast[s.hero].size;
+        for b in crate::meant::beside(text, big) {
+            if s.cast.iter().all(|a| a.id != b.id) {
+                s.cast.push(Actor { id: b.id, kind: "found".into(), raw: Some(b.raw), colors: vec![], size: b.size, at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: true, near: "front".into() });
+            }
         }
     }
     let named = words(ask.head);

@@ -266,7 +266,7 @@ impl Object {
         Ok(store()?.join("objects").join(format!("{}.glb", self.name)))
     }
 
-    fn here(&self) -> bool {
+    pub fn here(&self) -> bool {
         self.kept().is_ok_and(|p| p.is_file())
     }
 
@@ -289,6 +289,10 @@ impl Object {
 
     pub fn tag(&self) -> String {
         self.sized(self.long())
+    }
+
+    pub fn finished(&self) -> bool {
+        !self.files.is_empty()
     }
 
     pub fn whole(&self) -> bool {
@@ -574,6 +578,10 @@ fn nearer(brief: &str, film: &str) -> Vec<String> {
     }).collect()
 }
 
+pub fn told(seen: &str) -> Vec<(String, &'static Object)> {
+    picks(seen)
+}
+
 pub fn closer(word: &str) -> Option<&'static Object> {
     picks(&word.replace('-', " ")).into_iter().next().map(|p| p.1)
 }
@@ -794,7 +802,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pf-measure-{}-{:?}", std::process::id(), std::thread::current().id()));
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         fs::write(dir.join("x.glb"), &made.glb).map_err(|e| e.to_string())?;
-        let loaded = crate::model::load(&dir, "x.glb", None, false, false, false, None);
+        let loaded = crate::model::load(&dir, "x.glb", None, false, false, false, None, None);
         let _ = fs::remove_dir_all(&dir);
         let (m, ..) = loaded?;
         let (lo, hi) = m.pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| ([0, 1, 2].map(|i| lo[i].min(p[i])), [0, 1, 2].map(|i| hi[i].max(p[i]))));

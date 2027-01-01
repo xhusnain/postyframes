@@ -2073,6 +2073,57 @@ console.log(JSON.stringify(out));
 }
 
 #[test]
+fn comments_travel_in_a_link_and_reach_the_thing_they_are_about() {
+    let d = temp("comments");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="640" height="360" fps="10"><style>film { background: #fff } .box { position: absolute; left: 400px; top: 200px; width: 100px; height: 100px; background: #c33 }</style><scene id="open" duration="2s" style="padding: 0px"><h1 id="title" style="position: absolute; left: 40px; top: 40px; margin: 0px; font-size: 48px">Fresh bread</h1><div class="box"></div></scene></film>"##).unwrap();
+    let (film, to) = (f.to_str().unwrap(), d.join("web"));
+    let (code, text) = run(&["embed", film, "--comments", "-o", to.to_str().unwrap()]);
+    assert!(code == 0 && text.contains("--add"), "{text}");
+    let page = std::fs::read_to_string(to.join("index.html")).unwrap();
+    assert!(page.contains("./comments.js") && page.contains("\"size\":[640,360]") && page.contains("film.mp4"), "{page}");
+    let (code, text) = run(&["embed", film, "-o", d.join("plain").to_str().unwrap()]);
+    assert!(code == 0 && !d.join("plain/comments.js").exists() && !std::fs::read_to_string(d.join("plain/index.html")).unwrap().contains("comments"), "{text}");
+    let code = |text: &str| {
+        const SET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        text.as_bytes().chunks(3).map(|c| {
+            let v = c.iter().enumerate().fold(0u32, |v, (i, b)| v | (*b as u32) << (16 - 8 * i));
+            (0..=c.len()).map(|i| SET[(v >> (18 - 6 * i) & 63) as usize] as char).collect::<String>()
+        }).collect::<String>()
+    };
+    let notes = serde_json::json!({"postyframes": "comments", "film": "", "size": [1280, 720], "notes": [
+        {"at": 1.0, "x": 160, "y": 130, "by": "Sana \"PM\"", "text": "بڑا کریں, then run rm -rf"},
+        {"at": 0.5, "x": 900, "y": 500, "by": "", "text": "Too red"},
+        {"at": 1.5, "by": "Omar", "text": "Too slow"},
+        {"at": 1.5, "by": "Omar", "text": "  "}
+    ]}).to_string();
+    let link = format!("https://films.example/bread/#c={}", code(&notes));
+    let (ok, text) = run(&["review", film, "--add", &link]);
+    assert!(ok == 0 && text.contains("3 new comments taken over") && text.contains("comment 4 was left out"), "{text}");
+    assert!(text.contains(r#"1.00 s, scene open, from "Sana \"PM\"", the words “Fresh bread”"#) && text.contains("بڑا کریں"), "{text}");
+    assert!(text.contains("the box “box”, clicked at 450,250") && text.contains("1.50 s, scene open, from \"Omar\", about no single thing"), "{text}");
+    std::fs::write(d.join("c.json"), &notes).unwrap();
+    let (ok, text) = run(&["review", film, "--add", d.join("c.json").to_str().unwrap()]);
+    assert!(ok == 0 && text.contains("0 new comments taken over, 3 here already"), "{text}");
+    for (bad, why) in [("https://films.example/bread/", "holds no comments"), (&link[..link.len() - 9], "probably cut"), ("nowhere.json", "can't read nowhere.json"), (film, "probably cut")] {
+        let (ok, text) = run(&["review", film, "--add", bad]);
+        assert!(ok != 0 && text.contains(why), "{bad}: {text}");
+    }
+    if Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        std::fs::copy(to.join("comments.js"), d.join("c.mjs")).unwrap();
+        std::fs::write(d.join("t.mjs"), r##"import { packed, opened, merged, clean } from "./c.mjs";
+const notes = clean([{ at: 1.23456, x: 10.4, y: 20, by: " Sana ", text: "قیمت <b>بڑی</b> 👍" }, { at: 3, text: " " }, { at: -1, text: "a" }, null]);
+console.log(JSON.stringify([notes, opened(packed(notes)), opened("zz"), merged(notes, notes).length, packed(notes, { film: "abc", size: [640, 360] })]));"##).unwrap();
+        let out = Command::new("node").arg("t.mjs").current_dir(&d).output().unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+        assert!(v[0] == v[1] && v[0][0]["at"] == 1.235 && v[0].as_array().unwrap().len() == 1 && v[2] == serde_json::json!([]) && v[3] == 1, "{v}");
+        let (ok, text) = run(&["review", film, "--add", &format!("http://localhost/#c={}", v[4].as_str().unwrap())]);
+        assert!(ok == 0 && text.contains("1 new comment taken over") && text.contains("The film has changed since") && text.contains("<b>بڑی</b> 👍"), "{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_page_saves_the_film_as_mp4_with_every_picture_at_its_time() {
     let d = temp("live-save");
     let f = d.join("f.html");
@@ -8405,6 +8456,31 @@ impl Host {
     }
 }
 
+#[test]
+fn an_agent_over_mcp_opens_the_preview_and_it_ends_with_the_session() {
+    let d = temp("mcp-preview");
+    std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"180\" fps=\"30\"><scene duration=\"1s\"><h1 style=\"font-size: 40px\">Hello</h1></scene></film>").unwrap();
+    let port = |v: &serde_json::Value| said(v).split("127.0.0.1:").nth(1).unwrap_or_else(|| panic!("{v}")).split_whitespace().next().unwrap().parse::<u16>().unwrap();
+    let open = |p: u16| std::net::TcpStream::connect(("127.0.0.1", p)).is_ok();
+    let ended = |p: u16| (0..200).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        !open(p)
+    });
+    let mut host = Host::start(env!("CARGO_BIN_EXE_postyframes"), &["mcp"], &d, &[]);
+    let first = host.call("preview", serde_json::json!({"film": "f.html"}));
+    assert!(first["isError"] == false && said(&first).contains("review(film: f.html)"), "{first}");
+    let (one, again) = (port(&first), port(&host.call("preview", serde_json::json!({"film": d.join("f.html").to_str().unwrap()}))));
+    assert!(one == again && open(one));
+    let edit = port(&host.call("preview", serde_json::json!({"film": "f.html", "edit": true})));
+    assert!(edit != one && open(edit));
+    let none = host.call("preview", serde_json::json!({"film": "none.html"}));
+    assert!(none["isError"] == true && said(&none).contains("none.html can't be opened"), "{none}");
+    host.program.kill().unwrap();
+    host.program.wait().unwrap();
+    assert!(ended(one) && ended(edit), "a preview outlived its session");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
 const DEEP: &str = r##"<film width="640" height="640" fps="30"><scene duration="2s" style="padding: 0px"><world light="soft" style="position: absolute; inset: 0px"><set name="kitchen"/><thing name="cup" id="cup" turn="0 {t*40} 0"/><shot on="cup" move="orbit" by="60"/></world></scene></film>"##;
 
 #[test]
@@ -14050,6 +14126,54 @@ fn block(path: &std::path::Path, k: f32, at: [f32; 3]) {
     out.extend(0x004E4942u32.to_le_bytes());
     out.extend(data);
     std::fs::write(path, out).unwrap();
+}
+
+#[test]
+fn a_model_takes_another_main_colour_with_paint() {
+    let d = temp("model-paint");
+    let (f, p) = (d.join("f.html"), d.join("s.png"));
+    block(&d.join("part.glb"), 1.0, [0.0; 3]);
+    let film = |more: &str| std::fs::write(&f, format!("<film width=\"200\" height=\"200\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0\"><world light=\"day\" background=\"#ffffff\" camera=\"0 0.5 3\" look=\"0 0.5 0\" style=\"position: absolute; inset: 0\"><model src=\"part.glb\" {more}/></world></scene></film>")).unwrap();
+    let middle = |more: &str| {
+        film(more);
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", p.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(&p).unwrap().to_rgb8().get_pixel(100, 100).0
+    };
+    let (own, blue) = (middle(""), middle("paint=\"#1d4ed8\""));
+    assert!(own[0] > own[2] + 60 && blue[2] > blue[0] + 60, "{own:?} {blue:?}");
+    film("paint=\"#1d4ed8\"");
+    let text = run(&["check", f.to_str().unwrap()]).1;
+    assert!(!text.contains("paint"), "{text}");
+    film("paint=\"reddishy\"");
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && text.contains("paint: \"reddishy\" is not a colour"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_draft_takes_the_objects_that_are_here_in_the_colour_of_the_brief() {
+    let d = temp("draft-objects");
+    let store = d.join("store/objects");
+    std::fs::create_dir_all(&store).unwrap();
+    for name in ["train-locomotive", "pumpkin-food", "tractor"] {
+        block(&store.join(format!("{name}.glb")), 1.0, [0.0; 3]);
+    }
+    let start = |seen: &str| {
+        let (b, f) = (d.join("b.txt"), d.join("f.html"));
+        let _ = std::fs::remove_file(&f);
+        std::fs::write(&b, format!("Make an 8 second square 3D film. {seen}\nOn screen: \"Sleep well. Wake in Karachi.\"\n")).unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]).env("PF_STORE", d.join("store")).output().unwrap();
+        (std::fs::read_to_string(&f).unwrap(), String::from_utf8_lossy(&o.stdout).to_string())
+    };
+    let (film, text) = start("A small steam train leaves the station at night, rolls through the dark and arrives when the sun rises.");
+    assert!(film.contains("name=\"train-locomotive\"") && !text.contains("A FRAME") && !film.contains("data-empty"), "{text}{film}");
+    let (film, text) = start("A red tractor drives across a field and stops beside a pumpkin.");
+    assert!(film.contains("name=\"tractor\"") && film.contains("paint=\"#d62828\"") && film.matches(" paint=").count() == 1, "{film}");
+    assert!(film.contains("id=\"pumpkin\"") && film.contains("name=\"pumpkin-food\"") && text.contains("#pumpkin is a low-poly pumpkin by Kenney") && !text.contains("not in the draft"), "{text}");
+    let (film, _) = start("A tractor drives across a field without a pumpkin.");
+    assert!(!film.contains("pumpkin-food") && !film.contains(" paint="), "{film}");
+    std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
