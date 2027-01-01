@@ -22493,3 +22493,46 @@ fn a_flat_draft_lets_the_person_of_the_brief_act() {
     assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_film_goes_out_as_a_timeline_with_layers_and_sounds() {
+    let d = temp("handoff");
+    let tone = Command::new("ffmpeg").current_dir(&d).args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", "song.wav"]).status().unwrap();
+    assert!(tone.success());
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="320" height="180" fps="25"><style>film { background: #eeeeee; color: #111111 } .card { width: 160px; height: 40px; background: #2255aa }</style><audio src="song.wav" volume="0.5"/><scene id="a" duration="2s"><div><h1 style="animation: fade 0.4s 0.4s both">Hello</h1><div class="card"></div></div><sound name="pop" at="1s"/></scene><scene id="b" duration="1.4s" enter="fade 0.4s"><h1>Bye</h1></scene></film>"##).unwrap();
+    for end in ["fcpxml", "xml", "otio"] {
+        let out = d.join(end).join(format!("cut.{end}"));
+        std::fs::create_dir_all(d.join(end)).unwrap();
+        let (code, said) = run(&["render", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        assert!(said.contains("3.00 s, 320x180, 25 frames a second: 2 scenes") && said.contains("2 sound clips") && said.contains("Not carried over") && !said.contains("flat clip"), "{said}");
+        let moved = d.join(format!("moved-{end}"));
+        std::fs::rename(d.join(end), &moved).unwrap();
+        let names: Vec<String> = std::fs::read_dir(moved.join("cut-media")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
+        assert!(names.iter().any(|n| n.starts_with("01-a-0-background") && n.ends_with(".png")), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("01-a-1-words") && n.ends_with(".mov")), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("01-a-2-graphics") && n.ends_with(".png")), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("02-b-change") && n.ends_with(".mov")), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("music-song")) && names.iter().any(|n| n.starts_with("effects-pop")), "{names:?}");
+        let card = names.iter().find(|n| n.starts_with("01-a-2-graphics")).unwrap();
+        let card = image::open(moved.join("cut-media").join(card)).unwrap().to_rgba8();
+        assert!(card.pixels().any(|p| p.0[3] == 0) && card.pixels().any(|p| p.0 == [0x22, 0x55, 0xaa, 255]), "the card is not alone on a clear ground");
+        let text = std::fs::read_to_string(moved.join(format!("cut.{end}"))).unwrap();
+        let wanted = match end {
+            "fcpxml" => ["frameDuration=\"1/25s\"", "src=\"./cut-media/", "offset=\"50/25s\""],
+            "xml" => ["<timebase>25</timebase>", "file://localhost", "<start>50</start>"],
+            _ => ["\"target_url\": \"cut-media/", "\"rate\": 25.0", "\"kind\": \"Audio\""],
+        };
+        assert!(wanted.iter().all(|w| text.contains(w)), "{text}");
+        let back = moved.join("back.html");
+        let (code, said) = run(&["start", moved.join(format!("cut.{end}")).to_str().unwrap(), "-o", back.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        assert!(said.contains("00:03.00 long, 320×180, 25 frames a second") && !said.contains("missing"), "{said}");
+        let film = std::fs::read_to_string(back).unwrap();
+        assert!(film.contains("effects-pop") && film.contains("start=\"1s\""), "{film}");
+    }
+    let (code, said) = run(&["render", f.to_str().unwrap(), "-o", d.join("x.otio").to_str().unwrap(), "--small"]);
+    assert!(code != 0 && said.contains("is a timeline"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}

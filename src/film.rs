@@ -378,6 +378,7 @@ pub struct Scene {
     pub rush: (f64, f64),
     pub turns: Vec<(usize, usize, f64, f64)>,
     pub frame: Option<(Rect, f64, Option<Color>)>,
+    pub sieve: Vec<u8>,
 }
 
 pub struct Film {
@@ -5817,7 +5818,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         here.truncate(known);
         here.extend(crate::draw::drawn(&l.nodes, dur));
         l.before = here;
-        scenes.push(Scene { id: name, start, dur, enter, over, nodes: std::mem::take(&mut l.nodes), drift, looks, way, spot, tint, named: std::mem::take(&mut l.named), canvas, story, leaves, out_of, rush: (0.0, 0.0), turns, frame: None, marks, steam });
+        scenes.push(Scene { id: name, start, dur, enter, over, nodes: std::mem::take(&mut l.nodes), drift, looks, way, spot, tint, named: std::mem::take(&mut l.named), canvas, story, leaves, out_of, rush: (0.0, 0.0), turns, frame: None, sieve: vec![], marks, steam });
     }
     if scenes.is_empty() {
         return Err(NO_SCENE.into());
