@@ -409,6 +409,23 @@ fn ready_made_scenes_fit_every_shape() {
 }
 
 #[test]
+fn a_model_reads_no_picture_outside_the_films_folder() {
+    let d = temp("model-outside");
+    let film = d.join("film");
+    std::fs::create_dir_all(&film).unwrap();
+    std::fs::write(d.join("secret.png"), b"x").unwrap();
+    std::fs::write(film.join("a.bin"), [0u8; 36]).unwrap();
+    std::fs::write(film.join("film.html"), "<film width=\"320\" height=\"180\" fps=\"10\"><scene duration=\"1s\"><world><model src=\"m.gltf\"/></world></scene></film>").unwrap();
+    for (uri, says) in [("../secret.png".to_string(), "outside the film's folder"), (format!("file://{}", d.join("secret.png").display()), "is an address")] {
+        let model = serde_json::json!({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}], "images": [{"uri": uri}], "buffers": [{"uri": "a.bin", "byteLength": 36}], "bufferViews": [{"buffer": 0, "byteLength": 36}], "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [0, 0, 0]}]});
+        std::fs::write(film.join("m.gltf"), model.to_string()).unwrap();
+        let (code, text) = run(&["check", film.join("film.html").to_str().unwrap()]);
+        assert!(code != 0 && text.contains(says), "{uri}\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn every_piece_on_the_shelf_fits_every_shape() {
     let d = temp("shelf");
     let (_, list) = run(&["scene"]);

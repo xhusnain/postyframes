@@ -27,6 +27,7 @@ pub struct Figure {
     still: bool,
     walks: bool,
     arms: bool,
+    rests: bool,
     unsure: bool,
     settle: f64,
     steps: Option<Steps>,
@@ -57,11 +58,12 @@ pub fn figure(c: scraper::ElementRef, rig: Option<&mut Rig>) -> Result<Option<Fi
     }
     let still = arms || build.head.is_none() && !looks.is_empty() && g("play").is_none();
     let settle = if walks || still { rig.fit().0[1] as f64 - build.floor } else { 0.0 };
+    let rests = !walks && g("play").is_none() && !rig.moves() && build.arms_out();
     if still {
         rig.stop();
     }
     let unsure = build.front.is_none() && (!looks.is_empty() || !holds.is_empty() || g("path").is_some() && g("turn").is_some_and(|t| t.trim().is_empty()));
-    Ok(Some(Figure { build, holds, looks, still, walks, arms, unsure, settle, steps: None, told: String::new(), wrong: vec![] }))
+    Ok(Some(Figure { build, holds, looks, still, walks, arms, rests, unsure, settle, steps: None, told: String::new(), wrong: vec![] }))
 }
 
 impl Figure {
@@ -89,9 +91,9 @@ impl Figure {
             (much > 0.0).then(|| Reach { arm: h.arm, to: add(a, mul(sub(b, a), x - i as f64)), much })
         }).collect();
         let Some(s) = &self.steps else {
-            if !look.is_empty() || !hands.is_empty() {
+            if !look.is_empty() || !hands.is_empty() || self.rests {
                 let feet = vec![shift([0.0; 3]); if self.still { self.build.legs.len() } else { 0 }];
-                self.build.pose(now, &Stance { look: &look, hands: &hands, tilt: self.still, feet: &feet, gone: &vec![0.0; feet.len()], dip: 0.0, swing: 0.0, bend: 0.0, arms: false });
+                self.build.pose(now, &Stance { look: &look, hands: &hands, tilt: self.still, feet: &feet, gone: &vec![0.0; self.build.legs.len()], dip: 0.0, swing: 0.0, bend: if self.rests { 0.12 } else { 0.0 }, arms: self.rests });
             }
             let up = shift([0.0, self.settle, 0.0]);
             now.iter_mut().for_each(|m| *m = joined(&up, m));
@@ -653,6 +655,25 @@ mod tests {
         let err = |does: &str| world("lost", &glb, &walker(&format!("pos=\"0 0 0\" does=\"{does}\"")).replace(" time=\"4s\" turn", "")).err().unwrap_or_default();
         assert!(err("look #cup").contains("#cup is not in this world") && err("look #it").contains("the figure itself"));
         assert!(err("look #it 3s, look none 2s").contains("a later time") && err("look #it soon").contains("not a time"));
+    }
+
+    #[test]
+    fn a_figure_without_an_animation_lets_its_arms_hang_while_it_looks_or_waits_to_hold() {
+        let text = made::glb(&made::person(false), false);
+        let at = text.windows(12).position(|w| w == b"\"animations\"").unwrap();
+        let mut glb = text.clone();
+        glb[at..at + 12].copy_from_slice(b"\"xnimations\"");
+        let ball = "<mesh id=\"ball\" shape=\"sphere\" size=\"0.1\" pos=\"0.3 1.2 0.35\"></mesh>";
+        let hands = |glb: &[u8], does: &str, t: f64| {
+            let w = world("hangs", glb, &format!("{ball}{}", walker(&format!("pos=\"0 0 0\" {does}")).replace(" time=\"4s\" turn", ""))).unwrap();
+            [5, 8].map(|k| corners(&w, k, t).iter().map(|p| p[1]).sum::<f64>() / 8.0)
+        };
+        for (does, t) in [("does=\"look #ball 1s\"", 0.0), ("does=\"look #ball 1s\"", 2.0), ("does=\"hold #ball 3s\"", 0.5)] {
+            assert!(hands(&glb, does, t).iter().all(|y| *y < 1.0), "{does} {t} {:?}", hands(&glb, does, t));
+        }
+        for (glb, does) in [(&glb, ""), (&glb, "does=\"look #ball\" play=\"none\""), (&text, "does=\"look #ball\" play=\"none\"")] {
+            assert!(hands(glb, does, 2.0).iter().all(|y| (*y - 1.4).abs() < 0.02), "{does} {:?}", hands(glb, does, 2.0));
+        }
     }
 
     #[test]
