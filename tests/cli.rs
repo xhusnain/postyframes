@@ -22931,7 +22931,7 @@ const SLOPE: &str = r#"<film width="320" height="568" fps="10"><scene duration="
 
 fn probe(file: &std::path::Path, entries: &str) -> String {
     let out = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "default=nw=1"]).arg(file).output().unwrap();
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    String::from_utf8_lossy(&out.stdout).replace('\r', "")
 }
 
 fn row_of_light(file: &std::path::Path, wide: usize) -> Vec<u16> {
