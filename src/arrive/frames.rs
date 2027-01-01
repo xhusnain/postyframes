@@ -136,6 +136,9 @@ fn urls(text: &str, mut f: impl FnMut(&str) -> Option<String>) -> String {
 }
 
 pub(super) fn renamed(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return text.to_string();
+    }
     let (low, want) = (text.to_ascii_lowercase(), from.to_ascii_lowercase());
     let (mut out, mut done, mut at) = (String::new(), 0, 0);
     while let Some(k) = low[at..].find(&want).map(|k| at + k) {
@@ -221,7 +224,7 @@ fn shadows(film: &str, width: f64) -> String {
         let mut out = line[..at].to_string();
         let mut before = parts.next().unwrap_or("").to_string();
         for next in parts {
-            let from = before.rfind(|c: char| !c.is_ascii_digit() && c != '.' && c != '-').map_or(0, |k| k + 1);
+            let from = before.char_indices().rev().find(|(_, c)| !c.is_ascii_digit() && *c != '.' && *c != '-').map_or(0, |(k, c)| k + c.len_utf8());
             match before[from..].parse::<f64>() {
                 Ok(n) => out += &format!("{}{}px", &before[..from], (n * width).round() / 100.0),
                 Err(_) => out += &format!("{before}cqw"),
@@ -297,7 +300,7 @@ impl Room {
             }
             let body = urls(body, |u| {
                 let rel = self.home.inside(base, u)?;
-                if std::fs::read(self.home.from.join(&rel)).is_ok_and(|d| d.starts_with(b"version https://git-lfs")) {
+                if super::pointer(&self.home.from.join(&rel)) {
                     self.report.lose(format!("{rel}: it is only a Git LFS pointer. Run git lfs pull there"));
                     return Some("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==".into());
                 }
@@ -350,7 +353,11 @@ impl Room {
         };
         let name = Path::new(&rel).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let to = self.home.to.join("fonts").join(&name);
-        if !to.exists() && (crate::film::room_for(&to).is_err() || std::fs::write(&to, data).is_err()) {
+        if to.exists() {
+            if std::fs::read(&to).ok().as_ref() != Some(&data) {
+                self.report.lose(format!("fonts/{name}: another file of this name is already beside the film. It was kept, not {rel}"));
+            }
+        } else if crate::film::room_for(&to).is_err() || std::fs::write(&to, data).is_err() {
             self.report.lose(format!("the font file {rel} could not be copied into fonts/"));
         }
         if !real.eq_ignore_ascii_case(&family) {
@@ -399,7 +406,7 @@ impl Room {
             self.report.lose(format!("<{} {name}=\"{src}\">: the file is not in the project folder", e.tag));
             return None;
         };
-        if std::fs::read(self.home.from.join(&rel)).is_ok_and(|d| d.starts_with(b"version https://git-lfs")) {
+        if super::pointer(&self.home.from.join(&rel)) {
             self.report.lose(format!("{rel}: it is only a Git LFS pointer. Run git lfs pull there"));
             return None;
         }
@@ -564,7 +571,13 @@ impl Room {
         self.seen.push(rel.clone());
         let Ok(text) = std::fs::read_to_string(self.home.from.join(&rel)) else { return };
         let folder = rel.rfind('/').map_or("", |k| &rel[..=k]).to_string();
-        let mut all = page::parse(&text);
+        let mut all = match page::parse(&text) {
+            Ok(all) => all,
+            Err(why) => {
+                self.report.lose(format!("{rel}: {why}"));
+                return;
+            }
+        };
         let inner = page::find(&all, &|e| e.is("template")).is_some();
         let mut nodes = if inner {
             take(&mut all, "template").unwrap_or_default()
@@ -720,7 +733,7 @@ fn search(dir: &Path, name: &str, deep: usize) -> Option<String> {
 pub fn start(index: &Path, to: &Path) -> Result<String, String> {
     let text = std::fs::read_to_string(index).map_err(|e| format!("can't read {}: {e}", index.display()))?;
     let from = index.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let mut all = page::parse(&text);
+    let mut all = page::parse(&text).map_err(|why| format!("{}: {why}", index.display()))?;
     let root = page::find(&all, &|e| e.get("data-composition-id").is_some() && !e.is("html")).ok_or(format!("{} has no element with data-composition-id", index.display()))?;
     let top = page::find(&all, &|e| e.is("html"));
     let mut report = Report::default();
@@ -816,8 +829,8 @@ pub fn start(index: &Path, to: &Path) -> Result<String, String> {
         }
         film = changed;
     }
-    let copied = room.home.copy()?;
     let mut report = room.report;
+    let copied = room.home.copy(&mut report)?;
     let (film, left) = super::cure(film, to, &mut report);
     std::fs::write(to, &film).map_err(|e| format!("can't write {}: {e}", to.display()))?;
     let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });

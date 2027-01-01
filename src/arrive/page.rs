@@ -73,7 +73,13 @@ fn shut(stack: &mut Vec<El>) {
     }
 }
 
-pub fn parse(src: &str) -> Vec<Node> {
+const DEEPEST: usize = 200;
+
+fn closing(rest: &str, tag: &str) -> usize {
+    rest.match_indices("</").find(|(k, _)| rest.as_bytes().get(k + 2..k + 2 + tag.len()).is_some_and(|n| n.eq_ignore_ascii_case(tag.as_bytes()))).map_or(rest.len(), |x| x.0)
+}
+
+pub fn parse(src: &str) -> Result<Vec<Node>, String> {
     let mut stack = vec![El::default()];
     let mut rest = src;
     let put = |stack: &mut Vec<El>, n: Node| {
@@ -98,14 +104,15 @@ pub fn parse(src: &str) -> Vec<Node> {
             let (el, closed, tail) = tag(&rest[1..]);
             rest = tail;
             if RAW.iter().any(|t| el.is(t)) && !closed {
-                let end = format!("</{}", el.tag.to_ascii_lowercase());
-                let at = rest.to_ascii_lowercase().find(&end).unwrap_or(rest.len());
+                let at = closing(rest, &el.tag);
                 let mut el = el;
                 el.kids.push(Node::Text(rest[..at].to_string()));
                 rest = rest[at..].split_once('>').map_or("", |x| x.1);
                 put(&mut stack, Node::El(el));
             } else if closed || VOID.iter().any(|t| el.is(t)) {
                 put(&mut stack, Node::El(el));
+            } else if stack.len() > DEEPEST {
+                return Err(format!("elements are nested more than {DEEPEST} deep"));
             } else {
                 stack.push(el);
             }
@@ -119,7 +126,7 @@ pub fn parse(src: &str) -> Vec<Node> {
     while stack.len() > 1 {
         shut(&mut stack);
     }
-    stack.pop().map(|e| e.kids).unwrap_or_default()
+    Ok(stack.pop().map(|e| e.kids).unwrap_or_default())
 }
 
 fn tag(src: &str) -> (El, bool, &str) {

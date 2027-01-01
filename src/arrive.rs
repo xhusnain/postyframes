@@ -48,6 +48,11 @@ impl Report {
     }
 }
 
+fn pointer(file: &Path) -> bool {
+    let mut first = [0; 40];
+    std::fs::File::open(file).and_then(|mut f| std::io::Read::read(&mut f, &mut first)).is_ok_and(|n| first[..n].starts_with(b"version https://git-lfs"))
+}
+
 fn steady(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in path.components() {
@@ -97,7 +102,7 @@ impl Home {
         Some(rel)
     }
 
-    fn copy(&self) -> Result<usize, String> {
+    fn copy(&self, report: &mut Report) -> Result<usize, String> {
         let (Ok(a), Ok(b)) = (self.from.canonicalize(), self.to.canonicalize()) else { return Ok(0) };
         if a == b {
             return Ok(0);
@@ -106,6 +111,9 @@ impl Home {
         for rel in &self.taken {
             let to = self.to.join(rel);
             if to.exists() {
+                if std::fs::read(&to).ok() != std::fs::read(self.from.join(rel)).ok() {
+                    report.lose(format!("{rel}: another file of this name is already beside the film. It was kept, so the film uses it"));
+                }
                 continue;
             }
             crate::film::room_for(&to)?;

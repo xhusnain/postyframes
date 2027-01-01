@@ -43,7 +43,11 @@ struct Reader<'a> {
     videos: BTreeMap<String, (f64, f64)>,
     classes: usize,
     deep: u32,
+    made: usize,
 }
+
+const MOST_MADE: usize = 50_000;
+const MOST_KEPT: usize = 20_000_000;
 
 const UNITLESS: [&str; 16] = ["opacity", "z-index", "font-weight", "line-height", "flex", "flex-grow", "flex-shrink", "order", "zoom", "scale", "fill-opacity", "stroke-opacity", "stroke-width", "stroke-dashoffset", "stroke-dasharray", "aspect-ratio"];
 
@@ -148,6 +152,11 @@ impl Reader<'_> {
     }
 
     fn element(&mut self, e: &Element, p: Place, out: &mut Vec<Dom>) {
+        self.made += 1;
+        if self.made > MOST_MADE {
+            self.lose(&e.place, "more than 50,000 elements in one frame: the rest is left out");
+            return;
+        }
         self.run.clock.set(p.at);
         let children = prop(e, "children");
         match &e.tag {
@@ -576,7 +585,7 @@ impl Track {
     }
 }
 
-fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: usize) {
+fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: usize, kept: &mut usize) {
     let mut after = 0;
     let mut used = std::collections::HashSet::new();
     for d in all {
@@ -586,7 +595,7 @@ fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: us
             n += 1;
             key = format!("{}#{}#{n}", d.key, d.tag);
         }
-        let i = match keys.iter().position(|k| *k == key) {
+        let i = match keys.get(after).filter(|k| **k == key).map(|_| after).or_else(|| keys.iter().position(|k| *k == key)) {
             Some(i) => i,
             None => {
                 let at = after.min(keys.len());
@@ -598,6 +607,8 @@ fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: us
         after = i + 1;
         let t = &mut into[i];
         t.seen.push(frame);
+        let size: usize = d.attrs.iter().chain(&d.style).map(|x| x.1.len()).chain(d.text.iter().map(String::len)).sum();
+        *kept += 1 + size / 64;
         for (k, v) in &d.attrs {
             t.note((1, k.clone()), frame, v);
         }
@@ -614,7 +625,7 @@ fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: us
                 all.push((frame, None));
             }
         }
-        merge(&mut t.kids, &mut t.keys, d.kids, frame);
+        merge(&mut t.kids, &mut t.keys, d.kids, frame, kept);
     }
 }
 
@@ -1030,18 +1041,24 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
     let frames = total.round().clamp(1.0, 36_000.0) as usize;
     crate::film::room_for(to)?;
     let home = Home::new(&root, to);
-    let mut reader = Reader { run: &run, home, heard: BTreeMap::new(), lost: BTreeMap::new(), videos: BTreeMap::new(), classes: 0, deep: 0 };
+    let mut reader = Reader { run: &run, home, heard: BTreeMap::new(), lost: BTreeMap::new(), videos: BTreeMap::new(), classes: 0, deep: 0, made: 0 };
     let mut tracks: Vec<Track> = vec![];
     let mut keys = vec![];
     let began = std::time::Instant::now();
-    let mut done = 0;
+    let (mut done, mut kept) = (0, 0);
     for f in 0..frames {
         let at = Clock { frame: f as f64, fps, width: w, height: h, long: frames as f64 };
         run.clock.set(at);
+        run.next_frame();
+        reader.made = 0;
         let mut all = vec![];
         reader.render(&video, Place { at, frame: f, path: "" }, &mut all);
-        merge(&mut tracks, &mut keys, all, f);
+        merge(&mut tracks, &mut keys, all, f, &mut kept);
         done = f + 1;
+        if kept > MOST_KEPT {
+            report.lose(format!("the film is too large to be read whole: only the first {done} of {frames} frames were read"));
+            break;
+        }
         if began.elapsed().as_secs() > 60 {
             report.lose(format!("reading took over 60 s, so only the first {done} of {frames} frames were read"));
             break;
@@ -1108,7 +1125,7 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
     film += "</scene>\n</film>\n";
     let sounds = reader.heard.len();
     let lost = std::mem::take(&mut reader.lost);
-    let n = reader.home.copy()?;
+    let n = reader.home.copy(&mut report)?;
     for b in &loaded.bad {
         report.lose(b.clone());
     }

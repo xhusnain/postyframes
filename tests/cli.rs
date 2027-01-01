@@ -22550,3 +22550,69 @@ fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
     let (code, said) = run(&["check", film.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
 }
+
+#[test]
+fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
+    let dir = temp("from-greedy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Ad.tsx"), r#"import React from "react";
+
+const Twice: React.FC = () => <><Twice /><Twice /></>;
+
+export default () => {
+  let word = "x";
+  for (let i = 0; i < 40; i++) word = word + word;
+  let list = [1];
+  for (let i = 0; i < 40; i++) list = [...list, ...list];
+  return (
+    <div>
+      <h1>Still here</h1>
+      <p>{word}</p>
+      <p>{"y".repeat(10000).repeat(10000)}</p>
+      <p>{list.length}</p>
+      <Twice />
+    </div>
+  );
+};
+"#).unwrap();
+    let film = dir.join("out.html");
+    let began = std::time::Instant::now();
+    let (code, said) = run(&["start", dir.join("Ad.tsx").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
+    for part in ["Ad.tsx:13", "Ad.tsx:14", "the code builds too much to be read", "more than 50,000 elements in one frame"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    assert!(std::fs::read_to_string(&film).unwrap().contains("Still here"));
+}
+
+#[test]
+fn a_figma_source_too_deep_or_too_long_is_named_and_not_cut_without_a_word() {
+    let dir = temp("from-figma-large");
+    std::fs::create_dir_all(dir.join("many")).unwrap();
+    let frame = r##"{"type":"FRAME","name":"F","absoluteBoundingBox":{"x":0,"y":0,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}],"children":[]}"##;
+    std::fs::write(dir.join("file.json"), format!(r#"{{"document":{{"type":"DOCUMENT","children":[{{"type":"CANVAS","children":[{}]}}]}}}}"#, vec![frame; 103].join(","))).unwrap();
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", dir.join("many/film.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("103 frames: only the first 100"), "{said}");
+
+    std::fs::write(dir.join("deep.svg"), format!(r#"<svg width="64" height="64">{}{}</svg>"#, "<g>".repeat(200_000), "</g>".repeat(200_000))).unwrap();
+    let (code, said) = run(&["start", dir.join("deep.svg").to_str().unwrap(), "-o", dir.join("deep.html").to_str().unwrap()]);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("nested more than 200 deep"), "{said}");
+}
+
+#[test]
+fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_hang() {
+    let dir = temp("from-hyperframes-odd");
+    std::fs::create_dir_all(dir.join("shop")).unwrap();
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/Inter.ttf"), dir.join("shop/a.ttf")).unwrap();
+    std::fs::write(dir.join("shop/note.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#).unwrap();
+    std::fs::write(dir.join("out/note.svg"), "something else").unwrap();
+    std::fs::write(dir.join("shop/index.html"), "<html><head><style>@font-face { font-family: \"\"; src: url(a.ttf) } .card { box-shadow: 0 \u{2212}2cqw 4px #000 }</style></head><body><div id=\"root\" data-composition-id=\"main\" data-width=\"640\" data-height=\"360\" data-duration=\"2\"><div class=\"card\">Open late</div><img src=\"note.svg\"></div></body></html>").unwrap();
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", dir.join("out/film.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("note.svg: another file of this name"), "{said}");
+    assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
+}

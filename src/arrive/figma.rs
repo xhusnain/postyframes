@@ -100,8 +100,9 @@ impl Made<'_> {
         }
         if layers.len() > 1 {
             let solid = layers.iter().rposition(|l| l.starts_with("url(") || l.starts_with("linear-gradient") || l.starts_with("radial"));
-            self.lose(node, "several fills: only the top one is drawn");
-            return solid.map(|k| layers.swap_remove(k));
+            self.lose(node, "several fills: only one is drawn");
+            let picture = layers.iter().rposition(|l| l.starts_with("url(")).filter(|_| layers.last().is_some_and(|l| l.contains("rgba(")));
+            return picture.or(solid).map(|k| layers.swap_remove(k));
         }
         layers.pop()
     }
@@ -131,7 +132,15 @@ impl Made<'_> {
     }
 
     fn node(&mut self, node: &J, from: (f64, f64), out: &mut String, deep: usize) {
-        if node["visible"].as_bool() == Some(false) || deep > 60 || self.layers > 5000 {
+        if node["visible"].as_bool() == Some(false) {
+            return;
+        }
+        if deep > 40 {
+            self.lose(node, "layers nested more than 40 deep are left out");
+            return;
+        }
+        if self.layers >= 5000 {
+            self.report.lose("more than 5,000 layers: the rest is left out");
             return;
         }
         self.layers += 1;
@@ -214,7 +223,8 @@ impl Made<'_> {
             Some("RIGHT") => "right",
             _ => "left",
         };
-        css += &format!("text-align: {align}; white-space: pre-wrap; ");
+        let keep = if s["textAutoResize"] == "WIDTH_AND_HEIGHT" { "pre" } else { "pre-wrap" };
+        css += &format!("text-align: {align}; white-space: {keep}; ");
         match s["textCase"].as_str() {
             Some("UPPER") => css += "text-transform: uppercase; ",
             Some("LOWER") => css += "text-transform: lowercase; ",
@@ -239,7 +249,7 @@ impl Made<'_> {
 fn frames<'a>(v: &'a J, out: &mut Vec<&'a J>) {
     match v["type"].as_str() {
         Some("DOCUMENT" | "CANVAS" | "SECTION") => v["children"].as_array().into_iter().flatten().for_each(|k| frames(k, out)),
-        Some(_) if v["visible"].as_bool() != Some(false) && size(v).2 > 0.0 && out.len() < 100 => out.push(v),
+        Some(_) if v["visible"].as_bool() != Some(false) && size(v).2 > 0.0 => out.push(v),
         _ => {}
     }
 }
@@ -257,8 +267,11 @@ fn fitted(inner: &str, own: (f64, f64), film: (f64, f64)) -> String {
 
 fn drawing(made: &mut Made, file: &Path) -> Result<(String, (f64, f64)), String> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let src = std::fs::read_to_string(file).ok().filter(|s| s.len() < 8_000_000).ok_or(format!("can't read {name}"))?;
-    let all = page::parse(&src);
+    if std::fs::metadata(file).is_ok_and(|m| m.len() > 8_000_000) {
+        return Err(format!("{name} is over 8 MB, the most a drawing may be"));
+    }
+    let src = std::fs::read_to_string(file).map_err(|e| format!("can't read {name}: {e}"))?;
+    let all = page::parse(&src).map_err(|why| format!("{name}: {why}"))?;
     let svg = page::find(&all, &|e| e.is("svg")).ok_or(format!("{name} has no <svg>"))?;
     let view: Vec<f64> = svg.get("viewBox").map_or(vec![], |v| v.split([' ', ',']).filter_map(|n| n.parse().ok()).collect());
     let side = |attr: &str, i: usize| svg.get(attr).and_then(|v| v.trim_end_matches("px").parse::<f64>().ok()).or(view.get(i).copied()).filter(|v| *v > 0.0);
@@ -319,14 +332,20 @@ pub fn start(design: &Design, to: &Path) -> Result<String, String> {
     let mut parts: Vec<(String, (f64, f64))> = vec![];
     match design {
         Design::Json(file) => {
-            let src = std::fs::read_to_string(file).ok().filter(|s| s.len() < 60_000_000).ok_or(format!("can't read {}", file.display()))?;
-            let v: J = serde_json::from_str(&src).map_err(|e| format!("{} is not JSON: {e}", file.display()))?;
+            if std::fs::metadata(file).is_ok_and(|m| m.len() > 60_000_000) {
+                return Err(format!("{} is over 60 MB, the most a Figma file may be", file.display()));
+            }
+            let src = std::fs::read_to_string(file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+            let v: J = serde_json::from_str(&src).map_err(|e| format!("{} can't be read as JSON (layers may be nested at most about 60 deep): {e}", file.display()))?;
             let mut all = vec![];
             frames(&v["document"], &mut all);
             for n in v["nodes"].as_object().into_iter().flatten() {
                 frames(&n.1["document"], &mut all);
             }
-            for f in all {
+            if all.len() > 100 {
+                made.report.lose(format!("{} frames: only the first 100 are brought in", all.len()));
+            }
+            for f in all.into_iter().take(100) {
                 let (x, y, w, h) = size(f);
                 if f["children"].as_array().is_some_and(Vec::is_empty) && shown(&f["fills"]).next().is_none() {
                     made.lose(f, "an empty frame is left out");
@@ -338,6 +357,9 @@ pub fn start(design: &Design, to: &Path) -> Result<String, String> {
             }
         }
         Design::Drawings(all) => {
+            if all.len() > 100 {
+                made.report.lose(format!("{} drawings: only the first 100 are brought in", all.len()));
+            }
             for f in all.iter().take(100) {
                 parts.push(drawing(&mut made, f)?);
             }
@@ -354,7 +376,7 @@ pub fn start(design: &Design, to: &Path) -> Result<String, String> {
     }
     film += "</film>\n";
     let (words, home) = (made.words, made.home);
-    home.copy()?;
+    home.copy(&mut report)?;
     let (film, left) = super::cure(film, to, &mut report);
     std::fs::write(to, &film).map_err(|e| format!("can't write {}: {e}", to.display()))?;
     let n = parts.len();

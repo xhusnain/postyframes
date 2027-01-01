@@ -81,10 +81,18 @@ pub struct Run {
     pub clock: Cell<Clock>,
     pub steps: Cell<u64>,
     deep: Cell<u32>,
+    built: Cell<usize>,
     pub notes: RefCell<BTreeSet<String>>,
 }
 
 const MOST: u64 = 400_000_000;
+const MOST_TEXT: usize = 2_000_000;
+const MOST_LIST: usize = 200_000;
+const MOST_BUILT: usize = 32_000_000;
+
+fn much() -> V {
+    V::Lost(Rc::from("the code builds too much to be read"))
+}
 
 pub fn text(s: impl AsRef<str>) -> V {
     V::Str(Rc::from(s.as_ref()))
@@ -136,13 +144,29 @@ impl V {
     }
 
     pub fn string(&self) -> String {
+        let mut out = String::new();
+        self.write(&mut out, 0);
+        out
+    }
+
+    fn write(&self, out: &mut String, deep: u32) {
         match self {
-            V::Num(n) => shown(*n),
-            V::Str(s) => s.to_string(),
-            V::Bool(b) => b.to_string(),
-            V::Null => "null".into(),
-            V::Arr(a) => a.iter().map(V::string).collect::<Vec<_>>().join(","),
-            _ => "undefined".into(),
+            V::Num(n) => out.push_str(&shown(*n)),
+            V::Str(s) => out.push_str(s),
+            V::Bool(b) => out.push_str(&b.to_string()),
+            V::Null => out.push_str("null"),
+            V::Arr(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    if deep > 40 || out.len() > MOST_TEXT {
+                        break;
+                    }
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    x.write(out, deep + 1);
+                }
+            }
+            _ => out.push_str("undefined"),
         }
     }
 
@@ -232,7 +256,28 @@ fn colour(s: &str) -> Option<[f64; 4]> {
 
 impl Run {
     pub fn new(files: Vec<File>) -> Run {
-        Run { files, clock: Cell::new(Clock { frame: 0.0, fps: 30.0, width: 1920.0, height: 1080.0, long: 150.0 }), steps: Cell::new(0), deep: Cell::new(0), notes: RefCell::default() }
+        Run { files, clock: Cell::new(Clock { frame: 0.0, fps: 30.0, width: 1920.0, height: 1080.0, long: 150.0 }), steps: Cell::new(0), deep: Cell::new(0), built: Cell::new(0), notes: RefCell::default() }
+    }
+
+    pub fn next_frame(&self) {
+        self.built.set(0);
+    }
+
+    fn room(&self, size: usize, most: usize) -> bool {
+        if size > most {
+            return false;
+        }
+        let cost = if most == MOST_LIST { size * 16 } else { size };
+        self.built.set(self.built.get().saturating_add(cost));
+        self.built.get() <= MOST_BUILT
+    }
+
+    fn words(&self, s: String) -> V {
+        if self.room(s.len(), MOST_TEXT) { V::Str(Rc::from(s.as_str())) } else { much() }
+    }
+
+    fn items(&self, all: Vec<V>) -> V {
+        if self.room(all.len(), MOST_LIST) { V::Arr(Rc::new(all)) } else { much() }
     }
 
     pub fn lost(&self, file: usize, line: u32, why: impl std::fmt::Display) -> V {
@@ -483,11 +528,21 @@ impl Run {
         Flow::On
     }
 
-    fn spread(&self, items: &[E], s: &Scope, file: usize) -> Vec<V> {
+    fn spread(&self, items: &[E], s: &Scope, file: usize) -> Result<Vec<V>, V> {
         let mut out = vec![];
         for x in items {
             if let E::Spread(inner) = x {
-                match self.eval(inner, s, file) {
+                let v = self.eval(inner, s, file);
+                let more = match &v {
+                    V::Arr(a) => a.len(),
+                    V::Str(t) => t.chars().count(),
+                    V::Lost(_) => return Err(v),
+                    _ => 1,
+                };
+                if out.len() + more > MOST_LIST {
+                    return Err(much());
+                }
+                match v {
                     V::Arr(a) => out.extend(a.iter().cloned()),
                     V::Str(t) => out.extend(t.chars().map(|c| text(c.to_string()))),
                     v => out.push(v),
@@ -495,8 +550,11 @@ impl Run {
             } else {
                 out.push(self.eval(x, s, file));
             }
+            if out.len() > MOST_LIST {
+                return Err(much());
+            }
         }
-        out
+        if self.room(out.len(), MOST_LIST) { Ok(out) } else { Err(much()) }
     }
 
     pub fn eval(&self, e: &E, s: &Scope, file: usize) -> V {
@@ -517,8 +575,11 @@ impl Run {
                         V::Lost(r) => return V::Lost(r),
                         v => out += &v.string(),
                     }
+                    if out.len() > MOST_TEXT {
+                        return much();
+                    }
                 }
-                text(out)
+                self.words(out)
             }
             E::Ident(name, line) => self.find(s, name).or_else(|| self.global(file, name)).or_else(|| self.imported(file, name, 0)).unwrap_or_else(|| match name.as_str() {
                 "Math" | "Object" | "Array" | "String" | "Number" | "Boolean" | "React" | "parseInt" | "parseFloat" | "JSON" | "isNaN" => lib(name),
@@ -526,7 +587,10 @@ impl Run {
                 "NaN" => V::Num(f64::NAN),
                 _ => self.lost(file, *line, format!("\"{name}\" is not defined in the project's files")),
             }),
-            E::Array(all) => V::Arr(Rc::new(self.spread(all, s, file))),
+            E::Array(all) => match self.spread(all, s, file) {
+                Ok(all) => V::Arr(Rc::new(all)),
+                Err(lost) => lost,
+            },
             E::Object(all) => {
                 let mut out: Obj = vec![];
                 for (k, v) in all {
@@ -535,7 +599,12 @@ impl Run {
                         Key::Name(n) => out.push((Rc::from(n.as_str()), v)),
                         Key::Computed(k) => out.push((Rc::from(self.eval(k, s, file).string()), v)),
                         Key::Spread => match v {
-                            V::Obj(o) => out.extend(o.iter().cloned()),
+                            V::Obj(o) => {
+                                if !self.room(out.len() + o.len(), MOST_LIST) {
+                                    return much();
+                                }
+                                out.extend(o.iter().cloned());
+                            }
                             V::Lost(r) => self.note(r.to_string()),
                             _ => {}
                         },
@@ -561,8 +630,16 @@ impl Run {
             E::Call(f, args, line) => {
                 if let E::Member(of, name, _) = &**f {
                     let target = self.eval(of, s, file);
-                    let args = self.spread(args, s, file);
+                    let args = match self.spread(args, s, file) {
+                        Ok(args) => args,
+                        Err(lost) => return lost,
+                    };
                     if name == "push" && let (E::Ident(var, _), V::Arr(a)) = (&**of, &target) {
+                        if a.len() + args.len() > MOST_LIST {
+                            self.assign(s, var, much());
+                            return V::Undef;
+                        }
+                        self.steps.set(self.steps.get() + a.len() as u64 / 100);
                         let mut a = (**a).clone();
                         a.extend(args);
                         self.assign(s, var, V::Arr(Rc::new(a)));
@@ -575,7 +652,10 @@ impl Run {
                     return self.placed(self.call(&f, args), file, *line);
                 }
                 let f = self.eval(f, s, file);
-                let args = self.spread(args, s, file);
+                let args = match self.spread(args, s, file) {
+                    Ok(args) => args,
+                    Err(lost) => return lost,
+                };
                 if let V::Undef | V::Null = f {
                     return self.lost(file, *line, "a function that is not defined is called");
                 }
@@ -618,7 +698,10 @@ impl Run {
                 if let V::Lost(r) = &b {
                     return V::Lost(r.clone());
                 }
-                binary(op, &a, &b)
+                match binary(op, &a, &b) {
+                    V::Str(t) if !self.room(t.len(), MOST_TEXT) => much(),
+                    v => v,
+                }
             }
             E::Cond(c, a, b) => {
                 let c = self.eval(c, s, file);
@@ -630,7 +713,14 @@ impl Run {
             E::Assign(op, to, v) => {
                 let v = self.eval(v, s, file);
                 if let E::Ident(name, _) = &**to {
-                    let v = if *op == "=" { v } else { binary(&op[..1], &self.eval(to, s, file), &v) };
+                    let v = if *op == "=" {
+                        v
+                    } else {
+                        match binary(&op[..1], &self.eval(to, s, file), &v) {
+                            V::Str(t) if !self.room(t.len(), MOST_TEXT) => much(),
+                            v => v,
+                        }
+                    };
                     self.assign(s, name, v.clone());
                     return v;
                 }
@@ -670,7 +760,10 @@ impl Run {
                 props.push((Rc::from(name.as_str()), v));
             }
         }
-        let kids = self.spread(&j.kids, s, file);
+        let kids = match self.spread(&j.kids, s, file) {
+            Ok(kids) => kids,
+            Err(lost) => vec![lost],
+        };
         if !kids.is_empty() {
             let kids = if kids.len() == 1 { kids[0].clone() } else { V::Arr(Rc::new(kids)) };
             props.push((Rc::from("children"), kids));
@@ -711,7 +804,7 @@ impl Run {
             let (a, b) = (at(n(0, 0.0)), at(n(1, len as f64)));
             a..b.max(a)
         };
-        let list = |v: Vec<V>| Some(V::Arr(Rc::new(v)));
+        let list = |v: Vec<V>| Some(self.items(v));
         match of {
             V::Lost(r) => Some(V::Lost(r.clone())),
             V::Arr(a) => {
@@ -719,10 +812,17 @@ impl Run {
                 let each = |i: usize, v: &V| self.call(&f, vec![v.clone(), V::Num(i as f64), of.clone()]);
                 match name {
                     "map" => list(a.iter().enumerate().map(|(i, v)| each(i, v)).collect()),
-                    "flatMap" => list(a.iter().enumerate().flat_map(|(i, v)| match each(i, v) {
-                        V::Arr(x) => (*x).clone(),
-                        x => vec![x],
-                    }).collect()),
+                    "flatMap" => {
+                        let mut out = vec![];
+                        for (i, v) in a.iter().enumerate() {
+                            match each(i, v) {
+                                V::Arr(x) if out.len() + x.len() <= MOST_LIST => out.extend(x.iter().cloned()),
+                                V::Arr(_) => return Some(much()),
+                                x => out.push(x),
+                            }
+                        }
+                        list(out)
+                    }
                     "forEach" => {
                         a.iter().enumerate().for_each(|(i, v)| {
                             each(i, v);
@@ -739,13 +839,27 @@ impl Run {
                         let start = args.get(1).cloned().or_else(|| all.next().map(|x| x.1.clone())).unwrap_or(V::Undef);
                         Some(all.fold(start, |sum, (i, v)| self.call(&f, vec![sum, v.clone(), V::Num(i as f64)])))
                     }
-                    "join" => Some(text(a.iter().map(V::string).collect::<Vec<_>>().join(&args.first().map_or(",".into(), V::string)))),
+                    "join" => {
+                        let between = args.first().map_or(",".into(), V::string);
+                        let mut out = String::new();
+                        for (i, x) in a.iter().enumerate() {
+                            if i > 0 {
+                                out += &between;
+                            }
+                            x.write(&mut out, 0);
+                            if out.len() > MOST_TEXT {
+                                return Some(much());
+                            }
+                        }
+                        Some(self.words(out))
+                    }
                     "slice" => list(a[span(a.len())].to_vec()),
                     "concat" => {
                         let mut out = (**a).clone();
                         for x in args {
                             match x {
-                                V::Arr(b) => out.extend(b.iter().cloned()),
+                                V::Arr(b) if out.len() + b.len() <= MOST_LIST => out.extend(b.iter().cloned()),
+                                V::Arr(_) => return Some(much()),
                                 x => out.push(x.clone()),
                             }
                         }
@@ -775,27 +889,38 @@ impl Run {
                     }
                     "split" => {
                         let sep = s(0);
-                        V::Arr(Rc::new(if sep.is_empty() { chars.iter().map(|c| text(c.to_string())).collect() } else { t.split(&sep).map(text).collect() }))
+                        let parts = if sep.is_empty() { chars.len() } else { t.matches(&sep).count() + 1 };
+                        if parts > MOST_LIST {
+                            much()
+                        } else {
+                            self.items(if sep.is_empty() { chars.iter().map(|c| text(c.to_string())).collect() } else { t.split(&sep).map(text).collect() })
+                        }
                     }
                     "toUpperCase" => text(t.to_uppercase()),
                     "toLowerCase" => text(t.to_lowercase()),
                     "trim" => text(t.trim()),
-                    "repeat" => text(t.repeat(n(0, 0.0).clamp(0.0, 10_000.0) as usize)),
+                    "repeat" => {
+                        let times = n(0, 0.0).clamp(0.0, MOST_TEXT as f64) as usize;
+                        if t.len().saturating_mul(times) > MOST_TEXT { much() } else { self.words(t.repeat(times)) }
+                    }
                     "padStart" | "padEnd" => {
                         let want = n(0, 0.0).clamp(0.0, 10_000.0) as usize;
                         let with = if args.len() > 1 { s(1) } else { " ".into() };
                         let fill: String = with.chars().cycle().take(want.saturating_sub(chars.len())).collect();
-                        text(if name == "padStart" { format!("{fill}{t}") } else { format!("{t}{fill}") })
+                        self.words(if name == "padStart" { format!("{fill}{t}") } else { format!("{t}{fill}") })
                     }
-                    "replace" if matches!(args.first(), Some(V::Str(_))) => text(t.replacen(&s(0), &s(1), 1)),
-                    "replaceAll" if matches!(args.first(), Some(V::Str(_))) => text(t.replace(&s(0), &s(1))),
+                    "replace" if matches!(args.first(), Some(V::Str(_))) => self.words(t.replacen(&s(0), &s(1), 1)),
+                    "replaceAll" if matches!(args.first(), Some(V::Str(_))) => {
+                        let (what, with) = (s(0), s(1));
+                        if t.matches(&what).count().saturating_mul(with.len()).saturating_add(t.len()) > MOST_TEXT { much() } else { self.words(t.replace(&what, &with)) }
+                    }
                     "includes" => V::Bool(t.contains(&s(0))),
                     "startsWith" => V::Bool(t.starts_with(&s(0))),
                     "endsWith" => V::Bool(t.ends_with(&s(0))),
                     "indexOf" => V::Num(t.find(&s(0)).map_or(-1.0, |k| t[..k].chars().count() as f64)),
                     "charAt" => text(chars.get(n(0, 0.0) as usize).map_or(String::new(), |c| c.to_string())),
                     "charCodeAt" => V::Num(chars.get(n(0, 0.0) as usize).map_or(f64::NAN, |c| f64::from(u32::from(*c)))),
-                    "concat" => text(format!("{t}{}", s(0))),
+                    "concat" => self.words(format!("{t}{}", s(0))),
                     "toString" => text(t),
                     _ => return None,
                 })
@@ -961,8 +1086,14 @@ impl Run {
                     _ => V::Arr(Rc::new(vec![text(k), v.clone()])),
                 }).collect()))
             }
-            "Object.assign" => V::Obj(Rc::new(args.iter().filter_map(|a| if let V::Obj(o) = a { Some((**o).clone()) } else { None }).flatten().collect())),
-            "String" => text(first().string()),
+            "Object.assign" => {
+                let all = || args.iter().filter_map(|a| if let V::Obj(o) = a { Some(o) } else { None });
+                if !self.room(all().map(|o| o.len()).sum(), MOST_LIST) {
+                    return much();
+                }
+                V::Obj(Rc::new(all().flat_map(|o| o.iter().cloned()).collect()))
+            }
+            "String" => self.words(first().string()),
             "Number" | "parseFloat" => V::Num(x),
             "parseInt" => V::Num(x.trunc()),
             "Boolean" => V::Bool(first().truthy()),
@@ -1017,7 +1148,7 @@ impl Run {
         };
         let config = get(o, "config");
         let (mass, damping, stiffness) = weights(&config);
-        let fps = n("fps", clock.fps);
+        let fps = n("fps", clock.fps).clamp(1.0, 240.0);
         let mut f = frame.number() - n("delay", 0.0);
         let long = n("durationInFrames", 0.0);
         if long > 0.0 {
