@@ -93,7 +93,8 @@ fn clear(words: &[&str], text: &str, doing: bool) -> bool {
 pub fn for_brief(text: &str) -> Vec<(&'static str, &'static str, &'static str)> {
     let low = text.to_lowercase();
     let tokens: Vec<&str> = low.split(|c: char| !c.is_alphanumeric() && c != '-').collect();
-    let more = crate::drawn::all().iter().filter(|t| !WHERE.split(' ').any(|p| p == t.0) && tokens.iter().any(|w| *w == t.0 || w.strip_suffix('s') == Some(t.0) || w.strip_suffix("es") == Some(t.0)) && (t.0.contains('-') || clear(&[t.0], text, crate::drawn::does(t.0)))).map(|t| (t.0, "", t.2));
+    let round = ["ring of ", "rings of "].iter().any(|k| low.contains(k));
+    let more = crate::drawn::all().iter().filter(|t| !(round && t.0 == "ring") && !WHERE.split(' ').any(|p| p == t.0) && tokens.iter().any(|w| *w == t.0 || w.strip_suffix('s') == Some(t.0) || w.strip_suffix("es") == Some(t.0)) && (t.0.contains('-') || clear(&[t.0], text, crate::drawn::does(t.0)))).map(|t| (t.0, "", t.2));
     crate::things::all().into_iter().filter_map(|(name, also, body)| {
         let Some((same, _)) = also.split_once('~') else { return Some((name, also, body)) };
         let words: Vec<&str> = std::iter::once(name).chain(same.split_whitespace()).collect();

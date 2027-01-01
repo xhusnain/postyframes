@@ -3715,7 +3715,7 @@ mod tests {
         };
         let key = |l: &[Op]| {
             let mut h = DefaultHasher::new();
-            (same_picture(l, true, (73, 61)), 0f64.to_bits(), 0f64.to_bits()).hash(&mut h);
+            (same_picture(l, true, (73, 61)), 0f64.to_bits(), 0f64.to_bits(), false).hash(&mut h);
             h.finish()
         };
         let mut canvas = Canvas::sized(73, 61);
