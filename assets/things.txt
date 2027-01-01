@@ -2542,3 +2542,133 @@
 <path d="M29 28 Q32 13 45 10" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
 <circle cx="65" cy="17" r="3.5" fill="$d" opacity="0.18"/>
 <circle cx="70" cy="27" r="2.4" fill="$d" opacity="0.18"/>
+= speechbubble | bubble chat message conversation comment talk
+<path d="M14 10 H86 Q96 10 96 20 V62 Q96 72 86 72 H48 L22 94 L28 72 H14 Q4 72 4 62 V20 Q4 10 14 10 Z" fill="$a"/>
+<circle cx="29" cy="41" r="7" fill="$c"/>
+<circle cx="50" cy="41" r="7" fill="$c"/>
+<circle cx="71" cy="41" r="7" fill="$c"/>
+<path d="M12 28 Q12 18 22 18 H40" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.55"/>
+= stamp | rubberstamp approved approval seal certify
+<circle cx="50" cy="18" r="15" fill="$a"/>
+<path d="M43 30 H57 L60 56 H40 Z" fill="$a"/>
+<rect x="36" y="30" width="28" height="7" rx="3.5" fill="$d"/>
+<path d="M22 56 H78 Q86 56 86 66 V74 H14 V66 Q14 56 22 56 Z" fill="$b"/>
+<rect x="14" y="74" width="72" height="8" rx="2" fill="$d"/>
+<path d="M12 92 H88" stroke="$a" stroke-width="5" stroke-linecap="round" stroke-dasharray="22 8 30 8 8 0"/>
+<path d="M41 14 Q43 8 49 6" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.65"/>
+<path d="M22 66 H42" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+= soap | soaps bathing handwash lather hygiene
+<ellipse cx="50" cy="90" rx="44" ry="5" fill="$d" opacity="0.18"/>
+<path d="M8 62 Q8 46 30 45 H70 Q92 46 92 62 V72 Q92 88 70 88 H30 Q8 88 8 72 Z" fill="$a"/>
+<path d="M8 62 Q8 78 30 78 H70 Q92 78 92 62 V72 Q92 88 70 88 H30 Q8 88 8 72 Z" fill="$d" opacity="0.18"/>
+<ellipse cx="50" cy="61" rx="29" ry="10" fill="none" stroke="$c" stroke-width="2.4" opacity="0.6"/>
+- bubbles
+<g fill="$c" stroke="$b" stroke-width="2.4">
+<circle cx="30" cy="34" r="13"/>
+<circle cx="49" cy="25" r="9"/>
+<circle cx="70" cy="18" r="12"/>
+<circle cx="80" cy="39" r="6"/>
+<circle cx="56" cy="7" r="4.5"/>
+</g>
+<path d="M23 32 Q24 26 30 25 M64 16 Q66 11 71 11" fill="none" stroke="$b" stroke-width="2.4" stroke-linecap="round"/>
+= plank | planks timber lumber board wood carpentry
+<path d="M4 60 L74 34 L96 44 L26 72 Z" fill="$b"/>
+<path d="M4 60 L74 34 L96 44 L26 72 Z" fill="$c" opacity="0.3"/>
+<path d="M26 72 L96 44 V58 L26 88 Z" fill="$a"/>
+<path d="M4 60 L26 72 V88 L4 76 Z" fill="$b"/>
+<path d="M4 60 L26 72 V88 L4 76 Z" fill="$d" opacity="0.18"/>
+<path d="M8 68 Q14 68 22 82 M9 73 Q13 74 17 80" fill="none" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+<path d="M22 58 Q40 55 56 45 M36 63 Q56 56 84 45 M62 40 L72 37" fill="none" stroke="$d" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
+<ellipse cx="57" cy="52" rx="5" ry="2.4" transform="rotate(-20 57 52)" fill="$d" opacity="0.4"/>
+<path d="M32 79 L88 55" stroke="$c" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+= crane | towercrane construction jobsite
+- mast
+<path d="M24 94 V12 M38 94 V12" stroke="$a" stroke-width="4"/>
+<path d="M24 26 L38 40 L24 54 L38 68 L24 82 L38 92 M24 26 H38 M24 54 H38 M24 82 H38" fill="none" stroke="$a" stroke-width="2.2"/>
+<rect x="12" y="91" width="38" height="7" rx="2" fill="$d"/>
+- jib
+<path d="M31 2 L6 20 M31 2 L90 20" stroke="$d" stroke-width="1.4"/>
+<path d="M31 2 V20" stroke="$a" stroke-width="4"/>
+<path d="M4 20 H96 V28 H4 Z" fill="$a"/>
+<path d="M44 20 L50 28 L56 20 L62 28 L68 20 L74 28 L80 20 L86 28 L92 20" fill="none" stroke="$d" stroke-width="1.4" opacity="0.45"/>
+<rect x="3" y="27" width="17" height="14" rx="2" fill="$d"/>
+<rect x="36" y="28" width="16" height="15" rx="3" fill="$b"/>
+<rect x="42" y="31" width="7" height="7" rx="1.5" fill="$c"/>
+- load
+<path d="M80 28 V54" stroke="$d" stroke-width="1.8"/>
+<path d="M80 54 L70 66 M80 54 L90 66" fill="none" stroke="$d" stroke-width="1.6"/>
+<rect x="66" y="66" width="28" height="18" rx="2" fill="$b"/>
+<path d="M70 70 L90 80 M90 70 L70 80" stroke="$d" stroke-width="1.6" opacity="0.4"/>
+= tractor | farming agriculture farm harvest
+- body
+<path d="M72 30 V48" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+<path d="M20 20 H56 L62 52 H26 Z" fill="$a"/>
+<path d="M27 26 H51 L55 48 H31 Z" fill="$c"/>
+<path d="M40 26 L42 48" stroke="$a" stroke-width="2.6"/>
+<rect x="16" y="15" width="44" height="7" rx="3" fill="$d"/>
+<path d="M26 50 H90 Q95 50 95 56 V72 H26 Z" fill="$a"/>
+<path d="M72 56 V68 M79 56 V68 M86 56 V68" stroke="$d" stroke-width="2.4" stroke-linecap="round" opacity="0.4"/>
+<rect x="92" y="54" width="5" height="6" rx="2" fill="$c"/>
+<path d="M6 60 Q10 42 30 42 Q52 42 54 66" fill="none" stroke="$b" stroke-width="6" stroke-linecap="round"/>
+- wheel-back
+<circle cx="28" cy="71" r="25" fill="$d"/>
+<circle cx="28" cy="71" r="13" fill="$b"/>
+<path d="M17 71 H39 M28 60 V82" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+<circle cx="28" cy="71" r="4.5" fill="$d"/>
+- wheel-front
+<circle cx="80" cy="81" r="15" fill="$d"/>
+<circle cx="80" cy="81" r="7.5" fill="$b"/>
+<path d="M73 81 H87" stroke="$d" stroke-width="1.6" opacity="0.4"/>
+<circle cx="80" cy="81" r="2.6" fill="$d"/>
+= motorbike | motorcycle motorbikes moped biker
+- body
+<path d="M20 74 L40 70 M80 74 L68 38" stroke="$d" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M68 38 L62 30 H56" fill="none" stroke="$d" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M36 58 H68 L62 76 H42 Z" fill="$d"/>
+<path d="M44 62 H60 M45 67 H59 M47 72 H57" stroke="$c" stroke-width="2" opacity="0.6"/>
+<path d="M58 66 Q52 82 36 81 H14" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round"/>
+<path d="M8 50 Q18 42 30 48 H46 Q52 38 64 40 Q74 44 70 60 H34 Q24 62 20 56 Z" fill="$a"/>
+<path d="M22 47 Q28 41 46 45 L46 50 H30 Z" fill="$d"/>
+<path d="M68 40 Q78 38 80 46 Q78 52 70 50 Z" fill="$a"/>
+<circle cx="77" cy="45" r="3.4" fill="$b"/>
+<path d="M52 45 Q60 43 65 47" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+<path d="M68 66 Q72 56 88 60" fill="none" stroke="$a" stroke-width="5" stroke-linecap="round"/>
+- wheel-back
+<circle cx="20" cy="76" r="17" fill="$d"/>
+<circle cx="20" cy="76" r="10" fill="$c"/>
+<path d="M11 76 H29 M20 67 V85" stroke="$d" stroke-width="1.6"/>
+<circle cx="20" cy="76" r="3.4" fill="$d"/>
+- wheel-front
+<circle cx="80" cy="76" r="17" fill="$d"/>
+<circle cx="80" cy="76" r="10" fill="$c"/>
+<path d="M71 76 H89 M80 67 V85" stroke="$d" stroke-width="1.6"/>
+<circle cx="80" cy="76" r="3.4" fill="$d"/>
+= helicopter | chopper aircraft aviation rescue
+- tail
+<path d="M44 48 L8 42 V52 L44 66 Z" fill="$a"/>
+<path d="M4 30 L14 32 L18 46 L6 46 Z" fill="$b"/>
+<circle cx="8" cy="42" r="10" fill="none" stroke="$d" stroke-width="1.6" opacity="0.5"/>
+<path d="M2 35 L14 49" stroke="$d" stroke-width="3" stroke-linecap="round"/>
+- body
+<path d="M34 54 Q34 34 60 34 Q94 36 96 60 Q96 74 78 74 H52 Q34 74 34 54 Z" fill="$a"/>
+<path d="M66 40 Q88 43 91 58 H66 Z" fill="$c"/>
+<rect x="49" y="44" width="12" height="14" rx="3" fill="$c"/>
+<path d="M36 62 H95 Q92 70 82 70 H40 Z" fill="$b"/>
+<path d="M50 74 L46 88 M76 74 L80 88" stroke="$d" stroke-width="3.4"/>
+<path d="M34 89 H88 Q94 89 96 84" fill="none" stroke="$d" stroke-width="4.5" stroke-linecap="round"/>
+- rotor
+<path d="M61 35 V24" stroke="$d" stroke-width="5"/>
+<path d="M20 22 H98" stroke="$d" stroke-width="3.4" stroke-linecap="round"/>
+<ellipse cx="61" cy="22" rx="6" ry="3.4" fill="$b"/>
+= hotairballoon | airship ballooning aeronaut
+- envelope
+<path d="M50 2 Q88 2 88 36 Q88 54 60 72 H40 Q12 54 12 36 Q12 2 50 2 Z" fill="$a"/>
+<path d="M50 2 Q70 4 70 36 Q70 54 56 72 H44 Q30 54 30 36 Q30 4 50 2 Z" fill="$b"/>
+<path d="M50 2 Q57 4 57 36 Q57 54 52 72 H48 Q43 54 43 36 Q43 4 50 2 Z" fill="$c"/>
+<path d="M19 22 Q25 9 39 6" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.65"/>
+<rect x="39" y="70" width="22" height="5" rx="2" fill="$d"/>
+- basket
+<path d="M41 74 L43 83 M59 74 L57 83 M50 75 V83" stroke="$d" stroke-width="1.4"/>
+<rect x="39" y="82" width="22" height="16" rx="3" fill="$b"/>
+<rect x="37" y="81" width="26" height="4.5" rx="2" fill="$d"/>
+<path d="M45 86 V96 M50 86 V96 M55 86 V96 M40 91 H60" stroke="$d" stroke-width="1.2" opacity="0.45"/>
