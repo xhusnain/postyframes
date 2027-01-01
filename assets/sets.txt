@@ -346,7 +346,7 @@ light: soft
 <mesh shape="plane" size="20 1 9" pos="-9 4.5 2" turn="90 90 0" color="$a" oneside/><mesh shape="plane" size="20 1 9" pos="9 4.5 2" turn="90 -90 0" color="$a" oneside/>
 <mesh shape="box" size="0.08 0.32 20" pos="-8.95 0.16 2" color="#fbfaf7" shadow="off"/><mesh shape="box" size="0.08 0.32 20" pos="8.95 0.16 2" color="#fbfaf7" shadow="off"/>
 <group kind="pictures picture"><repeat n="3" as="i"><group pos="{(i - 1)*4.3} 3 -4.9"><mesh shape="box" size="{i == 1 ? 3 : 2.3} 2.9 0.14" color="$c" shine="0.4"/><mesh shape="box" size="{i == 1 ? 2.76 : 2.06} 2.66 0.04" pos="0 0 0.07" color="#fbf8f1"/></group></repeat>
-<group pos="-4.3 3 -4.8"><mesh shape="plane" size="1.6 1 2.2" turn="90 0 0" pos="0 0 0.02" color="$f" light="off"/><mesh shape="cut" d="M0 100 V58 C22 40 38 66 60 50 C78 38 90 44 100 36 V100 Z" size="1.6 1.4 0.01" pos="0 -1.1 0.03" color="$e"/><mesh shape="disc" size="0.56 0.01 0.56" turn="90 0 0" pos="0.28 0.42 0.035" color="$d"/></group>
+<group pos="-4.3 3 -4.8"><mesh shape="plane" size="1.6 1 2.2" turn="90 0 0" pos="0 0 0.02" color="$f"/><mesh shape="cut" d="M0 100 V58 C22 40 38 66 60 50 C78 38 90 44 100 36 V100 Z" size="1.6 1.4 0.01" pos="0 -1.1 0.03" color="$e"/><mesh shape="disc" size="0.56 0.01 0.56" turn="90 0 0" pos="0.28 0.42 0.035" color="$d"/></group>
 <group pos="0 3 -4.8"><mesh shape="plane" size="2.3 1 2.2" turn="90 0 0" pos="0 0 0.02" color="$e"/><mesh shape="disc" size="1.3 0.01 1.3" turn="90 0 0" pos="-0.3 0.1 0.03" color="$d"/><mesh shape="disc" size="0.9 0.01 0.9" turn="90 0 0" pos="0.45 -0.35 0.04" color="$f"/><mesh shape="box" size="2.3 0.12 0.01" pos="0 -0.75 0.045" color="#fbf8f1"/></group>
 <group pos="4.3 3 -4.8"><mesh shape="plane" size="1.6 1 2.2" turn="90 0 0" pos="0 0 0.02" color="#f1e7d6"/><mesh shape="box" size="0.5 1.7 0.01" pos="-0.35 -0.1 0.03" color="$d"/><mesh shape="box" size="0.5 1.1 0.01" pos="0.3 -0.4 0.03" color="$e"/><mesh shape="disc" size="0.5 0.01 0.5" turn="90 0 0" pos="0.3 0.55 0.03" color="$f"/></group></group>
 <repeat n="3" as="i"><mesh shape="box" size="0.3 0.2 0.02" pos="{(i - 1)*4.3 + (i == 1 ? 1.9 : 1.5)} 1.9 -4.97" color="#ffffff" shadow="off"/></repeat>
@@ -368,7 +368,7 @@ light: day
 <mesh shape="hills" size="80 5 18" pos="0 0 -26" seed="3" tones="$a" shadow="off"/>
 <mesh shape="woods" size="80 5 18" pos="0 0 -26" seed="3" n="240" tall="3.2" patch="-0.1" tones="$b $a" shadow="off"/>
 <mesh shape="mountain" size="46 19 30" pos="-22 -0.5 -62" seed="4" color="$c" snow="0.75" shadow="off"/><mesh shape="mountain" size="56 24 34" pos="20 -0.5 -72" seed="7" color="$c" snow="0.75" shadow="off"/>
-<repeat n="190" as="i"><mesh shape="sphere" size="{0.05 + 0.05*random(i + 40)}" detail="8" light="off" soft shadow="off" color="#ffffff" pos="{((random(i)*15 + 0.45*@wind*t) % 15) - 7.5 + 0.16*@wind*sin(t*1.3 + i)} {7 - ((7*random(i + 200) + (0.75 + 0.5*random(i + 90))*t) % 7)} {2.6 - 9.6*random(i + 400)}" opacity="{random(i + 600) < @fall ? 0.95 : 0}"/></repeat>
+<repeat n="190" as="i"><mesh shape="sphere" size="{0.05 + 0.05*random(i + 40)}" detail="8" soft shadow="off" color="#ffffff" pos="{((random(i)*15 + 0.45*@wind*t) % 15) - 7.5 + 0.16*@wind*sin(t*1.3 + i)} {7 - ((7*random(i + 200) + (0.75 + 0.5*random(i + 90))*t) % 7)} {2.6 - 9.6*random(i + 400)}" opacity="{random(i + 600) < @fall ? 0.95 : 0}"/></repeat>
 = underwater | ocean sea reef coral seabed diving dive fish aquarium marine seaweed
 colors: #d9c79a #2f8f7a #ff7d6b #f2b84b
 joints: wind=1 light=1

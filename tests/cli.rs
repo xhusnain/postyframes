@@ -21578,12 +21578,26 @@ fn parts_that_run_into_each_other_are_named_with_the_moment_that_still_works() {
 }
 
 #[test]
+fn every_place_stands_in_a_film_without_a_word_about_its_own_parts() {
+    let d = temp("every-place");
+    let names: Vec<&str> = include_str!("../assets/sets.txt").lines().filter_map(|l| l.strip_prefix("= ")?.split(" | ").next()).collect();
+    assert!(names.len() >= 17 && names.contains(&"city"), "{names:?}");
+    let scenes: String = names.iter().map(|n| format!("<scene id=\"{n}\" duration=\"1s\"><world light=\"day\" finish=\"filmed\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\"><set name=\"{n}\"/><mesh id=\"it\" shape=\"box\" size=\"1 1 1\" pos=\"0 0.5 0\" color=\"#c33\"/></world></scene>")).collect();
+    let f = d.join("f.html");
+    std::fs::write(&f, format!("<film width=\"320\" height=\"320\" fps=\"10\">{scenes}</film>")).unwrap();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    let own: Vec<&str> = text.lines().filter(|l| ["no-effect", "silent", "through-wall", "stacked-glow", "hard-shine"].iter().any(|k| l.contains(k))).collect();
+    assert!(code == 0 && own.is_empty(), "{own:#?}\n{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn every_recipe_can_be_copied_into_a_world() {
     let d = temp("recipes");
     for (i, l) in include_str!("../assets/recipes.txt").lines().enumerate() {
         let code = l.splitn(3, " | ").nth(2).unwrap();
         let f = d.join(format!("r{i}.html"));
-        std::fs::write(&f, format!("<film width=\"540\" height=\"540\" fps=\"30\"><scene duration=\"4s\"><world light=\"soft\" finish=\"filmed\" gloss=\"soft\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\">{code}</world></scene></film>")).unwrap();
+        std::fs::write(&f, format!("<film width=\"540\" height=\"540\" fps=\"30\"><scene duration=\"4s\"><world light=\"soft\" finish=\"filmed\" gloss=\"soft\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\"><mesh shape=\"plane\" size=\"60 1 60\" color=\"#dfe8e2\"/>{code}</world></scene></film>")).unwrap();
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
     }
