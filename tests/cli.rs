@@ -22466,3 +22466,51 @@ h1 { position: absolute; left: 40px; font-size: 48px; margin: 0; font-variant-li
     let line = |all: &str| all.lines().find(|l| l.contains("First words")).unwrap().to_string();
     assert_ne!(line(&facts("0.2")), line(&early));
 }
+
+#[test]
+fn a_remotion_project_becomes_a_first_draft_with_what_it_could_not_read_named() {
+    let dir = temp("from-react");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r#"import {Composition} from "remotion";
+import {Ad} from "./Ad";
+export const Root: React.FC = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={60} defaultProps={{title: "Open late"}} />;
+"#).unwrap();
+    std::fs::write(dir.join("shop/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill, Sequence, interpolate, useCurrentFrame} from "remotion";
+import {noise2D} from "@remotion/noise";
+
+const Price: React.FC<{value: number}> = ({value}) => <p style={{fontSize: 40, margin: 0}}>Only {value} euros</p>;
+
+export const Ad: React.FC<{title: string}> = ({title}) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 30], [0, 1], {extrapolateRight: "clamp"});
+  return (
+    <AbsoluteFill style={{backgroundColor: "#101418", color: "white", padding: 40}}>
+      <h1 style={{fontSize: 60, opacity}}>{title}</h1>
+      <div style={{width: noise2D("a", frame, 0)}} />
+      <Sequence from={30} layout="none">
+        <Price value={12} />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+"##).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["Remotion composition \"Ad\"", "640×360, 2 s", "src/Ad.tsx:", "@remotion/noise"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    for part in ["Open late", "Only 12 euros", "@keyframes", "opacity: 1"] {
+        assert!(page.contains(part), "no {part} in:\n{page}");
+    }
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let (code, later) = run(&["facts", film.to_str().unwrap(), "--at", "0.5"]);
+    assert_eq!(code, 0, "{later}");
+    assert!(!later.contains("Only 12 euros"), "the price is shown before its sequence:\n{later}");
+    let (_, later) = run(&["facts", film.to_str().unwrap(), "--at", "1.5"]);
+    assert!(later.contains("Only 12 euros"), "{later}");
+}
