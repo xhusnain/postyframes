@@ -1998,7 +1998,9 @@ globalThis.requestAnimationFrame = (f) => frames.push(f);
 globalThis.cancelAnimationFrame = () => {{ frames.length = 0; }};
 const press = async (key) => {{ keys[0]({{ key, target: {{ closest: () => null }}, preventDefault() {{}}, stopImmediatePropagation() {{}} }}); await new Promise((r) => setTimeout(r, 5)); }};
 const pass = (t) => {{ film.currentTime = t; const f = frames.shift(); if (f) f(); }};
+{{
 {script}
+}}
 const talk = globalThis.postyframesSlides, out = [];
 const now = () => out.push(talk.state().at + (talk.state().playing ? "+" : "") + "@" + film.currentTime.toFixed(1));
 now(); await press(" "); now(); pass(0.9); now(); pass(1.3); now();
