@@ -537,7 +537,7 @@ fn an_agent_can_use_it_over_mcp() {
     let out = String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap();
     let lines: Vec<serde_json::Value> = out.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(lines.len(), 5);
-    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 41);
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 42);
     assert!(lines[2]["result"]["content"][0]["text"].as_str().unwrap().contains("off-screen") && lines[2]["result"]["isError"] == false);
     assert!(lines[3]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR"));
     assert!(lines[4]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR") && lines[4]["result"]["content"][0]["text"].as_str().unwrap().contains("2 films"));
@@ -5783,6 +5783,30 @@ fn every_new_mcp_tool_answers() {
 }
 
 #[test]
+fn an_agent_over_mcp_tidies_without_deleting_and_asks_for_skies() {
+    use serde_json::json;
+    let d = temp("mcp-tidy");
+    std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"320\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>").unwrap();
+    let folder = d.to_str().unwrap();
+    let got = mcp(&d, &[
+        json!({"name": "render", "arguments": {"film": "f.html", "out": "a.mp4", "light": true}}),
+        json!({"name": "tidy", "arguments": {"folder": folder, "yes": true}}),
+        json!({"name": "object", "arguments": {"kind": "sky", "name": "nowhere"}}),
+        json!({"name": "object", "arguments": {"kind": "planet", "name": "nowhere"}}),
+        json!({"name": "object", "arguments": {"kind": "moon", "name": "mars"}}),
+        json!({}),
+    ]);
+    assert!(got[0]["isError"] == false && got[1]["isError"] == false, "{}{}", got[0], got[1]);
+    assert!(said(&got[1]).contains("Nothing was deleted") && d.join(".postyframes").is_dir(), "{}", said(&got[1]));
+    assert!(said(&got[2]).contains("there is no sky called") && said(&got[2]).contains("dusk"), "{}", said(&got[2]));
+    assert!(said(&got[3]).contains("there is no planet called") && said(&got[3]).contains("mars"), "{}", said(&got[3]));
+    assert!(said(&got[4]).contains("There are: object, sky, planet"), "{}", said(&got[4]));
+    let render = got[5]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "render").unwrap();
+    assert!(render["inputSchema"]["properties"]["light"]["type"] == "boolean");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn texts_over_mcp_name_tools_that_exist() {
     use serde_json::json;
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -5808,10 +5832,13 @@ fn texts_over_mcp_name_tools_that_exist() {
             assert!(text.contains("start(brief: host.mp4, cameras: [guest.mp4, wide.mp4], out: film.html)") && text.contains("short: 45"), "{text}");
         }
         if ask["arguments"]["part"] == "work" {
-            for c in ["postyframes preview ", "postyframes edit ", "postyframes tidy`"] {
+            for c in ["postyframes preview ", "postyframes edit "] {
                 assert!(text.contains(&format!("in a terminal, `{c}")), "{c}{text}");
                 text = text.replace(c, "");
             }
+            let deletes = "`postyframes tidy --yes`, in a terminal";
+            assert!(text.contains("`tidy` shows what") && text.contains(deletes), "{text}");
+            text = text.replace(deletes, "");
         }
         assert!(!text.contains("postyframes "), "{ask}: {}", &text[text.find("postyframes ").unwrap()..].chars().take(120).collect::<String>());
         if ask["name"] == "schema" {
@@ -8307,8 +8334,9 @@ fn every_plugin_form_starts_the_server() {
     let read = |f: &str| serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap();
     let (plugin, open) = (read("plugin.json"), read("mcp.json"));
     assert_eq!(plugin["$schema"].as_str().unwrap().replace("plugin.schema", "mcp.schema"), open["$schema"].as_str().unwrap());
-    let known = ["$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords"];
+    let known = ["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"];
     assert!(plugin.as_object().unwrap().keys().all(|k| known.contains(&k.as_str())));
+    assert_eq!(plugin["extensions"]["com.openai"]["interface"]["displayName"], "PostyFrames");
     let server = &open["mcpServers"]["postyframes"];
     assert!(server["type"] == "stdio" && !server["args"][1].as_str().unwrap().contains('$'));
     assert_eq!(read("mcp_config.json")["mcpServers"]["postyframes"]["args"], server["args"]);

@@ -128,6 +128,7 @@ Most wanted: checks that catch mistakes agents really make, templates, 3D places
 - `check` also warns about empty frames, half-empty scenes, text that is too small or too fast, and weak contrast.
 - `motion` tells every movement in words with its times, and `brief` compares a film with its written brief, so an agent can judge a film without looking at frames.
 - Only the seconds you changed are drawn again.
+- Rendering twelve films that agents made took less than half the time it took in Remotion or HyperFrames: [the race](docs/race.md), with where we lose and how to run your own.
 - Anything it does not support is an error with a reason. Nothing is skipped silently.
 
 ## Examples

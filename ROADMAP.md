@@ -29,7 +29,7 @@ First what the judges marked down in our own films.
 | | Task | Done when |
 |---|---|---|
 | ✅ | Release 1.1: words behind a person | On GitHub, npm and the website |
-| 🔨 | Measure all three tools again: flat, 3D, memory. Measured, and `tools/race.py` lets anybody do the same; the table with all films follows | Table in the repository, script anybody can run |
+| ✅ | Measure all three tools again: flat, 3D, memory. [The race](docs/race.md), and `tools/race.py` lets anybody run their own | Table in the repository, script anybody can run |
 | 🔨 | The first second moves: `check` names an opening that stands still | No still opening in ten new drafts |
 | ✅ | No dead middle: `check` says how much of the picture changes and names the calmest two seconds | It names the two seconds both judges named in the savings film of round 40 |
 | ✅ | Things that travel never cross words or each other by accident | The to-do film of round 40, its list made again with `<transfer>`, is clean |
