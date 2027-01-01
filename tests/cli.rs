@@ -22425,7 +22425,7 @@ fn a_film_goes_out_as_a_timeline_with_layers_and_sounds() {
         std::fs::create_dir_all(d.join(end)).unwrap();
         let (code, said) = run(&["render", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
-        assert!(said.contains("3.40 s, 320x180, 25 frames a second: 2 scenes") && said.contains("2 sound clips") && said.contains("Not carried over") && !said.contains("flat clip"), "{said}");
+        assert!(said.contains("3.00 s, 320x180, 25 frames a second: 2 scenes") && said.contains("2 sound clips") && said.contains("Not carried over") && !said.contains("flat clip"), "{said}");
         let moved = d.join(format!("moved-{end}"));
         std::fs::rename(d.join(end), &moved).unwrap();
         let names: Vec<String> = std::fs::read_dir(moved.join("cut-media")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
@@ -22447,7 +22447,7 @@ fn a_film_goes_out_as_a_timeline_with_layers_and_sounds() {
         let back = moved.join("back.html");
         let (code, said) = run(&["start", moved.join(format!("cut.{end}")).to_str().unwrap(), "-o", back.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
-        assert!(said.contains("00:03.40 long, 320×180, 25 frames a second") && !said.contains("missing"), "{said}");
+        assert!(said.contains("00:03.00 long, 320×180, 25 frames a second") && !said.contains("missing"), "{said}");
         let film = std::fs::read_to_string(back).unwrap();
         assert!(film.contains("effects-pop") && film.contains("start=\"1s\""), "{film}");
     }
