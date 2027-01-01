@@ -1446,7 +1446,7 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let mut done = vec![];
     let film = loft::raise(film, &plot.deeds, &mut done, out);
     let film = plot::settle(film, &plot, out);
-    let (film, laid) = grounds::lay(film, out, sets::stands(&crate::actor::quiet(&brief::labelled(&part, "seen"))));
+    let (film, laid) = grounds::lay(film, out, sets::stands(&crate::actor::quiet(&brief::labelled(&part, "seen"))), &sets::journey(&brief::labelled(&part, "seen")));
     let (film, wishes) = wish::first(&film, &asked::around(text, pick)?, &part);
     let film = loft::seen_at_rest(clear::broad(alive::swings(&film, out), out), out, |f, p| clear::mend(f, p, stage::opened()));
     let (film, lively) = alive::start(&film, out);

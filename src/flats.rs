@@ -1,12 +1,13 @@
 use std::fmt::Write;
 
-pub const ALL: [(&str, &str, &str, f64); 9] = [
+pub const ALL: [(&str, &str, &str, f64); 10] = [
     ("street", "city town road bus taxi house neighbourhood pavement", "houses with windows, lamps, a pavement and a road. lights=\"0 to 1\" turns the windows on one after the other", 0.86),
     ("room", "attic home living bedroom wall floor sofa flat apartment interior evening", "a wall with light from a window, a picture, a plant, a lamp and a floor. lights=\"0 to 1\" is the lamp", 0.84),
     ("shelf", "shelves book books library shop store bookshop pantry", "a wall of shelves full of books and jars", 0.88),
     ("desk", "table office work app calendar study school laptop kitchen counter", "a table before a wall with window light, a mug, a lamp and books. lights=\"0 to 1\" is the lamp", 0.76),
-    ("hills", "nature mountain mountains field forest park trail garden travel morning farm grass meadow fence rabbit hedgehog", "ridges behind each other, a low sun, trees and a meadow", 0.86),
-    ("sea", "water beach ocean lake boat summer holiday wave waves fish", "a horizon with a low sun, its path on the water and moving waves", 0.8),
+    ("hills", "nature cliff cliffs valley mountain mountains field forest park trail garden travel morning farm grass meadow fence rabbit hedgehog", "ridges behind each other, a low sun, trees and a meadow", 0.86),
+    ("sea", "water ocean lake boat summer holiday wave waves fish", "a horizon with a low sun, its path on the water and moving waves", 0.8),
+    ("beach", "sand shore coast seaside holiday summer", "sand to stand on, a line of foam, the sea and a low sun behind it", 0.84),
     ("map", "route delivery stops navigation district address gps", "a city from above: blocks, a park, a river and streets", 0.5),
     ("sky", "cloud clouds stars space air weather flight dream", "a deep sky with moving clouds, stars on a dark ground and a light", 0.8),
     ("wall", "studio plain simple product", "a plain wall and a floor for any subject. lights=\"0 to 1\" moves the light from a window across the wall", 0.82),
@@ -102,6 +103,7 @@ pub fn draw(name: &str, p: &Place) -> Result<String, String> {
         "desk" => pen.desk(),
         "hills" => pen.hills(),
         "sea" => pen.sea(),
+        "beach" => pen.beach(),
         "map" => pen.map(),
         "wall" => pen.plain(),
         _ => pen.sky(),
@@ -516,6 +518,21 @@ impl Pen<'_> {
             self.open(0.3 + 0.7 * k);
             let _ = write!(self.out, "<g transform=\"translate({{{:.1}*sin(t*0.7 + {i})}} {{{:.1}*sin(t*1.1 + {i}*1.7)}})\"><path d=\"{d}\" fill=\"{}\" opacity=\"0.5\"/></g>", u * (2.0 + 4.0 * k), u * (0.4 + 0.9 * k), hex(mix(water, self.deep(1.0), 0.1 + 0.5 * k)));
             self.close();
+        }
+    }
+
+    fn beach(&mut self) {
+        let (w, h, u) = (self.w, self.h, self.u);
+        self.sea();
+        let edge = self.floor - u * 7.0;
+        let sand = mix([240.0, 210.0, 158.0], if self.dark { [84.0, 58.0, 74.0] } else { self.base }, if self.dark { 0.45 } else { 0.12 });
+        let shore = |y: f64| format!("M{:.1} {y:.1} C{:.1} {:.1} {:.1} {:.1} {:.1} {:.1} S{:.1} {:.1} {:.1} {:.1} V{:.1} H{:.1} Z", -w * 0.3, w * 0.05, y - u * 3.0, w * 0.25, y + u * 2.5, w * 0.5, y + u * 0.4, w * 0.95, y - u * 2.4, w * 1.3, y + u * 0.6, h + 2.0, -w * 0.3);
+        let _ = write!(self.out, "<g transform=\"translate(0 {{{:.1}*sin(t*0.9)}})\"><path d=\"{}\" fill=\"{}\" opacity=\"0.75\"/></g>", u * 0.7, shore(edge - u * 1.3), hex(mix(sand, [255.0; 3], 0.8)));
+        self.path(&shore(edge), sand, "");
+        self.path(&shore(edge + u * 7.5), mix(sand, self.deep(1.0), 0.1), "");
+        for _ in 0..26 {
+            let (x, y, r) = (self.dice.from(-w * 0.1, w * 1.1), self.dice.from(edge + u * 3.0, h), self.dice.from(0.25, 0.6));
+            self.ball(x, y, u * r * 1.6, u * r, mix(sand, self.deep(1.0), 0.22), "");
         }
     }
 

@@ -99,7 +99,7 @@ pub fn shift(v: &str, base: f64, name: &str) -> String {
     out + rest
 }
 
-fn extent(name: &str) -> (f64, f64, f64, f64) {
+pub fn extent(name: &str) -> (f64, f64, f64, f64) {
     let film = format!("<film width=\"1000\" height=\"1000\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"1s\" style=\"padding: 0px\"><svg viewBox=\"0 0 100 100\" style=\"position: absolute; inset: 0px\"><thing name=\"{name}\" id=\"it\" x=\"50\" y=\"50\" size=\"100\" colors=\"#111111 #222222 #333333 #444444\"/></svg></scene></film>");
     film::read(&film, Path::new("")).ok().and_then(|(f, _)| track::find(&f, "#it", 0).and_then(|w| track::screen(&f, w, 0.5))).map_or((0.0, 10.0, 100.0, 90.0), |r| (r.x0 / 10.0, r.y0 / 10.0, r.x1 / 10.0, r.y1 / 10.0))
 }
@@ -212,6 +212,7 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>, theirs: &[usize]) -> 
 pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, palette: &[&str], words_over: Option<f64>, lead: Option<&str>) -> Option<Flat> {
     let text = seen.split_once(":**").map_or(seen, |b| b.1);
     let text = &["street lamp", "street light", "traffic light"].iter().fold(text.to_string(), |t, two| t.replace(two, if two.starts_with("street") { "streetlamp" } else { "trafficlight" }));
+    let text = &["flower pot", "flowerpot", "plant pot", "pot of flowers", "potted plant"].iter().fold(text.clone(), |t, pot| t.replace(pot, "plant"));
     let text = FIGURES.iter().fold(text.clone(), |t, f| t.replace(&format!(" {f}"), " ").replace(&format!(" {}{}", f[..1].to_uppercase(), &f[1..]), " "));
     let grown = text.contains("apling") && [" tree", "crown"].iter().any(|w| text.contains(w));
     let text = if grown { text.replace("aplings", "apling").replace("Sapling", "Trees").replace("sapling", "trees") } else { text };
@@ -227,7 +228,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     let actor = crate::actor::read(text, &find);
     let mut beats = told(text, &|w| if w == VIEW { Some(VIEW.into()) } else { find(w) }, actor.as_ref().map_or(&[], |a| &a.clauses));
     let mut cast: Vec<String> = vec![];
-    for word in text.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
+    for word in crate::sets::elsewhere(text).to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
         if DEEDS.iter().any(|d| d.1.contains(&word)) {
             continue;
         }

@@ -6365,8 +6365,8 @@ fn a_brief_about_things_the_library_lacks_gets_a_frame_with_their_places_and_no_
         (text, std::fs::read_to_string(&f).unwrap(), told)
     };
     let (said, film, told) = write("Flat films", "A trouser knee fills the screen and a tear rips across it. A needle dives in and out, and its red thread pulls the two edges together into a small star patch.");
-    assert!(said.contains("A FRAME, not a draft") && said.contains("To draw yourself, each in its own marked <g>: knee, tear, needle, thread, patch"), "{said}");
-    assert!(!film.contains("<thing ") && film.contains("data-empty=\"knee\"") && film.contains("<let beat2=\"ramp(t, 3.8, 7.0)\"/> <!-- A needle dives in"), "{film}");
+    assert!(said.contains("All that is there can stay") && said.contains("free room, floor and time: knee, tear, needle, thread, patch"), "{said}");
+    assert!(!film.contains("<thing ") && !film.contains("stroke-dasharray") && film.contains("<set name=\"wall\"") && film.contains("data-empty=\"knee\"") && film.contains("<let beat2=\"ramp(t, 3.8, 7.0)\"/> <!-- A needle dives in"), "{film}");
     assert!(film.contains(">We stitch it back</h1>") && film.contains("<ending name=\"Darnwell\""), "{film}");
     assert!(told.contains("#knee, #tear, #needle, #thread, #patch are each still an empty place"), "{told}");
     let (said, film, _) = write("Real 3D scenes", "A plain green hill with a small wooden door. A little boat with one lantern glides on still black water. The camera rises until the whole dome surrounds the boat.");
@@ -22420,6 +22420,10 @@ fn a_flat_draft_shows_nothing_that_the_brief_does_not_mean() {
     assert!(garden.contains(" goes=\"") && garden.contains("name=\"fence\"") && !garden.contains("colors=\"#6e8b3d"), "{garden}");
     let room = drafted("Brown (#3B2A24), amber (#D98E2B), white (#FAF4E8), coral (#F0655B)", "A violin lies in a dim attic. Ribbons of colour pour from the strings and fill the frame.");
     assert!(room.contains("<set name=\"room\"") && room.contains("name=\"violin\"") && !room.contains("name=\"ribbon\""), "{room}");
+    let way = drafted("Sea blue (#1F5F8B), sand (#F3E3C3), red (#D9483B), ink (#16232E)", "A van rolls along a beach. It drives across a mountain meadow, then down a city street. A flower pot drops.");
+    let places: Vec<&str> = way.split("<scene id=\"close\"").next().unwrap().split("<set name=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+    assert_eq!(places, ["beach", "hills", "street"], "{way}");
+    assert!(way.contains(" pass1=\"ramp(") && way.contains(" pass2=\"ramp(") && way.contains("name=\"plant\"") && !way.contains("name=\"mountain\"") && !way.contains("name=\"pot\""), "{way}");
     let _ = std::fs::remove_dir_all(d);
 }
 

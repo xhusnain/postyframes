@@ -780,6 +780,8 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
     let found = lead.and_then(|l| at_word(l).map(|i| (i, l))).or(found);
     let named = found.filter(|f| at_word(f.1).is_some()).map(|f| f.1);
     let gone = meant.not_drawn(found.map(|f| f.1));
+    let lies = line("seen").to_lowercase();
+    let named = named.filter(|n| !(gone && ["table", "bed", "chair", "sofa", "bench"].contains(n) && ["on a", "on the", "onto a", "onto the"].iter().any(|p| lies.contains(&format!("{p} {n}")))));
     let blank = gone && named.is_none();
     let found = found.filter(|_| !blank);
     let other = hues[1..].iter().find(|x| **x != accent && **x != ink).cloned().unwrap_or(if light(&accent) > 0.4 { "2a1c14".into() } else { "f5b841".into() });
