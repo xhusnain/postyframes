@@ -1,6 +1,6 @@
 # Roadmap
 
-Last change: 31 December 2026. What is finished stands in [the roadmap to 1.0 and 1.1](ROADMAP-1.0.md).
+Last change: 1 January 2027. What is finished stands in [the roadmap to 1.0 and 1.1](ROADMAP-1.0.md).
 
 Tasks in order, without dates. When one is finished, the next one starts at once. A version comes out when its block is done.
 
@@ -30,14 +30,14 @@ First what the judges marked down in our own films.
 |---|---|---|
 | ✅ | Release 1.1: words behind a person | On GitHub, npm and the website |
 | ✅ | Measure all three tools again: flat, 3D, memory. [The race](docs/race.md), and `tools/race.py` lets anybody run their own | Table in the repository, script anybody can run |
-| 🔨 | The first second moves: `check` names an opening that stands still | No still opening in ten new drafts |
+| ✅ | The first second moves: `check` names an opening that stands still. None of ten new flat drafts opens still | No still opening in ten new drafts |
 | ✅ | No dead middle: `check` says how much of the picture changes and names the calmest two seconds | It names the two seconds both judges named in the savings film of round 40 |
 | ✅ | Things that travel never cross words or each other by accident | The to-do film of round 40, its list made again with `<transfer>`, is clean |
 | 🔨 | People and hands, flat: one line and a drawn person walks, runs, waves, points and talks; a large hand taps a button by its name, holds a phone, praises | A blind viewer names them, and nobody calls them crude |
 | ✅ | Fingers and hands in 3D, in six poses, also around a thing they hold | The same |
 | 🔨 | Cards turn in real depth: `flip` in drawings, and `check` names a flat squeeze | No flat squash in the next ten films |
 | 🙋 | Closes that hold still, with the product in its best pose | Column "close" at 8.0 |
-| 🔨 | A release never waits for a Mac at GitHub: built on our own Mac when none is free, with the same checks | 1.2 comes out that way once |
+| ✅ | A release never waits for a Mac at GitHub: built on our own Mac when none is free, with the same checks. 1.4 and 1.6 came out that way | 1.2 comes out that way once |
 
 **Effects, part 1.** ✅ 44 are in, see `postyframes guide effects`. Work on a clip, a picture, a scene or one element: colour grade with sliders, `.cube` files, vignette, duotone, halftone, scanlines and old television, pixels, split colours, lens blur, light leaks, film burn, paper and grain, outline and glow. Goal: 40.
 
@@ -77,15 +77,15 @@ First what the judges marked down in our own films.
 |---|---|---|
 | 🔨 | The web player plays films with video clips | On iPhone, Android and computers |
 | 🔨 | The web player draws 3D on the graphics chip | The same picture as the program, in Chrome, Safari and Firefox, on a computer and on a phone |
-| 🙋 | Rendering in the browser, without a server | One film saved as MP4 from a web page |
-| 🙋 | The editor for people: split, trim, snap, key points, markers, comments, brand colours | Somebody who never saw it changes a film in five minutes |
-| 🙋 | A film as a link for others to watch and comment | On the user's own web space, no account with us |
-| 🙋 | Out to other programs: a timeline for Premiere, Final Cut and Resolve, clear layers | Opened in one of them |
-| 🙋 | In from Figma, and from Remotion and HyperFrames projects | Three real projects of each kind |
-| 🙋 | HDR video out, 4K checked, better colour for masters, streaming format | Tested files |
+| ✅ | Rendering in the browser, without a server. `embed --live --save`, tried in Chrome with four films. Safari and Firefox are not tried | One film saved as MP4 from a web page |
+| 🔨 | The editor for people: split, trim, snap, key points, markers, comments, brand colours. `postyframes edit` is built; nobody from outside has tried it | Somebody who never saw it changes a film in five minutes |
+| ✅ | A film as a link for others to watch and comment. `embed --comments` makes one page for any web space, `review --add` brings the words back in | On the user's own web space, no account with us |
+| 🔨 | Out to other programs: a timeline for Premiere, Final Cut and Resolve, clear layers. `.fcpxml`, `.xml` and `.otio` are built; nobody has opened one there yet | Opened in one of them |
+| 🔨 | In from Figma, and from Remotion and HyperFrames projects. `start` reads all three. Mostly whole: 3 of 4 Remotion projects, 2 to 3 of 5 from HyperFrames. No real Figma file yet | Three real projects of each kind |
+| ✅ | HDR video out, 4K checked, better colour for masters, streaming format. `--hdr`, `--master`, `--scale 2`, `.m3u8`. 3D light stays at white, and nobody has watched it on an HDR screen yet | Tested files |
 | 🙋 | The user's own Amazon or Google cloud with one command | One long film on each. ⏳ The test costs a little money |
-| 🙋 | More of CSS and of the common libraries: Chart.js and ECharts complete | The 50 most used CSS features and 10 libraries |
-| 🙋 | Slides with a presenter view from the same film file | One talk |
+| ✅ | More of CSS and of the common libraries: Chart.js and ECharts complete. Of the 50 most used properties (Chrome's public figures of 31 December 2026) 48 change the picture as they should, `cursor` has nothing to show in a film, and `transition` is named with what to write instead | The 50 most used CSS features and 10 libraries |
+| ✅ | Slides with a presenter view from the same film file. `embed --slides` | One talk |
 | 🔨 | Every command is a tool for agents too, and plugins for the agents we miss. Installed in Claude Code, Codex and Antigravity (tools called in Codex), five more played with `tools/hosts.py` | Tested in six agents |
 | 🙋 | Windows: installer run on a real machine, voice, music and preview ([#19](https://github.com/xhusnain/postyframes/issues/19)) | One full film by a person on Windows |
 
