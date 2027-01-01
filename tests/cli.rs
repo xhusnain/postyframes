@@ -22192,3 +22192,30 @@ fn a_value_may_have_the_name_of_a_function_inside_a_repeat_too() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[cfg(unix)]
+#[test]
+fn pages_read_in_one_shell_call_never_grow_over_what_its_host_shows() {
+    let d = temp("one-call");
+    std::fs::create_dir_all(d.join("tasks")).unwrap();
+    let asks = [vec!["guide", "3d", "2"], vec!["guide", "3d", "3"], vec!["guide", "3d", "4"], vec!["sets"], vec!["things", "3d", "bottle"]];
+    let all = |name: &str, host: bool| {
+        let file = d.join(name);
+        for ask in &asks {
+            let out = std::fs::File::options().create(true).append(true).open(&file).unwrap();
+            let mut run = Command::new(env!("CARGO_BIN_EXE_postyframes"));
+            run.env_remove("CLAUDECODE").env_remove("BASH_MAX_OUTPUT_LENGTH").args(ask).stdout(out);
+            if host {
+                run.env("CLAUDECODE", "1");
+            }
+            assert!(run.status().unwrap().success());
+        }
+        std::fs::read_to_string(file).unwrap()
+    };
+    let (whole, other, host) = (all("tasks/a.output", false), all("pages.md", true), all("tasks/b.output", true));
+    assert!(whole.len() > 40_000 && whole == other && !whole.contains("Left out, "), "{}", whole.len());
+    assert!(host.len() < 30_000 && host.contains("Left out, ") && host.contains("Run it alone: postyframes guide 3d 4\n"), "{} {}", host.len(), &host[host.len() - 900..]);
+    let first = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(&asks[0]).output().unwrap().stdout;
+    assert!(host.as_bytes().starts_with(&first));
+    let _ = std::fs::remove_dir_all(d);
+}

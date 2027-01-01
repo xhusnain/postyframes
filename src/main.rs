@@ -2591,6 +2591,9 @@ fn main() -> ExitCode {
     if let Some(why) = guard::fell() {
         world::chip::fell(why);
     }
+    if std::env::args().nth(1).is_some_and(|c| matches!(c.as_str(), "guide" | "things" | "sets" | "set" | "schema" | "parts" | "scenes" | "recipes" | "help" | "--help" | "-h")) {
+        fit::page();
+    }
     let done = run();
     using::rest();
     let mut asked = std::env::args().skip(1);
