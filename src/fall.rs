@@ -42,7 +42,7 @@ pub fn ask(c: scraper::ElementRef) -> Result<Option<Ask>, String> {
     let label = format!("<{}>", v.name());
     let place = ids.first().filter(|_| v.id().is_some()).cloned().unwrap_or(label.clone());
     if ["lands", "falls", "push", "hang", "tips", "moves"].iter().any(|k| v.attr(k).is_some()) {
-        if v.attr("path").is_some() && !matches!(v.attr("shape"), Some("pipe" | "limb" | "rope" | "chain")) {
+        if v.attr("path").is_some() && !matches!(v.attr("shape"), Some("pipe" | "limb" | "strand" | "rope" | "chain")) {
             return Err(format!("{place} has a path, and it also falls: only one can move it. Leave one out"));
         }
         if let Some(k) = ["pos", "turn", "scale", "size"].iter().find(|k| v.attr(k).is_some_and(|x| x.contains('{'))) {

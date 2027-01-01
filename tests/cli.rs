@@ -21687,6 +21687,45 @@ fn a_limb_goes_from_one_thing_to_another_also_when_one_of_them_falls() {
 }
 
 #[test]
+fn a_strand_bends_between_things_waves_and_curls() {
+    let film = |inner: &str| format!(r##"<film width="600" height="600" fps="30" background="#ffffff"><scene duration="2s"><world light="day" background="#ffffff" camera="0 2 8" look="0 2 0" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 60" color="#ffffff"/>{inner}</world></scene></film>"##);
+    let dir = temp("strand");
+    let red = |name: &str, inner: &str, at: &str| -> [u32; 4] {
+        let (file, out) = (dir.join(format!("{name}.html")), dir.join(format!("{name}.png")));
+        std::fs::write(&file, film(inner)).unwrap();
+        let (code, text) = run(&["still", file.to_str().unwrap(), "--at", at, "--big", "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let px = image::open(&out).unwrap().to_rgb8();
+        let hit: Vec<(u32, u32)> = px.enumerate_pixels().filter(|(_, _, p)| p[0] > 110 && p[1] < 70 && p[2] < 70).map(|(x, y, _)| (x, y)).collect();
+        assert!(hit.len() > 200, "{name}: {}", hit.len());
+        [hit.iter().map(|p| p.0).min().unwrap(), hit.iter().map(|p| p.0).max().unwrap(), hit.iter().map(|p| p.1).min().unwrap(), hit.iter().map(|p| p.1).max().unwrap()]
+    };
+    let tied = r##"<group id="body" pos="-1 2 0" turn="0 0 {90*t}"><mesh shape="box" size="0.4" color="#2f6fed"/></group><mesh shape="strand" path="0 1 0, 0.6 1.6 0, #body 1 0 0" size="0.2 0.1" color="#e01010"/>"##;
+    let (start, end) = (red("tied", tied, "0"), red("tied", tied, "1"));
+    assert!(end[2] + 50 < start[2], "the end goes up with the body: {start:?} {end:?}");
+    let curled = |curl: &str| format!(r##"<mesh shape="strand" path="-1.5 1.5 0, 1.5 1.5 0" size="0.2 0.16 0.12 0.1 0.08" curl="{curl}" color="#e01010"/>"##);
+    let (open, rolled) = (red("open", &curled("0"), "0"), red("rolled", &curled("0.8"), "0"));
+    assert!(rolled[1] + 40 < open[1] && rolled[2] + 40 < open[2], "the free end rolls up: {open:?} {rolled:?}");
+    let wave = r##"<mesh shape="strand" path="-1.5 1.5 0, 1.5 1.5 0" size="0.1" wave="0.3 1 0.5" color="#e01010"/>"##;
+    let (one, two) = (red("wave", wave, "0.2"), red("wave", wave, "1.2"));
+    assert!(one[2].abs_diff(two[2]) + one[3].abs_diff(two[3]) > 20, "{one:?} {two:?}");
+    let wrong = |inner: &str| { let file = dir.join("wrong.html"); std::fs::write(&file, film(inner)).unwrap(); run(&["check", file.to_str().unwrap()]) };
+    for (inner, say) in [
+        (r##"<mesh shape="strand" path="0 0 0"/>"##, "two points or more"),
+        (r##"<mesh shape="strand" path="0 0 0, 0 2 0" size="9 8 7 6 5 4 3 2 1"/>"##, "one to eight"),
+        (r##"<mesh shape="strand" path="0 0 0, 0 2 0" wave="0.1 2"/>"##, "how many run along it each second"),
+        (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, 1 1 0, #cap"/>"##, "Did you mean #cup?"),
+        (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, #cup" curl="1"/>"##, "held by a thing"),
+        (r##"<mesh shape="strand" path="0 0 0, 0 2 0" falls="1s"/>"##, "can't fall"),
+    ] {
+        let (code, text) = wrong(inner);
+        assert!(code != 0 && text.contains(say), "{inner}\n{text}");
+    }
+    let (_, text) = wrong(r##"<mesh shape="strand" path="0 0 0, 0 2 0" long="3"/>"##);
+    assert!(text.contains("long=\"3\" does nothing on shape=\"strand\""), "{text}");
+}
+
+#[test]
 fn a_figure_in_a_world_puts_its_hands_and_feet_where_it_is_told_from_every_side() {
     let film = |inner: &str| format!(r##"<film width="600" height="600" fps="30" background="#ffffff"><scene duration="3s"><world light="day" background="#ffffff" camera="0 1.2 7" look="0 1 0" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 60" color="#ffffff"/>{inner}</world></scene></film>"##);
     let dir = temp("figure");
