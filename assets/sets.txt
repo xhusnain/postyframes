@@ -281,3 +281,77 @@ light: soft
 <group pos="-3.4 0 -1.5" turn="0 -22 0"><thing name="desk-lamp" power="@light" colors="$b #c9a24a #26282a" scale="1.15"/></group>
 <mesh shape="stones" size="6 0.045 2.6" pos="0 0 -0.3" n="170" clear="0.8" seed="$seed" tones="#e8cb9b #d6b07a #c2965c"/>
 <light pos="1.6 2.6 3" color="#ffd2a0" power="{2*@light}" reach="9"/>
+= cave | cavern grotto underground crystal crystals mine stalactite stalactites geology explorer tunnel
+colors: #57506a #8f5fe0 #55c3d6 #403a4c
+joints: light=1 crystals=1
+place: cave cavern grotto mine
+note: A rock hall with a closed vault, hanging stone, crystal clusters at the sides and a shaft of light from a hole above. Colours: rock, crystals, second crystals, floor. light is the shaft and the soft lamp, crystals how much the crystals shine: both 0 to 1, so crystals="{ramp(t, 2, 4)}" wakes them.
+free: 4 wide and 4 deep in the shaft of light. Words go on the dark rock at the top or to a side (light words).
+shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
+light: night
+<mesh shape="cave" size="20 9 32" pos="0 0 -4" seed="$seed" clear="2.6" n="34" tones="$a $d" surface="rock" grain="2.4"/>
+<mesh shape="stones" size="15 0.5 14" pos="0 0 -3" n="40" clear="2.8" seed="$seed" tones="$d $a" surface="rock"/>
+<mesh shape="crystals" size="2.2 2.5 1.8" n="13" pos="-4.3 0.1 -2.2" seed="1" tones="$b" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="1.4 1.3 1.2" n="9" pos="-3.1 0 -0.4" seed="2" tones="$b $c" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="2 1.9 1.6" n="11" pos="4.2 0.1 -3.4" seed="3" tones="$c" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="1.1 0.9 1" n="7" pos="3.5 0 -0.6" seed="4" tones="$c $b" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="3 3.2 2" n="15" pos="1.6 0.3 -11" seed="5" tones="$b" glow="{0.4*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="2.4 2 2" n="11" pos="-3.2 0.3 -9" seed="6" tones="$c" glow="{0.4*@crystals}" shine="0.8"/>
+<light pos="-3.4 1.5 -0.9" color="$b" power="{2.4*@crystals}" reach="8"/><light pos="3.4 1.3 -1.9" color="$c" power="{2*@crystals}" reach="8"/><light pos="0.4 2.4 -9.4" color="$b" power="{3*@crystals}" reach="12"/>
+<light pos="1.4 8.2 -2.6" to="0 0 0" cone="30" color="#e4ecff" power="{5*@light}" reach="16" beam="0.5" shafts/>
+<light pos="2.6 4.6 6" color="#ffe2c4" power="{1.5*@light}" reach="14"/>
+<particles pos="0.4 3 -0.8" rate="14" life="6" speed="0 -0.12 0" spread="1.6" size="0.018" color="#fff3da" opacity="{0.6*@light}"/>
+= gallery | museum exhibition art gallery pictures paintings frames hall exhibit artwork showroom
+colors: #efece6 #b98a5a #23242a #c7593f #2f5d78 #e0b04c
+joints: light=1
+place: museum gallery exhibition showroom
+note: A museum room with three framed pictures, a bench, a skirting board, oiled floorboards and spotlights on a rail. Colours: walls, floor, frames and rail, then three colours of the pictures. light is the spotlights, 0 to 1.
+free: 4 wide and 3 deep, things up to 3 high. Words go on the plain wall at the top.
+shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
+light: soft
+<mesh shape="plane" size="26 1 20" pos="0 0 2" color="$b" surface="planks" shine="0.5"/>
+<mesh shape="plane" size="26 1 9" pos="0 4.5 -5" turn="90 0 0" color="$a" oneside/>
+<mesh shape="box" size="26 0.32 0.08" pos="0 0.16 -4.95" color="#fbfaf7" shadow="off"/>
+<mesh shape="plane" size="20 1 9" pos="-9 4.5 2" turn="90 90 0" color="$a" oneside/><mesh shape="plane" size="20 1 9" pos="9 4.5 2" turn="90 -90 0" color="$a" oneside/>
+<mesh shape="box" size="0.08 0.32 20" pos="-8.95 0.16 2" color="#fbfaf7" shadow="off"/><mesh shape="box" size="0.08 0.32 20" pos="8.95 0.16 2" color="#fbfaf7" shadow="off"/>
+<group kind="pictures picture"><repeat n="3" as="i"><group pos="{(i - 1)*4.3} 3 -4.9"><mesh shape="box" size="{i == 1 ? 3 : 2.3} 2.9 0.14" color="$c" shine="0.4"/><mesh shape="box" size="{i == 1 ? 2.76 : 2.06} 2.66 0.04" pos="0 0 0.07" color="#fbf8f1"/></group></repeat>
+<group pos="-4.3 3 -4.8"><mesh shape="plane" size="1.6 1 2.2" turn="90 0 0" pos="0 0 0.02" color="$f" light="off"/><mesh shape="cut" d="M0 100 V58 C22 40 38 66 60 50 C78 38 90 44 100 36 V100 Z" size="1.6 1.4 0.01" pos="0 -1.1 0.03" color="$e"/><mesh shape="disc" size="0.56 0.01 0.56" turn="90 0 0" pos="0.28 0.42 0.035" color="$d"/></group>
+<group pos="0 3 -4.8"><mesh shape="plane" size="2.3 1 2.2" turn="90 0 0" pos="0 0 0.02" color="$e"/><mesh shape="disc" size="1.3 0.01 1.3" turn="90 0 0" pos="-0.3 0.1 0.03" color="$d"/><mesh shape="disc" size="0.9 0.01 0.9" turn="90 0 0" pos="0.45 -0.35 0.04" color="$f"/><mesh shape="box" size="2.3 0.12 0.01" pos="0 -0.75 0.045" color="#fbf8f1"/></group>
+<group pos="4.3 3 -4.8"><mesh shape="plane" size="1.6 1 2.2" turn="90 0 0" pos="0 0 0.02" color="#f1e7d6"/><mesh shape="box" size="0.5 1.7 0.01" pos="-0.35 -0.1 0.03" color="$d"/><mesh shape="box" size="0.5 1.1 0.01" pos="0.3 -0.4 0.03" color="$e"/><mesh shape="disc" size="0.5 0.01 0.5" turn="90 0 0" pos="0.3 0.55 0.03" color="$f"/></group></group>
+<repeat n="3" as="i"><mesh shape="box" size="0.3 0.2 0.02" pos="{(i - 1)*4.3 + (i == 1 ? 1.9 : 1.5)} 1.9 -4.97" color="#ffffff" shadow="off"/></repeat>
+<group kind="bench" pos="-4.6 0 -2"><mesh shape="box" size="2.6 0.2 0.8" pos="0 0.68 0" round="0.05" color="$c" surface="leather"/><mesh shape="box" size="0.1 0.6 0.6" pos="-1 0.3 0" color="#8c8f94" metal="1" shine="0.7"/><mesh shape="box" size="0.1 0.6 0.6" pos="1 0.3 0" color="#8c8f94" metal="1" shine="0.7"/></group>
+<mesh shape="box" size="17 0.08 0.1" pos="0 7.6 -1.6" color="$c"/>
+<repeat n="3" as="i"><group pos="{(i - 1)*4.3} 7.35 -1.6" turn="38 0 0"><mesh shape="cylinder" size="0.26 0.56 0.26" color="$c" shine="0.5"/><mesh shape="cylinder" size="0.2 0.02 0.2" pos="0 -0.28 0" color="#fff3d8" glow="{@light}" light="off"/></group><light pos="{(i - 1)*4.3} 7.1 -1.4" to="{(i - 1)*4.3} 2.9 -4.9" cone="46" color="#fff0d4" power="{3.4*@light}" reach="11"/></repeat>
+= snow | winter snowy ice cold christmas ski frost mountain alps december polar
+colors: #f1f6fb #2f5a4a #9fb9cf
+joints: wind=1 fall=1
+place: snow winter alps ski slope
+note: A snowy clearing with firs under snow, soft drifts, white hills, mountains and falling snow. Colours: snow, firs, mountains. wind drives the flakes sideways, fall is how much snow falls, 0 to 1.
+free: 3.4 wide and 3 deep. Words go in the sky at the top, or to the left or right.
+shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
+light: day
+<mesh shape="plane" size="160 1 120" color="$a" surface="stone" grain="1.6" shine="0.25"/>
+<mesh shape="hills" size="22 0.9 7" pos="-2 -0.05 -6.4" seed="$seed" island tones="$a"/><mesh shape="hills" size="15 0.5 5" pos="7 -0.05 -3" seed="6" island tones="$a"/>
+<mesh shape="stones" size="14 0.5 6" pos="0 -0.06 -1.4" n="16" clear="2.4" seed="$seed" tones="$a"/>
+<repeat n="9" as="i"><group pos="{(i % 2 == 0 ? 1 : -1)*(3.3 + 0.95*i + 0.8*random(i + $seed))} -0.05 {-3.6 - 1.15*i - random(i + 5)}" turn="0 {i*70} 0"><mesh shape="fir" size="{2.3 + i*0.16} {4.4 + 0.5*i} {2.3 + i*0.16}" n="13" seed="{i + 1}" tones="$b"/><mesh shape="fir" size="{2.2 + i*0.16} {4.4 + 0.5*i} {2.2 + i*0.16}" pos="0 0.09 0" n="13" seed="{i + 1}" tones="$a" shadow="off"/></group></repeat>
+<mesh shape="hills" size="80 5 18" pos="0 0 -26" seed="3" tones="$a" shadow="off"/>
+<mesh shape="woods" size="80 5 18" pos="0 0 -26" seed="3" n="240" tall="3.2" patch="-0.1" tones="$b $a" shadow="off"/>
+<mesh shape="mountain" size="46 19 30" pos="-22 -0.5 -62" seed="4" color="$c" snow="0.75" shadow="off"/><mesh shape="mountain" size="56 24 34" pos="20 -0.5 -72" seed="7" color="$c" snow="0.75" shadow="off"/>
+<repeat n="190" as="i"><mesh shape="sphere" size="{0.05 + 0.05*random(i + 40)}" detail="8" light="off" soft shadow="off" color="#ffffff" pos="{((random(i)*15 + 0.45*@wind*t) % 15) - 7.5 + 0.16*@wind*sin(t*1.3 + i)} {7 - ((7*random(i + 200) + (0.75 + 0.5*random(i + 90))*t) % 7)} {2.6 - 9.6*random(i + 400)}" opacity="{random(i + 600) < @fall ? 0.95 : 0}"/></repeat>
+= underwater | ocean sea reef coral seabed diving dive fish aquarium marine seaweed
+colors: #d9c79a #2f8f7a #ff7d6b #f2b84b
+joints: wind=1 light=1
+place: underwater seabed reef ocean-floor
+note: A sandy sea floor with swaying seaweed, corals, stones, rising bubbles and shafts of light from the surface. Colours: sand, seaweed, two corals. wind is the swell, light the shafts, 0 to 1.
+free: 3 wide and 3 deep on the sand; things may also float. Words go in the clear water at the top (light words).
+shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
+light: day
+air: background="sky #49c3d8 #0e6f8d" haze="11" sunlight="#c9f3f5" sky="#7fd3e0" ground="#2c6f78"
+<mesh shape="plane" size="120 1 90" color="$a" surface="stone" grain="0.8" shine="0.1"/>
+<mesh shape="hills" size="26 1.2 8" pos="1 -0.05 -7" seed="$seed" island tones="$a"/><mesh shape="hills" size="60 4 14" pos="0 -0.1 -19" seed="3" tones="$a" shadow="off"/>
+<mesh shape="stones" size="12 1.1 5" pos="0 -0.05 -3" n="12" clear="2.5" seed="$seed" tones="#6f8a8c #58747a" surface="rock"/>
+<mesh shape="stones" size="9 0.1 6" pos="0 0 0" n="60" clear="1" seed="2" tones="#fff6e0 #c9a977 #8fa5a3"/>
+<repeat n="7" as="i"><mesh shape="grass" size="1.5 {1.9 + 1.5*random(i + 3)} 1.1" pos="{(i % 2 == 0 ? -1 : 1)*(2.3 + 0.6*i)} 0 {-1.9 - 0.9*i}" n="46" wide="0.13" seed="{i + 1}" tones="#1f6f63 $b #7fc08a" sway="{0.2*@wind}"/></repeat>
+<mesh shape="ferns" size="8 0.9 3.4" pos="0 0 -1.9" n="16" clear="1.7" seed="$seed" tones="$c"/><mesh shape="ferns" size="10 1.3 4" pos="0.6 0 -3.6" n="14" clear="2" seed="5" tones="$d"/><mesh shape="ferns" size="14 1.7 4" pos="0 0 -6.6" n="16" seed="9" tones="$c $d #b06fc4"/>
+<repeat n="3" as="i"><light pos="{-3.4 + 2.9*i} 9.5 {-4.4 - 1.2*i}" to="{-2.2 + 2.1*i + 0.5*sin(t*0.5 + i)} 0 {-2.4 - 1.5*i}" cone="{13 + 4*i}" color="#d5fbff" power="{2.4*@light}" reach="22" beam="{0.9*@light}" shafts/></repeat>
+<particles pos="-2.6 0.1 -1.6" rate="5" life="6" speed="0.05 0.85 0" spread="0.25" size="0.07" color="#e8fdff" opacity="0.7"/><particles pos="3.4 0.1 -3.4" rate="4" life="7" speed="-0.04 0.8 0" spread="0.3" size="0.09" color="#e8fdff" opacity="0.7"/>

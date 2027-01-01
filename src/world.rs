@@ -3518,7 +3518,7 @@ fn shape(kind: &str, size: [f32; 3], n: usize, tube: f32, round: f32, arc: f32) 
             }
             caps = Some(side);
         }
-        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain or sweep")),
+        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain, sweep, cave or crystals")),
     }
     if kind == "torus" && arc < 360.0 {
         let small = w * tube;

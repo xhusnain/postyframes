@@ -74,11 +74,11 @@ const SHAPED: [(Row, &str); 50] = [
     (("wind", Plain), "flag sea"),
     (("length", Plain), "sea plane"),
     (("shore", Flag), "sea plane"),
-    (("seed", Number), "mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
-    (("tones", Free), "grass flowers ferns stones leaves fir hills woods panes curtain sweep sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
-    (("n", Plain), "grass flowers ferns stones leaves fir hills woods curtain"),
-    (("clear", Plain), "grass flowers ferns stones"),
-    (("wide", Plain), "grass flowers leaves"),
+    (("seed", Number), "mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("tones", Free), "grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("n", Plain), "grass flowers ferns stones leaves fir hills woods curtain cave crystals"),
+    (("clear", Plain), "grass flowers ferns stones cave crystals"),
+    (("wide", Plain), "grass flowers leaves crystals"),
     (("blobs", Plain), "leaves"),
     (("island", Flag), "hills woods"),
     (("tall", Plain), "woods"),
@@ -150,7 +150,7 @@ const MEANT: [(&str, &str); 46] = [
     ("src", "texture"),
 ];
 
-const PLACES: [&str; 11] = crate::scenery::SHAPES;
+const PLACES: [&str; 13] = crate::scenery::SHAPES;
 
 fn rows(tag: &str) -> Vec<Row> {
     let looks = |skip: &[&str]| LOOKS.iter().filter(|r| !skip.contains(&r.0)).copied().collect::<Vec<Row>>();
