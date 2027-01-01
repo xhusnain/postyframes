@@ -39,7 +39,7 @@ struct Reader<'a> {
     run: &'a Run,
     home: Home,
     heard: BTreeMap<String, Heard>,
-    lost: BTreeMap<String, String>,
+    lost: BTreeMap<String, Vec<String>>,
     videos: BTreeMap<String, (f64, f64)>,
     classes: usize,
     deep: u32,
@@ -103,7 +103,10 @@ impl Reader<'_> {
             Some((at, rest)) if at.rsplit_once(':').is_some_and(|x| x.1.parse::<u32>().is_ok()) => (at.to_string(), rest.to_string()),
             _ => (place.to_string(), why.to_string()),
         };
-        self.lost.entry(why).or_insert(place);
+        let places = self.lost.entry(why).or_default();
+        if places.len() < 500 && !places.contains(&place) {
+            places.push(place);
+        }
     }
 
     fn checked(&mut self, place: &str, v: V) -> Option<V> {
@@ -852,6 +855,11 @@ else x.e.style.setProperty(name, v);
 });
 })();"#;
 
+fn places(all: &[String]) -> String {
+    let more = if all.len() > 4 { format!(" and {} more places", all.len() - 4) } else { String::new() };
+    format!("{}{more}:", all[..all.len().min(4)].join(", "))
+}
+
 fn inside(root: &Path, p: &Path) -> Option<PathBuf> {
     let real = p.canonicalize().ok()?;
     (real.is_file() && real.starts_with(root)).then_some(real)
@@ -1073,7 +1081,7 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
         body.push('\n');
     }
     if body.trim().is_empty() {
-        let why = reader.lost.iter().next().map_or_else(|| "nothing is shown".into(), |x| format!("{} {}", x.1, x.0));
+        let why = reader.lost.iter().next().map_or_else(|| "nothing is shown".into(), |x| format!("{} {}", places(x.1), x.0));
         return Err(format!("nothing of \"{title}\" can be read: {why}"));
     }
     let mut css = String::new();
@@ -1129,8 +1137,8 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
     for b in &loaded.bad {
         report.lose(b.clone());
     }
-    for (why, place) in &lost {
-        report.lose(format!("{place} {why}"));
+    for (why, at) in &lost {
+        report.lose(format!("{} {why}", places(at)));
     }
     for note in run.notes.borrow().iter() {
         report.lose(note.clone());
