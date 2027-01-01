@@ -244,6 +244,9 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     if cast.len() > 1 && ["on a table", "on the table", "onto the table", "onto a table"].iter().any(|k| low.contains(k)) && crate::sets::stands(&crate::actor::quiet(text)).is_some_and(|p| ["room", "desk", "shelf"].contains(&p)) {
         cast.retain(|c| c != "table");
     }
+    if cast.len() > 1 && crate::sets::stands(&crate::actor::quiet(text)) == Some("street") {
+        cast.retain(|c| !["lamp", "streetlamp", "house"].contains(&c.as_str()));
+    }
     let order = cast.clone();
     cast.sort_by_key(|c| !beats.iter().any(|b| b.who == *c));
     cast.sort_by_key(|c| Some(c.as_str()) != lead);

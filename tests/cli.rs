@@ -22470,6 +22470,29 @@ fn a_flat_animal_or_vehicle_goes_its_way() {
 }
 
 #[test]
+fn a_flat_draft_opens_moving_with_the_things_of_its_brief_and_no_others() {
+    let d = temp("draft-opens");
+    let draft = |name: &str, shape: &str, words: &str, seen: &str| {
+        let (b, f) = (d.join("b.md"), d.join("f.html"));
+        std::fs::write(&b, format!("# {name}\n\n- **Shape:** {shape}.\n- **Length:** 12 seconds.\n- **On-screen words, in order:** {words} / \"{name}\"\n- **Mood:** warm and clear.\n- **Colours:** #101B3A, #FFC145, #E4572E, #F4F1EA\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 0 && !said.contains("frozen-start") && !said.contains("still-start"), "{name}\n{said}");
+        std::fs::read_to_string(&f).unwrap()
+    };
+    let drawn = |film: &str, name: &str| film.contains(&format!("<thing name=\"{name}\""));
+    let bus = draft("Nachtbus 9", "Wide (1920x1080)", "\"Last train gone?\" / \"We still run\"", "A street at night with lamps. A yellow bus drives in from the left and stops. A man gets in and the bus drives away.");
+    assert!(drawn(&bus, "bus") && !drawn(&bus, "lamp") && bus.contains("<set name=\"street\""), "{bus}");
+    let farm = draft("Hopfen Hof", "Square (1080x1080)", "\"From the field\" / \"To your table\"", "A tractor drives over the field. An orange sun rises. A hen hops past.");
+    assert!(drawn(&farm, "tractor") && drawn(&farm, "hen") && !drawn(&farm, "orange"), "{farm}");
+    let phone = draft("Kassenbuch", "Tall (1080x1920)", "\"Receipts everywhere\" / \"One photo\"", "Receipts fall onto a pile. A phone takes a picture of one. A chart climbs. At the end the phone stands alone.");
+    assert!(phone.contains("settles0") && phone.split("<ending ").nth(1).unwrap().contains("<thing name=\"phone\""), "{phone}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_flat_draft_lets_the_person_of_the_brief_act() {
     let d = temp("startactor");
     let (b, f) = (d.join("brief.md"), d.join("f.html"));

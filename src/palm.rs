@@ -338,7 +338,7 @@ pub fn sleeve(size: f32, left: bool) -> Mesh {
                 let turn = (a - side + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 let off = (x - at - lean * turn - 0.02 * (turn * 2.3 + side).sin()) / wide;
                 let edge = (1.0 - (turn / reach).powi(2)).max(0.0);
-                high * edge * edge * if off > 0.0 { (-off * off * 0.45).exp() } else { (-off * off * 1.8).exp() }
+                0.45 * high * edge * edge * if off > 0.0 { (-off * off * 0.45).exp() } else { (-off * off * 1.8).exp() }
             }).sum::<f32>();
             let (u, v) = (0.166 * a.cos() * (r + fold), 0.156 * a.sin() * (r + fold) + 0.03);
             let p = plus(plus(times(DOWN, *x), times(WIDE, u)), times(DEEP, v));
