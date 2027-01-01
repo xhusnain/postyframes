@@ -171,15 +171,18 @@ Other MCP clients take the same command, most of them in this form:
 
 The repository is one plugin in several forms. All of them hold the skill and the MCP server, and start the program that `install.sh` put in place.
 
-| Agent | File it reads | Tested on 23 December 2026 |
+| Agent | File it reads | Tested on 1 January 2027, with 1.6.0, without a sign-in or a model |
 |---|---|---|
-| Claude Code | `.claude-plugin/plugin.json` | installed, with 2.1.356 |
-| Codex | `plugin.json`, `mcp.json` ([Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) 1.0.0; Codex 0.167 refuses 1.1.0) | installed from a folder, its tools called, with 0.167.0 |
-| Antigravity | `plugin.json`, `mcp_config.json` | checked and installed from a folder, with 1.5.27 |
-| Gemini CLI | `gemini-extension.json`. Since 18 June 2026 its free, Pro and Ultra users are on Antigravity CLI: use the row above | not tested, written after its documentation |
-| Cursor, Grok Build, Copilot CLI, VS Code | `plugin.json`, `mcp.json` | not tested, written after their documentation |
-| OpenCode | Copy `skills/postyframes` to `.agents/skills`. For the tools, add the server to `opencode.jsonc` under `mcp.servers` | not tested |
-| Cline | Copy `skills/postyframes` to `.cline/skills`. For the tools, add the server to `cline_mcp_settings.json`. If Cline stops a long `render`, run it again: it goes on | not tested |
+| Claude Code | `.claude-plugin/plugin.json` | validated and installed from a folder, with 2.1.358. It starts the server only in a folder a person has trusted, so no tool was called |
+| Codex | `plugin.json`, `mcp.json` ([Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) 1.0.0; Codex 0.167 refused 1.1.0). `codex plugin marketplace add xhusnain/postyframes`, then `codex plugin add postyframes@postyframes` | installed from a folder, `guide`, `check` and `render` called, with 0.180.0. The two lines with the GitHub name were not tried |
+| Antigravity | `plugin.json`, `mcp.json`; `mcp_config.json` while it does not read Agent Plugins | validated and installed from a folder, with 1.5.27. No tool was called |
+| Gemini CLI | `gemini-extension.json`. Since 18 June 2026 its free, Pro and Ultra users are on Antigravity CLI: use the row above | played, not tested in the real program |
+| Grok Build, Copilot CLI | `plugin.json`, `mcp.json` | played, not tested in the real programs |
+| Cursor, VS Code | `plugin.json`, `mcp.json` | not tested, written after their documentation |
+| OpenCode | Copy `skills/postyframes` to `.agents/skills`. For the tools, run `opencode mcp add postyframes -- /path/to/postyframes mcp` | played, not tested in the real program |
+| Cline | Copy `skills/postyframes` to `.cline/skills`. For the tools, run `cline mcp add postyframes --yes -- /path/to/postyframes mcp`. If Cline stops a long `render`, run it again: it goes on | not tested |
+
+"Played" means that [`tools/hosts.py`](tools/hosts.py) called the server with that agent's time limit: `look`, `motion`, `hear` and `render` of a flat film of one minute.
 
 Your agent has limits, and PostyFrames keeps to them:
 

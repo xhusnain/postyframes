@@ -86,7 +86,7 @@ First what the judges marked down in our own films.
 | 🙋 | The user's own Amazon or Google cloud with one command | One long film on each. ⏳ The test costs a little money |
 | 🙋 | More of CSS and of the common libraries: Chart.js and ECharts complete | The 50 most used CSS features and 10 libraries |
 | 🙋 | Slides with a presenter view from the same film file | One talk |
-| 🙋 | Every command is a tool for agents too, and plugins for the agents we miss | Tested in six agents |
+| 🔨 | Every command is a tool for agents too, and plugins for the agents we miss. Installed in Claude Code, Codex and Antigravity (tools called in Codex), five more played with `tools/hosts.py` | Tested in six agents |
 | 🙋 | Windows: installer run on a real machine, voice, music and preview ([#19](https://github.com/xhusnain/postyframes/issues/19)) | One full film by a person on Windows |
 
 **Ready-made scenes:** 60 to 70 new ones with every version, by kind: titles, app screens, charts, maps, code, social posts, shops, numbers, endings, 3D product shots. Each is checked in three sizes and looked at. Variants in another colour don't count.
