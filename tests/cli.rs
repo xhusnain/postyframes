@@ -23429,6 +23429,11 @@ fn a_drawn_person_wears_a_thing_on_the_head_and_changes_the_face() {
     write(" wears=\"headphones #0000ff until 2s\"");
     let (on, off) = (blue(shot("1")), blue(shot("3.5")));
     assert!(on > 1500 && off < 20, "{on} {off}");
+    write(" faces=\"you\" wears=\"headphones #0000ff until 2s\"");
+    let (on, off) = (shot("1"), blue(shot("3.5")));
+    let middle = on.width() / 2;
+    let sides = [0..middle, middle..on.width()].map(|r| on.enumerate_pixels().filter(|(x, _, p)| r.contains(x) && p.0[2] > 200 && p.0[0] < 60 && p.0[1] < 60).count());
+    assert!(sides[0] > 500 && sides[1] > 500 && off == 0, "who looks at us wears both cups: {sides:?}, then none: {off}");
     write("");
     let plain = shot("1").into_raw();
     let mut seen = vec![plain];

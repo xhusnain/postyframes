@@ -391,6 +391,7 @@ fn linger(t: f64) {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub(super) const RARE: [u32; 3] = [16 | 32 | 64 | 256 | 512 | 2048 | 4096 | 32768 | 65536, 2, 1 | 2];
 
 pub fn everyday(world: &World) -> bool {
