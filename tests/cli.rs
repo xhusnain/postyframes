@@ -14929,7 +14929,7 @@ fn shadows_outlines_masks_polygons_and_conic_gradients_look_like_css_on_any_numb
         (".b { clip-path: polygon(0% 0%, 100% 100%) }", "at least three corners"),
         (".b { clip-path: polygon(0% 0%, 100%, 0% 100%) }", "is not a corner"),
         (".b { text-shadow: 4px #000 }", "needs right, down and blur"),
-        (".b { outline: 2px double #000 }", "Use solid, dashed or dotted"),
+        (".b { outline: 2px groove #000 }", "Use solid, dashed, dotted or double"),
     ] {
         film(css, "<div class=\"b\">Hi</div>");
         let text = run(&["check", f.to_str().unwrap()]).1;
@@ -15889,7 +15889,7 @@ fn sums_order_grids_and_boxes_before_and_after_are_laid_out_as_in_a_browser() {
         (inner("width: calc(2 * 3)"), "\"6\" has no unit. Write 6px"),
         (inner("width: calc(100% - attr(x))"), "attr() is not supported in it"),
         (inner("border-radius: min(50%, 20px)"), "Write one size here"),
-        (inner("position: fixed"), "Use position: absolute"),
+        ("<div><div style=\"position: fixed\">Words</div></div>".into(), "Use position: absolute"),
         (inner("zoom: 1.2"), "transform: scale(1.2)"),
         (inner("order: first"), "order: 2"),
         ("<div style=\"display: flex\"><div><div style=\"width: calc(50% + 10px); height: 20px\">Words</div></div></div>".into(), "Give the parent a fixed width"),
@@ -22678,5 +22678,48 @@ c.shadowColor = "#000000"; c.shadowOffsetY = 80; c.fillStyle = "#00ff00"; c.fill
     assert!(left[0] > 220 && left[2] < 30 && right[2] > 220 && right[0] < 30, "{left:?} {right:?}");
     assert_eq!(p.get_pixel(130, 100).0, [0, 255, 0, 255]);
     assert_eq!(p.get_pixel(130, 180).0, [0, 0, 0, 255]);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn css_that_stopped_a_film_before_is_drawn() {
+    let d = temp("css-late");
+    let f = d.join("f.html");
+    let film = |css: &str, body: &str| std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"30\"><style>{css}</style><scene duration=\"2s\" style=\"padding: 0px; display: block; font-size: 24px; background: #ffffff\">{body}</scene></film>")).unwrap();
+    let shot = |at: &str| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", at, "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        image::open(&o).unwrap().to_rgba8()
+    };
+    let block = "position: absolute; left: 0px; top: 0px; width: 100px; height: 100px";
+    film("@keyframes go { from { left: 0px; margin-top: 0px } to { left: 200px; margin-top: 100px } }", &format!("<div style=\"{block}; background: #ff0000; animation: go 1s linear both\"></div>"));
+    let p = shot("1.5");
+    assert_eq!((p.get_pixel(250, 150).0, p.get_pixel(50, 50).0), ([255, 0, 0, 255], [255, 255, 255, 255]));
+    film("", &format!("<div style=\"{block}; position: fixed; border: 30px double #000000\"></div>"));
+    let p = shot("0.5");
+    assert!(p.get_pixel(50, 5).0[0] < 30 && p.get_pixel(50, 15).0[0] > 220 && p.get_pixel(50, 25).0[0] < 30);
+    film(".w { display: contents } .r { display: flex } .r div { width: 100px; height: 100px; background: #0000ff }", "<div class=\"r\"><div class=\"w\"><div></div><div></div></div></div>");
+    let p = shot("0.5");
+    assert_eq!((p.get_pixel(150, 50).0, p.get_pixel(50, 150).0), ([0, 0, 255, 255], [255, 255, 255, 255]));
+    let mut seen = vec![];
+    for (css, body) in [
+        ("", "<div style=\"width: 150px\">Harbor opens at nine every morning of the week</div>"),
+        ("", "<div style=\"width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis\">Harbor opens at nine every morning of the week</div>"),
+        ("", "<div style=\"width: 150px; overflow: hidden; -webkit-line-clamp: 2\">Harbor opens at nine every morning of the week</div>"),
+        ("", "<div style=\"width: 150px; font-variant: small-caps\">Harbor opens at nine every morning of the week</div>"),
+        ("", "<div style=\"width: 150px; text-decoration: overline\">Harbor opens at nine every morning of the week</div>"),
+        ("ul { list-style: disc }", "<ul><li>Bread</li><li>Milk</li></ul>"),
+        ("", "<ul><li>Bread</li><li>Milk</li></ul>"),
+        (".g { fill: url(#a) }", "<svg viewBox=\"0 0 100 100\" style=\"width: 200px; height: 200px\"><linearGradient id=\"a\"><stop offset=\"0\" stop-color=\"#f00\"/><stop offset=\"1\" stop-color=\"#00f\"/></linearGradient><rect class=\"g\" width=\"100\" height=\"100\"/></svg>"),
+    ] {
+        film(css, body);
+        let now = shot("0.5").into_raw();
+        assert!(!seen.contains(&now), "{css} {body}");
+        seen.push(now);
+    }
+    film("", "<div style=\"float: left\">Bread</div>");
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("display: flex"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }

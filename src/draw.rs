@@ -593,6 +593,24 @@ fn decoration(r: Rect, kind: u8) -> Shape2 {
     }
 }
 
+fn grooved(out: Rect, within: Rect, side: usize, c: crate::style::Color, m: Affine, a: f32, ops: &mut Vec<Op>) {
+    let [r, g, b, o] = c.to_rgba8().to_u8_array();
+    let dark = crate::style::Color::from_rgba8((r as u16 * 2 / 3) as u8, (g as u16 * 2 / 3) as u8, (b as u16 * 2 / 3) as u8, o);
+    let mid = Rect::new((out.x0 + within.x0) / 2.0, (out.y0 + within.y0) / 2.0, (out.x1 + within.x1) / 2.0, (out.y1 + within.y1) / 2.0);
+    let ends = |r: Rect| [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
+    let lit = side == 0 || side == 3;
+    for (far, near, tint) in [(out, mid, if lit { dark } else { c }), (mid, within, if lit { c } else { dark })] {
+        let (far, near, next) = (ends(far), ends(near), (side + 1) % 4);
+        let mut part = BezPath::new();
+        part.move_to(far[side]);
+        part.line_to(far[next]);
+        part.line_to(near[next]);
+        part.line_to(near[side]);
+        part.close_path();
+        ops.push(Op::Draw(Shape2::Path(part), Paint::Solid(tint), m, a));
+    }
+}
+
 fn broken(kind: u8, w: f64) -> [f64; 2] {
     if kind == 2 { [0.01, w * 2.0] } else { [w * 3.0, w * 2.0] }
 }
@@ -1625,6 +1643,9 @@ impl Walk<'_> {
                         }
                         let p = if hollow { Paint::Solid(edge) } else { own_ink.clone() };
                         let ruled = look.rule.color.map_or(p.clone(), Paint::Solid);
+                        if let Some(u) = g.over {
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
+                        }
                         if let Some(u) = g.underline {
                             self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
                         }
@@ -1691,6 +1712,18 @@ impl Walk<'_> {
         }
         for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
+            if s.edge_dash[i] == 3 {
+                let third = w / 3.0;
+                for gap in [0.0, third * 2.0] {
+                    let line = [Rect::new(r.x0, r.y0 + gap, r.x1, r.y0 + gap + third), Rect::new(r.x0 + gap, r.y0, r.x0 + gap + third, r.y1)][i % 2];
+                    self.shot.ops.push(Op::Draw(Shape2::Path(line.to_path(0.1)), Paint::Solid(*c), m, a));
+                }
+                continue;
+            }
+            if s.edge_dash[i] == 4 {
+                grooved(b, b.inflate(-w, -w), i, *c, m, a, &mut self.shot.ops);
+                continue;
+            }
             if s.edge_dash[i] == 0 {
                 self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
                 continue;
@@ -1699,7 +1732,16 @@ impl Walk<'_> {
             let line = crate::vector::dashed(Line::new(from, to).to_path(0.1), 0.0, &broken(s.edge_dash[i], *w));
             self.shot.ops.push(Op::Draw(Shape2::Line(line, *w, s.edge_dash[i] == 2), Paint::Solid(*c), m, a));
         }
-        if s.border.0 > 0.0 {
+        if s.border.0 > 0.0 && s.dashes == 4 {
+            let within = own.inflate(-s.border.0, -s.border.0);
+            (0..4).for_each(|i| grooved(own, within, i, s.border.1, m, a, &mut self.shot.ops));
+        } else if s.border.0 > 0.0 && s.dashes == 3 {
+            let w = s.border.0 / 3.0;
+            for gap in [w / 2.0, w * 2.5] {
+                let line = round(s, own.inflate(-gap, -gap), -gap);
+                self.shot.ops.push(Op::Draw(Shape2::Line(line, w, false), Paint::Solid(s.border.1), m, a));
+            }
+        } else if s.border.0 > 0.0 {
             let w = s.border.0;
             let line = round(s, own.inflate(-w / 2.0, -w / 2.0), -w / 2.0);
             let line = if s.dashes == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.dashes, w)) };
@@ -1709,8 +1751,15 @@ impl Walk<'_> {
             let (w, _, gap) = s.ring;
             let grow = gap + w / 2.0;
             let line = round(s, own.inflate(grow, grow), grow);
-            let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
-            self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
+            if s.ring_dash == 3 {
+                for part in [-w / 3.0, w / 3.0] {
+                    let line = round(s, own.inflate(grow + part, grow + part), grow + part);
+                    self.shot.ops.push(Op::Draw(Shape2::Line(line, w / 3.0, false), Paint::Solid(s.ring.1), m, a));
+                }
+            } else {
+                let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
+                self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
+            }
         }
         if several {
             self.shot.ops.push(Op::Pop);

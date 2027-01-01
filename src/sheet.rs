@@ -494,6 +494,22 @@ pub fn apply(s: &mut Style, name: &str, v: &str, u: &Units) -> Result<(), String
         "background-size" => s.back.sizes = all.iter().map(|x| size(x, u)).collect::<Result<_, _>>()?,
         "background-position" => s.back.ats = all.iter().map(|x| spot(x, u)).collect::<Result<_, _>>()?,
         "background-repeat" => s.back.tiles = all.iter().map(|x| tile(x)).collect::<Result<_, _>>()?,
+        "background-position-x" | "background-position-y" => {
+            let level = name.ends_with('y');
+            s.back.ats.resize(s.back.ats.len().max(all.len()), (Len::Pct(0.0), Len::Pct(0.0)));
+            for (i, at) in s.back.ats.iter_mut().enumerate() {
+                let one = &all[i % all.len()];
+                let place = match one.as_str() {
+                    "left" if !level => Len::Pct(0.0),
+                    "right" if !level => Len::Pct(1.0),
+                    "top" if level => Len::Pct(0.0),
+                    "bottom" if level => Len::Pct(1.0),
+                    "center" => Len::Pct(0.5),
+                    x => u.len(x).map_err(|_| format!("{name}: {x} is not a place. Write {}, center or a size", if level { "top, bottom" } else { "left, right" }))?,
+                };
+                if level { at.1 = place } else { at.0 = place }
+            }
+        }
         _ => {
             let made = all.iter().map(|x| layer(x, u)).collect::<Result<Vec<_>, _>>()?;
             if made[..made.len() - 1].iter().any(|x| x.1.is_some()) {

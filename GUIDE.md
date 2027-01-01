@@ -1052,12 +1052,17 @@ Fonts inside: Inter (default), Bricolage Grotesque, Instrument Serif, JetBrains 
 
 Beside what "CSS that works" names:
 
-- Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in q`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
+- Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
 - Lines: `thin`, `medium`, `thick`; `dashed` and `dotted` also on one side and on `outline`; up to four colours in `border-color`.
 - Also `content: attr()` and `counter()` with `counter-reset` and `counter-increment`, and dashed, dotted, double and wavy underlines.
 - Movement: `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`. `transform: matrix()`, and `translate3d`, `rotate3d` that stay flat.
 - Old `-webkit-` spellings of `animation`, `transform`, `box-shadow`, `border-radius` and `@keyframes` are read.
 - Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
+- `display: contents`; `position: fixed` on a direct child of the scene; `width`, `max-width`, `min-width: fit-content`; `object-fit: none` and `scale-down`; `background-position-x` and `-y`; `fill` and `stroke: url(#id)`.
+- `border` and `outline: double`, `border: groove` (square corners), `text-decoration: overline`, `font-variant: small-caps`, `text-overflow: ellipsis` (with `nowrap` and `overflow: hidden`), `-webkit-line-clamp`.
+- `list-style: disc`, `circle`, `square`, `decimal` on lists of plain items: the sign stands inside the item. Without `list-style` there is none.
+- `@keyframes` may move `left`, `top`, `right`, `bottom` of a positioned element and `margin` of an absolute one, in px, vw or vh.
+- `float` and `table` values of `display` are errors that say what to write instead.
 
 Not as in a browser: a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
 
