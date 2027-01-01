@@ -15208,7 +15208,7 @@ fn an_ellipse_cuts_a_box_to_an_oval_and_moves_into_another() {
         ("clip-path: ellipse()", "needs two sizes"),
         ("clip-path: ellipse(50% 40% 30%)", "needs two sizes"),
         ("clip-path: ellipse(-5% 40%)", "needs two sizes"),
-        ("clip-path: star(5)", "Use inset(), circle(), ellipse() or polygon()"),
+        ("clip-path: star(5)", "Use inset(), circle(), ellipse(), polygon() or path()"),
     ] {
         film(css);
         let (code, text) = run(&["check", f.to_str().unwrap()]);

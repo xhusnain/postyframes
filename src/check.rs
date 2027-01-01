@@ -1399,7 +1399,7 @@ fn double_words(film: &Film, all: &Moments) -> Vec<Problem> {
         let long = end - start + 1.0 / film.fps as f64;
         let said = |k: usize, n: usize| if let Kind::Text(x) = &film.scenes[k].nodes[n].kind { x.words.trim().to_lowercase() } else { String::new() };
         let same = !said(i, b).is_empty() && said(i - 1, a) == said(i, b);
-        if same && long >= 0.1 {
+        if same && long >= 0.05 {
             let text = format!("{} is seen twice for {long:.2} s while the scenes change: the old one and the new one do not stand at the same place. Give both join=\"line\", then one glides into the other, or put the line over both scenes", film.scenes[i].nodes[b].label);
             out.push(Problem { error: false, code: "double-words", text, place: s.id.clone(), time: Some((start, end)) });
         } else if long >= 0.25 {
