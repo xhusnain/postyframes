@@ -450,7 +450,7 @@ fn a_second_library_draws_what_ours_lacks_in_its_own_colours_or_in_those_of_the_
     let f = d.join("film.html");
     let (code, said) = run(&["things", "giraffe"]);
     assert!(code == 0 && said.contains("<thing name=\"giraffe\"") && said.contains("MIT"), "{said}");
-    assert!(run(&["things", "sofa"]).1.contains("couch-and-lamp"));
+    assert!(run(&["things", "dice"]).1.contains("game-die"));
     let shot = |colors: &str| {
         std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"1s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\"><thing name=\"giraffe\" x=\"200\" y=\"200\" size=\"360\"{colors}/></svg></scene></film>")).unwrap();
         let o = d.join("o.png");
@@ -479,6 +479,23 @@ fn a_headline_that_lies_half_on_a_thing_is_told_and_a_calm_ground_is_fine() {
         let text = check(calm);
         assert!(!text.contains("split-ground"), "{calm} {text}");
     }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_flat_draft_keeps_what_others_land_on_and_takes_no_part_of_a_thing_for_a_thing() {
+    let d = temp("landed");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |seen: &str| {
+        std::fs::write(&b, format!("# Brief\n\n## 1. Honeyrow\n- **Shape:** Square (1080x1080). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Meet the workers\" / \"Every jar counts\" / \"Honeyrow\"\n- **Mood:** Friendly\n- **Colours:** #F2A516, #4A2C17, #FFF6E3, #6FA04A\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&f).unwrap()
+    };
+    let film = drafted("Two bees fly in and land on a jar of honey. The jar fills up. A goose walks past and a microscope slides in beside it.");
+    assert!(film.contains("name=\"bee\"") && film.contains("name=\"jar\""), "{film}");
+    let film = drafted("A test tube tilts and a drop falls. A microscope moves in, its lens lights up, and a strand of dna turns slowly beside it.");
+    assert!(film.contains("name=\"microscope\"") && !film.contains("name=\"magnifier\""), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
 

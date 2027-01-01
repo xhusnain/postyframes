@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn a_word_our_library_lacks_takes_the_second_one() {
         let has = |text: &str, name: &str| for_brief(&joined(text)).iter().any(|t| t.0 == name);
-        for (text, name) in [("A giraffe bends down.", "giraffe"), ("Two bees land on it.", "honeybee"), ("A birthday cake slides in.", "birthday-cake"), ("The sofa arrives.", "couch-and-lamp"), ("A microscope lights up.", "microscope"), ("A goose runs by.", "goose")] {
+        for (text, name) in [("A giraffe bends down.", "giraffe"), ("Two bees land on it.", "honeybee"), ("A birthday cake slides in.", "birthday-cake"), ("Two dice roll.", "game-die"), ("A microscope lights up.", "microscope"), ("A goose runs by.", "goose")] {
             assert!(has(text, name), "{text} {}", joined(text));
         }
         for (text, name) in [("The bus leaves the station.", "station"), ("A ring of light grows.", "ring"), ("They ring the door.", "ring"), ("The flag waves.", "water-wave"), ("Scroll down the list.", "scroll"), ("Fire up the engine.", "fire"), ("She picks a card.", "pick")] {

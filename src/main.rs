@@ -1492,6 +1492,7 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let film = clear::broad(film, out);
     let (film, lost) = loft::prove(film, &plot.deeds, done, out);
     let film = clear::firm(film, out);
+    let film = natural::clear_of_ground(&film);
     let (film, more) = plot::renew(film, out);
     let more = lost + &more;
     let (film, faint) = vapor::clear(film, out);

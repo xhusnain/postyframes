@@ -230,11 +230,13 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     let actor = crate::actor::read(text, &find);
     let mut beats = told(text, &|w| if w == VIEW { Some(VIEW.into()) } else { find(w) }, actor.as_ref().map_or(&[], |a| &a.clauses));
     let mut cast: Vec<String> = vec![];
+    let mut before = String::new();
     for word in crate::sets::elsewhere(text).to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
+        let owned = ["its", "their"].contains(&std::mem::replace(&mut before, word.to_string()).as_str());
         if DEEDS.iter().any(|d| d.1.contains(&word)) {
             continue;
         }
-        if let Some(n) = find(word).filter(|n| !cast.contains(n)) {
+        if let Some(n) = find(word).filter(|n| !cast.contains(n) && !(owned && n != word)) {
             cast.push(n);
         }
     }
@@ -248,7 +250,8 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         cast.retain(|c| !["lamp", "streetlamp", "house"].contains(&c.as_str()));
     }
     let order = cast.clone();
-    cast.sort_by_key(|c| !beats.iter().any(|b| b.who == *c));
+    let landed = |c: &str| ["land on a", "lands on a", "land on the", "lands on the"].iter().any(|k| low.contains(&format!("{k} {c}"))) && !["table", "shelf", "street", "road", "floor", "ground"].contains(&c);
+    cast.sort_by_key(|c| !(landed(c) || beats.iter().any(|b| b.who == *c)));
     cast.sort_by_key(|c| Some(c.as_str()) != lead);
     cast.truncate(if actor.is_some() { 2 } else { 3 });
     cast.sort_by_key(|c| order.iter().position(|o| o == c));
@@ -260,7 +263,11 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         beats.retain(|b| b.who != *home || !matches!(b.deed, Deed::Slide | Deed::Rise | Deed::Fall));
         cast.sort_by_key(|c| c != home);
     }
-    let fallen = pair.as_ref().map(|p| p.0.clone());
+    let onto = pair.is_none().then(|| beats.iter().filter(|b| b.deed == Deed::Fall && cast.contains(&b.who)).find_map(|b| cast.iter().find(|c| landed(c) && **c != b.who).map(|c| (b.who.clone(), c.clone())))).flatten();
+    if let Some((_, home)) = &onto {
+        cast.sort_by_key(|c| c != home);
+    }
+    let fallen = pair.as_ref().or(onto.as_ref()).map(|p| p.0.clone());
     cast.retain(|c| Some(c) != fallen.as_ref());
     let hero = match &actor {
         Some(a) => cast.iter().find(|c| Some(c.as_str()) == lead).or(cast.first()).unwrap_or(&a.word).clone(),
@@ -318,7 +325,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             out.plot.causes.push((words.clone(), format!("{}s", num(0.2 + late + i as f64 * spread))));
         }
         if b.deed == Deed::Fall {
-            out.plot.falls.push((format!("#{}", b.who), "#floor".into()));
+            out.plot.falls.push((format!("#{}", b.who), onto.as_ref().filter(|p| p.0 == b.who).map_or("#floor".into(), |p| format!("#{}", p.1))));
         } else if b.deed != Deed::Steam && b.deed != Deed::Go {
             out.plot.moved.push(format!("#{}", b.who));
         }
@@ -342,6 +349,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         if inside {
             x += (boxes[1].0 * (boxes[1].1.2 - boxes[1].1.0) / 100.0 - wide) / 2.0;
         }
+        let floor = if inside && onto.is_some() { (floor - boxes[1].0 * (boxes[1].1.3 - boxes[1].1.1) / 100.0).round() } else { floor };
         let (cx, cy) = (x + wide / 2.0 - ((e.0 + e.2) / 2.0 - 50.0) * size / 100.0, floor - (e.3 - 50.0) * size / 100.0 + 1.0);
         let beat = beats.iter().position(|b| b.who == *name);
         let when = beat.map_or(String::new(), |k| if beats[k].deed == Deed::Fall {
