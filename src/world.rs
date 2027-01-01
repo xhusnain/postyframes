@@ -3615,6 +3615,19 @@ thread_local! {
 
 pub fn trying(on: bool) {
     TRIED.set(on.then(Tried::default));
+    if !on {
+        fall::forget();
+    }
+}
+
+pub struct Reading;
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        if TRIED.with_borrow(Option::is_none) {
+            fall::forget();
+        }
+    }
 }
 
 fn edge(all: &[V3]) -> Vec<u32> {
