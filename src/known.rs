@@ -60,17 +60,18 @@ const SHAPED: [(Row, &str); 51] = [
     (("side", Free), "hand sleeve"),
     (("cuts", Free), "body"),
     (("path", Free), "pipe rope chain"),
-    (("path", Ends), "limb"),
+    (("path", Ends), "limb strand"),
     (("sharp", Flag), "pipe"),
-    (("bend", Live), "leaf limb"),
+    (("bend", Live), "leaf limb strand"),
     (("long", Plain), "limb"),
-    (("tip", Free), "limb"),
+    (("tip", Free), "limb strand"),
     (("end", Plain), "limb"),
     (("stretch", Flag), "limb"),
     (("d", Free), "cut pressed"),
     (("deep", Plain), "pressed"),
     (("ink", Colour), "pressed"),
-    (("wave", Live), "flag"),
+    (("wave", Live), "flag strand"),
+    (("curl", Live), "strand"),
     (("wind", Plain), "flag sea"),
     (("length", Plain), "sea plane"),
     (("shore", Flag), "sea plane"),
@@ -332,7 +333,7 @@ fn look(tag: &str, place: &str, attrs: &[(&str, &str)], out: &mut Vec<Said>) {
     if let Some(k) = ["time", "ease", "loop", "lean", "ground"].iter().find(|k| own(k).is_some() && !(shows && **k == "loop" && own("path").is_none()) && tag != "shot" && rows.iter().any(|r| r.0 == "path") && rows.iter().any(|r| r.0 == **k)) {
         if own("path").is_none() {
             say(false, format!("{k} does nothing without path, like path=\"0 0 0, 3 0 1, 5 0 1\""));
-        } else if matches!(shape, "pipe" | "limb" | "rope" | "chain") {
+        } else if matches!(shape, "pipe" | "limb" | "strand" | "rope" | "chain") {
             say(false, format!("{k} does nothing here: the path of a {shape} is its shape. To move it, put it in a <group path=\"…\">"));
         }
     }

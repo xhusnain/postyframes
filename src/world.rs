@@ -25,6 +25,7 @@ mod stride;
 mod hull;
 mod limb;
 mod loft;
+mod strand;
 pub use land::Field;
 
 fn add(a: V3, b: V3) -> V3 {
@@ -929,7 +930,7 @@ fn stands(e: scraper::ElementRef) -> Result<Vec<[V3; 3]>, String> {
 }
 
 fn line_shape(shape: Option<&str>) -> bool {
-    matches!(shape, Some("pipe" | "limb" | "rope" | "chain"))
+    matches!(shape, Some("pipe" | "limb" | "strand" | "rope" | "chain"))
 }
 
 fn whereabouts(c: scraper::ElementRef, word: &str) -> Result<Vec<[f64; 3]>, String> {
@@ -3624,7 +3625,7 @@ fn line_of(e: scraper::ElementRef) -> Option<String> {
 fn named(e: scraper::ElementRef) -> &'static str {
     let tag = e.value().name();
     let kind = if tag == "mesh" { e.value().attr("shape").unwrap_or("box") } else { tag };
-    ["sphere", "cylinder", "capsule", "cone", "torus", "disc", "wedge", "pyramid", "plane", "lathe", "body", "pipe", "leaf", "cut", "mountain", "flag", "rope", "chain", "cloth", "sea", "hand", "sleeve", "limb", "text", "model", "flame", "particles"].into_iter().chain(crate::scenery::SHAPES).find(|k| *k == kind).unwrap_or("box")
+    ["sphere", "cylinder", "capsule", "cone", "torus", "disc", "wedge", "pyramid", "plane", "lathe", "body", "pipe", "leaf", "cut", "mountain", "flag", "rope", "chain", "cloth", "sea", "hand", "sleeve", "limb", "strand", "text", "model", "flame", "particles"].into_iter().chain(crate::scenery::SHAPES).find(|k| *k == kind).unwrap_or("box")
 }
 
 pub type Lettered = (vello_cpu::kurbo::BezPath, Vec<(String, vello_cpu::kurbo::BezPath)>);
@@ -4052,6 +4053,12 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                     }
                     "limb" => {
                         let (l, skin) = limb::Limb::read(g("path"), g("long"), g("bend"), g("size").unwrap_or("0.24 0.18"), g("tip"), g("end"), g("stretch").is_some()).map_err(|x| format!("{place} {x}"))?;
+                        let made = l.mesh(skin);
+                        limb = Some(l);
+                        made
+                    }
+                    "strand" => {
+                        let (l, skin) = limb::Limb::strand(g("path"), g("bend"), g("size").unwrap_or("0.2 0.06"), g("tip"), g("wave"), g("curl")).map_err(|x| format!("{place} {x}"))?;
                         let made = l.mesh(skin);
                         limb = Some(l);
                         made

@@ -1,3 +1,4 @@
+use super::strand::{self, Strand};
 use super::{Mat, Mesh, Num, Spin, V3, World, add, cross, dot, mul, norm, nums, sub};
 
 const ROUND: usize = 20;
@@ -11,7 +12,7 @@ const STEP: f64 = 0.35;
 type Frame = [Vec<Num>; 3];
 
 #[derive(Clone)]
-struct End {
+pub struct End {
     on: Option<String>,
     at: Vec<Num>,
     frames: Vec<Frame>,
@@ -38,6 +39,7 @@ pub struct Limb {
     cuts: Vec<f32>,
     tip: Option<f32>,
     knob: Option<Knob>,
+    line: Option<Strand>,
 }
 
 #[derive(Clone, Copy)]
@@ -92,6 +94,15 @@ const SURE: f32 = 0.5;
 const CROSSES: f32 = 0.12;
 
 impl End {
+    fn read(v: &str, told: &str) -> Result<End, String> {
+        let (on, rest) = match v.strip_prefix('#') {
+            Some(v) => { let (id, rest) = v.split_once(char::is_whitespace).unwrap_or((v, "")); (Some(id.to_string()), rest.trim()) }
+            None => (None, v),
+        };
+        let at = nums(if rest.is_empty() && on.is_some() { "0 0 0" } else { rest }, 3, 0.0).map_err(|m| format!("path: {m}. {told}"))?;
+        Ok(End { on, at, frames: vec![], back: vec![] })
+    }
+
     fn place(&self, t: f64) -> V3 {
         let p: V3 = [0, 1, 2].map(|i| self.at[i].at(t));
         if self.on.is_none() {
@@ -107,14 +118,7 @@ impl Limb {
     pub fn read(path: Option<&str>, long: Option<&str>, bend: Option<&str>, size: &str, tip: Option<&str>, end: Option<&str>, loose: bool) -> Result<(Limb, Option<V3>), String> {
         let points = apart(path.unwrap_or(""));
         let [a, b, ref more @ ..] = points[..] else { return Err(format!("needs path= with two points, it has {}: {TOLD}", points.len())) };
-        let place = |v: &str| {
-            let (on, rest) = match v.strip_prefix('#') {
-                Some(v) => { let (id, rest) = v.split_once(char::is_whitespace).unwrap_or((v, "")); (Some(id.to_string()), rest.trim()) }
-                None => (None, v),
-            };
-            let at = nums(if rest.is_empty() && on.is_some() { "0 0 0" } else { rest }, 3, 0.0).map_err(|m| format!("path: {m}. {TOLD}"))?;
-            Ok::<_, String>(End { on, at, frames: vec![], back: vec![] })
-        };
+        let place = |v: &str| End::read(v, TOLD);
         let ends = [place(a)?, place(b)?];
         let mut steps: Vec<Step> = vec![];
         for said in more {
@@ -145,7 +149,13 @@ impl Limb {
             }
         }).transpose()?;
         let asked = long.map(|v| v.trim().parse::<f32>().ok().filter(|v| *v > 0.0).ok_or(format!("long=\"{v}\" is the length of the stretched limb, in units, like long=\"1.2\""))).transpose()?;
-        let mut it = Limb { steps, ends, way, side: SIDES[0], asked, loose, long: asked.unwrap_or(1.0), thick, cuts: vec![], tip: None, knob };
+        let mut it = Limb { steps, ends, way, side: SIDES[0], asked, loose, long: asked.unwrap_or(1.0), thick, cuts: vec![], tip: None, knob, line: None };
+        it.cuts = (0..=ALONG).map(|k| k as f32 / ALONG as f32).collect();
+        let skin = it.dyed(tip)?;
+        Ok((it, skin))
+    }
+
+    fn dyed(&mut self, tip: Option<&str>) -> Result<Option<V3>, String> {
         let skin = tip.map(|v| {
             let mut parts = v.split_whitespace();
             let c = parts.next().unwrap_or("");
@@ -153,21 +163,45 @@ impl Limb {
             let c = super::colour(c).map_err(|m| format!("tip: {m}"))?;
             Ok::<_, String>((c, from.ok_or(format!("tip=\"{v}\" is the colour of the far part and where it begins, as a share of the limb, like tip=\"#c98a63 0.55\" for a sleeve that ends there"))?))
         }).transpose()?;
-        it.cuts = (0..=ALONG).map(|k| k as f32 / ALONG as f32).collect();
         if let Some((_, from)) = skin {
-            it.tip = Some(from);
-            let near = (0..=ALONG).min_by(|a, b| (it.cuts[*a] - from).abs().total_cmp(&(it.cuts[*b] - from).abs())).unwrap_or(0);
-            it.cuts[near] = from;
+            self.tip = Some(from);
+            let near = (0..self.cuts.len()).min_by(|a, b| (self.cuts[*a] - from).abs().total_cmp(&(self.cuts[*b] - from).abs())).unwrap_or(0);
+            self.cuts[near] = from;
         }
-        Ok((it, skin.map(|s| s.0)))
+        Ok(skin.map(|s| s.0))
+    }
+
+    pub fn strand(path: Option<&str>, bend: Option<&str>, size: &str, tip: Option<&str>, wave: Option<&str>, curl: Option<&str>) -> Result<(Limb, Option<V3>), String> {
+        let points = apart(path.unwrap_or(""));
+        if points.len() < 2 {
+            return Err(format!("needs path= with two points or more, it has {}: {}", points.len(), strand::TOLD));
+        }
+        let mut all = points.iter().map(|v| End::read(v, strand::TOLD)).collect::<Result<Vec<_>, _>>()?;
+        let (last, first) = (all.pop().unwrap(), all.remove(0));
+        let line = Strand::read(all, size, wave, curl, last.on.is_some())?;
+        let way = bend.map(|v| nums(v, 3, 0.0).map_err(|m| format!("bend=\"{v}\" is the side to which it curls, like bend=\"0 1 0\" for up: {m}"))).transpose()?;
+        let cuts = (0..=strand::ROWS).map(|k| k as f32 / strand::ROWS as f32).collect();
+        let mut it = Limb { steps: vec![], ends: [first, last], way, side: [0.0, 1.0, 0.0], asked: None, loose: false, long: 1.0, thick: line.ends(), cuts, tip: None, knob: None, line: Some(line) };
+        let skin = it.dyed(tip)?;
+        Ok((it, skin))
+    }
+
+    fn kind(&self) -> &'static str {
+        if self.line.is_some() { "strand" } else { "limb" }
+    }
+
+    fn stops(&self, t: f64) -> Vec<V3> {
+        let mid = self.line.iter().flat_map(|l| &l.mid);
+        std::iter::once(&self.ends[0]).chain(mid).chain([&self.ends[1]]).map(|e| e.place(t)).collect()
     }
 
     pub fn moves(&self) -> bool {
-        if !self.steps.is_empty() {
+        if !self.steps.is_empty() || self.line.as_ref().is_some_and(Strand::moves) {
             return true;
         }
-        let frames = self.ends.iter().filter(|e| e.on.is_some()).flat_map(|e| e.frames.iter().chain(&e.back)).flatten().flatten();
-        self.ends.iter().flat_map(|e| &e.at).chain(self.way.iter().flatten()).chain(frames).any(|n| !matches!(n, Num::Still(_)))
+        let ends = || self.ends.iter().chain(self.line.iter().flat_map(|l| &l.mid));
+        let frames = ends().filter(|e| e.on.is_some()).flat_map(|e| e.frames.iter().chain(&e.back)).flatten().flatten();
+        ends().flat_map(|e| &e.at).chain(self.way.iter().flatten()).chain(frames).any(|n| !matches!(n, Num::Still(_)))
     }
 
     fn reach(&self, t: f64) -> [V3; 2] {
@@ -248,13 +282,21 @@ impl Limb {
     }
 
     pub fn flips(&self, film: f64) -> Option<(f64, V3)> {
-        let way = self.way.as_ref().filter(|_| !self.loose)?;
+        let way = self.way.as_ref().filter(|_| !self.loose && self.line.is_none())?;
         let lines = self.lines(film);
         let (t, least) = self.clear(&lines, |t| [0, 1, 2].map(|i| way[i].at(t)));
         (least < CROSSES).then(|| (t, self.best(&lines)))
     }
 
     fn fits(&mut self, film: f64) -> Result<(), String> {
+        if let Some(line) = &self.line {
+            let starts: Vec<(f64, V3)> = times(film).filter_map(|t| Some((t, line.starts(&self.stops(t))?))).collect();
+            if self.way.as_ref().is_none_or(|way| self.clear(&starts, |t| [0, 1, 2].map(|i| way[i].at(t))).1 < CROSSES) {
+                self.way = None;
+                self.side = if self.clear(&starts, |_| [0.0, 1.0, 0.0]).1 >= SURE { [0.0, 1.0, 0.0] } else { self.best(&starts) };
+            }
+            return Ok(());
+        }
         let far = |t: f64| { let [a, b] = self.reach(t); dot(sub(b, a), sub(b, a)).sqrt() };
         let (at, most) = times(film).map(|t| (t, far(t))).fold((0.0, 0.0), |m, x| if x.1 > m.1 { x } else { m });
         if let Some(own) = self.asked.filter(|v| !self.loose && v * 1.005 < most) {
@@ -320,18 +362,36 @@ impl Limb {
         out
     }
 
+    fn hoops(&self, t: f64) -> Vec<(V3, V3, f32, V3)> {
+        let Some(line) = &self.line else {
+            let side = self.joint(t).3;
+            return self.rings(t).into_iter().map(|(p, w, r)| (p, w, r, side)).collect();
+        };
+        let said: V3 = self.way.as_ref().map_or(self.side, |w| [0, 1, 2].map(|i| w[i].at(t)));
+        let mid = line.line(&self.stops(t), self.outward(t, said), t, self.ends[1].on.is_some());
+        let round = |k: usize| (k as f32 / CAP as f32 * std::f32::consts::FRAC_PI_2).sin_cos();
+        let (a, b) = (mid[0], mid[mid.len() - 1]);
+        let near = (0..CAP).map(|k| { let (s, c) = round(k); (sub(a.0, mul(a.1, a.2 * c)), a.1, a.2 * s, a.3) });
+        let far = (1..=CAP).map(|k| { let (s, c) = round(k); (add(b.0, mul(b.1, b.2 * s)), b.1, b.2 * c, b.3) });
+        near.chain(mid.iter().copied()).chain(far).collect()
+    }
+
+    pub fn spine(&self, t: f64) -> Vec<(V3, f32)> {
+        let all = self.hoops(t);
+        all[CAP..all.len() - CAP].iter().map(|(p, _, r, _)| (*p, *r)).collect()
+    }
+
     pub fn bend(&self, t: f64) -> (Vec<V3>, Vec<V3>) {
-        let side = self.joint(t).3;
-        let rings = self.rings(t);
+        let rings = self.hoops(t);
         let last = rings.len() - 1;
         let (mut pos, mut nor) = (Vec::with_capacity(rings.len() * (ROUND + 1)), Vec::with_capacity(rings.len() * (ROUND + 1)));
-        for (i, (p, w, r)) in rings.iter().enumerate() {
-            let up = norm(cross(*w, side));
+        for (i, (p, w, r, side)) in rings.iter().enumerate() {
+            let up = norm(cross(*w, *side));
             let lean = if i < CAP { -(1.0 - (r / self.thick[0]).powi(2)).max(0.0).sqrt() } else if i > last - CAP { (1.0 - (r / self.thick[2]).powi(2)).max(0.0).sqrt() } else { 0.0 };
             let out = (1.0 - lean * lean).max(0.0).sqrt();
             for k in 0..=ROUND {
                 let (s, c) = (k as f32 / ROUND as f32 * std::f32::consts::TAU).sin_cos();
-                let d = add(mul(side, c), mul(up, s));
+                let d = add(mul(*side, c), mul(up, s));
                 pos.push(add(*p, mul(d, r.max(1e-5))));
                 nor.push(norm(add(mul(d, out), mul(*w, lean))));
             }
@@ -348,7 +408,7 @@ impl Limb {
 
     pub fn bulk(&self, t: f64) -> (V3, V3) {
         let ball = self.ball(t).map(|(p, _, r)| (p, [0.0; 3], r[0].max(r[1]).max(r[2])));
-        self.rings(t).iter().copied().chain(ball).fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), (p, w, r)| {
+        self.hoops(t).into_iter().map(|(p, w, r, _)| (p, w, r)).chain(ball).fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), (p, w, r)| {
             let wide = w.map(|v: f32| r * (1.0 - v * v).max(0.0).sqrt() + FIRM * r);
             ([0, 1, 2].map(|i| lo[i].min(p[i] - wide[i])), [0, 1, 2].map(|i| hi[i].max(p[i] + wide[i])))
         })
@@ -405,14 +465,15 @@ impl World {
         for who in 0..self.things.len() {
             let Some(mut l) = self.things[who].limb.clone() else { continue };
             let name = self.props.iter().filter(|p| p.named && p.who == [who]).map(|p| p.name.clone()).next();
-            let place = name.map_or("<mesh shape=\"limb\">".to_string(), |n| format!("<mesh shape=\"limb\" id=\"{}\">", n.trim_start_matches('#')));
+            let kind = l.kind();
+            let place = name.map_or(format!("<mesh shape=\"{kind}\">"), |n| format!("<mesh shape=\"{kind}\" id=\"{}\">", n.trim_start_matches('#')));
             if self.things[who].ask.as_ref().is_some_and(crate::physics::Ask::moves) {
                 return Err(format!("{place} can't fall: its path says where both ends are. Let the thing at its end fall, like path=\"0 3 0, #ball\""));
             }
             let group = |g: &usize| -> Frame { let g = &self.groups[*g]; [g.pos.clone(), g.turn.clone(), g.scale.clone()] };
             let thing = |k: usize| -> Frame { let th = &self.things[k]; [th.pos.clone(), th.turn.clone(), th.scale.clone()] };
             let mine = self.things[who].inside.clone();
-            for e in l.ends.iter_mut().chain(l.steps.iter_mut().map(|s| &mut s.end)) {
+            for e in l.ends.iter_mut().chain(l.line.iter_mut().flat_map(|s| &mut s.mid)).chain(l.steps.iter_mut().map(|s| &mut s.end)) {
                 let Some(id) = &e.on else { continue };
                 let (frames, chain) = if let Some(g) = self.groups.iter().position(|g| g.id.as_ref() == Some(id)) {
                     let inside = self.things.iter().find_map(|th| th.inside.iter().position(|k| *k == g).map(|i| th.inside[i..].to_vec())).unwrap_or(vec![g]);
@@ -514,6 +575,30 @@ mod tests {
         for (path, say) in [("0 0 0, 1 0 0, 2 0 0", "needs its time"), ("0 0 0, 1 0 0, 2 0 0 at 2s, 1 1 0 at 1s", "in order"), ("0 0 0, 1 0 0, 2 0 0 at soon", "soon")] {
             assert!(Limb::read(Some(path), None, None, "0.2", None, None, false).err().unwrap().contains(say), "{path}");
         }
+    }
+
+    #[test]
+    fn a_strand_is_closed_looks_outwards_and_stays_in_its_box() {
+        let (mut l, skin) = Limb::strand(Some("0 0.5 0, 0.6 {0.8 + 0.3*sin(t*2)} 0.2, 1.4 0.3 0.6"), None, "0.3 0.2 0.05", Some("#c98a63 0.5"), Some("0.1 1.5 0.5"), Some("{0.6*t}")).unwrap();
+        l.fits(3.0).unwrap();
+        assert!(l.moves() && skin.is_some() && l.flips(3.0).is_none() && l.misses(3.0).is_none());
+        let m = l.mesh(skin);
+        assert!(m.tri_mat.contains(&0) && m.tri_mat.contains(&1));
+        for k in 0..30 {
+            let (pos, nor) = l.bend(k as f64 / 15.0);
+            assert_eq!(pos.len(), m.pos.len());
+            let (lo, hi) = l.bulk(k as f64 / 15.0);
+            assert!(pos.iter().all(|p| (0..3).all(|i| p[i] >= lo[i] - 1e-3 && p[i] <= hi[i] + 1e-3)));
+            let inwards = m.tri.iter().filter(|t| {
+                let [a, b, c] = t.map(|k| pos[k as usize]);
+                let n = cross(sub(b, a), sub(c, a));
+                dot(n, n) > 1e-12 && dot(n, nor[t[0] as usize]) <= 0.0
+            }).count();
+            assert_eq!(inwards, 0, "{k}");
+            let spine = l.spine(k as f64 / 15.0);
+            assert!(spine.len() == strand::ROWS + 1 && far(spine[0].0, [0.0, 0.5, 0.0]) < 1e-5 && spine[0].1 == 0.15);
+        }
+        assert!(Limb::strand(Some("0 0 0"), None, "0.2", None, None, None).err().unwrap().contains("two points or more"));
     }
 
     #[test]
