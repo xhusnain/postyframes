@@ -213,7 +213,7 @@ export async function save(engine, { sound = null, onProgress = () => {}, signal
     throw new Error(globalThis.isSecureContext === false ? "a film can be saved only on an https page (or localhost)" : "this browser has no video encoder (WebCodecs VideoEncoder), so it can't save the film. Chrome, Edge, Safari 16.4 and newer and Firefox 130 and newer on a computer have one");
   }
   const frames = Math.round(duration * fps), clips = Object.keys(engine.clips).length > 0;
-  const config = await chosen(width, height, fps, bitrate || Math.round(Math.max(1e6, width * height * fps * 0.18)));
+  const config = await chosen(width, height, fps, bitrate || Math.round(Math.max(1e6, width * height * fps * 0.12)));
   const out = movie({ width, height, fps, frames, sound: sound && heard(sound) });
   const soft = blur && !clips;
   let failed = null;
