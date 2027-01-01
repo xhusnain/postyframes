@@ -69,7 +69,7 @@ fn split(s: &Shot, ink: &[Rect], end: usize) -> Option<(f64, usize)> {
                 let p = Point::new(r.x0 + r.width() * (x as f64 + 0.5) / 24.0, r.y0 + r.height() * (y as f64 + 0.5) / 5.0);
                 let (i, c) = under(&s.ops, end, p)?;
                 all += 1;
-                match seen.iter_mut().find(|g| apart(g.0, c) < 0.16) {
+                match seen.iter_mut().find(|g| apart(g.0, c) < 0.22) {
                     Some(g) => g.1 += 1,
                     None => seen.push((c, 1, i)),
                 }
