@@ -6106,6 +6106,7 @@ fn an_agent_over_mcp_tidies_without_deleting_and_asks_for_skies() {
     let d = temp("mcp-tidy");
     std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"320\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>").unwrap();
     let folder = d.to_str().unwrap();
+    assert_eq!(run(&["render", d.join("f.html").to_str().unwrap(), "-o", d.join("a.mp4").to_str().unwrap()]).0, 0);
     let all = mcp(&d, &[
         json!({}),
         json!({"name": "render", "arguments": {"film": "f.html", "out": "a.mp4", "light": true}}),
@@ -14537,6 +14538,12 @@ fn a_throw_ends_where_the_film_says() {
     std::fs::remove_dir_all(d).unwrap();
 }
 
+fn apart(a: &[u8], b: &[u8]) -> String {
+    let (a, b) = (image::load_from_memory(a).unwrap().to_rgba8(), image::load_from_memory(b).unwrap().to_rgba8());
+    let all: Vec<u8> = a.pixels().zip(b.pixels()).map(|(a, b)| (0..4).map(|i| a.0[i].abs_diff(b.0[i])).max().unwrap()).collect();
+    format!("{} of {} points differ, by at most {}", all.iter().filter(|d| **d > 0).count(), all.len(), all.iter().max().unwrap())
+}
+
 #[test]
 fn the_physics_of_a_scene_is_worked_out_once_and_kept_beside_the_film() {
     let d = temp("kept-physics");
@@ -14559,7 +14566,9 @@ fn the_physics_of_a_scene_is_worked_out_once_and_kept_beside_the_film() {
     let which = || std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&file).unwrap());
     #[cfg(unix)]
     let one = which();
-    assert!(said() == first && look("b.png") == picture);
+    assert_eq!(said(), first);
+    let again = look("b.png");
+    assert!(again == picture, "{}", apart(&picture, &again));
     #[cfg(unix)]
     assert_eq!(which(), one);
     for bad in [good[..good.len() / 2].to_vec(), good.iter().enumerate().map(|(i, b)| if i == good.len() / 2 { b ^ 4 } else { *b }).collect(), vec![]] {
