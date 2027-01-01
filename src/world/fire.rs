@@ -121,9 +121,11 @@ impl World {
         if on.is_empty() {
             return all;
         }
-        let mut own = self.moved(t, self.alone(t, rough, &|who| on.iter().any(|h| h.who == who), None));
+        let (mut under, mut over) = (vec![false; self.things.len()], vec![false; self.things.len()]);
+        on.iter().for_each(|h| (under[h.who], over[h.me]) = (true, true));
+        let mut own = self.moved(t, self.alone(t, rough, &|who| under[who], None));
         self.heats(t, &mut own);
-        own.retain(|l| on.iter().any(|h| h.me == l.who));
+        own.retain(|l| over[l.who]);
         let mut from = all.loose.len();
         for run in own.chunk_by(|a, b| a.who == b.who) {
             all.runs.push(Run::Loose(from..from + run.len()));
@@ -134,10 +136,17 @@ impl World {
     }
 
     pub(super) fn heats(&self, t: f64, out: &mut Vec<Lit>) {
+        let mut places: Vec<Vec<std::ops::Range<usize>>> = vec![vec![]; self.things.len()];
+        let mut from = 0;
+        for run in out.chunk_by(|a, b| a.who == b.who) {
+            places[run[0].who].push(from..from + run.len());
+            from += run.len();
+        }
         for h in self.heats.iter().filter(|h| h.much.at(t) > 0.001) {
             let (a, b) = self.bulk[h.who];
             let off = (0..3).map(|i| b[i] - a[i]).fold(0.0, f32::max) * 0.0015;
-            let over: Vec<Lit> = out.iter().filter(|l| l.who == h.who).map(|l| Lit { who: h.me, mat: 0, p: std::array::from_fn(|c| std::array::from_fn(|i| l.p[c][i] + l.n[c][i] * off)), ..*l }).collect();
+            let over: Vec<Lit> = places[h.who].iter().flat_map(|r| &out[r.clone()]).map(|l| Lit { who: h.me, mat: 0, p: std::array::from_fn(|c| std::array::from_fn(|i| l.p[c][i] + l.n[c][i] * off)), ..*l }).collect();
+            places[h.me].push(out.len()..out.len() + over.len());
             out.extend(over);
         }
     }

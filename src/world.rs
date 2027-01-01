@@ -8403,6 +8403,36 @@ mod tests {
     }
 
     #[test]
+    fn many_glowing_things_look_only_at_their_own_triangles_and_give_the_same_picture() {
+        let drops: String = (0..300).map(|i| format!("<mesh shape=\"sphere\" size=\"0.1\" pos=\"{} {{2 - t}} {}\" color=\"#ffffff\" glow=\"{{{}}}\"/>", i % 20, i / 20, if i % 7 == 0 { "t - 1" } else { "0.3" })).collect();
+        let w = world(&format!("<mesh shape=\"plane\" size=\"20 1 20\"/>{drops}<mesh shape=\"box\" size=\"1\" pos=\"0 1 0\"/>"));
+        let plain = |t: f64, out: &mut Vec<Lit>| {
+            for h in w.heats.iter().filter(|h| h.much.at(t) > 0.001) {
+                let (a, b) = w.bulk[h.who];
+                let off = (0..3).map(|i| b[i] - a[i]).fold(0.0, f32::max) * 0.0015;
+                let over: Vec<Lit> = out.iter().filter(|l| l.who == h.who).map(|l| Lit { who: h.me, mat: 0, p: std::array::from_fn(|c| std::array::from_fn(|i| l.p[c][i] + l.n[c][i] * off)), ..*l }).collect();
+                out.extend(over);
+            }
+        };
+        let hot: Vec<bool> = (0..w.things.len()).map(|k| !w.heats.iter().any(|h| h.me == k)).collect();
+        for t in [0.5, 2.0] {
+            let base = w.moved(t, w.alone(t, false, &|who| hot[who], None));
+            let (mut long, mut short) = (base.clone(), base);
+            let clock = std::time::Instant::now();
+            plain(t, &mut long);
+            let slow = clock.elapsed();
+            let clock = std::time::Instant::now();
+            w.heats(t, &mut short);
+            let quick = clock.elapsed();
+            assert!(long.len() == short.len() && long.iter().zip(&short).all(|(a, b)| (a.who, a.mat) == (b.who, b.mat) && a.p == b.p && a.n == b.n && a.rest == b.rest && a.uv == b.uv));
+            assert!(quick * 4 < slow, "{quick:?} against {slow:?}");
+            let shown = w.any_of(t, false, None, false);
+            let over: std::collections::BTreeSet<usize> = shown.iter().map(|l| l.who).filter(|k| !hot[*k]).collect();
+            assert_eq!(over.len(), if t > 1.0 { 300 } else { 257 });
+        }
+    }
+
+    #[test]
     fn the_walk_measures_what_stands_still_once_and_says_the_same() {
         let w = world(r##"<mesh id="floor" shape="plane" size="20 20"/><group id="house"><mesh shape="box" size="1 2 1" pos="-2 1 0"/><mesh shape="sphere" size="0.4" pos="-2 {2 + t} 0"/></group><mesh id="ball" shape="sphere" size="0.6" pos="{t} 1 0"/><mesh id="late" shape="box" size="1" pos="3 1 0" opacity="{t - 0.5}"/>"##);
         let mut pick = vec![true; w.things.len()];
