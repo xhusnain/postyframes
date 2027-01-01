@@ -87,6 +87,7 @@ jobs:
           python3 -B tools/near.py "${names[@]}"
       - if: inputs.film != ''
         run: |
+          set +o pipefail
           cargo build --release --locked --bin postyframes
           mkdir -p seen
           target/release/postyframes check "$FILM" | tee seen/check.txt
