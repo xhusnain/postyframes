@@ -144,37 +144,84 @@ fn beats(seen: &str, main: f64, pad: &str) -> (String, usize) {
     (out, all.len())
 }
 
+const HIGH: [&str; 9] = ["sun", "moon", "star", "cloud", "bird", "bee", "butterfly", "plane", "balloon"];
+const FOOD: [&str; 22] = ["egg", "plate", "bowl", "cup", "mug", "dinner", "breakfast", "lunch", "soup", "sauce", "bread", "loaf", "cake", "pan", "pot", "cheese", "coffee", "tea", "salt", "spoon", "fork", "jar"];
+
+fn css(film: &str, rule: &str, key: &str) -> Option<f64> {
+    film.split(&format!("{rule} {{")).nth(1)?.split('}').next()?.split(&format!("{key}: ")).nth(1)?.split("px").next()?.parse().ok()
+}
+
 fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let (from, to, _) = between(film, "<svg id=\"stage\"", "</svg>")?;
     let size: Vec<f64> = film[..from].rsplit("viewBox=\"").next()?.split('"').next()?.split(' ').filter_map(|v| v.parse().ok()).collect();
     let [_, _, w, h] = size[..] else { return None };
+    let full = number(film, "height")?;
     let main = number(film.split("<scene ").nth(1)?, "duration")?;
     let ink = film.split("color: #").nth(1)?.split([' ', ';', '}']).next()?;
+    let ground = film.split("background: #").nth(1)?.split([' ', ';', '}']).next()?;
     let hue = film.split("--accent: ").nth(1).and_then(|s| s.split([' ', ';', '}']).next()).unwrap_or("#888888");
-    let cols = ((all.len() as f64 * w / h).sqrt().ceil() as usize).clamp(1, all.len());
-    let rows = all.len().div_ceil(cols);
-    let (cw, ch) = (w / cols as f64, h / rows as f64);
+    let colors = format!("{hue} #{ink} #fff8ee #1c1c24");
+    let (stage, words) = (css(film, "#stage", "top")?, css(film, ".word", "top")? + css(film, ".word", "height")?);
+    let floor = (h * 0.88).round();
+    let line = (stage + floor) / full;
+    let clear = if words / full < line { words / full + 0.03 } else { 0.03 };
+    let person = |t: &&Thing| t.drawn.is_none() && PEOPLE.contains(&t.word.as_str());
+    let known = |t: &&Thing| t.drawn.is_some() || person(t);
+    let high = |t: &&Thing| t.drawn.as_ref().is_some_and(|n| HIGH.contains(&n.as_str()));
+    let pair = ["two people", "two friends", "two children", "two men", "two women"].iter().any(|p| seen.to_lowercase().contains(p));
+    let stand: Vec<(&Thing, bool)> = all.iter().filter(|t| known(t) && !high(t)).flat_map(|t| if person(&t) && pair { vec![(t, false), (t, true)] } else { vec![(t, false)] }).collect();
+    let open: Vec<&Thing> = all.iter().filter(|t| !known(t)).collect();
+    let free = if open.is_empty() { 0.0 } else { 1.3 };
+    let cell = w * 0.94 / (stand.len() as f64 + free).max(1.0);
+    let gap = if stand.len() == 1 { 0 } else { 1 };
     let (mut s, _) = beats(seen, main, "      ");
-    for (i, t) in all.iter().enumerate() {
-        let (x, y) = (cw * (i % cols) as f64, ch * (i / cols) as f64);
-        let side = cw.min(ch) * 0.84;
+    for (i, (t, again)) in stand.iter().enumerate() {
+        let x = w * 0.03 + cell * (i as f64 + 0.5 + if i >= gap { free } else { 0.0 });
+        let comes = if i == 0 || *again { 0.0 } else { comes(seen, main, t) };
+        let enters = if comes < 0.3 { String::new() } else { format!(" style=\"animation: grow 0.7s {comes:.1}s soft both; transform-origin: {x:.0}px {floor:.0}px\"") };
         if let Some(name) = &t.drawn {
-            let _ = writeln!(s, "      <thing name=\"{name}\" id=\"{}\" x=\"{:.0}\" y=\"{:.0}\" size=\"{side:.0}\" colors=\"{hue} #{ink} #fff8ee #1c1c24\"/>", t.word, x + cw / 2.0, y + ch / 2.0);
-        } else if PEOPLE.contains(&t.word.as_str()) {
-            let _ = writeln!(s, "      <person id=\"{}\" x=\"{:.0}\" y=\"{:.0}\" size=\"{:.0}\" does=\"stand\"/>", t.word, x + cw / 2.0, y + ch * 0.94, ch * 0.84);
+            let e = crate::plot::extent(name);
+            let side = (cell * 0.88 / (e.2 - e.0)).min(floor * 0.8 / (e.3 - e.1)) * 100.0;
+            let _ = writeln!(s, "      <thing name=\"{name}\" id=\"{}\" x=\"{:.0}\" y=\"{:.0}\" size=\"{side:.0}\" colors=\"{}\"{enters}/>", t.word, x - ((e.0 + e.2) / 2.0 - 50.0) * side / 100.0, floor - (e.3 - 50.0) * side / 100.0 + 1.0, crate::natural::natural(name, &colors, &[]));
         } else {
-            let (bw, bh) = (cw * 0.84, ch * 0.84);
-            let _ = writeln!(s, "      <g id=\"{0}\" data-empty=\"{0}\" transform=\"translate({1:.0} {2:.0})\" style=\"animation: fade 0.5s {3:.1}s both\"> <!-- {0}: draw it here, in 0 0 {bw:.0} {bh:.0}, then take out data-empty and the dashes -->\n        <rect width=\"{bw:.0}\" height=\"{bh:.0}\" rx=\"24\" fill=\"none\" stroke=\"#{ink}\" stroke-width=\"4\" stroke-dasharray=\"18 14\" opacity=\"0.5\"/>\n      </g>", t.word, x + cw * 0.08, y + ch * 0.08, comes(seen, main, t));
+            let tall = (floor * 0.86).min(cell * 1.9);
+            let who = |id: &str, x: f64| format!("<person id=\"{id}\" x=\"{x:.0}\" y=\"{floor:.0}\" size=\"{tall:.0}\" does=\"stand\"/>");
+            let _ = if *again { writeln!(s, "      <g transform=\"translate({:.0} 0) scale(-1 1)\">{}</g>", x * 2.0, who(&format!("{}2", t.word), x)) } else { writeln!(s, "      {}", who(&t.word, x)) };
         }
     }
+    let place = crate::sets::stands(seen).unwrap_or(if all.iter().any(|t| FOOD.contains(&t.word.as_str())) { "desk" } else { "wall" });
+    let left = (w * 0.03 + cell * if stand.len() > 1 { 1.0 } else { 0.0 }).round();
+    let (bw, bh) = (if stand.is_empty() { w * 0.94 } else { cell * free }, floor * 0.92);
+    if stand.is_empty() {
+        let _ = writeln!(s, "      <ellipse id=\"light\" cx=\"{:.0}\" cy=\"{floor:.0}\" rx=\"{{{:.0} + {:.0}*sin(t*1.4)}}\" ry=\"{:.0}\" fill=\"{}\" opacity=\"0.3\"/>", w / 2.0, w * 0.34, w * 0.03, h * 0.05, crate::grounds::glow(hue));
+    }
+    let own_sun = ["hills", "sea", "beach"].contains(&place);
+    for (i, t) in all.iter().filter(high).filter(|t| !(own_sun && t.word == "sun")).enumerate() {
+        let side = (w * 0.2).min(floor * 0.34);
+        let x = if open.is_empty() { w * (0.72 - 0.3 * i as f64).max(0.12) } else { left + bw * (0.5 + 0.3 * i as f64).min(0.9) };
+        let _ = writeln!(s, "      <thing name=\"{}\" id=\"{}\" x=\"{x:.0}\" y=\"{:.0}\" size=\"{side:.0}\" colors=\"{}\" style=\"animation: float 3s ease-in-out infinite alternate\"/>", t.drawn.as_deref().unwrap_or(""), t.word, side * 0.56, crate::natural::natural(t.drawn.as_deref().unwrap_or(""), &colors, &[]));
+    }
+    for t in &open {
+        let _ = writeln!(s, "      <g id=\"{0}\" data-empty=\"{0}\" transform=\"translate({left:.0} {1:.0})\"><!-- {0}: free for it is 0 0 {bw:.0} {bh:.0}, the floor is at y {bh:.0}, its sentence begins at {2:.1}s. Draw it here and take out data-empty --></g>", t.word, floor - bh, comes(seen, main, t));
+    }
+    let lights = if crate::flats::ALL.iter().any(|a| a.0 == place && a.2.contains("lights=")) { format!(" lights=\"{{ramp(t, 0, {:.1})}}\"", main * 0.8) } else { String::new() };
+    let set = |lights: &str| format!("<set name=\"{place}\" colors=\"#{ground} {} {hue}\" clear=\"{clear:.2}\" floor=\"{:.2}\"{lights}/>", crate::grounds::glow(hue), line - 0.02);
     let mut out = format!("{}\n{s}    {}", &film[..from], &film[to..]);
     if let Some((a, b, _)) = between(&out, "<svg id=\"grounds\"", "</svg>") {
         let a = out[..a].rfind("<svg")?;
         out.replace_range(out[..a].rfind('\n')?..b + 6, "");
     }
-    if let Some((a, b, _)) = between(&out, "<ending ", "</ending>") {
-        out.replace_range(a..b, "");
+    if let Some((a, b, inner)) = between(&out, "<ending ", "</ending>") {
+        if !stand.iter().any(|t| t.0.drawn.as_ref().is_some_and(|n| inner.contains(&format!("name=\"{n}\"")))) {
+            out.replace_range(a..b, "");
+        }
     }
+    let at = out.find("    <svg id=\"stage\"")?;
+    out.insert_str(at, &format!("    <svg id=\"place\" decorative viewBox=\"0 0 {w} {full}\" style=\"position: absolute; left: 0px; top: 0px; width: {w}px; height: {full}px\">\n      <let near=\"1.16 - 0.16*ramp(t, 0, 2.4)\"/>\n      <g transform=\"translate({{-{:.0}*(near - 1)}} {{-{:.0}*(near - 1)}}) scale({{near}})\">{}</g>\n    </svg>\n", w / 2.0, line * full, set(&lights)));
+    let close = out.find("<scene id=\"close\"")?;
+    let close = close + out[close..].find('>')? + 1;
+    let still = if lights.is_empty() { "" } else { " lights=\"1\"" };
+    out.insert_str(close, &format!("\n    <svg decorative viewBox=\"0 0 {w} {full}\" style=\"position: absolute; left: 0px; top: 0px; width: {w}px; height: {full}px\">\n      {}\n      <rect width=\"{w}\" height=\"{full}\" fill=\"#{ground}\" opacity=\"{{0.78*ramp(t, 0, 0.7)}}\"/>\n    </svg>", set(still)));
     let out = out.replace("open #stage 0.6s", "cut").replace("wipe 0.6s", "cut");
     Some(if out.contains(" alive=") { out } else { out.replacen(" fps=\"30\"", " fps=\"30\" alive=\"yes\"", 1) }.replacen("<scene id=\"main\"", "<scene id=\"main\" camera=\"1.06\"", 1))
 }
@@ -222,7 +269,11 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
     let count = beats(seen, 1.0, "").1;
     let first = said.lines().next().unwrap_or("").split(". ").next().unwrap_or("").split(", 3D world").next().unwrap_or("").to_string();
     let plan: String = said.split_inclusive('\n').filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()) && l.contains('–')).collect();
-    let text = format!("{first}. A FRAME, not a draft: the library lacks the main thing of this brief, so nothing stands in for it.\n  Ready: size, words and their times, the close, {}the place of each thing and beat1 to beat{count}, one for each sentence of the brief.\n  To draw yourself, each in its own marked <{}>: {}\n{}{plan}", if world { "light, camera, " } else { "" }, if world { "group" } else { "g" }, open.join(", "), if ready.is_empty() { String::new() } else { format!("  From the library, already in: {}\n", ready.join(", ")) });
+    let text = if world {
+        format!("{first}. A FRAME, not a draft: the library lacks the main thing of this brief, so nothing stands in for it.\n  Ready: size, words and their times, the close, light, camera, the place of each thing and beat1 to beat{count}, one for each sentence of the brief.\n  To draw yourself, each in its own marked <group>: {}\n{}{plan}", open.join(", "), if ready.is_empty() { String::new() } else { format!("  From the library, already in: {}\n", ready.join(", ")) })
+    } else {
+        format!("{first}. A START, the library lacks the main thing of this brief, and nothing stands in for it. All that is there can stay.\n  Ready: a place with light that moves, size, words and their times, the close, and beat1 to beat{count}, one for each sentence of the brief.\n  To draw yourself, each in its own marked <g> with its free room, floor and time: {}\n{}{plan}", open.join(", "), if ready.is_empty() { String::new() } else { format!("  From the library, already in: {}\n", ready.join(", ")) })
+    };
     Some((out, text))
 }
 

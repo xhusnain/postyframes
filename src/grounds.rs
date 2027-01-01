@@ -308,6 +308,14 @@ fn wrong(text: &str, path: &Path) -> Option<Vec<(String, f64)>> {
     Some(all)
 }
 
+fn warm(c: Rgb) -> Rgb {
+    if c[0] >= c[1] { c } else { std::array::from_fn(|i| c[i] * 0.35 + [1.0, 0.82, 0.55][i] * 0.65) }
+}
+
+pub fn glow(hue: &str) -> String {
+    rgb(hue).map_or(hue.to_string(), |c| written(warm(c)))
+}
+
 const PASS: f64 = 0.8;
 
 fn placed(text: &str, film: &Film, all: &[Line], name: &str, way: &[(f64, &str)]) -> Option<String> {
@@ -324,9 +332,9 @@ fn placed(text: &str, film: &Film, all: &[Line], name: &str, way: &[(f64, &str)]
     let ground = text.split("film { background: ").nth(1)?.split(';').next()?.trim().to_string();
     let thing = tags(text, "thing").into_iter().find_map(|t| value(&text[t.0..t.1], "colors"))?;
     let mut hues: Vec<&str> = thing.split_whitespace().take(2).filter(|c| rgb(c).is_some()).collect();
-    let warm = |c: &str| rgb(c).map_or(0.0, |c| c[0] + 0.7 * c[1] - 0.5 * c[2]);
-    hues.sort_by(|a, b| warm(b).total_cmp(&warm(a)));
-    let light = rgb(hues[0]).map(|c| if c[0] >= c[1] { c } else { std::array::from_fn(|i| c[i] * 0.35 + [1.0, 0.82, 0.55][i] * 0.65) })?;
+    let heat = |c: &str| rgb(c).map_or(0.0, |c| c[0] + 0.7 * c[1] - 0.5 * c[2]);
+    hues.sort_by(|a, b| heat(b).total_cmp(&heat(a)));
+    let light = warm(rgb(hues[0])?);
     let hues = format!("{} {}", written(light), hues.join(" "));
     let soft = w.min(h) / 100.0;
     let full = format!("position: absolute; left: 0px; top: 0px; width: {w}px; height: {h}px");

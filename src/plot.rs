@@ -99,7 +99,7 @@ pub fn shift(v: &str, base: f64, name: &str) -> String {
     out + rest
 }
 
-fn extent(name: &str) -> (f64, f64, f64, f64) {
+pub fn extent(name: &str) -> (f64, f64, f64, f64) {
     let film = format!("<film width=\"1000\" height=\"1000\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"1s\" style=\"padding: 0px\"><svg viewBox=\"0 0 100 100\" style=\"position: absolute; inset: 0px\"><thing name=\"{name}\" id=\"it\" x=\"50\" y=\"50\" size=\"100\" colors=\"#111111 #222222 #333333 #444444\"/></svg></scene></film>");
     film::read(&film, Path::new("")).ok().and_then(|(f, _)| track::find(&f, "#it", 0).and_then(|w| track::screen(&f, w, 0.5))).map_or((0.0, 10.0, 100.0, 90.0), |r| (r.x0 / 10.0, r.y0 / 10.0, r.x1 / 10.0, r.y1 / 10.0))
 }
