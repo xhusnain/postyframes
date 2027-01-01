@@ -69,6 +69,11 @@ fn people(s: &str) -> Vec<(String, String)> {
         if !(crate::actor::human(&one) || TRADES.contains(&one.as_str())) || out.iter().any(|o| o.0 == one) {
             continue;
         }
+        let before = i.checked_sub(1).map_or("", |k| all[k].as_str());
+        let after = all.get(i + 1).map_or("", String::as_str);
+        if one == "player" && ["record", "music", "cd", "video", "dvd", "media"].contains(&before) || one == "couple" && after == "of" || one == "pilot" && after == "light" {
+            continue;
+        }
         let old = all[i.saturating_sub(2)..i].iter().any(|b| ["old", "older", "elderly"].contains(&b.as_str())) || one.starts_with("grand");
         let look = if crate::actor::woman(&one) { " look=\"bun\"" } else { "" };
         let near = &all[i + 1..all.len().min(i + 5)];
@@ -189,4 +194,25 @@ pub fn instead(seen: &str, film: &str, said: &str) -> Option<(String, String)> {
     let none = if lacks.is_empty() { String::new() } else { format!("  No ready drawing, so draw them: {}\n", lacks.join(", ")) };
     let said = format!("{first}. A STORYBOARD: this brief tells a story, and a story wants its own pictures, so nothing is drawn for you.\n{plan}  {main:>4.1}–{:.1} s  the close: \"{named}\"\n{none}  Ready: size, colours, words and their times, a scene for each place, beat1, beat2 … (0 to 1) for each sentence. Each scene holds copy lines for the people and things the library has: place them so that they do what the sentence says, at half the picture height or more, something already happening at 0 s.\n  A drawing you need twice: put <g id=\"cup\"> in <defs>, then <use href=\"#cup\" x=\"300\" y=\"500\"/>. `postyframes things person` shows what people can do, `postyframes sets flat` the places. Wrong place or cut: change name=, or join two scenes\n", main + close);
     Some((out, said))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_person_is_told_from_a_thing_with_the_same_name() {
+        let who = |s: &str| people(s).into_iter().map(|p| p.0).collect::<Vec<_>>();
+        assert!(who("A record player turns beside a couple of cups and the pilot light.").is_empty());
+        assert_eq!(who("A couple waves to the pilot and a baker."), ["couple", "pilot", "baker"]);
+        assert!(people("A man with headphones walks.")[0].1.contains("wears=\"headphones\""));
+    }
+
+    #[test]
+    fn a_new_place_is_a_new_scene_and_the_words_change_at_a_cut() {
+        let lines = ["A woman sits in a kitchen.", "She folds a kite.", "It flies over the roofs of the town."].map(String::from);
+        let all = shots(&lines, 9.0);
+        assert_eq!(all.iter().map(|s| (s.from, s.to, s.place)).collect::<Vec<_>>(), [(0.0, 6.0, Some("desk")), (6.0, 9.0, Some("street"))]);
+        assert_eq!(spans(2, 9.0, &[6.0]), [(0.0, 6.0), (6.0, 9.0)]);
+    }
 }

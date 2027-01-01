@@ -75,6 +75,8 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/cutlist.rs`, `tests/cuts/` | timelines of other programs (`.otio`, `.fcpxml`, `.xml`, `.edl`) turned into a film |
 | `src/edit.rs`, `src/editor.html` | `postyframes edit`: the timeline and the page on which a person changes the film file; `src/preview.rs` serves it |
 | `src/draw.rs`, `src/vector.rs` | 2D drawing |
+| `src/board.rs` | the storyboard `start` writes for a flat brief that tells a story |
+| `src/hdr.rs` | HDR10 video: light above white |
 | `src/flow.rs` | drawings that become one another |
 | `src/ride.rs` | things that follow a line, with stops on the way |
 | `src/formula.rs`, `src/script.rs` | formulas and JavaScript |

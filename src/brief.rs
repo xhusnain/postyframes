@@ -538,7 +538,7 @@ pub fn problems(film: &Film, src: &str, text: &str, pick: Option<usize>) -> Vec<
     }
     let unread: Vec<&str> = said.lines().filter_map(|l| l.strip_prefix("not checked  ")).collect();
     if !unread.is_empty() {
-        out.push(crate::film::Problem { error: false, code: "brief", text: format!("not checked, because this program does not understand the words, so look yourself: {}", unread.join("; ")), place: place.clone(), time: None });
+        out.push(crate::film::Problem { error: false, code: "brief", text: format!("not checked, because this program does not understand the words, so look yourself: {}{}", unread.iter().take(2).copied().collect::<Vec<_>>().join("; "), if unread.len() > 2 { format!("; and {} more sentences of the brief", unread.len() - 2) } else { String::new() }), place: place.clone(), time: None });
     }
     let lost: Vec<&str> = said.lines().skip_while(|l| !l.starts_with("Movements")).filter_map(|l| l.strip_prefix("warning  ")).filter_map(|l| l.split(':').next()).collect();
     if !lost.is_empty() {
