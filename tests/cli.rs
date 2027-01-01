@@ -21716,11 +21716,12 @@ fn a_strand_bends_between_things_waves_and_curls() {
         (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, 1 1 0, #cap"/>"##, "Did you mean #cup?"),
         (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, #cup" curl="1"/>"##, "held by a thing"),
         (r##"<mesh shape="strand" path="0 0 0, 0 2 0" falls="1s"/>"##, "can't fall"),
-        (r##"<mesh shape="strand" path="0 0 0, 0 2 0" long="3"/>"##, "has no long="),
     ] {
         let (code, text) = wrong(inner);
         assert!(code != 0 && text.contains(say), "{inner}\n{text}");
     }
+    let (_, text) = wrong(r##"<mesh shape="strand" path="0 0 0, 0 2 0" long="3"/>"##);
+    assert!(text.contains("long=\"3\" does nothing on shape=\"strand\""), "{text}");
 }
 
 #[test]
