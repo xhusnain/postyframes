@@ -784,7 +784,7 @@ mod tests {
             move |name: &str| order.iter().position(|k| body[*k].0 == name).unwrap()
         };
         let cup = |wide: f64| format!("<mesh id=\"cup\" shape=\"cylinder\" size=\"{wide} 0.16 {wide}\" pos=\"0.25 1.1 0.3\"></mesh>");
-        let make = |deed: &str, wide: f64| world(deed, &glb, &format!("{}{}", cup(wide), walker(&format!("pos=\"0 0 0\" does=\"{deed} #cup 1s\"")).replace(" time=\"4s\" turn", ""))).unwrap();
+        let make = |deed: &str, wide: f64| world(&format!("finger-{deed}-{wide}"), &glb, &format!("{}{}", cup(wide), walker(&format!("pos=\"0 0 0\" does=\"{deed} #cup 1s\"")).replace(" time=\"4s\" turn", ""))).unwrap();
         let mean = |p: Vec<[f64; 3]>| crate::bodies::mul(p.iter().fold([0.0; 3], |a, p| crate::bodies::add(a, *p)), 1.0 / p.len() as f64);
         let about = |w: &World, t: f64| {
             let k = w.things.iter().position(|t| t.head.contains("cup")).unwrap();
@@ -799,10 +799,10 @@ mod tests {
         assert!(grip.figures().all(|f| f.wrong().is_empty() && f.told().contains("left hand")), "{:?}", grip.figures().map(|f| f.wrong().to_vec()).collect::<Vec<_>>());
         for t in [1.0, 1.4, 2.0, 4.0] {
             let all = about(&grip, t);
-            assert!(all.iter().all(|a| a.0 > 0.03 && a.0 < 0.065), "{t}: {all:?}");
+            assert!(all[..3].iter().all(|a| a.0 > 0.03 && a.0 < 0.065) && all[3].0 > 0.03 && all[3].0 < 0.1, "{t}: {all:?}");
         }
         let open = about(&hold, 4.0);
-        assert!(open.iter().any(|a| a.0 > 0.065 || a.0 < 0.03), "{open:?}");
+        assert!(open[..3].iter().any(|a| a.0 > 0.065 || a.0 < 0.03), "{open:?}");
         let steps = |k: usize| far(crate::bodies::sub(mean(corners(&grip, drawn("hand-left"), k as f64 / 60.0)), mean(corners(&grip, drawn("hand-left"), (k + 1) as f64 / 60.0))));
         assert!((0..200).all(|k| steps(k) < 0.08));
         assert!(make("grip", 0.5).figures().any(|f| f.wrong().iter().any(|x| x.0.contains("with an open hand: #cup is 0.5 wide"))));

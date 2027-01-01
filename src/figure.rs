@@ -602,13 +602,16 @@ impl Build {
         let root = origin(&now[hand.thumb.joints[0]]);
         let (s, c) = exact::sin_cos(70f64.to_radians());
         let goal = add(add(centre, mul(add(mul(palm, -c), mul(fore, -s)), wide + thin)), mul(up, 0.6 * dot(sub(root, centre), up)));
-        for (bone, most) in hand.thumb.joints.iter().zip([55.0, 40.0, 30.0]) {
+        for (k, (bone, most)) in hand.thumb.joints.iter().zip([55.0, 40.0, 30.0]).enumerate() {
             let at = origin(&now[*bone]);
             let tip = rest(now, hand.thumb.joints[hand.thumb.joints.len() - 1], hand.thumb.tip);
             let (a, b) = (unit(sub(tip, at)), unit(sub(goal, at)));
             let turn = cross(a, b);
             if len(turn) > 1e-9 {
-                let angle = exact::atan2(len(turn), dot(a, b)).min(f64::to_radians(most));
+                let most = exact::atan2(len(turn), dot(a, b)).min(f64::to_radians(most));
+                let ends = [hand.thumb.joints.get(k + 1).map_or(tip, |i| origin(&now[*i])), tip];
+                let free = |angle: f64| ends.iter().all(|p| away(put(&round(at, turn, angle), *p)) >= (wide + thin).min(away(*p)));
+                let angle = (1..=40).rev().map(|n| most * n as f64 / 40.0).find(|x| free(*x)).unwrap_or(0.0);
                 swung(now, &self.under(*bone), &round(at, turn, angle * much));
             }
         }
