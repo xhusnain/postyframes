@@ -124,6 +124,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `tools/measure.py` | renders five fixed films and writes memory, processor seconds, time and disk; compares two versions. It takes the 3D film from `examples/nursery.html` and the long one from `tools/longfilm.py`: a change there makes older numbers useless, and the line `Films:` shows it |
 | `tools/first.py` | the way of a newcomer: follows the README in an empty home folder, from nothing to the first `.mp4`, and shows time, size and every stop: `python3 tools/first.py --way npx` or `--way curl`. It downloads the released program |
 | `src/web.rs`, `src/player.js`, `src/live.html` | the engine in a browser; `<postyframes-film>`, the element that plays and changes a film in a page |
+| `tools/near.py`, `tools/spread.py` | run only the tests whose names hold your words: here, or spread over several GitHub machines |
 | `tests/cli.rs` | nearly all tests, run through the real program |
 | `GUIDE.md` | the manual that agents read before they write a film |
 
