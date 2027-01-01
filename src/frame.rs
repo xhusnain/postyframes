@@ -185,8 +185,10 @@ fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
             let _ = writeln!(s, "      <thing name=\"{name}\" id=\"{}\" x=\"{:.0}\" y=\"{:.0}\" size=\"{side:.0}\" colors=\"{}\"{enters}/>", t.word, x - ((e.0 + e.2) / 2.0 - 50.0) * side / 100.0, floor - (e.3 - 50.0) * side / 100.0 + 1.0, crate::natural::natural(name, &colors, &[]));
         } else {
             let tall = (floor * 0.86).min(cell * 1.9);
-            let who = |id: &str, x: f64| format!("<person id=\"{id}\" x=\"{x:.0}\" y=\"{floor:.0}\" size=\"{tall:.0}\" does=\"stand\"/>");
-            let _ = if *again { writeln!(s, "      <g transform=\"translate({:.0} 0) scale(-1 1)\">{}</g>", x * 2.0, who(&format!("{}2", t.word), x)) } else { writeln!(s, "      {}", who(&t.word, x)) };
+            let from = -tall * 0.06;
+            let long = (((x - from) / (tall / 6.86) / 2.6 + 1.5) * 0.46).clamp(1.0, 2.6);
+            let who = |id: &str, x: f64| format!("<person id=\"{id}\" x=\"{from:.0}\" y=\"{floor:.0}\" size=\"{tall:.0}\" does=\"walk {x:.0} for {long:.1}s\"/>");
+            let _ = if *again { writeln!(s, "      <g transform=\"translate({w:.0} 0) scale(-1 1)\">{}</g>", who(&format!("{}2", t.word), w - x)) } else { writeln!(s, "      {}", who(&t.word, x)) };
         }
     }
     let place = crate::sets::stands(seen).unwrap_or(if all.iter().any(|t| FOOD.contains(&t.word.as_str())) { "desk" } else { "wall" });
