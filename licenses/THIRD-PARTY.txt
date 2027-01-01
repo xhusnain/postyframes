@@ -6178,6 +6178,7 @@ windows-numerics 0.3.1
 windows-result 0.4.1
 windows-strings 0.5.1
 windows-threading 0.2.1
+Fluent Emoji by Microsoft (MIT): the flat hands
 ==============================================================================
 
     MIT License

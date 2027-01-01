@@ -1397,7 +1397,12 @@ fn double_words(film: &Film, all: &Moments) -> Vec<Problem> {
         }
         let Some(((a, b), (start, end))) = found.into_iter().max_by(|x, y| (x.1.1 - x.1.0).total_cmp(&(y.1.1 - y.1.0))) else { continue };
         let long = end - start + 1.0 / film.fps as f64;
-        if long >= 0.25 {
+        let said = |k: usize, n: usize| if let Kind::Text(x) = &film.scenes[k].nodes[n].kind { x.words.trim().to_lowercase() } else { String::new() };
+        let same = !said(i, b).is_empty() && said(i - 1, a) == said(i, b);
+        if same && long >= 0.1 {
+            let text = format!("{} is seen twice for {long:.2} s while the scenes change: the old one and the new one do not stand at the same place. Give both join=\"line\", then one glides into the other, or put the line over both scenes", film.scenes[i].nodes[b].label);
+            out.push(Problem { error: false, code: "double-words", text, place: s.id.clone(), time: Some((start, end)) });
+        } else if long >= 0.25 {
             let short = (s.over * 0.2 / long * 10.0).floor().max(3.0) / 10.0;
             let text = format!("{} and {} lie over each other for {long:.2} s while the scenes change, and neither can be read. Make the {} {short:.1} s long, let the old words leave first (until), or take sheet or push, where words never mix", film.scenes[i - 1].nodes[a].label, s.nodes[b].label, s.enter.said());
             out.push(Problem { error: false, code: "double-words", text, place: s.id.clone(), time: Some((start, end)) });

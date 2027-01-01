@@ -2,13 +2,13 @@ const OWN: &str = "sun f6b52c e8901f|moon f1ecd6 d3ccb0|star f9c83a e39b1c|cloud
 
 const SYMBOLS: [&str; 6] = ["leaf", "flower", "star", "heart", "medal", "trophy"];
 
-fn rgb(hex: &str) -> Option<[f64; 3]> {
+pub fn rgb(hex: &str) -> Option<[f64; 3]> {
     let h = hex.trim_start_matches('#');
     let one = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| v as f64 / 255.0);
     Some([one(0)?, one(2)?, one(4)?])
 }
 
-fn lab([r, g, b]: [f64; 3]) -> [f64; 3] {
+pub fn lab([r, g, b]: [f64; 3]) -> [f64; 3] {
     let f = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
     let (r, g, b) = (f(r), f(g), f(b));
     let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();

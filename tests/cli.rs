@@ -141,6 +141,8 @@ fn words_of_two_scenes_over_each_other_are_told_and_a_short_or_covering_change_i
         let text = check(enter, second);
         assert!(!text.contains("double-words"), "{enter} {second}: {text}");
     }
+    let text = check("fade 0.4s", "top:215px; font-size:48px\">Old price");
+    assert!(text.contains("double-words") && text.contains("is seen twice"), "{text}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -421,6 +423,61 @@ fn a_model_reads_no_picture_outside_the_films_folder() {
         std::fs::write(film.join("m.gltf"), model.to_string()).unwrap();
         let (code, text) = run(&["check", film.join("film.html").to_str().unwrap()]);
         assert!(code != 0 && text.contains(says), "{uri}\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn code_with_braces_is_drawn_and_a_counted_word_is_quoted_as_it_reads() {
+    let d = temp("braces");
+    let f = d.join("film.html");
+    let film = |inner: &str| std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><scene duration=\"5s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\">{inner}</svg></scene></film>")).unwrap();
+    film("<text x=\"40\" y=\"100\" font-size=\"20\">.buy {</text><text x=\"40\" y=\"160\" font-size=\"20\">}</text>");
+    let (_, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(!text.contains("without its") && text.contains(".buy {"), "{text}");
+    film("<text x=\"40\" y=\"100\" font-size=\"20\">{round(8*ramp(t, 0.8, 1.9))} km</text>");
+    let (_, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(!text.contains("round(8*") && text.contains("km\""), "{text}");
+    film("<text x=\"40\" y=\"100\" font-size=\"20\">{t &lt; 1 ? '8' : '4'} km</text>");
+    let (_, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(text.contains("a formula gives a number, so it takes no words in quotes"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_second_library_draws_what_ours_lacks_in_its_own_colours_or_in_those_of_the_film() {
+    let d = temp("drawn");
+    let f = d.join("film.html");
+    let (code, said) = run(&["things", "giraffe"]);
+    assert!(code == 0 && said.contains("<thing name=\"giraffe\"") && said.contains("MIT"), "{said}");
+    assert!(run(&["things", "sofa"]).1.contains("couch-and-lamp"));
+    let shot = |colors: &str| {
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"1s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\"><thing name=\"giraffe\" x=\"200\" y=\"200\" size=\"360\"{colors}/></svg></scene></film>")).unwrap();
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        image::open(o).unwrap().to_rgba8()
+    };
+    let blue = |p: &image::Rgba<u8>| p.0[2] > p.0[0].saturating_add(40);
+    let (own, film) = (shot(""), shot(" colors=\"#1f4f9b #3a7bd5 #dbe8ff #0b1c3a\""));
+    assert!(own.pixels().filter(|p| p.0 != [255; 4]).count() > 30_000 && own.pixels().filter(|p| blue(p)).count() < 2_000);
+    assert!(film.pixels().filter(|p| blue(p)).count() > 30_000);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_headline_that_lies_half_on_a_thing_is_told_and_a_calm_ground_is_fine() {
+    let d = temp("split-ground");
+    let f = d.join("film.html");
+    let check = |shape: &str| {
+        std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><style>film {{ background: #fff4e0; color: #2a1c14 }}</style><scene duration=\"3s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\" style=\"position: absolute; inset: 0px\">{shape}</svg><h1 style=\"position: absolute; left: 30px; top: 60px; font-size: 48px\">Let it play</h1></scene></film>")).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let text = check("<path d=\"M140 0 L220 0 L170 400 L90 400 Z\" fill=\"#f0655b\"/>");
+    assert!(text.contains("split-ground") && text.contains("stands half on one colour"), "{text}");
+    for calm in ["<path d=\"M0 220 H400 V400 H0 Z\" fill=\"#f0655b\"/>", "<rect x=\"10\" y=\"40\" width=\"380\" height=\"110\" fill=\"#f0655b\"/>", "<path d=\"M140 0 L220 0 L170 400 L90 400 Z\" fill=\"#fbeed6\"/>"] {
+        let text = check(calm);
+        assert!(!text.contains("split-ground"), "{calm} {text}");
     }
     let _ = std::fs::remove_dir_all(d);
 }

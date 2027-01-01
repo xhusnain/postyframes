@@ -29,6 +29,7 @@ mod bodies;
 mod bounce;
 mod back;
 mod bare;
+mod behind;
 mod beat;
 mod beside;
 mod brief;
@@ -164,6 +165,7 @@ mod tell;
 mod turns;
 mod goes;
 mod things;
+mod drawn;
 mod natural;
 mod thoughts;
 mod track;
@@ -701,8 +703,8 @@ fn read(film: &Film) -> (String, bool, [Option<(String, f64, f64)>; 2], Vec<(f64
                 }
                 Kind::Drawing(d) => {
                     for w in f.words.iter().filter(|w| w.3 > 0.3 && w.1.intersect(frame).area() > w.1.area() * 0.5 && spot::open(film, &shot, i, w.1) > 0.5) {
-                        if let Some(said) = &d.pieces[w.0].word {
-                            now.push(((f.scene, f.node, w.0), said.0.clone(), w.2, w.1.area()));
+                        if let Some(said) = d.says(w.0, t - film.scenes[f.scene].start) {
+                            now.push(((f.scene, f.node, w.0), said, w.2, w.1.area()));
                         }
                     }
                 }
@@ -1449,9 +1451,10 @@ fn drafted(text: &str, pick: Option<usize>, out: &Path) -> Result<Drafted, Strin
 
 fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<Drafted, String> {
     let (film, said, plot) = brief::start(text, pick, flat)?;
+    let film = drawn::own_colours(&film);
     let part = brief::section(text, pick)?;
     if let Some((film, said)) = frame::instead(part.lines().find(|l| l.starts_with("## ")).unwrap_or(""), &brief::labelled(&part, "seen"), &film, &said) {
-        let (film, wishes) = wish::first(&film, &asked::around(text, pick)?, &part);
+        let (film, wishes) = wish::first(&drawn::own_colours(&film), &asked::around(text, pick)?, &part);
         return Ok(Drafted { film, said, lively: String::new(), more: String::new(), wishes, told: vec![] });
     }
     let (film, told) = if film.contains("<world") { objects::polished(&part, film, &|w| asked::HUES.iter().any(|h| h.0 == w)) } else { (film, vec![]) };
@@ -1583,6 +1586,10 @@ fn run() -> Result<bool, String> {
             println!("{}\n`postyframes things 3d scooter` shows one with its size, colours and joints; words like coffee or travel also work. `postyframes sets` lists ready places to put them in.\n{}", all.iter().map(|s| if s.joints.is_empty() { s.name.to_string() } else { format!("{} ({})", s.name, s.joints.iter().map(|j| j.0).collect::<Vec<_>>().join(", ")) }).collect::<Vec<_>>().join(", "), objects::counts());
             return Ok(true);
         }
+        if let Some((name, _, body)) = asked.first().and_then(|n| drawn::one(n)) {
+            println!("<thing name=\"{name}\" x=\"540\" y=\"900\" size=\"600\"/> inside an <svg>. x and y are its middle, size its width and height. It has colours of its own; colors=\"#main #second #light #dark\" paints it in those of the film. It moves as a whole: id, style (animation), at, until, opacity, transform and motion. By Microsoft (Fluent Emoji, MIT).\n{body}");
+            return Ok(true);
+        }
         if let Some((name, _, body)) = asked.first().and_then(|n| things::all().into_iter().find(|t| t.0 == n)) {
             println!("<thing name=\"{name}\" x=\"540\" y=\"900\" size=\"600\" colors=\"#main #second #light #dark\"/> inside an <svg>. x and y are its middle, size its width and height.\nIt takes id, style (animation), at, until, opacity, transform and motion.{}{}\nTo change its drawing, paste its shapes instead (a 100 by 100 box; a line \"- name\" starts a part):\n{}", goes::told(body), { let p = things::parts(body); if p.is_empty() { String::new() } else { format!("\nParts you can move on their own (give the thing an id, then style #id-part in CSS; they move in the object's 100-unit box): {}. Example: #jar-lid {{ transform-origin: 20% 50%; animation: tip 0.6s 2s both }}", p.join(", ")) } }, things::coloured(body, "#main #second #light #dark"));
             return Ok(true);
@@ -1602,6 +1609,9 @@ fn run() -> Result<bool, String> {
         }
         if !asked.is_empty() && !found.iter().any(|f| asked.iter().any(|w| f.split('-').any(|p| p == w.to_lowercase()) || f.contains(w.to_lowercase().as_str()))) {
             println!("There is no drawn {}. Nearest: {}. If that is not what you mean, draw it yourself.\n", asked.join(" "), found.join(", "));
+        }
+        if asked.is_empty() {
+            println!("{} more drawings are found by word, like `postyframes things giraffe`: animals, food, tools, vehicles, faces, weather.", drawn::all().len());
         }
         println!("Drawn objects, flat shapes in the colours you give: <thing name=\"pot\" x=\"540\" y=\"900\" size=\"600\" colors=\"#e4572e #4f9d69 #f5ead4 #2a1c14\"/> inside an <svg> (colours: main, second, light, dark).\n{}\n`postyframes things pot` shows one with its shapes, to change or move a part. `postyframes things 3d` lists the 3D objects for a <world>.", found.join(" "));
         return Ok(true);

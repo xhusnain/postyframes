@@ -159,6 +159,8 @@ mod truth;
 mod turn;
 mod goes;
 mod things;
+mod drawn;
+mod natural;
 mod track;
 mod pulse;
 mod ramp;
