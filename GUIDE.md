@@ -268,6 +268,8 @@ Tables, films that loop, cards that turn over, motion blur, grain, a see-through
 
 Each new one has its own time when you give none, 0.35 s for `punch` to 1.1 s for `burn`; the others take 0.5 s. A direction works for push, slide, wipe, flip, blinds, whip, sheet, sweep, shine, leak, warp, doors, slices, cube, bend, liquid and page. A place works for open, close, zoom, ripple, punch, rush, spin, ink and shatter. Words in the old and the new scene should not lie on each other in the middle of a slow change (`melt`, `sweep`, `fade`): look at it with `still --at`.
 
+One thing that travels through several places needs no cut. It stays where it is, and the next `<set>` slides in behind it: `<let pass1="ramp(t, 3, 3.8)"/><clipPath id="door"><rect x="{1080*(1 - pass1)}" y="0" width="1080" height="1920"/></clipPath><g clip-path="url(#door)"><g transform="translate({400*(1 - pass1)} 0)"><set name="street" floor="0.83"/></g></g>`. Give all places the same `floor`. `start` writes this when the brief names more than one place ("in an attic … across a town … to a child's room").
+
 ## Movement
 
 `animation: name duration [easing] [delay]`. Animated: `opacity`, `transform`, `color` (words and icons inside follow it, unless they have a colour of their own), `background-color`, `filter`, `clip-path`, `draw`.

@@ -22353,6 +22353,10 @@ fn a_flat_draft_shows_nothing_that_the_brief_does_not_mean() {
     assert!(garden.contains(" goes=\"") && garden.contains("name=\"fence\"") && !garden.contains("colors=\"#6e8b3d"), "{garden}");
     let room = drafted("Brown (#3B2A24), amber (#D98E2B), white (#FAF4E8), coral (#F0655B)", "A violin lies in a dim attic. Ribbons of colour pour from the strings and fill the frame.");
     assert!(room.contains("<set name=\"room\"") && room.contains("name=\"violin\"") && !room.contains("name=\"ribbon\""), "{room}");
+    let way = drafted("Sea blue (#1F5F8B), sand (#F3E3C3), red (#D9483B), ink (#16232E)", "A van rolls along a beach. It drives across a mountain meadow, then down a city street. A flower pot drops.");
+    let places: Vec<&str> = way.split("<scene id=\"close\"").next().unwrap().split("<set name=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+    assert_eq!(places, ["beach", "hills", "street"], "{way}");
+    assert!(way.contains(" pass1=\"ramp(") && way.contains(" pass2=\"ramp(") && way.contains("name=\"plant\"") && !way.contains("name=\"mountain\"") && !way.contains("name=\"pot\""), "{way}");
     let _ = std::fs::remove_dir_all(d);
 }
 

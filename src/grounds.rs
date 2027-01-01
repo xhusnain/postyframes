@@ -308,12 +308,15 @@ fn wrong(text: &str, path: &Path) -> Option<Vec<(String, f64)>> {
     Some(all)
 }
 
-fn placed(text: &str, film: &Film, all: &[Line], name: &str) -> Option<String> {
+const PASS: f64 = 0.8;
+
+fn placed(text: &str, film: &Film, all: &[Line], name: &str, way: &[(f64, &str)]) -> Option<String> {
     let stage = tags(text, "svg").into_iter().find(|t| value(&text[t.0..t.1], "id") == Some("stage"))?;
     let floor = tags(text, "rect").into_iter().find(|t| value(&text[t.0..t.1], "id") == Some("floor"))?;
     let (w, h) = (film.w as f64, film.h as f64);
     let line = track::screen(film, track::find(film, "#floor", 0)?, 0.0)?.y0 / h;
     let words = (1..=all.len()).filter_map(|i| track::screen(film, track::find(film, &format!("#words{i}"), 0)?, all[i - 1].to - 0.1)).map(|r| r.y1).fold(0.0, f64::max) / h;
+    let words = if words > line + 0.06 { 0.03 } else { words };
     let (clear, line) = (((words + 0.055) * 100.0).round() / 100.0, ((line - 0.03) * 100.0).round() / 100.0);
     if line > 0.95 || line < clear + 0.2 {
         return None;
@@ -327,21 +330,46 @@ fn placed(text: &str, film: &Film, all: &[Line], name: &str) -> Option<String> {
     let hues = format!("{} {}", written(light), hues.join(" "));
     let soft = w.min(h) / 100.0;
     let full = format!("position: absolute; left: 0px; top: 0px; width: {w}px; height: {h}px");
-    let lit = crate::flats::ALL.iter().any(|a| a.0 == name && a.2.contains("lights="));
-    let set = |lights: String| format!("<set name=\"{name}\" colors=\"{ground} {hues}\" clear=\"{}\" floor=\"{}\"{}/>", num(clear), num(line), if lit { format!(" lights=\"{lights}\"") } else { String::new() });
+    let lit = |name: &str| crate::flats::ALL.iter().any(|a| a.0 == name && a.2.contains("lights="));
+    let other = text.split("--accent: ").nth(1).and_then(|a| rgb(a.split([';', ' ', '}']).next()?)).unwrap_or(light);
+    let own = |i: usize| rgb(&ground).filter(|_| i > 1).map_or(ground.clone(), |g| written(std::array::from_fn(|k| g[k] + (if i == 2 { light[k] } else { other[k] } - g[k]) * if i == 2 { 0.12 } else { 0.34 })));
+    let set = |name: &str, seed: usize, lights: String| format!("<set name=\"{name}\" colors=\"{} {hues}\" clear=\"{}\" floor=\"{}\"{}{}/>", own(seed), num(clear), num(line), if seed > 1 { format!(" seed=\"{seed}\"") } else { String::new() }, if lit(name) { format!(" lights=\"{lights}\"") } else { String::new() });
+    let dur = film.scenes[0].dur;
+    let long = (dur * 0.24).max(1.5);
+    let mut stops: Vec<(f64, &str)> = vec![(0.0, way.first().map_or(name, |p| p.1))];
+    for (i, (part, name)) in way.iter().enumerate().skip(1) {
+        let rest = (way.len() - i) as f64;
+        let own = (part * dur).max(stops[i - 1].0 + long).min(dur - rest * long);
+        let near = all.iter().map(|l| l.from).filter(|f| (f - own).abs() < 0.5).min_by(|a, b| (a - own).abs().total_cmp(&(b - own).abs())).unwrap_or(own);
+        stops.push(((near * 10.0).round() / 10.0, name));
+    }
+    if stops.windows(2).any(|p| p[1].0 - p[0].0 < 1.0) {
+        stops.truncate(1);
+    }
+    let last = stops[stops.len() - 1].1;
     let mut out = text.to_string();
     let close = tags(text, "scene").into_iter().find(|t| value(&text[t.0..t.1], "id") == Some("close"))?;
-    out.insert_str(close.1, &format!("\n    <svg decorative viewBox=\"0 0 {w} {h}\" style=\"{full}\">\n      {}\n      <rect width=\"{w}\" height=\"{h}\" fill=\"{ground}\" opacity=\"{{0.82*ramp(t, 0, 0.7)}}\"/>\n    </svg>", set("1".into())));
+    out.insert_str(close.1, &format!("\n    <svg decorative viewBox=\"0 0 {w} {h}\" style=\"{full}\">\n      {}\n      <rect width=\"{w}\" height=\"{h}\" fill=\"{ground}\" opacity=\"{{0.82*ramp(t, 0, 0.7)}}\"/>\n    </svg>", set(last, stops.len(), "1".into())));
     out.replace_range(floor.0..floor.1, &put(&text[floor.0..floor.1], "opacity", "0"));
     for t in tags(&out, "thing").into_iter().rev().filter(|t| t.0 > stage.0 && t.0 < close.0) {
         out.replace_range(t.0..t.1, &put(&out[t.0..t.1], "shadow", &format!("0 {} {} #0006", num((soft * 1.2).round()), num((soft * 3.0).round()))));
     }
     let before = out[..stage.0].rfind('\n')? + 1;
-    out.insert_str(before, &format!("    <svg id=\"place\" decorative viewBox=\"0 0 {w} {h}\" style=\"{full}\">\n      <let near=\"1.16 - 0.16*ramp(t, 0, 2.4)\"/>\n      <g transform=\"translate({{-{}*(near - 1)}} {{-{}*(near - 1)}}) scale({{near}})\">\n        {}\n      </g>\n    </svg>\n", num(w / 2.0), num((if name == "shelf" { clear } else { line } * h).round()), set(format!("{{ramp(t, 0, {})}}", num((film.scenes[0].dur * 0.8 * 10.0).round() / 10.0)))));
+    let mut places = String::new();
+    for (i, (from, name)) in stops.iter().enumerate() {
+        let until = stops.get(i + 1).map_or(dur, |n| n.0 + PASS);
+        let drawn = set(name, i + 1, format!("{{ramp(t, {}, {})}}", num(*from), num(((from + (until - from) * 0.8) * 10.0).round() / 10.0)));
+        let drawn = if stops[..i].iter().any(|s| s.1 == *name) { format!("<g transform=\"translate({w} 0) scale(-1 1)\">{drawn}</g>") } else { drawn };
+        places += &if i == 0 { format!("        {drawn}\n") } else {
+            format!("        <clipPath id=\"door{i}\"><rect x=\"{{{w}*(1 - pass{i})}}\" y=\"0\" width=\"{w}\" height=\"{h}\"/></clipPath>\n        <g clip-path=\"url(#door{i})\"><g transform=\"translate({{{}*(1 - pass{i})}} 0)\">{drawn}</g></g>\n", num(w * 0.4))
+        };
+    }
+    let passes: String = stops.iter().enumerate().skip(1).map(|(i, s)| format!(" pass{i}=\"ramp(t, {}, {})\"", num(s.0), num(s.0 + PASS))).collect();
+    out.insert_str(before, &format!("    <svg id=\"place\" decorative viewBox=\"0 0 {w} {h}\" style=\"{full}\">\n      <let near=\"1.16 - 0.16*ramp(t, 0, 2.4)\"{passes}/>\n      <g transform=\"translate({{-{}*(near - 1)}} {{-{}*(near - 1)}}) scale({{near}})\">\n{places}      </g>\n    </svg>\n", num(w / 2.0), num((if name == "shelf" { clear } else { line } * h).round())));
     Some(out)
 }
 
-pub fn lay(text: String, path: &Path, place: Option<&str>) -> (String, String) {
+pub fn lay(text: String, path: &Path, place: Option<&str>, way: &[(f64, &str)]) -> (String, String) {
     let ready = |text: &str| film::read(text, path).ok().filter(|r| r.1.iter().all(|p| !p.error || p.code == "broken")).map(|r| r.0);
     if text.contains("<world") || !text.contains("id=\"stage\"") {
         return (text, String::new());
@@ -354,11 +382,17 @@ pub fn lay(text: String, path: &Path, place: Option<&str>) -> (String, String) {
     let Some(mut had) = wrong(&text, path) else { return (text, String::new()) };
     let mut text = text;
     let mut said = String::new();
-    if let Some((name, new)) = place.and_then(|n| Some((n, placed(&text, &film, &all, n)?))) {
-        if let Some(now) = wrong(&new, path).filter(|now| now.iter().all(|c| had.iter().any(|h| h.0 == c.0))) {
-            (text, had) = (new, now);
-            said += &format!("It plays in a place: <set name=\"{name}\"> in <svg id=\"place\">, in the colours of the brief, with the upper part calm for the words. The camera settles in the first 2.4 s (near). seed=\"2\" lays it out differently, `postyframes sets flat` shows the others.\n");
-        }
+    for way in [way, &[]] {
+        let Some((name, new)) = place.or(way.first().map(|p| p.1)).and_then(|n| Some((n, placed(&text, &film, &all, n, way)?))) else { break };
+        let Some(now) = wrong(&new, path).filter(|now| now.iter().all(|c| had.iter().any(|h| h.0 == c.0))) else { continue };
+        let moves = new.contains(" pass1=\"");
+        (text, had) = (new, now);
+        said += &if moves {
+            "It plays in the places of the brief, one after another: each <set> in <svg id=\"place\"> slides in at its pass1, pass2 time. Change the time there, or name= and seed= for another place. The upper part stays calm for the words.\n".to_string()
+        } else {
+            format!("It plays in a place: <set name=\"{name}\"> in <svg id=\"place\">, in the colours of the brief, with the upper part calm for the words. The camera settles in the first 2.4 s (near). seed=\"2\" lays it out differently, `postyframes sets flat` shows the others.\n")
+        };
+        break;
     }
     type Make = fn(&str, &Film, &[Line]) -> Option<String>;
     let close: (Make, &str) = (frames, "Each line brings its own thing close, the last one shows them all: near1, near2 in <svg id=\"stage\"> are the times.\n");

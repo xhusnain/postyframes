@@ -269,6 +269,59 @@ pub fn stands(text: &str) -> Option<&'static str> {
     crate::flats::ALL.iter().filter(|a| !["map", "wall"].contains(&a.0)).map(|a| (at(a.0) * 2 + a.1.split(' ').map(at).sum::<usize>(), a.0)).filter(|f| f.0 > 0).rev().max_by_key(|f| f.0).map(|f| f.1)
 }
 
+const LEADS: [&str; 15] = ["in", "into", "to", "through", "across", "past", "over", "inside", "at", "down", "along", "from", "reaches", "enters", "leaves"];
+const SPOTS: [(&str, &str); 8] = [
+    ("street", "street city town road neighbourhood village"),
+    ("room", "attic home bedroom room apartment nursery"),
+    ("shelf", "library shop store bookshop pantry"),
+    ("desk", "office kitchen school classroom workshop"),
+    ("hills", "field forest park garden meadow farm mountain wood hill countryside"),
+    ("sea", "sea ocean lake harbour"),
+    ("beach", "beach coast shore seaside"),
+    ("sky", "sky space"),
+];
+
+fn plain(w: &str) -> String {
+    w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
+}
+
+fn spot(w: &str) -> Option<(&'static str, String)> {
+    let w = plain(w);
+    [Some(w.as_str()), w.strip_suffix('s')].into_iter().flatten().find_map(|w| SPOTS.iter().find(|s| s.1.split(' ').any(|k| k == w)).map(|s| (s.0, w.to_string())))
+}
+
+fn spots(all: &[&str]) -> Vec<(usize, usize, &'static str, String)> {
+    let mut out = vec![];
+    for i in (0..all.len()).filter(|i| LEADS.contains(&plain(all[*i]).as_str())) {
+        let long = all[i + 1..].iter().take(5).position(|w| w.ends_with([',', '.', ';', ':'])).map_or(5, |n| n + 1);
+        let reach: Vec<usize> = (i + 1..all.len().min(i + 1 + long)).take_while(|k| !LEADS.contains(&plain(all[*k]).as_str())).collect();
+        let Some(first) = reach.iter().find(|k| spot(all[**k]).is_some()) else { continue };
+        let last = reach.iter().take_while(|k| *k <= first || spot(all[**k]).is_some()).last().unwrap_or(first);
+        if let Some((name, word)) = spot(all[*last]) {
+            out.push((*first, *last, name, word));
+        }
+    }
+    out
+}
+
+pub fn journey(text: &str) -> Vec<(f64, &'static str)> {
+    let all: Vec<&str> = text.split_whitespace().collect();
+    let mut out: Vec<(f64, &'static str, String)> = vec![];
+    for (at, _, name, word) in spots(&all) {
+        if out.last().is_none_or(|l| l.2 != word && (l.1 != name || name == "room")) {
+            out.push((at as f64 / all.len() as f64, name, word));
+        }
+    }
+    out.truncate(3);
+    if out.len() < 2 { vec![] } else { out.into_iter().map(|o| (o.0, o.1)).collect() }
+}
+
+pub fn elsewhere(text: &str) -> String {
+    let all: Vec<&str> = text.split_whitespace().collect();
+    let found = spots(&all);
+    all.iter().enumerate().filter(|(i, _)| !found.iter().any(|f| f.2 != "shelf" && (f.0..=f.1).contains(i))).map(|(_, w)| *w).collect::<Vec<_>>().join(" ")
+}
+
 pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
     let mut out = String::with_capacity(src.len() + 1024);
     let mut rest = src;
@@ -299,4 +352,27 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
         }
     }
     out + rest
+}
+
+#[cfg(test)]
+mod journeys {
+    use super::{elsewhere, journey};
+
+    fn way(text: &str) -> Vec<&'static str> {
+        journey(text).into_iter().map(|p| p.1).collect()
+    }
+
+    #[test]
+    fn a_journey_names_its_places_in_order() {
+        assert_eq!(way("A violin lies in a dim attic. It travels across a little town, past roofs, to a child's bright room."), ["room", "street", "room"]);
+        assert_eq!(way("A van rolls along a beach. It drives through green fields and past a farm, then down a city street."), ["beach", "hills", "street"]);
+        assert!(way("A hedgehog trots through a night garden and bumps into a fence in the garden.").is_empty());
+        assert!(way("The cup stands on a table, steam rises from it.").is_empty());
+    }
+
+    #[test]
+    fn the_words_of_a_place_are_no_things() {
+        assert_eq!(elsewhere("A bus drives across a mountain meadow. It stops."), "A bus drives across a It stops.");
+        assert_eq!(elsewhere("A van stops at a shop."), "A van stops at a shop.");
+    }
 }
