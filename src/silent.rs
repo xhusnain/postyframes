@@ -315,6 +315,13 @@ pub fn read(src: &str, path: &Path) -> Vec<Problem> {
                 told.entry((t.file, format!("<let> has the name {0} {1}. Only the first counts ({2}), the other is lost ({lost}). Give it a name of its own, like {0}2, or write one line with both moves: {0}=\"{3}\"", a.name, if same.len() == 2 { "twice".to_string() } else { format!("{} times", same.len()) }, span(same[0]), same.join(" + ")))).or_default().push((near, i));
             }
         }
+        for (k, a) in t.attrs.iter().enumerate().filter(|_| name != "let") {
+            if t.attrs[..k].iter().filter(|o| o.name == a.name).count() == 1 {
+                let lost: String = files[t.file].1[a.value.clone()].chars().take(60).collect();
+                let how = if a.name == "style" { "Write one style with both, a ; between them" } else { "Keep one" };
+                told.entry((t.file, format!("<{name}> has {} twice. Only the first counts, \"{lost}\" is lost. {how}", a.name))).or_default().push((near, i));
+            }
+        }
         if SKIP.contains(&name) || inside("world") || inside("note") || t.file == 0 && name != "film" && !inside("film") {
             continue;
         }

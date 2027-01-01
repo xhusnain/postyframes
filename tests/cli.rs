@@ -426,11 +426,21 @@ fn a_model_reads_no_picture_outside_the_films_folder() {
 }
 
 #[test]
+fn an_attribute_written_twice_is_named_with_what_is_lost() {
+    let d = temp("twice");
+    let f = d.join("film.html");
+    std::fs::write(&f, "<film width=\"400\" height=\"400\" fps=\"10\"><scene duration=\"2s\"><svg viewBox=\"0 0 100 100\"><path d=\"M10 50 H90\" style=\"stroke: #111111\" stroke-width=\"4\" style=\"animation: draw 1s\"/></svg><h1>Once</h1></scene></film>").unwrap();
+    let (_, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(text.contains("<path> has style twice") && text.contains("\"animation: draw 1s\" is lost") && !text.contains("<h1> has"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn every_piece_on_the_shelf_fits_every_shape() {
     let d = temp("shelf");
     let (_, list) = run(&["scene"]);
     let names: Vec<&str> = list.lines().filter(|l| l.starts_with("    ")).flat_map(|l| l.trim().split(", ")).collect();
-    assert!(names.len() >= 37, "{names:?}");
+    assert!(names.len() >= 88, "{names:?}");
     let left = std::sync::Mutex::new(names.iter().flat_map(|n| ["1080x1920", "1080x1080", "1920x1080", "1080x1350"].map(|s| (n.to_string(), s))).collect::<Vec<_>>());
     let bad = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
