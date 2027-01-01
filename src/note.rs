@@ -21,7 +21,13 @@ pub fn end_of_tag(src: &str, from: usize) -> Option<usize> {
     }).map(|i| from + i + 1)
 }
 
+pub const SPEAKER: &str = "speaker";
+
 pub fn all(src: &str) -> Vec<Note> {
+    every(src).into_iter().filter(|n| n.about != SPEAKER).collect()
+}
+
+pub fn every(src: &str) -> Vec<Note> {
     let mut out = vec![];
     let mut i = 0;
     while let Some(k) = src[i..].find('<').map(|k| i + k) {
@@ -47,7 +53,7 @@ pub fn all(src: &str) -> Vec<Note> {
 pub fn strip(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let mut at = 0;
-    for n in all(src) {
+    for n in every(src) {
         out += &src[at..n.all.start];
         out.extend(src[n.all.clone()].chars().filter(|c| *c == '\n'));
         at = n.all.end;

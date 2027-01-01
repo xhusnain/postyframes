@@ -15,7 +15,7 @@ use vello_cpu::{
     Image, ImageSource, Pixmap, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit,
     color::{AlphaColor, Srgb},
     filter_effects::{EdgeMode, Filter, FilterPrimitive},
-    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
+    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Line, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
     peniko::{ColorStop, Gradient, ImageQuality, ImageSampler},
 };
 
@@ -569,6 +569,34 @@ fn round(s: &Style, r: Rect, grow: f64) -> BezPath {
     RoundedRect::from_rect(r, RoundedRectRadii::new(c[0], c[1], c[2], c[3])).to_path(0.1)
 }
 
+fn decoration(r: Rect, kind: u8) -> Shape2 {
+    let (t, mid) = (r.height(), r.center().y);
+    match kind {
+        1 | 2 => Shape2::Line(crate::vector::dashed(Line::new((r.x0, mid), (r.x1, mid)).to_path(0.1), 0.0, &broken(kind, t)), t, kind == 2),
+        3 => {
+            let mut both = r.to_path(0.1);
+            both.extend(Rect::new(r.x0, r.y0 + t * 2.0, r.x1, r.y1 + t * 2.0).to_path(0.1));
+            Shape2::Path(both)
+        }
+        4 => {
+            let (half, deep) = ((t * 3.0).max(2.0), (t * 1.4).max(1.0));
+            let mut wave = BezPath::new();
+            wave.move_to((r.x0, mid));
+            let steps = (r.width() / half).ceil().min(2000.0) as usize;
+            for i in 0..steps {
+                let (x, up) = (r.x0 + i as f64 * half, if i % 2 == 0 { -deep } else { deep });
+                wave.quad_to((x + half / 2.0, mid + up * 2.0), (x + half, mid));
+            }
+            Shape2::Line(wave, t, true)
+        }
+        _ => Shape2::Path(r.to_path(0.1)),
+    }
+}
+
+fn broken(kind: u8, w: f64) -> [f64; 2] {
+    if kind == 2 { [0.01, w * 2.0] } else { [w * 3.0, w * 2.0] }
+}
+
 fn framed(s: &Style, r: Rect, m: Affine, a: f32, ops: &mut Vec<Op>) {
     let w: [f64; 4] = std::array::from_fn(|i| s.edges[i].0);
     let inner = Rect::new(r.x0 + w[3], r.y0 + w[0], r.x1 - w[1], r.y1 - w[2]);
@@ -933,6 +961,10 @@ impl Film {
     }
 }
 
+pub const SHOW: u8 = 0;
+pub const MUTE: u8 = 1;
+pub const GONE: u8 = 2;
+
 struct Walk<'a> {
     open: f64,
     span: f64,
@@ -1011,7 +1043,8 @@ impl Walk<'_> {
     fn shown(&mut self, i: usize, up: Affine, seen: f64) {
         let n: &Node = &self.scene.nodes[i];
         let around = self.space.take();
-        if !n.here(self.t) {
+        let sieve = self.scene.sieve.get(i).copied().unwrap_or(SHOW);
+        if !n.here(self.t) || sieve == GONE {
             return;
         }
         let look = n.look(self.t);
@@ -1180,6 +1213,10 @@ impl Walk<'_> {
         }
         if s.clip {
             self.shot.ops.push(Op::Clip(outline.clone(), m));
+        }
+        if sieve == MUTE {
+            let own = self.shot.ops.split_off(from);
+            self.shot.ops.extend(own.into_iter().filter(|o| !matches!(o, Op::Draw(..) | Op::Frost(..))));
         }
         self.shot.facts[order].ops.1 = self.shot.ops.len();
         match &n.kind {
@@ -1589,11 +1626,11 @@ impl Walk<'_> {
                         let p = if hollow { Paint::Solid(edge) } else { own_ink.clone() };
                         let ruled = look.rule.color.map_or(p.clone(), Paint::Solid);
                         if let Some(u) = g.underline {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled.clone(), m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
                         }
                         self.shot.ops.push(Op::Draw(Shape2::Glyphs(if hollow { crate::film::Glyphs { line: wide, ..g.clone() } } else { g.clone() }), p.clone(), m2, a * g.fade));
                         if let Some(u) = g.struck {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled, m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled, m2, a * g.fade));
                         }
                         if o2 * g.fade as f64 > 0.3 {
                             let c = m2.as_coeffs();
@@ -1654,22 +1691,26 @@ impl Walk<'_> {
         }
         for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
-            self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+            if s.edge_dash[i] == 0 {
+                self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+                continue;
+            }
+            let (from, to) = if r.width() >= r.height() { ((r.x0, r.center().y), (r.x1, r.center().y)) } else { ((r.center().x, r.y0), (r.center().x, r.y1)) };
+            let line = crate::vector::dashed(Line::new(from, to).to_path(0.1), 0.0, &broken(s.edge_dash[i], *w));
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, *w, s.edge_dash[i] == 2), Paint::Solid(*c), m, a));
         }
         if s.border.0 > 0.0 {
             let w = s.border.0;
             let line = round(s, own.inflate(-w / 2.0, -w / 2.0), -w / 2.0);
-            let line = match s.dashes {
-                1 => crate::vector::dashed(line, 0.0, &[w * 3.0, w * 2.0]),
-                2 => crate::vector::dashed(line, 0.0, &[0.01, w * 2.0]),
-                _ => line,
-            };
+            let line = if s.dashes == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.dashes, w)) };
             self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.dashes == 2), Paint::Solid(s.border.1), m, a));
         }
         if s.ring.0 > 0.0 {
             let (w, _, gap) = s.ring;
             let grow = gap + w / 2.0;
-            self.shot.ops.push(Op::Draw(Shape2::Line(round(s, own.inflate(grow, grow), grow), w, false), Paint::Solid(s.ring.1), m, a));
+            let line = round(s, own.inflate(grow, grow), grow);
+            let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
         }
         if several {
             self.shot.ops.push(Op::Pop);

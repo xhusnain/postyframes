@@ -378,6 +378,7 @@ pub struct Scene {
     pub rush: (f64, f64),
     pub turns: Vec<(usize, usize, f64, f64)>,
     pub frame: Option<(Rect, f64, Option<Color>)>,
+    pub sieve: Vec<u8>,
 }
 
 pub struct Film {
@@ -567,7 +568,7 @@ impl Text {
 type Kin = (String, [f64; 6], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -843,6 +844,12 @@ impl Loader<'_> {
             }
             all = wide;
         }
+        if all.iter().any(|(d, _)| d.name == "animation-name") {
+            let vars = s.vars.clone();
+            let mut solved: Vec<(String, String)> = all.iter().filter(|(d, _)| d.name.starts_with("animation-")).map(|(d, _)| (d.value.clone(), self.vars(&d.value, &vars, 0).unwrap_or_else(|_| d.value.clone()))).collect();
+            solved.dedup();
+            crate::short::moved(&mut all, |v| solved.iter().find(|x| x.0 == v).map_or_else(|| v.to_string(), |x| x.1.clone()));
+        }
         all.sort_by_key(|(d, _)| weight_key(d));
         let side = e.value().attr(crate::sides::MARK).is_some();
         for (d, from) in all.iter().filter(|(d, _)| !d.name.starts_with("--") && !(side && d.name == "content")) {
@@ -864,6 +871,9 @@ impl Loader<'_> {
         }
         if let Err(m) = style::frame(&mut s, &mut lay) {
             self.fail("style", place, m);
+        }
+        if s.border.0 > 0.0 && s.border.1 == style::Color::TRANSPARENT && s.frame.colors == [None; 4] && s.frame.lined != [false; 4] {
+            self.idle(place, "a border without a colour draws nothing here, where a browser takes the text colour. Write it like border: 4px solid currentColor".into());
         }
         self.backs(&mut s, place);
         self.cubes(&mut s.looks, place);
@@ -928,7 +938,10 @@ impl Loader<'_> {
 
     fn family(&mut self, list: &str, place: &str) {
         let first = list.split(',').next().unwrap_or("").trim().trim_matches(['"', '\'']).to_string();
-        if !self.has(&first) && !self.problems.iter().any(|p| p.code == "font" && p.text.contains(&format!("\"{first}\""))) {
+        let other = list.split(',').skip(1).map(|x| x.trim().trim_matches(['"', '\''])).find(|x| self.has(x));
+        if let Some(next) = other.filter(|_| !self.has(&first)) {
+            self.idle(place, format!("the font \"{first}\" was not found, so {next} is used. Put the .ttf or .otf file of {first} in a \"fonts\" folder beside the film, or take the name out"));
+        } else if !self.has(&first) && !self.problems.iter().any(|p| p.code == "font" && p.text.contains(&format!("\"{first}\""))) {
             self.fail("font", place, format!("the font \"{first}\" was not found. {}ut its .ttf or .otf file in a \"fonts\" folder beside the film", crate::fonts::named(&first).map_or("P".into(), |c| format!("{c}, or p"))));
         }
     }
@@ -4329,7 +4342,7 @@ impl Fonts {
         };
         let whole = base.breaks.is_none() && base.balance && crate::lang::korean(text);
         let breaks = if whole { WordBreak::KeepAll } else { base.breaks.unwrap_or_default() };
-        let burst = if whole { OverflowWrap::BreakWord } else { OverflowWrap::Normal };
+        let burst = if base.anywhere { OverflowWrap::Anywhere } else if whole { OverflowWrap::BreakWord } else { OverflowWrap::Normal };
         let held = if base.nowrap { vec![] } else { crate::lang::counted(text, self.lang.is_some_and(|l| l.language() == "ja")) };
         let mut wider = vec![];
         for (i, x) in d.spans.iter().enumerate().filter(|x| x.1.style.room != (0.0, 0.0)) {
@@ -4445,11 +4458,12 @@ impl Fonts {
             Align::Start => parley::Alignment::Start,
             Align::Center => parley::Alignment::Center,
             Align::End => parley::Alignment::End,
+            Align::Justify => parley::Alignment::Justify,
         };
         l.set_alignment(align, AlignmentOptions { align_when_overflowing: true, ..Default::default() });
         let used = Self::wrap(&mut l, Some(full), base.balance);
         let shift = match base.align {
-            Align::Start if !l.is_rtl() && !rtl => 0.0,
+            Align::Start | Align::Justify if !l.is_rtl() && !rtl => 0.0,
             Align::Center => (full - used) / 2.0,
             _ => full - used,
         };
@@ -5843,7 +5857,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         here.truncate(known);
         here.extend(crate::draw::drawn(&l.nodes, dur));
         l.before = here;
-        scenes.push(Scene { id: name, start, dur, enter, over, nodes: std::mem::take(&mut l.nodes), drift, looks, way, spot, tint, named: std::mem::take(&mut l.named), canvas, story, leaves, out_of, rush: (0.0, 0.0), turns, frame: None, marks, steam });
+        scenes.push(Scene { id: name, start, dur, enter, over, nodes: std::mem::take(&mut l.nodes), drift, looks, way, spot, tint, named: std::mem::take(&mut l.named), canvas, story, leaves, out_of, rush: (0.0, 0.0), turns, frame: None, sieve: vec![], marks, steam });
     }
     if scenes.is_empty() {
         return Err(NO_SCENE.into());

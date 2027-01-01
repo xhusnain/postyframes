@@ -99,7 +99,7 @@ pub fn shift(v: &str, base: f64, name: &str) -> String {
     out + rest
 }
 
-fn extent(name: &str) -> (f64, f64, f64, f64) {
+pub fn extent(name: &str) -> (f64, f64, f64, f64) {
     let film = format!("<film width=\"1000\" height=\"1000\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"1s\" style=\"padding: 0px\"><svg viewBox=\"0 0 100 100\" style=\"position: absolute; inset: 0px\"><thing name=\"{name}\" id=\"it\" x=\"50\" y=\"50\" size=\"100\" colors=\"#111111 #222222 #333333 #444444\"/></svg></scene></film>");
     film::read(&film, Path::new("")).ok().and_then(|(f, _)| track::find(&f, "#it", 0).and_then(|w| track::screen(&f, w, 0.5))).map_or((0.0, 10.0, 100.0, 90.0), |r| (r.x0 / 10.0, r.y0 / 10.0, r.x1 / 10.0, r.y1 / 10.0))
 }
@@ -212,22 +212,25 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>, theirs: &[usize]) -> 
 pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, palette: &[&str], words_over: Option<f64>, lead: Option<&str>) -> Option<Flat> {
     let text = seen.split_once(":**").map_or(seen, |b| b.1);
     let text = &["street lamp", "street light", "traffic light"].iter().fold(text.to_string(), |t, two| t.replace(two, if two.starts_with("street") { "streetlamp" } else { "trafficlight" }));
+    let text = &crate::pick::joined(text);
+    let text = &["flower pot", "flowerpot", "plant pot", "pot of flowers", "potted plant"].iter().fold(text.clone(), |t, pot| t.replace(pot, "plant"));
     let text = FIGURES.iter().fold(text.clone(), |t, f| t.replace(&format!(" {f}"), " ").replace(&format!(" {}{}", f[..1].to_uppercase(), &f[1..]), " "));
     let grown = text.contains("apling") && [" tree", "crown"].iter().any(|w| text.contains(w));
     let text = if grown { text.replace("aplings", "apling").replace("Sapling", "Trees").replace("sapling", "trees") } else { text };
     let text = text.as_str();
-    let all = crate::things::all();
+    let all = crate::pick::for_brief(text);
+    let long_known: Vec<&str> = crate::things::all().iter().filter(|t| !t.1.contains('~')).map(|t| t.0).collect();
     let low = text.to_lowercase();
-    let exact = low.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| all.iter().any(|t| [Some(w), w.strip_suffix("es"), w.strip_suffix('s')].contains(&Some(t.0))));
+    let exact = low.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| long_known.iter().any(|t| [Some(w), w.strip_suffix("es"), w.strip_suffix('s')].contains(&Some(t))));
     let naming = crate::meant::naming(text);
     let find = |word: &str| {
         let bare: Vec<&str> = [Some(word), word.strip_suffix("es"), word.strip_suffix('s')].into_iter().flatten().collect();
-        all.iter().find(|t| bare.contains(&t.0)).or_else(|| all.iter().filter(|_| !exact && naming.contains(word)).find(|t| t.1.split_whitespace().any(|k| k.len() > 3 && bare.contains(&k)))).map(|t| t.0.to_string())
+        all.iter().find(|t| bare.contains(&t.0)).or_else(|| all.iter().filter(|t| (!exact || !long_known.contains(&t.0)) && naming.contains(word)).find(|t| t.1.split_whitespace().any(|k| k.len() > 3 && bare.contains(&k)))).map(|t| t.0.to_string())
     };
     let actor = crate::actor::read(text, &find);
     let mut beats = told(text, &|w| if w == VIEW { Some(VIEW.into()) } else { find(w) }, actor.as_ref().map_or(&[], |a| &a.clauses));
     let mut cast: Vec<String> = vec![];
-    for word in text.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
+    for word in crate::sets::elsewhere(text).to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
         if DEEDS.iter().any(|d| d.1.contains(&word)) {
             continue;
         }
@@ -237,6 +240,12 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     }
     if let Some(a) = &actor {
         cast.retain(|c| a.carries.as_ref() != Some(c) && a.seat.as_ref() != Some(c) && !["streetlamp", "sun", "moon", "star", "cloud", "raindrop"].contains(&c.as_str()) && !(low.contains(&format!("its {c}")) && !low.contains(&format!("a {c}"))));
+    }
+    if cast.len() > 1 && ["on a table", "on the table", "onto the table", "onto a table"].iter().any(|k| low.contains(k)) && crate::sets::stands(&crate::actor::quiet(text)).is_some_and(|p| ["room", "desk", "shelf"].contains(&p)) {
+        cast.retain(|c| c != "table");
+    }
+    if cast.len() > 1 && crate::sets::stands(&crate::actor::quiet(text)) == Some("street") {
+        cast.retain(|c| !["lamp", "streetlamp", "house"].contains(&c.as_str()));
     }
     let order = cast.clone();
     cast.sort_by_key(|c| !beats.iter().any(|b| b.who == *c));

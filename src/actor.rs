@@ -115,7 +115,7 @@ pub fn read(seen: &str, find: &dyn Fn(&str) -> Option<String>) -> Option<Actor> 
 }
 
 pub fn quiet(seen: &str) -> String {
-    let Some(who) = read(seen, &|_| None) else { return seen.to_string() };
+    let Some(who) = read(seen, &|_| None) else { return crate::pick::greets(seen) };
     clauses(seen).into_iter().flatten().enumerate().map(|(i, c)| if who.clauses.contains(&i) { words(&c).into_iter().filter(|w| !DOES.iter().any(|d| d.1.contains(w))).collect::<Vec<_>>().join(" ") } else { c }).collect::<Vec<_>>().join(", ")
 }
 

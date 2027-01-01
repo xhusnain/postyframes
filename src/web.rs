@@ -174,6 +174,7 @@ mod vector;
 mod video;
 mod voice;
 mod model;
+mod unpack;
 mod objects;
 mod known;
 mod silent;

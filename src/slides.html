@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0c10; color: #eef0f4; font: 16px/1.45 system-ui, sans-serif; }
+  button { font: inherit; color: inherit; background: #1d2029; border: 1px solid #343946; border-radius: 10px; padding: 9px 15px; cursor: pointer; }
+  button:hover { background: #282c38; }
+  button:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+  #talk { height: 100%; display: grid; place-items: center; position: relative; overflow: hidden; }
+  #talk postyframes-film { width: min(100vw, calc(100vh * __W__ / __H__)); aspect-ratio: __W__ / __H__; }
+  #hint { position: absolute; inset: auto 0 5vh; margin: auto; width: fit-content; max-width: 92vw; text-align: center; background: #0b0c10d9; border: 1px solid #343946; border-radius: 14px; padding: 13px 20px; }
+  #black { position: absolute; inset: 0; background: #000; }
+  #desk { height: 100%; display: grid; grid-template: auto 1fr auto / 1.7fr 1fr; gap: 16px; padding: 18px; }
+  header { grid-column: 1 / -1; display: flex; gap: 22px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  header b { font-size: 30px; font-weight: 650; }
+  header span { color: #a9b0c0; }
+  #now, #then { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  #now postyframes-film, #then canvas { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 10px; background: #000; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; color: #a9b0c0; }
+  #note { flex: 1; overflow: auto; font-size: 25px; line-height: 1.42; white-space: pre-wrap; }
+  footer { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) { #desk { grid-template: auto auto auto 1fr auto / 1fr; overflow: auto; } #then { order: 2; } footer button { flex: 1; } }
+</style>
+</head>
+<body>
+<main id="talk" hidden>
+  <postyframes-film src="." title="__TITLE__"></postyframes-film>
+  <div id="hint">Press → or click to start. P opens the speaker's window, F fills the screen.</div>
+  <div id="black" hidden></div>
+</main>
+<main id="desk" hidden>
+  <header><b id="count"></b><span>Time of the talk <b id="timer">0:00</b></span><span>Clock <b id="clock"></b></span></header>
+  <section id="now"><h2 id="state">Now</h2><postyframes-film src="." muted title="The slide that is shown"></postyframes-film><div id="note" aria-live="polite"></div></section>
+  <section id="then"><h2>Next</h2><canvas width="__W__" height="__H__"></canvas></section>
+  <footer><button data-do="back">← Back</button><button data-do="next">Next →</button><button data-do="black">Black screen</button><button id="zero">Timer to zero</button><button id="open">Open the talk</button></footer>
+</main>
+<script type="module">
+  import "./postyframes.js";
+  const slides = __PLAN__;
+  const steps = slides.flatMap((s, slide) => s.stops.map((to, i) => ({ slide, from: i ? s.stops[i - 1] : s.from, to })));
+  const speaker = new URLSearchParams(location.search).has("speaker");
+  const line = new BroadcastChannel("postyframes-slides " + location.pathname);
+  const root = document.getElementById(speaker ? "desk" : "talk"), film = root.querySelector("postyframes-film"), by = (id) => document.getElementById(id);
+  root.hidden = false;
+  const wanted = Number(location.hash.slice(1)) || 0;
+  let at = wanted ? steps.findLastIndex((s) => s.slide === Math.min(wanted, slides.length) - 1) : -1, playing = false, black = false, run = 0, began = null;
+
+  const halt = (t) => { playing = false; cancelAnimationFrame(run); film.pause(); film.currentTime = t; };
+  const watch = () => {
+    if (!playing) return;
+    if (film.currentTime >= steps[at].to || film.ended) { halt(steps[at].to); tell(); } else run = requestAnimationFrame(watch);
+  };
+  const go = async () => {
+    const s = steps[at];
+    if (Math.abs(film.currentTime - s.from) > 0.15) film.currentTime = s.from;
+    playing = true;
+    await film.play();
+    cancelAnimationFrame(run);
+    run = requestAnimationFrame(watch);
+  };
+  const state = () => ({ at, playing, black, began });
+  const tell = () => {
+    by("hint").hidden = at >= 0;
+    by("black").hidden = !black;
+    if (at >= 0) history.replaceState(null, "", "#" + (steps[at].slide + 1));
+    line.postMessage({ state: state() });
+  };
+  const acts = {
+    next() {
+      if (black) { black = false; return; }
+      if (playing) return halt(steps[at].to);
+      if (at + 1 >= steps.length) return;
+      at++;
+      began ??= Date.now();
+      return go();
+    },
+    back() { black = false; at = Math.max(playing ? at : at - 1, 0); halt(steps[at].to); },
+    first() { at = 0; halt(steps[0].to); },
+    last() { at = steps.length - 1; halt(steps[at].to); },
+    black() { black = !black; },
+  };
+  const act = async (name) => {
+    if (speaker) return line.postMessage({ do: name });
+    await acts[name]();
+    tell();
+  };
+  const desk = () => window.open(location.pathname + "?speaker", "postyframes-speaker", "width=1100,height=720");
+
+  const keys = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next", Enter: "next", ArrowLeft: "back", ArrowUp: "back", PageUp: "back", Backspace: "back", Home: "first", End: "last", b: "black", B: "black", ".": "black" };
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target.closest("button") && [" ", "Enter"].includes(e.key))) return;
+    if (keys[e.key]) { e.preventDefault(); e.stopImmediatePropagation(); act(keys[e.key]); }
+    else if (/^p$/i.test(e.key) && !speaker) desk();
+    else if (/^f$/i.test(e.key) && !speaker) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+  }, true);
+
+  const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0"); };
+
+  if (speaker) {
+    document.title = "Speaker: " + document.title;
+    let shown = null, heard = false, zero = null;
+    const draw = async () => {
+      const s = steps[Math.max(shown.at, 0)], next = steps[shown.at + 1];
+      by("count").textContent = shown.at < 0 ? "Not started" : `${s.slide + 1} of ${slides.length}`;
+      by("state").textContent = shown.black ? "Now: the screen is black" : shown.at < 0 ? "First slide" : "Now";
+      by("note").textContent = slides[s.slide].note || "No note for this slide.";
+      const c = root.querySelector("canvas"), ask = shown;
+      if (!next) { c.hidden = true; root.querySelector("#then h2").textContent = "This is the last one"; return; }
+      c.hidden = false;
+      root.querySelector("#then h2").textContent = next.slide === s.slide && shown.at >= 0 ? "Next, on the same slide" : "Next";
+      const px = await film.picture(next.to);
+      if (shown === ask) c.getContext("2d").putImageData(px, 0, 0);
+    };
+    line.onmessage = async (e) => {
+      if (!e.data.state) return;
+      heard = true;
+      by("open").hidden = true;
+      shown = e.data.state;
+      at = shown.at;
+      film.muted = true;
+      if (at >= 0 && shown.playing) await go(); else if (at >= 0) halt(steps[at].to);
+      draw().catch(() => {});
+    };
+    shown = state();
+    halt(0);
+    draw().catch(() => {});
+    line.postMessage({ do: "hello" });
+    setTimeout(() => { if (!heard) by("open").hidden = false; }, 600);
+    by("open").onclick = () => window.open(location.pathname, "postyframes-talk");
+    by("zero").onclick = () => { zero = Date.now(); };
+    root.addEventListener("click", (e) => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
+    const beat = () => {
+      by("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const from = zero ?? (shown && shown.began);
+      by("timer").textContent = from ? clock(Date.now() - from) : "0:00";
+    };
+    beat();
+    setInterval(beat, 500);
+  } else {
+    line.onmessage = (e) => { if (e.data.do === "hello") tell(); else if (acts[e.data.do]) act(e.data.do); };
+    root.addEventListener("click", (e) => act(e.clientX < innerWidth * 0.25 ? "back" : "next"));
+    halt(at >= 0 ? steps[at].to : 0);
+    tell();
+  }
+  globalThis.postyframesSlides = { steps, state, act };
+</script>
+</body>
+</html>

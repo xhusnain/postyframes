@@ -245,8 +245,13 @@ impl Hand {
         s.flesh(&mut out, &[(-1.7, 0.32), (-1.0, 0.3), (-0.5, 0.1), (-0.1, -0.05), (0.3, 0.0), (0.45, 0.25), (0.44, 0.75), (0.3, 1.02), (-0.1, 1.08), (-0.5, 1.0), (-1.0, 0.92), (-1.7, 0.92)]);
         s.finger(&mut out, [p(-0.2, 0.2), p(-0.02, -0.35), p(0.0, -0.72)], (0.34, 0.25), false, true);
         s.flesh(&mut out, &[(-0.6, 0.3), (-0.36, 0.05), (-0.27, -0.08), (-0.05, -0.08), (0.12, 0.0), (0.2, 0.25), (0.0, 0.6), (-0.4, 0.7)]);
-        for (y, l, w) in [(0.17, 0.5, 0.27), (0.43, 0.53, 0.27), (0.68, 0.49, 0.26), (0.91, 0.42, 0.23)] {
-            s.finger(&mut out, [p(0.12, y), p(l - 0.16, y + 0.005), p(l - 0.05, y + 0.01)], (w, w * 0.94), false, false);
+        for (y, l, w) in [(0.17, 0.5, 0.275), (0.435, 0.57, 0.28), (0.69, 0.5, 0.255), (0.905, 0.37, 0.21)] {
+            let sinks = (y - 0.17) * 0.07;
+            s.finger(&mut out, [p(0.06 + sinks, y - sinks), p(l - 0.2, y), p(l - 0.05, y + 0.02)], (w, w * 0.9), false, false);
+            let mut k = BezPath::new();
+            k.move_to((l - 0.17, y - w * 0.3));
+            k.quad_to((l - 0.13, y), (l - 0.17, y + w * 0.3));
+            line(&mut out, k, s.1, 0.02);
         }
         cuff(&mut out, Affine::rotate(std::f64::consts::FRAC_PI_2) * Affine::translate((0.62, 1.4)), self.sleeve, 0.78);
         self.put(out)
@@ -255,10 +260,7 @@ impl Hand {
     pub fn behind(&self) -> Vec<Part> {
         let mut out = vec![];
         let s = Skin(self.skin, darker(self.skin, 0.17));
-        s.flesh(&mut out, &[(-0.27, 2.75), (-0.36, 2.0), (-0.62, 1.5), (-0.7, 0.9), (-0.5, 0.5), (0.5, 0.5), (0.66, 1.0), (0.6, 1.55), (0.38, 2.0), (0.31, 2.75)]);
-        for (y, w) in [(-0.12, 0.27), (0.17, 0.28), (0.46, 0.27), (0.73, 0.24)] {
-            s.finger(&mut out, [p(0.45, y + 0.1), p(0.62, y + 0.05), p(0.7, y)], (w, w * 0.96), false, false);
-        }
+        s.flesh(&mut out, &[(-0.27, 2.75), (-0.36, 2.0), (-0.62, 1.5), (-0.7, 0.9), (-0.5, 0.5), (0.4, -0.1), (0.6, -0.2), (0.72, -0.05), (0.78, 0.35), (0.77, 0.85), (0.7, 1.25), (0.6, 1.6), (0.38, 2.05), (0.31, 2.75)]);
         fill(&mut out, RoundedRect::new(-0.62, -1.35, 0.62, 1.2, 0.17).to_path(0.002), Color::new([0.106, 0.165, 0.255, 1.0]));
         fill(&mut out, Self::glass(), Color::new([0.965, 0.97, 0.98, 1.0]));
         self.put(out)
@@ -276,8 +278,20 @@ impl Hand {
         let mut out = vec![];
         let s = Skin(self.skin, darker(self.skin, 0.17));
         fill(&mut out, RoundedRect::new(-0.17, -1.22, 0.17, -1.145, 0.037).to_path(0.002), Color::new([0.106, 0.165, 0.255, 1.0]));
-        for (y, l, w) in [(-0.12, 0.1, 0.27), (0.17, 0.14, 0.28), (0.46, 0.13, 0.27), (0.73, 0.07, 0.24)] {
-            s.finger(&mut out, [p(0.74, y + 0.02), p(0.66, y), p(0.6 - l * 0.6, y)], (w, w * 0.88), false, false);
+        for (y, l, w, drop) in [(-0.1, 0.13, 0.25, 0.1), (0.17, 0.2, 0.265, 0.07), (0.45, 0.17, 0.255, 0.03), (0.71, 0.08, 0.215, -0.01)] {
+            let tip = 0.58 - l;
+            let mut shade = BezPath::new();
+            shade.move_to((0.6, y - w * 0.3 + drop));
+            shade.line_to((tip - 0.02, y - w * 0.3 + drop + 0.03));
+            shade.quad_to((tip - 0.17, y + drop + 0.06), (tip - 0.02, y + w * 0.62 + drop + 0.02));
+            shade.line_to((0.6, y + w * 0.62 + drop));
+            shade.close_path();
+            fill(&mut out, shade, Color::new([0.05, 0.06, 0.1, 0.16]));
+            s.finger(&mut out, [p(0.73, y - 0.03), p(0.67, y + drop * 0.3), p(tip, y + drop)], (w, w * 0.8), false, false);
+            let mut k = BezPath::new();
+            k.move_to((0.63, y - w * 0.34 + drop * 0.4));
+            k.quad_to((0.6, y + drop * 0.4), (0.63, y + w * 0.3 + drop * 0.4));
+            line(&mut out, k, s.1, 0.02);
         }
         s.finger(&mut out, [p(-0.5, 1.3), p(-0.74, 0.62), p(-0.56, 0.1)], (0.36, 0.24), true, true);
         s.flesh(&mut out, &[(-0.36, 1.95), (-0.58, 1.5), (-0.67, 1.2), (-0.62, 0.95), (-0.5, 0.97), (-0.42, 1.22), (-0.1, 1.3), (0.3, 1.35), (0.3, 1.9)]);

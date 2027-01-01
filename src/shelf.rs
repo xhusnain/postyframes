@@ -1,4 +1,4 @@
-const TEXT: &str = include_str!("../assets/shelf.txt");
+const TEXTS: [&str; 2] = [include_str!("../assets/shelf.txt"), include_str!("../assets/shelf-more.txt")];
 
 pub struct Piece {
     pub name: &'static str,
@@ -22,7 +22,7 @@ pub const KINDS: [(&str, &str); 9] = [
 const STAGE: &str = "<scene id=\"over-NAME\" duration=\"4s\" style=\"padding: 0px; background: linear-gradient(160deg, #6f8d98, #2b3840)\">\n  <svg decorative viewBox=\"0 0 1000 1000\" style=\"position: absolute; left: calc(50vw - 50fu); bottom: 0px; width: 100fu; height: 100fu\"><circle cx=\"500\" cy=\"{430 + 6*sin(t)}\" r=\"130\" fill=\"#d9a27c\"/><path d=\"M240 1000C240 700 360 610 500 610C640 610 760 700 760 1000Z\" fill=\"#c9d2d4\"/></svg>\n";
 
 pub fn all() -> impl Iterator<Item = Piece> {
-    TEXT.split("\n= ").filter_map(|b| {
+    TEXTS.into_iter().flat_map(|t| t.split("\n= ")).filter_map(|b| {
         let (head, code) = b.trim_start_matches("= ").split_once('\n')?;
         let mut h = head.splitn(3, " | ");
         Some(Piece { name: h.next()?, kind: h.next()?, when: h.next()?, code: code.trim() })

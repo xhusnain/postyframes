@@ -466,6 +466,13 @@ impl Build {
         ((up * up + fore * fore - 2.0 * up * fore * exact::sin_cos(TIGHT.to_radians()).1).sqrt(), 0.995 * (up + fore))
     }
 
+    pub fn arms_out(&self) -> bool {
+        self.legs.len() == 2 && !self.arms.is_empty() && self.arms.iter().all(|a| {
+            let way = sub(a.end, self.origin(a.joints[0]));
+            way[1].abs() < 0.5 * len(way)
+        })
+    }
+
     pub fn shoulder(&self, arm: usize) -> V {
         self.origin(self.arms[arm].joints[0])
     }
