@@ -22412,3 +22412,58 @@ fn a_flat_draft_lets_the_person_of_the_brief_act() {
     assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn css_written_in_other_ways_draws_the_same_picture() {
+    let d = temp("css-ways");
+    let (f, g) = (d.join("f.html"), d.join("g.html"));
+    let film = |to: &std::path::Path, body: &str| std::fs::write(to, format!("<film width=\"400\" height=\"400\" fps=\"30\"><style>@keyframes grow {{ from {{ width: 40px }} to {{ width: 240px }} }}</style><scene duration=\"1s\" style=\"padding: 0px; display: block\">{body}</scene></film>")).unwrap();
+    let shot = |from: &std::path::Path| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", from.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read(&o).unwrap()
+    };
+    let inner = |css: &str| format!("<div style=\"width: 300px; height: 200px; background: #dddddd; font-size: 20px; {css}\">Harbor opens at nine, every day of the week</div>");
+    for (a, b) in [
+        ("font-size: large", "font-size: 18px"),
+        ("font-size: 24pt", "font-size: 32px"),
+        ("width: 2in; height: 1in", "width: 192px; height: 96px"),
+        ("font-weight: bolder", "font-weight: 700"),
+        ("transform: matrix(0, 1, -1, 0, 20, 10)", "transform: translate(20px, 10px) rotate(90deg)"),
+        ("transform: translate3d(30px, 10px, 0) translateZ(0)", "transform: translate(30px, 10px)"),
+        ("border: thick solid #c00", "border: 5px solid #c00"),
+        ("border: 8px solid; border-color: #c00 #0c0 #00c #000", "border-style: solid; border-width: 8px; border-color: #c00 #0c0 #00c #000"),
+        ("border-bottom: thin solid #000", "border-bottom: 1px solid #000"),
+        ("clip-path: path(\"M0 0 L200 0 L100 120 Z\")", "clip-path: polygon(0px 0px, 200px 0px, 100px 120px)"),
+        ("animation-name: grow; animation-duration: 2s; animation-timing-function: linear", "animation: grow 2s linear"),
+        ("overflow-x: hidden; white-space: nowrap", "overflow: hidden; white-space: nowrap"),
+        ("font-family: 'Nowhere Sans', 'Instrument Serif'", "font-family: 'Instrument Serif'"),
+    ] {
+        film(&f, &inner(a));
+        film(&g, &inner(b));
+        assert!(shot(&f) == shot(&g), "{a}\n{b}");
+    }
+    let row = |a: &str, b: &str| format!("<div style=\"display: flex; width: 300px; height: 60px; {a}\"><div style=\"background: #c33; {b}\">a</div><div style=\"background: #33c; width: 50px\">b</div></div>");
+    for ((a, k), (b, l)) in [(("grid-gap: 20px", ""), ("gap: 20px", "")), (("", "flex: auto"), ("", "flex: 1 1 auto")), (("", "flex: 120px"), ("", "flex: 1 1 120px"))] {
+        film(&f, &row(a, k));
+        film(&g, &row(b, l));
+        assert!(shot(&f) == shot(&g), "{a}{k}\n{b}{l}");
+    }
+    let long = |css: &str| format!("<div style=\"width: 100px; font-size: 30px; {css}\">supercalifragilistic</div>");
+    film(&f, &long("overflow-wrap: break-word"));
+    film(&g, &long("word-break: break-word"));
+    assert!(shot(&f) == shot(&g));
+    film(&g, &long(""));
+    assert!(shot(&f) != shot(&g));
+    let just = |css: &str| format!("<div style=\"width: 300px; font-size: 24px; {css}\">Harbor opens at nine, every day of the week, all year</div>");
+    film(&f, &just("text-align: justify"));
+    film(&g, &just(""));
+    assert!(shot(&f) != shot(&g));
+    for (css, drawn) in [("border-bottom: 4px dashed #000", "border-bottom: 4px solid #000"), ("outline: 4px dotted #000", "outline: 4px solid #000")] {
+        film(&f, &inner(css));
+        film(&g, &inner(drawn));
+        assert!(shot(&f) != shot(&g), "{css}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

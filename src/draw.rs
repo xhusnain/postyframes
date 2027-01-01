@@ -15,7 +15,7 @@ use vello_cpu::{
     Image, ImageSource, Pixmap, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit,
     color::{AlphaColor, Srgb},
     filter_effects::{EdgeMode, Filter, FilterPrimitive},
-    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
+    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Line, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
     peniko::{ColorStop, Gradient, ImageQuality, ImageSampler},
 };
 
@@ -567,6 +567,10 @@ fn round(s: &Style, r: Rect, grow: f64) -> BezPath {
         if v > 0.0 { (v + grow).max(0.0) } else { 0.0 }
     });
     RoundedRect::from_rect(r, RoundedRectRadii::new(c[0], c[1], c[2], c[3])).to_path(0.1)
+}
+
+fn broken(kind: u8, w: f64) -> [f64; 2] {
+    if kind == 2 { [0.01, w * 2.0] } else { [w * 3.0, w * 2.0] }
 }
 
 fn framed(s: &Style, r: Rect, m: Affine, a: f32, ops: &mut Vec<Op>) {
@@ -1654,22 +1658,26 @@ impl Walk<'_> {
         }
         for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
-            self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+            if s.edge_dash[i] == 0 {
+                self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+                continue;
+            }
+            let (from, to) = if r.width() >= r.height() { ((r.x0, r.center().y), (r.x1, r.center().y)) } else { ((r.center().x, r.y0), (r.center().x, r.y1)) };
+            let line = crate::vector::dashed(Line::new(from, to).to_path(0.1), 0.0, &broken(s.edge_dash[i], *w));
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, *w, s.edge_dash[i] == 2), Paint::Solid(*c), m, a));
         }
         if s.border.0 > 0.0 {
             let w = s.border.0;
             let line = round(s, own.inflate(-w / 2.0, -w / 2.0), -w / 2.0);
-            let line = match s.dashes {
-                1 => crate::vector::dashed(line, 0.0, &[w * 3.0, w * 2.0]),
-                2 => crate::vector::dashed(line, 0.0, &[0.01, w * 2.0]),
-                _ => line,
-            };
+            let line = if s.dashes == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.dashes, w)) };
             self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.dashes == 2), Paint::Solid(s.border.1), m, a));
         }
         if s.ring.0 > 0.0 {
             let (w, _, gap) = s.ring;
             let grow = gap + w / 2.0;
-            self.shot.ops.push(Op::Draw(Shape2::Line(round(s, own.inflate(grow, grow), grow), w, false), Paint::Solid(s.ring.1), m, a));
+            let line = round(s, own.inflate(grow, grow), grow);
+            let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
         }
         if several {
             self.shot.ops.push(Op::Pop);

@@ -32,8 +32,28 @@ fn logical(name: &str) -> Option<(&str, &str, Option<bool>)> {
     }
 }
 
+const OTHER: [(&str, &str); 4] = [("grid-gap", "gap"), ("grid-row-gap", "row-gap"), ("grid-column-gap", "column-gap"), ("word-wrap", "overflow-wrap")];
+
+const MOVE: [&str; 7] = ["animation-name", "animation-duration", "animation-timing-function", "animation-delay", "animation-iteration-count", "animation-direction", "animation-fill-mode"];
+
 pub fn known(name: &str) -> bool {
-    name == "font" || name == "flex-flow" || logical(name).is_some()
+    name == "font" || name == "flex-flow" || OTHER.iter().any(|o| o.0 == name) || logical(name).is_some()
+}
+
+pub fn moved(all: &mut Vec<(Decl, u8)>, value: impl Fn(&str) -> String) {
+    let Some(at) = all.iter().rposition(|(d, _)| d.name == MOVE[0]) else { return };
+    if all.iter().any(|(d, _)| d.name == "animation") {
+        return;
+    }
+    let lists: Vec<Vec<String>> = MOVE.iter().map(|n| all.iter().rev().find(|(d, _)| d.name == *n).map_or(vec![], |(d, _)| split_top(&value(&d.value), ','))).collect();
+    let moves: Vec<String> = (0..lists[0].len()).filter(|i| lists[0][*i] != "none").map(|i| {
+        let one = |k: usize, or: &str| lists[k].get(i % lists[k].len().max(1)).cloned().unwrap_or_else(|| or.to_string());
+        [one(0, ""), one(1, "0s"), one(2, "ease"), one(3, "0s"), one(4, "1"), one(5, "normal"), one(6, "")].join(" ")
+    }).collect();
+    let (mut joined, from) = all[at].clone();
+    (joined.name, joined.value) = ("animation".into(), if moves.is_empty() { "none".into() } else { moves.join(", ") });
+    all.retain(|(d, _)| !MOVE.contains(&d.name.as_str()));
+    all.push((joined, from));
 }
 
 fn font(v: &str) -> Result<Vec<(String, String)>, String> {
@@ -86,7 +106,9 @@ fn flow(v: &str) -> Result<Vec<(String, String)>, String> {
 }
 
 pub fn long(d: &Decl, value: &str, rtl: bool) -> Result<Vec<Decl>, String> {
-    let made = if d.name == "font" {
+    let made = if let Some(o) = OTHER.iter().find(|o| o.0 == d.name) {
+        vec![(o.1.to_string(), value.to_string())]
+    } else if d.name == "font" {
         font(value)?
     } else if d.name == "flex-flow" {
         flow(value)?

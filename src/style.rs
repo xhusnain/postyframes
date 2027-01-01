@@ -124,6 +124,7 @@ pub enum Align {
     Start,
     Center,
     End,
+    Justify,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -142,6 +143,25 @@ pub struct Frame {
     pub ring: bool,
 }
 
+fn width(v: &str, u: &Units) -> Option<f64> {
+    match v {
+        "thin" => Some(1.0),
+        "medium" => Some(3.0),
+        "thick" => Some(5.0),
+        v => u.px(v).ok().filter(|w| *w >= 0.0),
+    }
+}
+
+fn styled(v: &str) -> Option<(u8, bool)> {
+    match v {
+        "solid" => Some((0, true)),
+        "none" | "hidden" => Some((0, false)),
+        "dashed" => Some((1, true)),
+        "dotted" => Some((2, true)),
+        _ => None,
+    }
+}
+
 pub fn frame(s: &mut Style, l: &mut taffy::Style) -> Result<(), String> {
     let Some(given) = s.frame.widths else { return Ok(()) };
     let wide: [f64; 4] = std::array::from_fn(|i| if s.frame.lined[i] { given[i] } else { 0.0 });
@@ -149,7 +169,7 @@ pub fn frame(s: &mut Style, l: &mut taffy::Style) -> Result<(), String> {
     let [top, right, bottom, left] = wide.map(|w| taffy::prelude::length(w as f32));
     l.border = taffy::Rect { left, right, top, bottom };
     let even = wide.iter().all(|w| *w == wide[0]) && (wide[0] == 0.0 || tint.iter().all(|c| *c == tint[0]));
-    if !even && s.dashes != 0 {
+    if !even && (s.dashes != 0 || s.edge_dash != [0; 4]) {
         return Err("a dashed or dotted border needs one width and one colour on all four sides. Give border-width one size, or use border-style: solid".into());
     }
     s.border = (if even { wide[0] } else { 0.0 }, tint[0]);
@@ -211,6 +231,9 @@ pub struct Style {
     pub nowrap: bool,
     pub balance: bool,
     pub breaks: Option<parley::WordBreak>,
+    pub anywhere: bool,
+    pub edge_dash: [u8; 4],
+    pub ring_dash: u8,
     pub rtl: Option<bool>,
     pub tabular: bool,
     pub cover: bool,
@@ -290,6 +313,9 @@ impl Style {
             nowrap: false,
             balance: false,
             breaks: None,
+            anywhere: false,
+            edge_dash: [0; 4],
+            ring_dash: 0,
             rtl: None,
             tabular: false,
             cover: true,
@@ -328,6 +354,8 @@ impl Style {
             rule: Rule::default(),
             border: (0.0, Color::TRANSPARENT),
             dashes: 0,
+            edge_dash: [0; 4],
+            ring_dash: 0,
             edges: [(0.0, Color::TRANSPARENT); 4],
             frame: Frame::default(),
             shadows: vec![],
@@ -442,7 +470,7 @@ fn number(s: &str) -> Result<f64, String> {
 impl Units {
     pub fn len(&self, s: &str) -> Result<Len, String> {
         let s = s.trim();
-        for (u, k) in [("rem", 16.0), ("em", self.em), ("px", 1.0), ("vw", self.w / 100.0), ("vh", self.h / 100.0), ("fu", (self.w / 100.0).min(self.h / 148.0)), ("vmin", self.w.min(self.h) / 100.0), ("vmax", self.w.max(self.h) / 100.0)] {
+        for (u, k) in [("rem", 16.0), ("em", self.em), ("px", 1.0), ("vw", self.w / 100.0), ("vh", self.h / 100.0), ("fu", (self.w / 100.0).min(self.h / 148.0)), ("vmin", self.w.min(self.h) / 100.0), ("vmax", self.w.max(self.h) / 100.0), ("pt", 96.0 / 72.0), ("pc", 16.0), ("cm", 96.0 / 2.54), ("mm", 96.0 / 25.4), ("in", 96.0)] {
             if let Some(n) = s.strip_suffix(u) {
                 return Ok(Len::Px(number(n)? * k));
             }
@@ -845,6 +873,15 @@ pub fn transform(v: &str, u: &Units) -> Result<Vec<Tf>, String> {
         let first = a.first().ok_or(format!("{name}() is empty"))?;
         let zero = Len::Px(0.0);
         let ratio = |s: &String| s.strip_suffix('%').map_or_else(|| number(s), |p| Ok(number(p)? / 100.0));
+        if name.trim() == "matrix" {
+            let n = a.iter().map(|x| number(x)).collect::<Result<Vec<_>, _>>()?;
+            let [p, q, r, t, x, y] = n[..] else { return Err("matrix() takes six numbers".into()) };
+            let wide = p.hypot(q);
+            let (lean, tall) = if wide > 0.0 { ((p * r + q * t) / wide, (p * t - q * r) / wide) } else { (0.0, 0.0) };
+            let lean = if tall != 0.0 { (lean / tall).atan().to_degrees() } else { 0.0 };
+            out.extend([Tf::Move(Len::Px(x), Len::Px(y)), Tf::Rotate(q.atan2(p).to_degrees()), Tf::Skew(lean, 0.0), Tf::Scale(wide, tall)]);
+            continue;
+        }
         out.push(match name.trim() {
             "translate" => Tf::Move(u.len(first)?, a.get(1).map_or(Ok(zero), |s| u.len(s))?),
             "translateX" => Tf::Move(u.len(first)?, zero),
@@ -861,8 +898,12 @@ pub fn transform(v: &str, u: &Units) -> Result<Vec<Tf>, String> {
             "skewY" => Tf::Skew(0.0, slant(first)?),
             "skew" => Tf::Skew(slant(first)?, a.get(1).map_or(Ok(0.0), |s| slant(s))?),
             "perspective" => continue,
+            "translateZ" if u.len(first)? == zero => continue,
+            "translate3d" if a.len() == 3 && u.len(&a[2])? == zero => Tf::Move(u.len(first)?, u.len(&a[1])?),
+            "scale3d" if a.len() == 3 && ratio(&a[2])? == 1.0 => Tf::Scale(ratio(first)?, ratio(&a[1])?),
+            "rotate3d" if a.len() == 4 && number(first)? == 0.0 && number(&a[1])? == 0.0 && number(&a[2])? > 0.0 => Tf::Rotate(degrees(&a[3])?),
             n @ ("translateZ" | "translate3d" | "rotate3d" | "scale3d" | "scaleZ" | "matrix3d") => return Err(format!("{n}() is not supported: boxes have no depth here. A card turns over with rotateY and transform-style: preserve-3d. For things with real depth use <world>")),
-            n => return Err(format!("{n}() is not supported. Use translate, scale, rotate, skewX, skewY, rotateX or rotateY")),
+            n => return Err(format!("{n}() is not supported. Use translate, scale, rotate, skewX, skewY, rotateX, rotateY or matrix")),
         });
     }
     Ok(out)
@@ -1119,7 +1160,24 @@ pub fn cut(v: &str, u: &Units) -> Result<Option<Cut>, String> {
         }
         return Ok(Some(Cut::Shape(all.into())));
     }
-    Err(format!("\"{v}\" is not supported. Use inset(), circle(), ellipse() or polygon()"))
+    if let Some(a) = args(v, "path") {
+        let d = a.trim().trim_matches(['"', '\'']);
+        let line = vello_cpu::kurbo::BezPath::from_svg(d).map_err(|_| format!("\"{v}\" is not a path. Write it like path(\"M0 0 L100 0 L50 80 Z\")"))?;
+        let (mut all, mut parts) = (vec![], 0);
+        vello_cpu::kurbo::flatten(line, 0.25, |e| match e {
+            vello_cpu::kurbo::PathEl::MoveTo(p) => {
+                parts += 1;
+                all.push((Len::Px(p.x), Len::Px(p.y)));
+            }
+            vello_cpu::kurbo::PathEl::LineTo(p) => all.push((Len::Px(p.x), Len::Px(p.y))),
+            _ => {}
+        });
+        if parts != 1 || all.len() < 3 {
+            return Err(format!("\"{v}\" needs one closed shape: one M, then the way round it"));
+        }
+        return Ok(Some(Cut::Shape(all.into())));
+    }
+    Err(format!("\"{v}\" is not supported. Use inset(), circle(), ellipse(), polygon() or path()"))
 }
 
 pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units) -> Result<(), String> {
@@ -1143,6 +1201,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "display" => match v {
             "inline" | "inline-block" => {}
             "inline-flex" => l.display = Display::Flex,
+            "flow-root" | "list-item" => l.display = Display::Block,
             _ => l.display = layout(v, u)?,
         },
         "position" => match v {
@@ -1193,6 +1252,10 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             let p = split_top(v, ' ');
             if v == "none" {
                 (l.flex_grow, l.flex_shrink) = (0.0, 0.0);
+            } else if v == "auto" || v == "initial" {
+                (l.flex_grow, l.flex_shrink, l.flex_basis) = ((v == "auto") as u8 as f32, 1.0, taffy::prelude::auto());
+            } else if p.len() == 1 && number(&p[0]).is_err() {
+                (l.flex_grow, l.flex_shrink, l.flex_basis) = (1.0, 1.0, sized(&p[0], u)?);
             } else {
                 l.flex_grow = number(&p[0])? as f32;
                 l.flex_shrink = p.get(1).map_or(Ok(1.0), |x| number(x))? as f32;
@@ -1245,6 +1308,18 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "grid-column-end" => l.grid_column.end = end(name, v)?,
         "grid-row-start" => l.grid_row.start = end(name, v)?,
         "grid-row-end" => l.grid_row.end = end(name, v)?,
+        "overflow-x" | "overflow-y" => match v {
+            "hidden" | "clip" => s.clip = true,
+            "visible" => {}
+            _ => return Err(format!("{name}: {v} is not supported. A film can't scroll")),
+        },
+        "overflow-wrap" => {
+            s.anywhere = match v {
+                "anywhere" | "break-word" => true,
+                "normal" => false,
+                _ => return Err(format!("\"{v}\" is not supported. Use normal, break-word or anywhere")),
+            }
+        }
         "overflow" => {
             s.clip = match v {
                 "hidden" | "clip" => true,
@@ -1299,27 +1374,32 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "table-layout" if v == "auto" => {}
         "table-layout" => return Err(format!("{v} is not supported: columns fit their content. Give the cells of one row a width: th {{ width: 25% }}")),
         "border-color" => {
-            s.border.1 = if v.eq_ignore_ascii_case("currentcolor") { s.color } else { color(v)? };
-            s.frame.colors = [Some(s.border.1); 4];
+            if split_top(v, ' ').len() > 1 {
+                let each = sides(v, color)?;
+                s.border.1 = each[0];
+                s.frame.colors = each.map(Some);
+                s.frame.widths.get_or_insert([s.border.0; 4]);
+            } else {
+                s.border.1 = if v.eq_ignore_ascii_case("currentcolor") { s.color } else { color(v)? };
+                s.frame.colors = [Some(s.border.1); 4];
+            }
         }
         "border-style" => {
-            s.dashes = match v {
-                "solid" | "none" => 0,
-                "dashed" => 1,
-                "dotted" => 2,
-                _ => return Err(format!("border-style: {v} is not supported. Use solid, dashed or dotted")),
-            };
-            s.frame.lined = [v != "none"; 4];
+            let wrong = || format!("border-style: {v} is not supported. Use solid, dashed or dotted");
+            let each = sides(v, |x| styled(x).ok_or_else(wrong))?;
+            let mut drawn = each.iter().filter(|x| x.1).map(|x| x.0);
+            s.dashes = drawn.next().unwrap_or(0);
+            if drawn.any(|d| d != s.dashes) {
+                return Err(format!("border-style: {v} is not supported: the lines of a box have one style. Use solid, dashed or dotted, with none for a side without a line"));
+            }
+            s.frame.lined = each.map(|x| x.1);
+            if s.frame.lined.iter().any(|x| *x != s.frame.lined[0]) {
+                s.frame.widths.get_or_insert([if s.border.0 > 0.0 { s.border.0 } else { 3.0 }; 4]);
+            }
         }
         "border-width" => {
             s.frame.widths = Some(sides(v, |x| {
-                let wide = match x {
-                    "thin" => Some(1.0),
-                    "medium" => Some(3.0),
-                    "thick" => Some(5.0),
-                    x => u.px(x).ok().filter(|w| *w >= 0.0),
-                };
-                wide.ok_or_else(|| format!("{x} is not a width. Write border-width: 4px, or two to four for top, right, bottom and left: 4px 8px"))
+                width(x, u).ok_or_else(|| format!("{x} is not a width. Write border-width: 4px, or two to four for top, right, bottom and left: 4px 8px"))
             })?);
         }
         "border" => {
@@ -1334,7 +1414,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
                     "dashed" => s.dashes = 1,
                     "dotted" => s.dashes = 2,
                     "double" => return Err("border style double is not supported. Use solid, dashed or dotted".into()),
-                    p => match u.px(p) {
+                    p => match width(p, u).map_or_else(|| u.px(p), Ok) {
                         Ok(w) => s.border.0 = w,
                         Err(_) if p.eq_ignore_ascii_case("currentcolor") => (s.border.1, s.frame.colors) = (s.color, [Some(s.color); 4]),
                         Err(_) => {
@@ -1348,13 +1428,15 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             l.border = taffy::Rect { left: b, right: b, top: b, bottom: b };
         }
         "border-top" | "border-right" | "border-bottom" | "border-left" => {
-            let (mut w, mut c, mut given, mut seen) = (0.0, s.color, None, true);
+            let (mut w, mut c, mut given, mut seen, mut dash) = (0.0, s.color, None, true, 0);
             for p in split_top(v, ' ') {
                 match p.as_str() {
                     "solid" => {}
                     "none" => seen = false,
-                    "dashed" | "dotted" | "double" => return Err(format!("border style {p} works on the whole border, not on one side. Use border: 4px {p} #000, or solid here")),
-                    p => match u.px(p) {
+                    "dashed" => dash = 1,
+                    "dotted" => dash = 2,
+                    "double" => return Err("border style double is not supported. Use solid, dashed or dotted".into()),
+                    p => match width(p, u).map_or_else(|| u.px(p), Ok) {
                         Ok(x) => w = x,
                         Err(_) => {
                             c = color(p)?;
@@ -1371,6 +1453,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             };
             *side = taffy::prelude::length(w as f32);
             s.edges[i] = (w, c);
+            s.edge_dash[i] = dash;
             (s.frame.lined[i], s.frame.colors[i]) = (seen, given);
             if let Some(all) = &mut s.frame.widths {
                 all[i] = w;
@@ -1395,11 +1478,31 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             }
         }
         "font-family" => s.family = v.into(),
-        "font-size" => s.size = u.len(v)?.of(u.em),
+        "font-size" => {
+            s.size = match v {
+                "xx-small" => 9.0,
+                "x-small" => 10.0,
+                "small" => 13.0,
+                "medium" => 16.0,
+                "large" => 18.0,
+                "x-large" => 24.0,
+                "xx-large" => 32.0,
+                "xxx-large" => 48.0,
+                "smaller" => u.em / 1.2,
+                "larger" => u.em * 1.2,
+                v => u.len(v)?.of(u.em),
+            }
+        }
         "font-weight" => {
             s.weight = match v {
                 "normal" => 400.0,
                 "bold" => 700.0,
+                "bolder" if s.weight < 350.0 => 400.0,
+                "bolder" if s.weight < 550.0 => 700.0,
+                "bolder" => s.weight.max(900.0),
+                "lighter" if s.weight < 550.0 => s.weight.min(100.0),
+                "lighter" if s.weight < 750.0 => 400.0,
+                "lighter" => 700.0,
                 _ => number(v)? as f32,
             }
         }
@@ -1421,6 +1524,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
                 "left" | "start" => Align::Start,
                 "center" => Align::Center,
                 "right" | "end" => Align::End,
+                "justify" => Align::Justify,
                 _ => return Err(format!("{v} is not supported")),
             }
         }
@@ -1455,6 +1559,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "text-decoration-style" => return Err(format!("a {v} line is not supported, only a solid one. Leave the word out, or draw the line with an <svg> under the words")),
         "text-decoration-skip-ink" | "background-attachment" if matches!(v, "none" | "auto" | "scroll" | "local") => {}
         "white-space" => s.nowrap = v == "nowrap",
+        "word-break" if v == "break-word" => s.anywhere = true,
         "word-break" => {
             s.breaks = Some(match v {
                 "normal" => parley::WordBreak::Normal,
@@ -1528,6 +1633,35 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             _ => return Err(format!("text-anchor: {v} is not a value. Use start, middle or end")),
         }),
         "animation" => s.anims = animation(v)?,
+        "animation-timing-function" => {
+            let all = split_top(v, ',');
+            let eased = all.iter().map(|x| ease(x).ok_or_else(|| format!("{x} is not an easing"))).collect::<Result<Vec<_>, _>>()?;
+            s.anims.iter_mut().zip(eased.iter().cycle()).for_each(|(a, e)| a.ease = *e);
+        }
+        "animation-iteration-count" => {
+            let times = if v == "infinite" { f64::INFINITY } else { number(v)? };
+            s.anims.iter_mut().for_each(|a| a.count = times);
+        }
+        "animation-direction" => {
+            let (reverse, alternate) = match v {
+                "normal" => (false, false),
+                "reverse" => (true, false),
+                "alternate" => (false, true),
+                "alternate-reverse" => (true, true),
+                _ => return Err(format!("{v} is not a direction. Use normal, reverse, alternate or alternate-reverse")),
+            };
+            s.anims.iter_mut().for_each(|a| (a.reverse, a.alternate) = (reverse, alternate));
+        }
+        "animation-fill-mode" => {
+            let (before, after) = match v {
+                "none" => (false, false),
+                "forwards" => (false, true),
+                "backwards" => (true, false),
+                "both" => (true, true),
+                _ => return Err(format!("{v} is not a fill mode. Use none, forwards, backwards or both")),
+            };
+            s.anims.iter_mut().for_each(|a| (a.before, a.after) = (before, after));
+        }
         "animation-delay" => {
             let d = seconds(v)?;
             s.anims.iter_mut().for_each(|a| a.delay = d);
@@ -1612,11 +1746,16 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "paint-order" => s.under = v.starts_with("stroke") || v.starts_with("markers stroke"),
         "outline" => {
             s.ring = (0.0, s.color, s.ring.2);
+            s.ring_dash = 0;
             for p in split_top(v, ' ').iter().filter(|p| !matches!(p.as_str(), "none" | "0" | "solid")) {
-                if matches!(p.as_str(), "dashed" | "dotted" | "double" | "auto") {
-                    return Err(format!("outline: {p} is not supported. Use solid, or a dashed border"));
+                if let Some((d, _)) = styled(p).filter(|x| x.0 > 0) {
+                    s.ring_dash = d;
+                    continue;
                 }
-                match u.px(p) {
+                if matches!(p.as_str(), "double" | "auto") {
+                    return Err(format!("outline: {p} is not supported. Use solid, dashed or dotted"));
+                }
+                match width(p, u).map_or_else(|| u.px(p), Ok) {
                     Ok(x) => s.ring.0 = x.max(0.0),
                     Err(_) => s.ring.1 = color(p)?,
                 }

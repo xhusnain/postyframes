@@ -1042,6 +1042,17 @@ As in a browser: flex, grid, `position`, sizes, `overflow: hidden`, borders, `bo
 
 Fonts inside: Inter (default), Bricolage Grotesque, Instrument Serif, JetBrains Mono. Others: a `fonts` folder beside the film. `<pre>` keeps breaks and spaces; `<code>`, `<kbd>`, `<samp>` are fixed-width. `<hr>`, `<button>`, `<dl>`, `<sub>`, `<sup>`, `<ins>`, `<var>`, `<dfn>`, `<table>` work. Anything unknown gives an error with its line, an attribute that does nothing is named (`data-…` is yours).
 
+## More CSS
+
+Beside what "CSS that works" names:
+
+- Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in q`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
+- Lines: `thin`, `medium`, `thick`; `dashed` and `dotted` also on one side and on `outline`; up to four colours in `border-color`.
+- Movement: `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`. `transform: matrix()`, and `translate3d`, `rotate3d` that stay flat.
+- Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
+
+Not as in a browser: a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
+
 ## Good films
 
 Before you write, answer in one line each: what is the one object of this film, what does each fact look like, and what is the last picture?
