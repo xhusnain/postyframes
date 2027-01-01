@@ -82,7 +82,7 @@ impl Stage<'_> {
     pub(super) fn light_up(&mut self, low: &str, lamp: usize, day: bool) {
         let kind = self.cast[lamp].kind.clone();
         let k = if day && heads(&kind) { 1.0 } else { strength(&kind) };
-        let haze = if day && heads(&kind) { Some("0") } else if kind == "desk-lamp" { Some("0") } else if heads(&kind) { Some("0.3") } else { None };
+        let haze = if day && heads(&kind) { Some("0") } else if kind == "desk-lamp" { Some(if low.contains("beam") { "0.4" } else { "0" }) } else if heads(&kind) { Some("0.3") } else { None };
         for j in self.cast.iter_mut().filter(|a| a.kind == kind).flat_map(|a| a.joints.iter_mut()).filter(|j| j.0 == "beam") {
             j.1 = haze.unwrap_or("1").into();
         }
@@ -121,7 +121,11 @@ impl Stage<'_> {
         }
         let a = &mut self.cast[lamp];
         a.face = turn;
+        let rocks = a.go[5].iter().any(|g| g == "rock").then(|| [a.go[1].clone(), a.go[5].clone()]);
         a.go = Default::default();
+        if let Some([up, over]) = rocks {
+            (a.go[1], a.go[5]) = (up, over);
+        }
         if (to.0 - turn).abs() > 1.0 {
             a.go[4].push(format!("{}*bend", num(to.0 - turn)));
         }

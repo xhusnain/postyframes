@@ -567,6 +567,21 @@ pub fn able() -> bool {
     way.load(Ordering::Relaxed) == 2
 }
 
+fn known() -> bool {
+    WAY[wants_shared() as usize].load(Ordering::Relaxed) != 0
+}
+
+pub fn sketches() -> bool {
+    (known() || !OURS.load(Ordering::SeqCst) || crate::guard::settled()) && on()
+}
+
+pub fn ahead() {
+    let may = std::env::var("PF_DRAW").map_or(true, |v| !["processor", "plain", "no-chip"].contains(&v.as_str()));
+    if may && !known() && OURS.load(Ordering::SeqCst) && !NEVER.load(Ordering::Relaxed) && shunned().is_none() {
+        crate::guard::late();
+    }
+}
+
 pub fn off() {
     WAY[wants_shared() as usize].store(1, Ordering::SeqCst);
     crate::draw::forget();

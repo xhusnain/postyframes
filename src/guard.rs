@@ -14,6 +14,7 @@ const FROZE: &str = "froze: ";
 const DONE: &str = "done: ";
 const FILE: &str = "file: ";
 const PAUSE: Duration = Duration::from_millis(300);
+const DRAWS: [&str; 15] = ["render", "still", "look", "sheet", "check", "state", "facts", "why", "diff", "try", "glance", "doubts", "retell", "embed", "motion"];
 
 static OWN: OnceLock<PathBuf> = OnceLock::new();
 static ALONE: OnceLock<()> = OnceLock::new();
@@ -65,7 +66,7 @@ fn solid(args: &[String]) -> bool {
     let command = args.first().map_or("", |a| a.as_str());
     let apart = command == "render" && args.iter().any(|a| ["--on", "--part", "--light"].contains(&a.as_str()));
     let off = std::env::var("PF_DRAW").is_ok_and(|v| ["processor", "plain", "no-chip"].contains(&v.as_str()));
-    ["render", "still", "look", "sheet"].contains(&command) && !apart && !off && args.iter().filter(|a| a.ends_with(".html")).filter_map(|f| fs::read_to_string(f).ok()).any(|t| t.contains("<world"))
+    DRAWS.contains(&command) && !apart && !off && args.iter().filter(|a| a.ends_with(".html")).filter_map(|f| fs::read_to_string(f).ok()).any(|t| t.contains("<world"))
 }
 
 #[cfg(unix)]
@@ -228,10 +229,14 @@ pub fn stand() -> Option<i32> {
     if solid(&args()) { run() } else { None }
 }
 
+pub fn settled() -> bool {
+    let command = args().first().cloned().unwrap_or_default();
+    watched() || ALONE.get().is_some() || std::env::var_os("PF_CHIP_TRIAL").is_some() || ["mcp", "preview", "edit", "serve", "part-here", "chip"].contains(&command.as_str())
+}
+
 pub fn late() {
     static ONCE: Once = Once::new();
-    let command = args().first().cloned().unwrap_or_default();
-    if watched() || ALONE.get().is_some() || std::env::var_os("PF_CHIP_TRIAL").is_some() || ["mcp", "preview", "edit", "serve", "part-here", "chip"].contains(&command.as_str()) {
+    if settled() {
         return;
     }
     ONCE.call_once(|| {
@@ -246,6 +251,24 @@ pub fn late() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_that_draws_3d_is_protected_from_its_start_and_does_its_work_once() {
+        let d = std::env::temp_dir().join(format!("pf-solid-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let film = |name: &str, body: &str| {
+            let p = d.join(name);
+            fs::write(&p, format!("<film><scene duration=\"1s\">{body}</scene></film>")).unwrap();
+            p.to_str().unwrap().to_string()
+        };
+        let (deep, flat) = (film("deep.html", "<world><mesh shape=\"box\"></mesh></world>"), film("flat.html", "<h1>Words</h1>"));
+        let ask = |line: &[&str]| solid(&line.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        for c in ["check", "state", "facts", "why", "diff", "try", "glance", "doubts", "retell", "embed", "motion", "look", "sheet", "still", "render"] {
+            assert!(ask(&[c, &deep]) && !ask(&[c, &flat]), "{c}");
+        }
+        assert!(!ask(&["read", &deep]) && !ask(&["render", &deep, "--part", "1"]) && ask(&["diff", &flat, &deep]));
+        fs::remove_dir_all(d).unwrap();
+    }
 
     #[test]
     fn a_start_that_fails_is_tried_once_more() {

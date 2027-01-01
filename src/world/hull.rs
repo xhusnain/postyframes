@@ -1,5 +1,5 @@
 use super::{Fixed, Lit, V3, World, add, cross, dot, joined, mul, norm, sub};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -12,7 +12,7 @@ const ALONE: usize = 50_000;
 const HANDS: usize = 8;
 const PIECE: usize = 60_000;
 
-fn boxed<'a>(points: impl Iterator<Item = &'a V3>) -> [V3; 2] {
+pub(super) fn boxed<'a>(points: impl Iterator<Item = &'a V3>) -> [V3; 2] {
     points.fold([[f32::MAX; 3], [f32::MIN; 3]], |[lo, hi], p| [[0, 1, 2].map(|c| lo[c].min(p[c])), [0, 1, 2].map(|c| hi[c].max(p[c]))])
 }
 
@@ -125,8 +125,30 @@ pub(super) fn turned(p: &[V3; 3], eye: V3, out: f32) -> bool {
     out * dot(cross(sub(p[1], p[0]), sub(p[2], p[0])), sub(eye, p[0])) < 0.0
 }
 
+fn mark(from: usize, all: impl Iterator<Item = f32>) -> u64 {
+    all.fold(from as u64, |h, v| (h ^ v.to_bits() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(27))
+}
+
 fn exact(tris: &[Lit]) -> u64 {
-    tris.iter().flat_map(|l| l.rest).flatten().fold(tris.len() as u64, |h, v| (h ^ v.to_bits() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(27))
+    mark(tris.len(), tris.iter().flat_map(|l| l.rest).flatten())
+}
+
+static PROVEN: Mutex<BTreeMap<u64, bool>> = Mutex::new(BTreeMap::new());
+const PROOFS: usize = 200_000;
+
+fn proven(tris: &[[V3; 3]]) -> bool {
+    let key = mark(tris.len(), tris.iter().flatten().flatten().copied());
+    if let Some(good) = PROVEN.lock().ok().and_then(|p| p.get(&key).copied()) {
+        return good;
+    }
+    let good = outward(tris) != 0.0;
+    if let Ok(mut p) = PROVEN.lock() {
+        if p.len() >= PROOFS {
+            p.clear();
+        }
+        p.insert(key, good);
+    }
+    good
 }
 
 fn blocks(run: &[Lit], corners: &[V3], fan: &[[u32; 3]], covers: &dyn Fn(usize, u16) -> bool, known: &Mutex<HashMap<u64, bool>>) -> Vec<Block> {
@@ -146,7 +168,7 @@ fn blocks(run: &[Lit], corners: &[V3], fan: &[[u32; 3]], covers: &dyn Fn(usize, 
                 let key = exact(&run[lits.clone()]);
                 let told = known.lock().ok().and_then(|k| k.get(&key).copied());
                 let good = told.unwrap_or_else(|| {
-                    let good = outward(&tris) != 0.0;
+                    let good = proven(&tris);
                     if let Ok(mut k) = known.lock() {
                         k.insert(key, good);
                     }
@@ -288,6 +310,21 @@ mod tests {
         let (mut corners, mut fan) = (vec![], vec![]);
         joined(&lits, &mut corners, &mut fan);
         blocks(&lits, &corners, &fan, &|_, _| covers, &Default::default()).iter().map(|b| b.out).collect()
+    }
+
+    #[test]
+    fn a_proof_that_is_kept_says_what_a_new_one_says() {
+        let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let caps = [[0, 1, 2], [0, 2, 3]];
+        for (body, good) in [(prism(&square, &caps, 0.7), true), (prism(&square, &caps, 0.000011), false)] {
+            let key = mark(body.len(), body.iter().flatten().flatten().copied());
+            assert!(!PROVEN.lock().unwrap().contains_key(&key));
+            assert_eq!((proven(&body), outward(&body) != 0.0), (good, good));
+            assert_eq!(PROVEN.lock().unwrap().get(&key), Some(&good));
+            assert_eq!(proven(&body), good);
+            let moved: Vec<[V3; 3]> = body.iter().map(|t| t.map(|p| [p[0] + 1.0, p[1], p[2]])).collect();
+            assert_ne!(key, mark(moved.len(), moved.iter().flatten().flatten().copied()));
+        }
     }
 
     #[test]

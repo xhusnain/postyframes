@@ -460,7 +460,8 @@ fn picks(brief: &str) -> Vec<(String, &'static Object)> {
 pub fn named(brief: &str, film: &str) -> Vec<String> {
     let place = film.split("<set name=\"").nth(1).and_then(|r| r.split('"').next()).and_then(|n| crate::sets::all().into_iter().find(|s| s.name == n));
     let built = |w: &str| place.as_ref().is_some_and(|s| s.place.contains(&w) || s.holds(w));
-    picks(brief)
+    let things: String = brief.lines().filter(|l| l.matches("(#").count() < 2).map(|l| format!("{l}\n")).collect();
+    picks(&things)
         .into_iter()
         .filter(|(w, o)| !film.contains(&format!("name=\"{}\"", o.name)) && (film.contains(&format!("id=\"{}\"", w.replace(' ', "-"))) || !built(&w.replace(' ', "-"))))
         .map(|(w, o)| {

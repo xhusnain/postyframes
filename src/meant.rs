@@ -540,6 +540,8 @@ impl Main {
 
     pub fn others(&self, seen: &str, film: &str) -> String {
         let all = split(seen);
+        let place = film.split("<set name=\"").nth(1).and_then(|r| r.split('"').next()).and_then(|n| crate::sets::all().into_iter().find(|s| s.name == n));
+        let stands = |w: &str| place.as_ref().is_some_and(|s| s.place.contains(&w) || s.holds(w));
         let mut out: Vec<String> = vec![];
         for i in 0..all.len() {
             let before = &all[i.saturating_sub(3)..i];
@@ -551,7 +553,7 @@ impl Main {
             let n = (1..=3.min(i + 1)).rev().find(|n| find(&all[i + 1 - n..=i].join("-")).is_some());
             let Some(n) = n.filter(|n| matches!(find(&all[i + 1 - n..=i].join("-")), Some(Means::Form(_) | Means::Like(..)))) else { continue };
             let word = all[i + 1 - n..=i].join(" ");
-            if crate::stage::one(&word) != self.word && word != self.word && sense(&all[i]).is_none() && !out.contains(&word) && !film.contains(&format!("id=\"{word}\"")) {
+            if crate::stage::one(&word) != self.word && word != self.word && sense(&all[i]).is_none() && !stands(crate::stage::one(&all[i]).as_str()) && !out.contains(&word) && !film.contains(&format!("id=\"{word}\"")) {
                 out.push(word);
             }
         }

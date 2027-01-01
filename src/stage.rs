@@ -292,6 +292,11 @@ fn make(kind: &str, size: [f64; 3], name: &dyn Fn(&str) -> Option<String>, main:
             (format!("<group turn=\"24 0 -18\"><mesh shape=\"sphere\" size=\"1.4\" color=\"#ffffff\" shine=\"0.2\" turn=\"0 {{t*14}} 0\"><skin width=\"512\" height=\"256\"><div style=\"position:absolute; inset:0; background:{bands}\"></div></skin></mesh><mesh shape=\"lathe\" detail=\"96\" profile=\"0.92 -0.01, 1.24 -0.012, 1.24 0.012, 0.92 0.01\" color=\"#{ring}\" shine=\"0.5\"/><mesh shape=\"lathe\" detail=\"96\" profile=\"1.29 -0.01, 1.42 -0.01, 1.42 0.01, 1.29 0.01\" color=\"#{}\" shine=\"0.5\"/></group><light pos=\"-2 1.2 2.6\" color=\"#fff1d8\" power=\"2.6\" reach=\"6\"/>", blend(&ring, "ffffff", 0.35)), [2.6, 1.5, 2.6], vec![])
         }
         "lantern" => ("<mesh shape=\"cylinder\" size=\"0.46 0.1 0.46\" pos=\"0 0.05 0\" color=\"#2f2c2a\" metal=\"0.6\" shine=\"0.6\"/><mesh shape=\"cylinder\" size=\"0.36 0.46 0.36\" pos=\"0 0.34 0\" color=\"#ffd9a0\" opacity=\"0.35\" shine=\"0.9\"/><mesh shape=\"sphere\" size=\"0.2 0.3 0.2\" pos=\"0 0.33 0\" color=\"#ffb45a\" glow light=\"off\" opacity=\"{0.02 + 0.98*@light}\"/><mesh shape=\"cylinder\" size=\"0.37 0.42 0.37\" pos=\"0 0.34 0\" color=\"#ffc46e\" glow light=\"off\" opacity=\"{0.85*@light}\"/><mesh shape=\"cylinder\" size=\"0.03 0.48 0.03\" pos=\"0.19 0.34 0\" color=\"#2f2c2a\"/><mesh shape=\"cylinder\" size=\"0.03 0.48 0.03\" pos=\"-0.19 0.34 0\" color=\"#2f2c2a\"/><mesh shape=\"cone\" size=\"0.5 0.2 0.5\" pos=\"0 0.68 0\" color=\"#2f2c2a\" metal=\"0.6\" shine=\"0.6\"/><mesh shape=\"torus\" size=\"0.3\" tube=\"0.025\" turn=\"90 0 0\" pos=\"0 0.86 0\" color=\"#2f2c2a\"/><light pos=\"0 0.36 0.3\" color=\"#ffb45a\" power=\"{1.8*@light}\" reach=\"4.5\"/>".to_string(), [0.5, 1.0, 0.5], joint("light", "0")),
+        "wrench" => {
+            let Some(whole) = crate::things::solids().into_iter().find(|s| s.name == "wrench") else { return None };
+            let steel = whole.body.find("<mesh ").and_then(|a| Some(&whole.body[a..a + whole.body[a..].find("/>")? + 2]))?;
+            (format!("<group pos=\"0 0.07 1.1\" turn=\"-90 0 0\">{steel}</group>"), [0.68, 0.14, 2.2], vec![])
+        }
         "frame" => {
             let [w, h, d] = [size[0] + 0.3, size[1] + 0.24, size[2] + 0.5];
             let mut s = format!("<mesh shape=\"box\" size=\"{} {} 0.08\" pos=\"0 {} {}\" color=\"#{}\"/>", num(w + 0.24), num(h + 0.24), num(h / 2.0 + 0.01), num(-d / 2.0), blend(second, "ffffff", 0.18));
@@ -818,6 +823,7 @@ impl Stage<'_> {
                 ("cup", _) => 0.8,
                 (_, Place::Street) if a.kind == "car" => 0.8,
                 ("chair" | "desk-lamp", _) if a.said > 0 || a.extra => 0.62,
+                ("wrench", Place::Table | Place::Plain) => 0.48,
                 _ => 1.0,
             };
             if a.extra && matches!(a.kind.as_str(), "pot" | "plant" | "succulent") {
@@ -830,6 +836,9 @@ impl Stage<'_> {
                 continue;
             }
             let kind = self.cast[i].kind.clone();
+            if kind == "wrench" && (i == hero || !matches!(self.place, Place::Table | Place::Plain)) {
+                continue;
+            }
             if let Some((raw, size, joints)) = make(&kind, big, &name, &main, &dark) {
                 let a = &mut self.cast[i];
                 (a.raw, a.size, a.joints) = (Some(raw), size, joints);
@@ -890,6 +899,12 @@ impl Stage<'_> {
                 ("table", Place::Room) if !held.contains(&Some(i)) => {
                     self.cast[i].k = 0.8;
                     self.cast[i].at = [if tall { -2.7 } else { -3.6 }, 0.0, -1.2];
+                }
+                ("wrench", Place::Table | Place::Plain) => {
+                    let n = i - self.row(i)[0];
+                    let [x, z, face] = [[0.55, 0.2, 62.0], [-0.75, 0.45, -38.0], [1.05, -0.35, 78.0], [-1.1, -0.2, -66.0], [0.1, 0.75, 84.0]][n.min(4)];
+                    self.cast[i].at = [x + big[2].min(big[0]) / 2.0 * f64::signum(x), 0.0, z];
+                    self.cast[i].face = face;
                 }
                 ("cardboard-box", _) if self.cast[i].extra => {
                     let n = i - self.row(i)[0];
@@ -963,6 +978,7 @@ impl Stage<'_> {
             let tones = match name {
                 "stage" if evening => format!(" colors=\"#{} #{} #{} #{}\"", blend(&dark, "000000", 0.2), blend(&dark, "ffffff", 0.2), roles::quiet(&main, &dark), blend(&main, &dark, 0.85)),
                 "stage" => format!(" colors=\"#{} #{} #{} #{}\"", blend(&light, "e6d3c3", 0.25), if self.legs.is_empty() { blend(&light, "ffffff", 0.5) } else { blend(&light, "a8957f", 0.5) }, blend(&main, &light, 0.72), blend(&main, &light, 0.82)),
+                "workshop" if evening => format!(" colors=\"#9a6a40 #{} #{} #{main}\"", blend(&dark, "ffffff", 0.12), blend(&dark, "ffffff", 0.3)),
                 "desk" if evening => format!(" colors=\"#a8703f #{wall} #{} #{main}\"", blend(&dark, "ffffff", 0.15)),
                 "living-room" if evening => format!(" colors=\"#{wall} #{} #8a5f3c #{main} #{}\"", blend(&dark, "ffffff", 0.18), blend(&light, &dark, 0.5)),
                 "living-room" => format!(" colors=\"#{} #{} #c79a68 #{} #f3ecdf\"", blend(&light, "ffffff", 0.1), blend(&light, "b9c4bd", 0.45), blend(&main, "ffffff", 0.3)),
@@ -1125,6 +1141,14 @@ impl Stage<'_> {
                 self.drive(i, 0.75 * k, 1.9, a + (b - a) * 0.68, b, false);
             }
             self.did.push("drives its path".into());
+            return Some(i);
+        }
+        let shines = all.iter().enumerate().any(|(n, w)| n > 0 && ["shines", "shining", "glows", "glowing"].contains(&w.as_str())) && !says(&["starts", "begins", "switches"]);
+        if shines && subject == Some(i) && a < 0.6 && joint(self, &["light", "power"]) && !self.lets.iter().any(|l| l.0 == "light_on") {
+            self.lets.push(("light_on".into(), "1".into()));
+            row.iter().for_each(|r| {
+                self.joint(*r, &["light", "power"], "light_on".into());
+            });
             return Some(i);
         }
         if says(&["switches on", "switch on", "lights up", "catches light", "turns on", "glow", "is lit", "come on"]) {
@@ -1291,6 +1315,23 @@ impl Stage<'_> {
                 self.cast[i].fall = Some(("tips", from, None));
                 self.fell.push((i, from, from + 1.1));
             }
+            return Some(i);
+        }
+        if let Some(far) = sways(&all).filter(|_| !low_falls(self.ask.seen)) {
+            if self.did.iter().any(|d| d == "rocks") || self.cast[i].fall.is_some() {
+                return Some(i);
+            }
+            let low = self.ask.seen.to_lowercase();
+            let rights = told(&low, &["smaller and smaller", "stands upright", "comes to rest", "stands still", "settles", "stands back up", "rights itself", "calms"]);
+            let until = if rights { (self.ask.main - 1.6).max(a + 2.0) } else { (a + 3.2).min(self.ask.main) };
+            let foot = self.cast[i].size[0].min(self.cast[i].size[2]) * self.cast[i].k * 0.45;
+            self.lets.push(("bump".into(), num(a.max(0.3))));
+            self.lets.push(("rock".into(), format!("(t > bump)*{}*exp(-{}*max(0, t - bump))*sin({}*max(0, t - bump))", num(far), num(3.4 / (until - a.max(0.3)).max(1.0)), if far < 5.0 { "26" } else { "4.6" })));
+            self.cast[i].go[5].push("rock".into());
+            if far >= 5.0 {
+                self.cast[i].go[1].push(format!("{}*abs(sin(rock*0.01745))", num(foot)));
+            }
+            self.did.push("rocks".into());
             return Some(i);
         }
         if says(&["stands itself upright", "stands upright"]) && !has(&["rolls", "slides", "rides", "glides", "travels"]) {
@@ -1554,6 +1595,21 @@ impl Stage<'_> {
     }
 }
 
+fn sways(all: &[String]) -> Option<f64> {
+    let how = ["back", "to", "from", "far", "over", "gently", "softly", "slightly", "slowly", "left", "side", "hard", "wildly", "heavily", "in", "on", "once", "twice", "again", "a", "until", "but", "and", "when"];
+    let verb = all.iter().enumerate().position(|(n, w)| n > 0 && match w.as_str() {
+        "rocks" => all.get(n + 1).is_none_or(|x| how.contains(&x.as_str())) && !["on", "of", "and", "the", "over", "between", "mossy"].contains(&all[n - 1].as_str()),
+        "wobbles" | "sways" | "teeters" | "trembles" | "rattles" | "totters" => true,
+        _ => false,
+    } || n == 0 && ["wobbles", "rocks", "sways", "teeters", "totters"].contains(&w.as_str()))?;
+    let has = |k: &[&str]| all.iter().any(|w| k.contains(&w.as_str()));
+    Some(if matches!(all[verb].as_str(), "trembles" | "rattles") { 2.5 } else if has(&["far", "wildly", "hard", "heavily", "nearly", "almost"]) { 40.0 } else if has(&["gently", "softly", "slightly"]) { 7.0 } else { 18.0 })
+}
+
+fn low_falls(seen: &str) -> bool {
+    told(&seen.to_lowercase(), &["wobbles and falls", "falls over", "tips over", "topples"])
+}
+
 const HILL: [f64; 5] = [26.0, 7.0, 15.0, -5.4, -7.0];
 
 fn hill(x: f64, z: f64) -> f64 {
@@ -1715,14 +1771,14 @@ pub fn build(ask: &Ask) -> Made {
         }
     }
     let slot = ask.main / ask.body.len().max(1) as f64;
-    let verbs = ["rolls", "slides", "slide", "drives", "rides", "drops", "drop", "hop", "swings", "opens", "open", "rises", "tilts", "turns", "turning", "grows", "switches", "switch", "lifts", "falls", "fills", "catches", "stack", "fold", "bends", "unfolds", "goes", "roll", "wobbles", "pours", "pour", "cuts", "cut", "slices", "lights"];
+    let verbs = ["rolls", "slides", "slide", "drives", "rides", "drops", "drop", "hop", "swings", "opens", "open", "rises", "tilts", "turns", "turning", "grows", "switches", "switch", "lifts", "falls", "fills", "catches", "stack", "fold", "bends", "unfolds", "goes", "roll", "wobbles", "sways", "teeters", "totters", "rattles", "pours", "pour", "cuts", "cut", "slices", "lights"];
     let leads = ["goes", "pulls", "moves", "comes", "holds", "circles", "stops", "stays", "turns", "rises", "drops", "tilts", "lifts", "slides"];
     let is_camera = |c: &str| c.contains("camera");
     let clauses = |x: &str| -> Vec<String> {
         let mut out: Vec<String> = vec![];
         for c in x.to_lowercase().replace(", and ", "|").replace(" and ", "|").replace("; ", "|").replace(", ", "|").replace(" as it ", "|it ").replace("tilts|pours", "pours").split('|') {
             let c = c.trim();
-            let fresh = words(c).iter().any(|w| verbs.contains(&w.as_str())) || is_camera(c) || told(c, &["steam", "spark", "sparkle", "vanish", "vanishes", "handle"]);
+            let fresh = words(c).iter().any(|w| verbs.contains(&w.as_str())) || sways(&words(c)).is_some() || is_camera(c) || told(c, &["steam", "spark", "sparkle", "vanish", "vanishes", "handle"]);
             let mut first = c.split(' ').skip_while(|w| *w == "then");
             let on = out.last().is_some_and(|l| is_camera(l)) && first.next().is_some_and(|w| leads.contains(&w));
             match out.last_mut() {
@@ -1780,7 +1836,8 @@ pub fn build(ask: &Ask) -> Made {
             }
             let was = s.mark();
             let acted = s.act(c, last, t, t + step.max(0.5), chess);
-            if s.unmoved(&was) && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
+            let calms = s.did.iter().any(|d| d == "rocks") && (sways(&words(c)).is_some() || told(c, &["smaller", "swings", "upright", "steady", "still"]));
+            if s.unmoved(&was) && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
                 missed.push(c.to_string());
             }
             if let Some(i) = acted {

@@ -965,6 +965,10 @@ fn keep(film: &str, command: &str) -> PathBuf {
 
 fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, quiet: bool) -> Result<Option<(Film, bool, Vec<Problem>)>, String> {
     let Some(film) = open(file, json, size)? else { return Ok(None) };
+    check_read(film, file, json, size, number, quiet).map(Some)
+}
+
+fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, number: bool, quiet: bool) -> Result<(Film, bool, Vec<Problem>), String> {
     beat::now(format!("checking every frame of {file}"));
     let _small = clip::Small::on();
     memo::open(&Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes"), true);
@@ -976,7 +980,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
     let n = (film.dur * film.fps as f64).round();
     let times = render::moments(&film);
     if quiet {
-        return Ok(Some((film, fine, list)));
+        return Ok((film, fine, list));
     }
     let mut after = past::checked(&film, Path::new(file), size, "check", Some(&list), None);
     after.notes.extend(aside);
@@ -996,7 +1000,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
         numbered(&list);
         println!("{head}: {errors} error{}, {} warning{}", if errors == 1 { "" } else { "s" }, list.len() - errors, if list.len() - errors == 1 { "" } else { "s" });
         after.notes.iter().for_each(|n| println!("{n}"));
-        return Ok(Some((film, fine, list)));
+        return Ok((film, fine, list));
     }
     let asked = review::open(Path::new(file), &film);
     if !json {
@@ -1036,7 +1040,7 @@ fn check_one(file: &str, json: bool, size: Option<(u32, u32)>, number: bool, qui
     if !json && !doubts.is_empty() {
         println!("Not measured, only a look answers:\n{}\nAll in one picture: `postyframes doubts {file} -o doubts.png`", doubts.join("\n"));
     }
-    Ok(Some((film, fine, list)))
+    Ok((film, fine, list))
 }
 
 fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
@@ -1859,6 +1863,11 @@ fn run() -> Result<bool, String> {
             }
             Ok((text_out, solid))
         };
+        let cores = room::cores(std::thread::available_parallelism().map_or(1, |n| n.get()));
+        let lanes = if jobs.len() > 1 { beside::lanes(jobs.len(), cores, room::asked().or_else(room::free)) } else { 1 };
+        if lanes < 2 {
+            world::chip::ahead();
+        }
         if let Some(note) = beside::asked() {
             for (pick, out) in &jobs {
                 std::fs::write(&note, one(*pick, out)?.0).map_err(|e| e.to_string())?;
@@ -1868,8 +1877,6 @@ fn run() -> Result<bool, String> {
         let told = asked::told(file, &text, &jobs)?;
         print!("{told}");
         let earlier = lessons::earlier(&jobs.iter().map(|j| j.1.clone()).collect::<Vec<_>>());
-        let cores = room::cores(std::thread::available_parallelism().map_or(1, |n| n.get()));
-        let lanes = if jobs.len() > 1 { beside::lanes(jobs.len(), cores, room::asked().or_else(room::free)) } else { 1 };
         let mut solid = false;
         if lanes > 1 {
             beat::count("writing the drafts", 0, jobs.len());
@@ -2144,7 +2151,7 @@ fn run() -> Result<bool, String> {
     }
     beat::now(format!("working on {command} for {file}"));
     match command.as_str() {
-        "check" => Ok(check_one(file, a.json, a.size, false, false)?.is_some_and(|x| x.1)),
+        "check" => Ok(check_read(film, file, a.json, a.size, false, false)?.1),
         "brief" => {
             let film_file = a.files.iter().find(|f| f.ends_with(".html")).ok_or("brief needs the brief and the film: postyframes brief brief.md film.html")?;
             let text_file = a.files.iter().find(|f| !f.ends_with(".html")).ok_or("brief needs the brief and the film: postyframes brief brief.md film.html")?;

@@ -4699,10 +4699,6 @@ struct Fixed {
     of: Vec<std::ops::Range<usize>>,
 }
 
-fn boxed(points: &[V3]) -> [V3; 2] {
-    points.iter().fold([[f32::MAX; 3], [f32::MIN; 3]], |[lo, hi], p| [[0, 1, 2].map(|c| lo[c].min(p[c])), [0, 1, 2].map(|c| hi[c].max(p[c]))])
-}
-
 fn joined(lits: &[Lit], corners: &mut Vec<V3>, fan: &mut Vec<[u32; 3]>) {
     let from = corners.len();
     let mut seen = vec![u32::MAX; (lits.len() * 6).next_power_of_two()];
@@ -5451,7 +5447,8 @@ impl World {
         chip::BY.set(if rough { "the processor, as a sketch" } else { "the processor" });
         let ss = if rough || under.is_some() { 1 } else { self.aa };
         let (bw, bh) = (w * ss, h * ss);
-        let _turn = (!rough && chip::on()).then(chip::Turn::take);
+        let quick = if rough { chip::sketches() } else { chip::on() };
+        let _turn = quick.then(chip::Turn::take);
         let (tris_own, fades_own);
         let (tris, fades): (&Lits, &[f32]) = match &under {
             Some(u) => (u.tris, u.fades),
@@ -5637,7 +5634,7 @@ impl World {
         let lens = if rough || under.is_some() { None } else { self.focused(t, eye, look, fwd, h) };
         let near = 0.05f32;
         let mut subs: Vec<Sub> = Vec::with_capacity(tris.runs.iter().map(|r| tris.count(r)).sum::<usize>() / 2);
-        let lean = !rough && chip::on() && self.things.iter().all(|th| chip::draws(th.glass.is_some(), th.live.is_some()));
+        let lean = quick && self.things.iter().all(|th| chip::draws(th.glass.is_some(), th.live.is_some()));
         let mut extra: Vec<Lit> = Vec::with_capacity(if lean { 64 } else { tris.runs.iter().filter(|r| !matches!(r, Run::Fixed(_))).map(|r| tris.count(r)).sum::<usize>() / 2 });
         let screen = |c: V3| [(c[0] * f / aspect / c[2] + 1.0) * 0.5 * bw as f32, (1.0 - c[1] * f / c[2]) * 0.5 * bh as f32, c[2]];
         let (edge, side) = (1.0 / f, aspect / f);
@@ -8340,7 +8337,7 @@ mod tests {
                     let (a, b) = (of(&now), of(&next));
                     (a.len() == b.len()).then(|| a.iter().zip(&b).map(|(a, b)| { let d = sub(*a, *b); dot(d, d).sqrt() }).sum::<f32>())
                 }).sum::<f32>() / n;
-                let [lo, hi] = boxed(&own);
+                let [lo, hi] = hull::boxed(own.iter());
                 let long = { let d = sub(hi, lo); dot(d, d).sqrt().max(0.05) };
                 assert!(own.is_empty() || (said.0 - far / long).abs() < 1e-3, "frame {i}: {} {}", said.0, far / long);
             }
