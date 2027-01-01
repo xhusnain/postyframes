@@ -26,6 +26,7 @@ pub struct Way {
     pub blur: bool,
     pub captions: Option<String>,
     pub master: Option<String>,
+    pub hdr: bool,
     pub scale: Option<u16>,
 }
 
@@ -155,7 +156,7 @@ fn read(film: &Path) -> Vec<Video> {
         let w = &v["with"];
         let size = text(w, "size").and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))));
         let set = w["set"].as_object().map_or(vec![], |o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect());
-        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt"), master: text(w, "master"), scale: w["scale"].as_u64().map(|k| k.clamp(1, 4) as u16) };
+        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt"), master: text(w, "master"), hdr: w["hdr"] == true, scale: w["scale"].as_u64().map(|k| k.clamp(1, 4) as u16) };
         let said = v["values"].as_array()?.iter().filter_map(|x| Some(Said { name: text(x, "name")?, from: text(x, "from")?, at: text(x, "at")?, said: text(x, "said")? })).collect();
         let read = v["read"].as_array().map_or(vec![], |a| a.iter().filter_map(|x| Some(Script { file: text(x, "file")?, hash: text(x, "hash")?, text: text(x, "text") })).collect());
         Some(Video { video: text(v, "video")?, made: text(v, "made")?, film: text(v, "film")?, way, said, read })
@@ -178,6 +179,7 @@ fn write(film: &Path, all: &[Video]) -> Result<(), String> {
             put("draft", w.draft.then(|| json!(true)));
             put("small", w.small.then(|| json!(true)));
             put("master", w.master.as_ref().map(|m| json!(m)));
+            put("hdr", w.hdr.then(|| json!(true)));
             put("scale", w.scale.map(|k| json!(k)));
             put("captions", w.captions.as_ref().map(|c| json!(c)));
             put("blur", (!w.blur).then(|| json!(false)));
@@ -507,7 +509,7 @@ fn pair(was: &str, now: &str) -> (String, String) {
 }
 
 fn settings(way: &Way) -> render::Set {
-    render::Set { blur: way.blur, draft: way.draft, small: way.small, light: false, part: None, only: None, plain: false, master: way.master.as_deref().and_then(render::Master::read) }
+    render::Set { blur: way.blur, draft: way.draft, small: way.small, light: false, part: None, only: None, plain: false, master: way.master.as_deref().and_then(render::Master::read), hdr: way.hdr }
 }
 
 fn study(file: &Path, v: &Video) -> Report {

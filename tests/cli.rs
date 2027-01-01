@@ -23168,3 +23168,53 @@ c.shadowColor = "#000000"; c.shadowOffsetY = 80; c.fillStyle = "#00ff00"; c.fill
     assert_eq!(p.get_pixel(130, 180).0, [0, 0, 0, 255]);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn an_hdr_video_has_white_at_203_nits_and_only_light_above_it() {
+    let dir = temp("hdr");
+    let film = dir.join("a.html");
+    let page = |filter: &str, over: &str| format!(r##"<film width="320" height="568" fps="10"><style>film {{ background: #000 }} div {{ position: absolute; background: #fff }}</style><scene duration="1s"><div style="left: 20px; top: 20px; width: 80px; height: 80px"></div><div style="left: 120px; top: 240px; width: 80px; height: 80px; {filter}"></div>{over}</scene></film>"##);
+    let out = dir.join("a.mp4");
+    let frame = |page: String| {
+        std::fs::write(&film, page).unwrap();
+        let (code, said) = run(&["render", film.to_str().unwrap(), "-o", out.to_str().unwrap(), "--hdr"]);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+        let raw = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&out).args(["-frames:v", "1", "-pix_fmt", "yuv420p10le", "-f", "rawvideo", "-"]).output().unwrap().stdout;
+        let luma: Vec<u16> = raw.as_chunks::<2>().0.iter().take(320 * 568).map(|b| u16::from_le_bytes(*b)).collect();
+        move |x: usize, y: usize| luma[y * 320 + x]
+    };
+    let plain = frame(page("", ""));
+    for (x, y, want) in [(60, 60, 573), (160, 280, 573), (300, 500, 64)] {
+        assert!(plain(x, y).abs_diff(want) <= 6, "{x},{y}: {} not {want}", plain(x, y));
+    }
+    let lit = frame(page("border-radius: 40px; filter: glow(1 40px 0.5)", ""));
+    assert!(lit(60, 60).abs_diff(573) <= 6, "{}", lit(60, 60));
+    assert!(lit(160, 280) > 650, "{}", lit(160, 280));
+    assert!(lit(160, 335) > 80, "{}", lit(160, 335));
+    let covered = frame(page("border-radius: 40px; filter: glow(1 40px 0.5)", r#"<div style="left: 110px; top: 230px; width: 100px; height: 100px; background: #000"></div>"#));
+    assert!(covered(160, 280).abs_diff(64) <= 6, "{}", covered(160, 280));
+    let told = probe(&out, "stream=codec_name,codec_tag_string,pix_fmt,color_space,color_transfer,color_primaries");
+    for part in ["codec_name=hevc", "codec_tag_string=hvc1", "pix_fmt=yuv420p10le", "color_space=bt2020nc", "color_transfer=smpte2084", "color_primaries=bt2020"] {
+        assert!(told.contains(part), "{part} is missing in {told}");
+    }
+    let side = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_frames"]).arg(&out).output().unwrap();
+    let side = String::from_utf8_lossy(&side.stdout);
+    for part in ["Mastering display metadata", "max_luminance=10000000/10000", "Content light level metadata", "max_content=1000"] {
+        assert!(side.contains(part), "{part} is missing");
+    }
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", dir.join("a.mov").to_str().unwrap(), "--hdr"]);
+    assert!(code != 0 && said.contains(".mp4"), "{said}");
+}
+
+#[cfg(unix)]
+#[test]
+fn hdr_without_the_x265_encoder_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp("hdr-none");
+    let (film, fake) = (dir.join("a.html"), dir.join("ffmpeg"));
+    std::fs::write(&film, SLOPE).unwrap();
+    std::fs::write(&fake, "#!/bin/sh\necho ' V....D libx264'\n").unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PATH", &dir).args(["render", film.to_str().unwrap(), "-o", dir.join("a.mp4").to_str().unwrap(), "--hdr"]).output().unwrap();
+    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("libx265"), "{}", String::from_utf8_lossy(&out.stderr));
+}
