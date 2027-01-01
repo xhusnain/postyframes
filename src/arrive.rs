@@ -214,6 +214,11 @@ fn cure(film: String, path: &Path, report: &mut Report) -> (String, Option<Strin
             }
         }
         if film == was {
+            for p in problems.iter().filter(|p| !p.error && p.text.contains("the font \"") && p.text.contains(" was not found, so ")) {
+                let Some(family) = p.text.split_once("the font \"").and_then(|x| x.1.split('"').next()) else { continue };
+                let other = p.text.split_once(" was not found, so ").and_then(|x| x.1.split(" is used").next()).unwrap_or("another font");
+                report.lose(format!("font \"{family}\": {other} stands in. For the real one put its .ttf or .otf file into a \"fonts\" folder beside the film"));
+            }
             let left: Vec<String> = problems.iter().filter(|p| p.error).map(|p| format!("{} {}: {}", p.code, p.place, p.text)).collect();
             return (film, (!left.is_empty()).then(|| format!("{} errors are left, the first: {}", left.len(), left[0])));
         }
