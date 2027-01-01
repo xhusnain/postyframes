@@ -7,7 +7,9 @@ use std::{path::PathBuf, process::Command};
 
 fn run(args: &[&str]) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).current_dir(env!("CARGO_MANIFEST_DIR")).args(args).output().unwrap();
-    (out.status.code().unwrap(), String::from_utf8(out.stdout).unwrap() + &String::from_utf8(out.stderr).unwrap())
+    let told = String::from_utf8(out.stderr).unwrap();
+    let told: String = told.split_inclusive('\n').filter(|l| !l.starts_with("Getting the graphics chip ready, only this once")).collect();
+    (out.status.code().unwrap(), String::from_utf8(out.stdout).unwrap() + &told)
 }
 
 fn temp(name: &str) -> PathBuf {
