@@ -69,14 +69,23 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/chip.rs` | chooses how 3D is drawn; `src/metal.rs` with `chip.metal` for Apple chips, `src/shared.rs` with `shared.wgsl` for all others. A change to the shading in `src/world.rs` goes into both shader files; the test `the_graphics_chip_and_the_processor_draw_the_same_picture` compares them |
 | `src/chipdata.rs`, `src/ahead.rs` | what a 3D picture is for a graphics chip, in bytes; the same work handed to the browser: Rust fills the bytes, `src/player.js` runs `shared.wgsl` |
 | `src/model.rs` | glTF models |
+| `src/unpack.rs`, `src/paint.rs` | models made small for the web (meshopt, quantized, WebP); painting a model in one colour |
 | `src/things.rs`, `assets/solids.txt` | the library of ready 3D objects |
 | `assets/things.txt`, `src/parts.rs` | flat objects; charts, phones and endings in one line |
 | `assets/shelf.txt`, `src/shelf.rs` | ready-made scenes by kind: titles, name bars, callouts, charts, app screens, changes, endings. A new one is text only: `= name | kind | when`, then its code |
+| `assets/shelf-more.txt` | more of those ready-made scenes |
+| `assets/drawn.txt`, `src/drawn.rs`, `src/natural.rs`, `tools/drawn.py` | 854 drawings of Fluent Emoji (MIT) for words the own library lacks; their natural colours and those of the film |
 | `src/cutlist.rs`, `tests/cuts/` | timelines of other programs (`.otio`, `.fcpxml`, `.xml`, `.edl`) turned into a film |
+| `src/handoff.rs`, `src/points.rs` | a film out to those programs, layer by layer; the key points the editor sets |
+| `src/arrive.rs`, `src/arrive/` | projects of other tools turned into a first film by `start`: HyperFrames (`frames.rs`, `page.rs`), Remotion (`tsx.rs` reads the code, `eval.rs` runs it for each frame, `react.rs` writes the film), Figma (`figma.rs`). Every loss is named, every size has a limit |
 | `src/edit.rs`, `src/editor.html` | `postyframes edit`: the timeline and the page on which a person changes the film file; `src/preview.rs` serves it |
+| `src/comments.rs`, `src/comments.js`, `src/slides.rs`, `src/save.js` | pages of `embed`: people write on the picture, a talk with stops, saving the video in the browser |
 | `src/draw.rs`, `src/vector.rs` | 2D drawing |
 | `src/board.rs` | the storyboard `start` writes for a flat brief that tells a story |
+| `src/stage.rs`, `src/meant.rs`, `src/frame.rs` | the 3D draft of `start`: what the brief means, where it stands, what it does; a frame with free places when the library lacks the main thing |
+| `src/plot.rs`, `src/actor.rs`, `src/goes.rs`, `src/pick.rs` | the flat draft: things in their places, what a person does, how a thing walks or hops to its place, which drawing a word means |
 | `src/hdr.rs` | HDR10 video: light above white |
+| `src/video.rs` | a stream in several sizes |
 | `src/flow.rs` | drawings that become one another |
 | `src/ride.rs` | things that follow a line, with stops on the way |
 | `src/formula.rs`, `src/script.rs` | formulas and JavaScript |
@@ -126,6 +135,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `tools/measure.py` | renders five fixed films and writes memory, processor seconds, time and disk; compares two versions. It takes the 3D film from `examples/nursery.html` and the long one from `tools/longfilm.py`: a change there makes older numbers useless, and the line `Films:` shows it |
 | `tools/first.py` | the way of a newcomer: follows the README in an empty home folder, from nothing to the first `.mp4`, and shows time, size and every stop: `python3 tools/first.py --way npx` or `--way curl`. It downloads the released program |
 | `src/web.rs`, `src/player.js`, `src/live.html` | the engine in a browser; `<postyframes-film>`, the element that plays and changes a film in a page |
+| `tools/part.py` | builds all tests and runs one share of them, for the machines on GitHub |
 | `tools/near.py`, `tools/spread.py` | run only the tests whose names hold your words: here, or spread over several GitHub machines |
 | `tests/cli.rs` | nearly all tests, run through the real program |
 | `GUIDE.md` | the manual that agents read before they write a film |
