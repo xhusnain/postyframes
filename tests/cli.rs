@@ -5941,7 +5941,7 @@ fn the_guide_comes_in_chapters_and_loses_nothing() {
     assert!(js.starts_with("## JavaScript\n") && js.contains("## JavaScript libraries") && js.contains("three.js") && !core.contains("three.js") && core.contains("`postyframes guide js`"), "{js}");
     assert!(falls.starts_with("## Things that fall") && !core.contains("## Things that fall"), "{falls}");
     assert!(data.starts_with("One film, many versions:") && data.contains("## Films that stay true") && data.contains("## Many languages"), "{data}");
-    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &whole("css"), &run(&["parts"]).1].map(|t| t.as_str()).concat();
+    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &whole("css"), &whole("video"), &run(&["parts"]).1].map(|t| t.as_str()).concat();
     let lost: Vec<&str> = all.lines().filter(|l| l.len() > 3 && !parts.contains(l.trim())).collect();
     assert!(lost.iter().all(|l| all.find(l) > all.find("\n## Parts\n") && all.find(l) < all.find("\n## Scenes\n")), "{lost:#?}");
     assert!(solid.starts_with("## 3D worlds") && solid.contains("<shot") && !solid.contains("## JavaScript") && !core.contains("## JavaScript"), "{solid}");
@@ -22925,6 +22925,94 @@ fn a_flat_draft_lets_the_person_of_the_brief_act() {
     let (_, film) = drafted("Square (1080x1080)", "A woman walks up to a rabbit, stops and waves.");
     assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+const SLOPE: &str = r#"<film width="320" height="568" fps="10"><scene duration="1s" style="padding: 0px; background: linear-gradient(90deg, #101010, #282828)"></scene></film>"#;
+
+fn probe(file: &std::path::Path, entries: &str) -> String {
+    let out = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "default=nw=1"]).arg(file).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn row_of_light(file: &std::path::Path, wide: usize) -> Vec<u16> {
+    let out = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(file).args(["-frames:v", "1", "-vf", "extractplanes=y", "-pix_fmt", "gray10le", "-f", "rawvideo", "-"]).output().unwrap();
+    out.stdout.chunks_exact(2).skip(wide * 10).take(wide).map(|b| u16::from_le_bytes([b[0], b[1]])).collect()
+}
+
+#[test]
+fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
+    let dir = temp("master");
+    let film = dir.join("a.html");
+    std::fs::write(&film, SLOPE).unwrap();
+    let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    for (kind, pixels) in [("422", "yuv422p10le"), ("444", "yuv444p")] {
+        let out = path(&format!("{kind}.mov"));
+        let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &out, "--master", kind]);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+        let told = probe(out.as_ref(), "stream=codec_name,pix_fmt,color_range,color_space,color_transfer,color_primaries");
+        for part in ["codec_name=prores", pixels, "color_space=bt709", "color_transfer=bt709", "color_primaries=bt709"] {
+            assert!(told.contains(part), "{kind}: {part} is missing in {told}");
+        }
+        assert!(!told.contains("color_range=pc"), "{kind}: {told}");
+    }
+    std::fs::write(dir.join("b.html"), SLOPE.replace("</scene>", "<sound name=\"ding\"/></scene>")).unwrap();
+    let (code, said) = run(&["render", &path("b.html"), "-o", &path("b.mov"), "--master", "422"]);
+    assert!(code == 0 && !said.contains("FAULT") && !said.contains("not the one"), "{said}");
+    let sound = Command::new("ffprobe").args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,sample_rate", "-of", "default=nw=1"]).arg(dir.join("b.mov")).output().unwrap();
+    let sound = String::from_utf8_lossy(&sound.stdout);
+    assert!(sound.contains("codec_name=pcm_s24le") && sound.contains("sample_rate=48000"), "{sound}");
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("a.mp4")]);
+    assert_eq!(code, 0, "{said}");
+    let levels = |file: String| row_of_light(file.as_ref(), 320).into_iter().collect::<std::collections::BTreeSet<_>>().len();
+    let (fine, plain) = (levels(path("422.mov")), levels(path("a.mp4")));
+    assert!(fine >= 50 && plain < 40, "{fine} levels in the master, {plain} in the mp4");
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("b.mp4"), "--master", "422"]);
+    assert!(code != 0 && said.contains(".mov"), "{said}");
+}
+
+#[test]
+fn a_stream_has_variants_that_all_decode_and_a_master_playlist() {
+    let dir = temp("stream");
+    let film = dir.join("a.html");
+    std::fs::write(&film, r##"<film width="720" height="720" fps="10"><scene duration="7s" style="background: #123; color: #fff"><h1 style="animation: rise 2s">Sound and picture</h1><sound name="ding" start="1s"/></scene></film>"##).unwrap();
+    let out = dir.join("web/a.m3u8");
+    std::fs::create_dir_all(dir.join("web")).unwrap();
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("FAULT"), "{said}");
+    let list = std::fs::read_to_string(&out).unwrap();
+    for part in ["RESOLUTION=720x720", "RESOLUTION=540x540", "RESOLUTION=360x360", "AVERAGE-BANDWIDTH=", "FRAME-RATE=10.000", "CODECS=\"avc1.", ",mp4a.40.2\""] {
+        assert!(list.contains(part), "{part} is missing in {list}");
+    }
+    for line in list.lines().filter(|l| !l.starts_with('#')) {
+        let variant = dir.join("web").join(line);
+        let text = std::fs::read_to_string(&variant).unwrap();
+        assert!(text.contains("#EXT-X-MAP:URI=\"init.mp4\"") && text.contains("#EXTINF:6.0") && text.contains("#EXT-X-ENDLIST"), "{text}");
+        let read = Command::new("ffmpeg").args(["-v", "error", "-xerror", "-i"]).arg(&variant).args(["-map", "0", "-f", "null", "-"]).output().unwrap();
+        assert!(read.status.success() && read.stderr.is_empty(), "{line}: {}", String::from_utf8_lossy(&read.stderr));
+    }
+}
+
+#[test]
+fn a_film_rendered_at_twice_the_scale_is_the_same_layout_with_more_pixels() {
+    let dir = temp("scale");
+    let film = dir.join("a.html");
+    std::fs::write(&film, r##"<film width="320" height="568" fps="10"><scene duration="1s" style="background: #123; color: #fff"><h1 style="font-size: 60px">Large words</h1><div style="width: 200px; height: 100px; background: #fc0; box-shadow: 0px 20px 30px #000"></div></scene></film>"##).unwrap();
+    let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    for (out, more) in [("one.mp4", &[][..]), ("two.mp4", &["--scale", "2"][..])] {
+        let mut args = vec!["render", film.to_str().unwrap(), "-o"];
+        let out = path(out);
+        args.push(&out);
+        args.extend(more);
+        let (code, said) = run(&args);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+    }
+    assert!(probe(path("two.mp4").as_ref(), "stream=width,height").contains("width=640\nheight=1136"));
+    let grey = |file: &str| Command::new("ffmpeg").args(["-v", "error", "-i", &path(file), "-frames:v", "1", "-vf", "scale=320:568:flags=area,format=gray", "-f", "rawvideo", "-"]).output().unwrap().stdout;
+    let (a, b) = (grey("one.mp4"), grey("two.mp4"));
+    let off = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / a.len() as f64;
+    assert!(a.len() == 320 * 568 && off < 2.0, "{off}");
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("big.mp4"), "--size", "2000x2000", "--scale", "3"]);
+    assert!(code != 0 && said.contains("4096"), "{said}");
 }
 
 #[test]

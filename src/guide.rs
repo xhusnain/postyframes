@@ -14,7 +14,7 @@ const SOLID: [&str; 11] = [
     "- Start every world from a light mood:",
     "- **Words stay clear.**",
 ];
-const APART: [(&str, &[&str]); 14] = [
+const APART: [(&str, &[&str]); 15] = [
     ("changes", &["## Scene changes"]),
     ("3d", &["## 3D worlds"]),
     ("falls", &["## Things that fall"]),
@@ -29,6 +29,7 @@ const APART: [(&str, &[&str]); 14] = [
     ("data", &["## Films that stay true", "## Many languages"]),
     ("work", &["## Every question you can ask"]),
     ("machines", &["## Several machines"]),
+    ("video", &["## Video files"]),
 ];
 const MANY: &str = "One film, many versions:";
 
@@ -150,7 +151,7 @@ pub fn guide(asked: &[String]) -> Result<String, String> {
         Some(_) if at == 1 && matches!(name, "" | "3d") => format!("Part 1 of {} ends here. Next: write the film, this part is enough to begin{}. More, when the film needs it: {}", pages.len(), if name.is_empty() { " and for a good flat film" } else { "" }, (2..=pages.len()).map(|k| format!("{} ({})", call(name, k), topics(&pages[k - 1]))).map(|t| t.replace(" ()", "")).collect::<Vec<_>>().join(", ")),
         Some(next) if topics(next).is_empty() => format!("Part {at} of {} ends here. Next: {}", pages.len(), call(name, at + 1)),
         Some(next) => format!("Part {at} of {} ends here. Next, before you write: {} ({})", pages.len(), call(name, at + 1), topics(next)),
-        None if name.is_empty() => format!("The guide ends here. Only when the film needs it: {} (a <world>), {} (from one scene to the next), {} (every question about a film), {} (things that fall, bounce, stack), {} (one thing sets off the next, promises), {} (rings, arrows, labels), {} (colour looks, light, film, print, blur), {} (scripts, formulas that draw, libraries), {} (more CSS), {} (voice, music, captions), {} (any sound said in words), {} (many versions, languages, values from files), {} (several computers)", call("3d", 1), call("changes", 1), call("work", 1), call("falls", 1), call("causes", 1), call("marks", 1), call("effects", 1), call("js", 1), call("css", 1), call("sound", 1), call("sounds", 1), call("data", 1), call("machines", 1)),
+        None if name.is_empty() => format!("The guide ends here. Only when the film needs it: {} (a <world>), {} (from one scene to the next), {} (every question about a film), {} (things that fall, bounce, stack), {} (one thing sets off the next, promises), {} (rings, arrows, labels), {} (colour looks, light, film, print, blur), {} (scripts, formulas that draw, libraries), {} (more CSS), {} (voice, music, captions), {} (sounds in words), {} (versions, languages, data), {} (several computers), {} (HLS)", call("3d", 1), call("changes", 1), call("work", 1), call("falls", 1), call("causes", 1), call("marks", 1), call("effects", 1), call("js", 1), call("css", 1), call("sound", 1), call("sounds", 1), call("data", 1), call("machines", 1), call("video", 1)),
         None => format!("This chapter ends here. Next: write the film, then `postyframes look film.html`. The main text is {}", call("", 1)),
     };
     Ok(format!("{body}\n\n{end}\n"))

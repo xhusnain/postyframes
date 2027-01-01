@@ -31,6 +31,7 @@ pub struct Slopes {
     solid: bool,
     line: usize,
     any: bool,
+    all: bool,
 }
 
 static ROOMS: Mutex<Vec<Slopes>> = Mutex::new(vec![]);
@@ -149,7 +150,7 @@ impl Slopes {
 
     fn lay(&mut self, px: &[u8], at: usize, step: usize, way: i8, n: usize, second: bool) {
         let light = |i: usize| bright(&px[(at + i * step) & !3..]);
-        if light(0) && light(n / 2) && light(n - 1) {
+        if !self.all && light(0) && light(n / 2) && light(n - 1) {
             if (0..n).all(light) {
                 return;
             }
@@ -207,7 +208,8 @@ impl Slopes {
             self.same.push(same);
             if !same {
                 self.deep.resize(cells * 4, 0);
-                self.deep.iter_mut().zip(row.as_chunks::<4>().0).for_each(|(d, p)| *d = !bright(p) as u8);
+                let all = self.all;
+                self.deep.iter_mut().zip(row.as_chunks::<4>().0).for_each(|(d, p)| *d = (all || !bright(p)) as u8);
                 self.dim.iter_mut().zip(self.deep.as_chunks::<4>().0).for_each(|(a, d)| *a = u32::from_ne_bytes(*d) != 0);
                 self.solid &= clear(row);
             }
@@ -217,7 +219,7 @@ impl Slopes {
     }
 
     fn darken(&mut self, px: &[u8]) {
-        if !self.any {
+        if !self.any || self.all {
             return;
         }
         for y in (0..self.rows.len()).filter(|y| self.rows[*y]) {
@@ -412,6 +414,23 @@ pub fn even(px: &mut [u8], w: usize) {
     let mut room = ROOMS.lock().unwrap_or_else(PoisonError::into_inner).pop().unwrap_or_default();
     room.find(px, w);
     dither(px, w, &room);
+    back(room);
+}
+
+pub fn deep(px: &[u8], w: usize, out: &mut Vec<u8>) {
+    let mut room = ROOMS.lock().unwrap_or_else(PoisonError::into_inner).pop().unwrap_or_default();
+    room.all = true;
+    room.find(px, w);
+    out.clear();
+    out.resize(px.len() * 2, 0);
+    for (y, (row, out)) in px.chunks_exact(w * 4).zip(out.chunks_exact_mut(w * 8)).enumerate() {
+        let off = room.row(y);
+        for (x, (v, o)) in row.iter().zip(out.as_chunks_mut::<2>().0).enumerate() {
+            let fine = off.map_or(0, |off| (off[x] as i32 * 257 + 128) >> 8);
+            *o = ((*v as i32 * 257 + fine).clamp(0, 65535) as u16).to_le_bytes();
+        }
+    }
+    room.all = false;
     back(room);
 }
 
