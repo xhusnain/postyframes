@@ -1747,14 +1747,18 @@
 <path d="M33.5 66 L55 68 L54 76 L32.5 74 Z M70 62 L80 60 L81.5 68 L71.5 70 Z" fill="$b"/>
 <path d="M33 88 V96 M39 88 V97 M45 89 V96 M51 89 V97 M66 87 L68 95 M73 86 L75 94 M80 84 L83 92" stroke="$a" stroke-width="2.6" stroke-linecap="round"/>
 = sneaker | sneakers trainers trainer running footwear sport
+<g transform="translate(0 5)">
 <path d="M8 74 V42 Q8 36 14 36 L30 40 Q36 30 44 32 L64 54 Q76 60 88 62 Q97 66 96 76 Z" fill="$a"/>
 <path d="M8 40 Q16 50 30 40 L24 38 Q18 44 12 36 Z" fill="$d" opacity="0.45"/>
 <path d="M8 58 Q20 58 26 74 H8 Z" fill="$b"/>
 <path d="M68 74 Q72 60 88 62 Q97 66 96 76 Z" fill="$b"/>
-<path d="M27 70 Q50 70 74 56 Q56 74 40 74 Z" fill="$c"/>
+<path d="M34 64 Q52 66 66 60" fill="none" stroke="$c" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 5"/>
+<circle cx="23" cy="50" r="6" fill="$c"/>
+<circle cx="23" cy="50" r="2.6" fill="$b"/>
 <path d="M40 44 L50 36 M46 50 L56 42 M52 55 L62 48" stroke="$c" stroke-width="3.4" stroke-linecap="round"/>
 <path d="M4 74 H97 Q98 88 88 88 H10 Q4 88 4 82 Z" fill="$c"/>
 <path d="M4 82 H97 Q96 88 88 88 H10 Q4 88 4 82 Z" fill="$d"/>
+</g>
 = glove | gloves work gardening hand safety protection
 <path d="M30 70 L14 54 Q8 46 14 42 Q20 39 26 46 L34 54 V20 Q34 13 40 13 Q46 13 46 20 V46 H48 V11 Q48 4 54 4 Q60 4 60 11 V46 H62 V16 Q62 9 68 9 Q74 9 74 16 V48 H76 V28 Q76 22 81 22 Q87 22 87 28 V60 Q87 72 78 80 H38 Q36 76 30 70 Z" fill="$a"/>
 <path d="M34 54 V62 M46 22 V46 M60 20 V46 M74 22 V48" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
@@ -2010,3 +2014,166 @@
 <path d="M14 72 Q30 78 50 78" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>
 - water
 <path d="M4 88 Q12 82 20 88 Q28 94 36 88 Q44 82 52 88 Q60 94 68 88 Q76 82 84 88 Q90 92 96 88" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round"/>
+= surfboard | surfing surfer surf
+<path d="M8 92 Q22 84 36 92 Q50 100 64 92 Q78 84 92 92" fill="none" stroke="$c" stroke-width="3.6" stroke-linecap="round"/>
+<g transform="rotate(24 50 48)">
+<path d="M50 0 Q70 18 70 50 Q70 76 60 92 Q56 96 50 96 Q44 96 40 92 Q30 76 30 50 Q30 18 50 0 Z" fill="$a"/>
+<path d="M50 2 V94" stroke="$c" stroke-width="3"/>
+<path d="M31 54 L69 40 V50 L31 64 Z" fill="$b"/>
+<path d="M31 68 L69 54 V58 L32 72 Z" fill="$b"/>
+<path d="M37 34 Q40 20 47 11" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+</g>
+= skateboard | skateboarding skater skate skatepark
+- deck
+<path d="M2 50 Q8 46 20 58 H80 Q92 46 98 50 Q99 54 94 58 Q86 68 78 68 H22 Q14 68 6 58 Q1 54 2 50 Z" fill="$a"/>
+<path d="M6 58 Q14 68 22 68 H78 Q86 68 94 58 Q86 63 78 63 H22 Q14 63 6 58 Z" fill="$d" opacity="0.28"/>
+<path d="M28 62 H58" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+<path d="M19 68 H35 L31 76 H23 Z M65 68 H81 L77 76 H69 Z" fill="$d"/>
+- wheel-back
+<circle cx="27" cy="82" r="10" fill="$b"/>
+<circle cx="27" cy="82" r="3.6" fill="$d"/>
+<path d="M21 82 H33" stroke="$d" stroke-width="1.4" opacity="0.5"/>
+- wheel-front
+<circle cx="73" cy="82" r="10" fill="$b"/>
+<circle cx="73" cy="82" r="3.6" fill="$d"/>
+<path d="M67 82 H79" stroke="$d" stroke-width="1.4" opacity="0.5"/>
+= scooter | kickscooter scooting commute
+- body
+<path d="M76 79 L65 14" stroke="$a" stroke-width="6" stroke-linecap="round"/>
+<path d="M54 14 H70" stroke="$a" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 14 H58" stroke="$d" stroke-width="7" stroke-linecap="round"/>
+<path d="M76 80 L66 72 H26 L20 80" fill="none" stroke="$a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 68 H62" stroke="$d" stroke-width="4" stroke-linecap="round"/>
+<path d="M9 74 Q16 64 28 70" fill="none" stroke="$b" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M67 20 L72 52" stroke="$c" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+- wheel-back
+<circle cx="19" cy="83" r="12" fill="$d"/>
+<circle cx="19" cy="83" r="6" fill="$c"/>
+<path d="M13 83 H25 M19 77 V89" stroke="$d" stroke-width="1.4"/>
+<circle cx="19" cy="83" r="2.4" fill="$d"/>
+- wheel-front
+<circle cx="78" cy="83" r="12" fill="$d"/>
+<circle cx="78" cy="83" r="6" fill="$c"/>
+<path d="M72 83 H84 M78 77 V89" stroke="$d" stroke-width="1.4"/>
+<circle cx="78" cy="83" r="2.4" fill="$d"/>
+= lighthouse | beacon coast harbour guidance
+- beam
+<path d="M38 22 L2 10 V34 Z M62 22 L98 10 V34 Z" fill="$b" opacity="0.4"/>
+- tower
+<path d="M37 34 H63 L70 88 H30 Z" fill="$c"/>
+<path d="M36 43 H64 L65.5 55 H34.5 Z M33.3 66 H66.7 L68 77 H32 Z" fill="$a"/>
+<path d="M54 34 H63 L70 88 H58 Z" fill="$d" opacity="0.14"/>
+<path d="M45 88 V80 Q45 75 50 75 Q55 75 55 80 V88 Z" fill="$d"/>
+<rect x="31" y="29" width="38" height="6" rx="2" fill="$d"/>
+<rect x="39" y="15" width="22" height="15" fill="$b"/>
+<path d="M46 15 V30 M54 15 V30" stroke="$d" stroke-width="2"/>
+<path d="M36 16 Q50 -1 64 16 Z" fill="$a"/>
+<circle cx="50" cy="5" r="2.6" fill="$d"/>
+<path d="M10 96 Q14 84 32 87 Q50 83 68 87 Q86 84 90 96 Z" fill="$d"/>
+= bridge | bridges crossing viaduct
+<path d="M2 90 Q10 84 18 90 Q26 96 34 90 Q42 84 50 90 Q58 96 66 90 Q74 84 82 90 Q90 96 98 90" fill="none" stroke="$c" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M2 44 H98 V86 H88 Q86 60 70 60 Q54 60 54 86 H46 Q46 60 30 60 Q14 60 12 86 H2 Z" fill="$a"/>
+<path d="M12 86 Q14 60 30 60 Q46 60 46 86 M54 86 Q54 60 70 60 Q86 60 88 86" fill="none" stroke="$b" stroke-width="4"/>
+<path d="M8 52 H16 M24 52 H34 M44 52 H56 M66 52 H76 M84 52 H92" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.25"/>
+<rect x="0" y="40" width="100" height="7" rx="2" fill="$b"/>
+<path d="M6 40 V27 M22 40 V27 M36 40 V27 M50 40 V27 M64 40 V27 M78 40 V27 M94 40 V27" stroke="$d" stroke-width="2.4"/>
+<path d="M2 27 H98" stroke="$d" stroke-width="4" stroke-linecap="round"/>
+= signpost | sign signs directions waymark wayfinding crossroads
+<rect x="46" y="4" width="8" height="90" rx="3" fill="$d"/>
+<path d="M20 12 H76 L88 22 L76 32 H20 Z" fill="$a"/>
+<path d="M80 40 H24 L12 50 L24 60 H80 Z" fill="$b"/>
+<path d="M28 22 H66" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.75"/>
+<path d="M32 50 H72" stroke="$d" stroke-width="3.4" stroke-linecap="round" opacity="0.4"/>
+<circle cx="50" cy="16" r="1.8" fill="$c"/>
+<circle cx="50" cy="55" r="1.8" fill="$d"/>
+<path d="M26 96 Q34 86 44 92 Q50 84 58 92 Q68 86 74 96 Z" fill="$b"/>
+= mappin | location pin marker gps destination address
+<ellipse cx="50" cy="93" rx="22" ry="5" fill="$d" opacity="0.22"/>
+<path d="M50 93 Q16 54 16 36 Q16 4 50 4 Q84 4 84 36 Q84 54 50 93 Z" fill="$a"/>
+<path d="M50 4 Q84 4 84 36 Q84 54 50 93 Q72 52 72 36 Q72 12 50 4 Z" fill="$d" opacity="0.18"/>
+<circle cx="50" cy="36" r="15" fill="$c"/>
+<path d="M25 34 Q27 17 42 12" fill="none" stroke="$c" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+= flowerpot | terracotta planter gardening
+<path d="M22 44 H78 L70 92 Q69 96 64 96 H36 Q31 96 30 92 Z" fill="$a"/>
+<path d="M62 44 H78 L70 92 Q69 96 64 96 H58 Z" fill="$d" opacity="0.18"/>
+<rect x="15" y="28" width="70" height="18" rx="4" fill="$a"/>
+<path d="M17 46 H83" stroke="$d" stroke-width="3" opacity="0.3"/>
+<ellipse cx="50" cy="29" rx="31" ry="5" fill="$d"/>
+<path d="M34 54 L38 84" stroke="$c" stroke-width="4.5" stroke-linecap="round" opacity="0.55"/>
+<path d="M30 70 Q50 76 70 70" fill="none" stroke="$b" stroke-width="5"/>
+<path d="M50 30 Q48 20 50 14 M50 20 Q40 10 32 14 Q38 24 50 20 M50 16 Q58 4 68 8 Q64 20 50 16" fill="$b" stroke="$b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+= cactus | cacti succulent desert prickly
+- plant
+<path d="M40 74 V18 Q40 6 50 6 Q60 6 60 18 V74 Z" fill="$a"/>
+<path d="M42 54 H28 Q18 54 18 44 V32 Q18 26 24 26 Q30 26 30 32 V42 H42 Z" fill="$a"/>
+<path d="M58 62 H72 Q84 62 84 50 V42 Q84 36 78 36 Q72 36 72 42 V50 H58 Z" fill="$a"/>
+<path d="M50 12 V70" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.28"/>
+<path d="M44 22 l-3 -2 M44 40 l-3 -2 M44 60 l-3 -2 M56 30 l3 -2 M56 48 l3 -2 M22 36 l-3 -2 M80 46 l3 -2" stroke="$c" stroke-width="2" stroke-linecap="round"/>
+<circle cx="50" cy="7" r="6" fill="$b"/>
+- pot
+<path d="M28 76 H72 L67 95 Q66 97 63 97 H37 Q34 97 33 95 Z" fill="$b"/>
+<rect x="25" y="70" width="50" height="10" rx="3" fill="$d"/>
+= sunflower | sunflowers blossom summer garden seeds
+- stem
+<path d="M50 50 V96" stroke="$a" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 82 Q30 84 20 66 Q42 62 50 82 M50 76 Q68 78 80 60 Q58 56 50 76" fill="$a"/>
+- head
+<g fill="$b">
+<ellipse cx="50" cy="12" rx="6.5" ry="13"/>
+<ellipse cx="50" cy="60" rx="6.5" ry="13"/>
+<ellipse cx="26" cy="36" rx="13" ry="6.5"/>
+<ellipse cx="74" cy="36" rx="13" ry="6.5"/>
+<ellipse cx="33" cy="19" rx="6.5" ry="13" transform="rotate(-45 33 19)"/>
+<ellipse cx="67" cy="19" rx="6.5" ry="13" transform="rotate(45 67 19)"/>
+<ellipse cx="33" cy="53" rx="6.5" ry="13" transform="rotate(45 33 53)"/>
+<ellipse cx="67" cy="53" rx="6.5" ry="13" transform="rotate(-45 67 53)"/>
+</g>
+<circle cx="50" cy="36" r="18" fill="$d"/>
+<path d="M42 30 h.1 M50 26 h.1 M58 30 h.1 M38 38 h.1 M46 36 h.1 M54 36 h.1 M62 38 h.1 M42 44 h.1 M50 46 h.1 M58 44 h.1" stroke="$b" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+= tulip | tulips blossom spring bouquet
+- stem
+<path d="M50 52 V96" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 94 Q18 88 20 50 Q42 62 50 94 Z M50 94 Q80 90 82 58 Q60 66 50 94 Z" fill="$b"/>
+<path d="M50 92 Q34 80 27 62 M52 92 Q66 82 74 68" fill="none" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+- head
+<path d="M25 12 Q38 16 42 24 Q46 10 50 5 Q54 10 58 24 Q62 16 75 12 Q82 54 50 56 Q18 54 25 12 Z" fill="$a"/>
+<path d="M42 24 Q38 40 44 55 Q22 52 25 12 Q38 16 42 24 Z M58 24 Q62 40 56 55 Q78 52 75 12 Q62 16 58 24 Z" fill="$d" opacity="0.16"/>
+<path d="M32 26 Q30 40 37 47" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.6"/>
+= palm | palmtree tropical coconut island
+<ellipse cx="46" cy="93" rx="34" ry="6" fill="$b"/>
+<path d="M40 93 Q50 62 47 32 H55 Q61 64 50 93 Z" fill="$d"/>
+<path d="M44 80 h8 M47 69 h8 M48 58 h8 M48 47 h7" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+<path d="M51 30 Q30 12 4 32 Q20 30 26 36 Q36 28 51 34 Z" fill="$a"/>
+<path d="M51 30 Q68 10 96 28 Q82 28 76 35 Q66 28 51 34 Z" fill="$a"/>
+<path d="M51 31 Q46 6 20 5 Q30 12 31 18 Q42 18 49 33 Z" fill="$a"/>
+<path d="M51 31 Q56 4 84 4 Q74 12 73 19 Q62 18 53 33 Z" fill="$a"/>
+<path d="M51 32 Q74 28 84 58 Q74 48 66 50 Q64 38 50 36 Z" fill="$a"/>
+<path d="M51 32 Q28 28 18 58 Q28 48 36 50 Q38 38 52 36 Z" fill="$a"/>
+<path d="M12 29 Q30 20 51 31 Q72 19 89 26" fill="none" stroke="$c" stroke-width="1.4" stroke-linecap="round" opacity="0.5"/>
+<circle cx="45" cy="37" r="5.5" fill="$b"/>
+<circle cx="56" cy="38" r="5.5" fill="$b"/>
+<circle cx="56" cy="38" r="5.5" fill="$d" opacity="0.2"/>
+= football | soccer soccerball futsal
+<ellipse cx="50" cy="94" rx="30" ry="4" fill="$d" opacity="0.2"/>
+<circle cx="50" cy="50" r="43" fill="$c"/>
+<path d="M50 35 L64 45 L59 62 H41 L36 45 Z" fill="$d"/>
+<path d="M50 35 V18 M64 45 L80 40 M59 62 L69 76 M41 62 L31 76 M36 45 L20 40" stroke="$d" stroke-width="2.4"/>
+<path d="M39 8.5 L50 18 L61 8.5 Q50 6 39 8.5 Z M80 40 L84 24 Q91 34 93 47 Z M69 76 L85 72 Q78 84 66 90 Z M31 76 L15 72 Q22 84 34 90 Z M20 40 L16 24 Q9 34 7 47 Z" fill="$d"/>
+<path d="M78 20 Q95 40 91 64 Q82 92 50 93 Q78 82 83 58 Q87 38 78 20 Z" fill="$a" opacity="0.28"/>
+= basketball | hoops nba dribble
+<ellipse cx="50" cy="94" rx="30" ry="4" fill="$d" opacity="0.2"/>
+<circle cx="50" cy="50" r="43" fill="$a"/>
+<path d="M50 7 V93 M7 50 H93 M19 20 Q42 50 19 80 M81 20 Q58 50 81 80" fill="none" stroke="$d" stroke-width="3"/>
+<path d="M26 22 Q34 13 44 11" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+= dumbbell | dumbbells weights gym fitness workout strength
+<g transform="rotate(-20 50 50)">
+<rect x="22" y="44" width="56" height="12" fill="$c"/>
+<path d="M40 44 V56 M45 44 V56 M50 44 V56 M55 44 V56 M60 44 V56" stroke="$d" stroke-width="1.4" opacity="0.35"/>
+<rect x="17" y="24" width="14" height="52" rx="5" fill="$a"/>
+<rect x="69" y="24" width="14" height="52" rx="5" fill="$a"/>
+<rect x="5" y="32" width="13" height="36" rx="5" fill="$d"/>
+<rect x="82" y="32" width="13" height="36" rx="5" fill="$d"/>
+<rect x="0" y="45" width="6" height="10" rx="2" fill="$b"/>
+<rect x="94" y="45" width="6" height="10" rx="2" fill="$b"/>
+<path d="M22 31 V50 M74 31 V50" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+</g>
