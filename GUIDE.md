@@ -1086,6 +1086,12 @@ Before you write, answer in one line each: what is the one object of this film, 
 
 Mark purely visual things with `decorative`, so `check` ignores them. Two films must not look alike.
 
+## Video files
+
+`postyframes render film.html -o film.mp4` is the file to post: H.264, 8 bit 4:2:0, tagged BT.709. `.webm` and `.mov` keep a see-through background.
+
+**For an editor: `-o film.mov --master 422`** writes ProRes 422 HQ, `--master 444` ProRes 4444 (with the clear background, if the film has one): 10 bit, BT.709 tags, sound as AAC. The picture is drawn in 8 bit. A master gains from its extra bits only in slow gradients, which are rebuilt between the 8-bit steps; flat colours, edges, photos, video and 3D carry 8-bit precision. It is about 20 to 50 times as large as the .mp4.
+
 ## Several machines
 
 A film is drawn in pieces of one second, numbered from 0. Any machine with the same release of `postyframes` and with `ffmpeg` can draw pieces: there is no browser to set up. The result is the same as from one machine, frame by frame and in the sound, when the machines have the same kind of processor and the same ffmpeg. Keep the parts of one film on one kind of processor, all Intel (or AMD) or all ARM: a mix is not tested. How many cores each has does not matter. A `<world>` drawn on one Mac alone uses its graphics chip and can differ by a shade: `PF_DRAW=processor` gives the same picture.

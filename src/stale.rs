@@ -25,6 +25,7 @@ pub struct Way {
     pub small: bool,
     pub blur: bool,
     pub captions: Option<String>,
+    pub master: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -153,7 +154,7 @@ fn read(film: &Path) -> Vec<Video> {
         let w = &v["with"];
         let size = text(w, "size").and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))));
         let set = w["set"].as_object().map_or(vec![], |o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect());
-        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt") };
+        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt"), master: text(w, "master") };
         let said = v["values"].as_array()?.iter().filter_map(|x| Some(Said { name: text(x, "name")?, from: text(x, "from")?, at: text(x, "at")?, said: text(x, "said")? })).collect();
         let read = v["read"].as_array().map_or(vec![], |a| a.iter().filter_map(|x| Some(Script { file: text(x, "file")?, hash: text(x, "hash")?, text: text(x, "text") })).collect());
         Some(Video { video: text(v, "video")?, made: text(v, "made")?, film: text(v, "film")?, way, said, read })
@@ -175,6 +176,7 @@ fn write(film: &Path, all: &[Video]) -> Result<(), String> {
             put("language", w.language.as_ref().map(|f| json!(f)));
             put("draft", w.draft.then(|| json!(true)));
             put("small", w.small.then(|| json!(true)));
+            put("master", w.master.as_ref().map(|m| json!(m)));
             put("captions", w.captions.as_ref().map(|c| json!(c)));
             put("blur", (!w.blur).then(|| json!(false)));
             let mut one = json!({"video": v.video, "made": v.made, "film": v.film, "with": with, "values": v.said.iter().map(|s| json!({"name": s.name, "from": s.from, "at": s.at, "said": s.said})).collect::<Vec<_>>()});
@@ -503,7 +505,7 @@ fn pair(was: &str, now: &str) -> (String, String) {
 }
 
 fn settings(way: &Way) -> render::Set {
-    render::Set { blur: way.blur, draft: way.draft, small: way.small, light: false, part: None, only: None, plain: false }
+    render::Set { blur: way.blur, draft: way.draft, small: way.small, light: false, part: None, only: None, plain: false, master: way.master.as_deref().and_then(render::Master::read) }
 }
 
 fn study(file: &Path, v: &Video) -> Report {

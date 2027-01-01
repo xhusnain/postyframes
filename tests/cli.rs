@@ -22412,3 +22412,39 @@ fn a_flat_draft_lets_the_person_of_the_brief_act() {
     assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+const SLOPE: &str = r#"<film width="320" height="568" fps="10"><scene duration="1s" style="padding: 0px; background: linear-gradient(90deg, #101010, #282828)"></scene></film>"#;
+
+fn probe(file: &std::path::Path, entries: &str) -> String {
+    let out = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "default=nw=1"]).arg(file).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn row_of_light(file: &std::path::Path, wide: usize) -> Vec<u16> {
+    let out = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(file).args(["-frames:v", "1", "-vf", "extractplanes=y", "-pix_fmt", "gray10le", "-f", "rawvideo", "-"]).output().unwrap();
+    out.stdout.chunks_exact(2).skip(wide * 10).take(wide).map(|b| u16::from_le_bytes([b[0], b[1]])).collect()
+}
+
+#[test]
+fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
+    let dir = temp("master");
+    let film = dir.join("a.html");
+    std::fs::write(&film, SLOPE).unwrap();
+    let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    for (kind, pixels) in [("422", "yuv422p10le"), ("444", "yuv444p")] {
+        let out = path(&format!("{kind}.mov"));
+        let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &out, "--master", kind]);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+        let told = probe(out.as_ref(), "stream=codec_name,pix_fmt,color_range,color_space,color_transfer,color_primaries");
+        for part in ["codec_name=prores", pixels, "color_range=tv", "color_space=bt709", "color_transfer=bt709", "color_primaries=bt709"] {
+            assert!(told.contains(part), "{kind}: {part} is missing in {told}");
+        }
+    }
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("a.mp4")]);
+    assert_eq!(code, 0, "{said}");
+    let levels = |file: String| row_of_light(file.as_ref(), 320).into_iter().collect::<std::collections::BTreeSet<_>>().len();
+    let (fine, plain) = (levels(path("422.mov")), levels(path("a.mp4")));
+    assert!(fine >= 50 && plain < 40, "{fine} levels in the master, {plain} in the mp4");
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("b.mp4"), "--master", "422"]);
+    assert!(code != 0 && said.contains(".mov"), "{said}");
+}

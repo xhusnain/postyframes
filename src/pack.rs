@@ -181,7 +181,7 @@ impl About {
     }
 
     pub fn set(&self, only: Option<Vec<usize>>) -> Set {
-        Set { blur: self.blur, draft: self.draft, small: false, light: false, part: None, only, plain: true }
+        Set { blur: self.blur, draft: self.draft, small: false, light: false, part: None, only, plain: true, master: None }
     }
 
     pub fn saved(&self) -> &str {

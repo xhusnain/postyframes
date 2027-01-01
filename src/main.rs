@@ -229,7 +229,7 @@ Start with `postyframes guide`. With a written brief: `postyframes start brief.m
 
 Begin
   guide                             how to write a film, in parts: each ends with the name of the next. A chapter more, when the film needs it:
-                                    guide 3d, guide changes, guide falls, guide causes, guide marks, guide effects, guide js, guide sound, guide data, guide machines
+                                    guide 3d, guide changes, guide falls, guide causes, guide marks, guide effects, guide js, guide sound, guide data, guide machines, guide video
   start   brief.md                  a first film for each film of a written brief (film.html, or film1.html,
                                     film2.html … when it has several): size,
                                     colours, every word large and timed. One film: --film 2 -o name.html
@@ -347,7 +347,7 @@ Set up
   chip                              which graphics chip draws the 3D here, how much faster it is, and how close its pictures are
   version                           which version this is
 
-Options: --json for check, review, facts, diff, why, try, stale, sounds, where, pack, machines, tidy and render --on. --draft and --no-blur for render. --small makes the .mp4 of render or embed 40 to 70% smaller, for a web page. --light renders with about 220 to 350 MB of memory, ffmpeg included, and more slowly. --big for a larger sheet. --threads 2 lets render, look, check, sheet, still and preview work with two threads, the same picture and more slowly; without it they take nearly all cores.
+Options: --json for check, review, facts, diff, why, try, stale, sounds, where, pack, machines, tidy and render --on. --draft and --no-blur for render. --small makes the .mp4 of render or embed 40 to 70% smaller, for a web page. --master 422 or 444 makes the .mov of render a ProRes file for editing. --light renders with about 220 to 350 MB of memory, ffmpeg included, and more slowly. --big for a larger sheet. --threads 2 lets render, look, check, sheet, still and preview work with two threads, the same picture and more slowly; without it they take nearly all cores.
 A film with background: transparent becomes a see-through video with -o film.webm (web) or film.mov (editors).
 --format webm does that for several films. --part 1/4 draws a quarter of a film, to share it between machines.
 --size 1080x1080 makes the same film in another shape.
@@ -396,6 +396,7 @@ struct Args {
     big: bool,
     draft: bool,
     small: bool,
+    master: Option<render::Master>,
     captions: Option<String>,
     close: Option<(u64, bool)>,
     reason: Option<String>,
@@ -436,7 +437,7 @@ struct Args {
 
 impl Args {
     fn none() -> Args {
-        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
+        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, master: None, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
     }
 }
 
@@ -493,6 +494,7 @@ fn args() -> Result<Args, String> {
             "--state" => a.state = true,
             "--draft" => a.draft = true,
             "--small" => a.small = true,
+            "--master" => a.master = Some(it.pop_front().as_deref().and_then(render::Master::read).ok_or("--master needs 422 or 444, like render film.html -o film.mov --master 422")?),
             "--captions" => a.captions = Some(it.pop_front().filter(|v| v == "srt" || v == "vtt").ok_or("--captions needs the kind of subtitle file: render film.html -o film.mp4 --captions srt, or vtt")?),
             "--done" | "--not-done" => {
                 let n = it.pop_front().and_then(|v| v.parse().ok()).ok_or(format!("{x} needs the number of a note, like {x} 3"))?;
@@ -1055,7 +1057,7 @@ fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String
         let _small = clip::Small::on();
         check::errors(film)
     };
-    let draw = || render::render(film, Path::new(out), &home, &render::Set { blur: a.blur, draft: a.draft, small: a.small, light: a.light, part: a.part, only: None, plain: false });
+    let draw = || render::render(film, Path::new(out), &home, &render::Set { blur: a.blur, draft: a.draft, small: a.small, light: a.light, part: a.part, only: None, plain: false, master: a.master });
     let (errors, d) = match render::hands_beside(film, a.light) {
         Some(hands) => std::thread::scope(|s| {
             let errors = s.spawn(move || hands.install(faults));
@@ -1269,7 +1271,7 @@ fn moment(t: &str) -> Result<f64, String> {
 }
 
 fn way(a: &Args) -> stale::Way {
-    stale::Way { size: a.size, set: a.set.clone(), draft: a.draft, small: a.small, blur: a.blur, captions: a.captions.clone(), ..Default::default() }
+    stale::Way { size: a.size, set: a.set.clone(), draft: a.draft, small: a.small, blur: a.blur, captions: a.captions.clone(), master: a.master.map(|m| m.word().into()), ..Default::default() }
 }
 
 fn spoken(command: &str, a: &Args) -> Result<bool, String> {
@@ -2032,6 +2034,9 @@ fn run() -> Result<bool, String> {
     }
     if a.languages.is_some() || a.language.is_some() {
         return spoken(&command, &a);
+    }
+    if a.master.is_some() && (command != "render" || a.on.is_some() || a.part.is_some()) {
+        return Err("--master goes with a whole render on this computer".into());
     }
     if a.captions.is_some() && (command != "render" || a.on.is_some() || a.part.is_some()) {
         return Err("--captions goes with a whole render on this computer. The file alone: postyframes captions film.html -o film.srt".into());
