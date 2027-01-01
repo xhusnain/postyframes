@@ -753,7 +753,7 @@ static float bar(float d, float w, float up, float tall) {
     float k = sq(d / w);
     return k > 9.0f || (tall <= 0.0f && abs(up) > 0.95f) ? 0.0f : fast::exp(-k);
 }
-static float3 studio(thread const Kit &kit, float3 r, float shine) {
+static float3 studio(thread const Kit &kit, float3 r, float shine, float broad) {
     constant Scene &s = kit.s;
     if (s.air.has & PANO) return pano(kit, s.air, r, clamp(1.0f - shine, 0.0f, 1.0f));
     float blur = clamp(1.0f - shine, 0.0f, 1.0f), up = r.y, soft = 0.04f + 0.25f * blur;
@@ -770,8 +770,8 @@ static float3 studio(thread const Kit &kit, float3 r, float shine) {
     float k2 = smooth(0.93f - soft, 0.97f, dot(r, float3(s.side))) * 1.6f;
     float far = sq((up - 0.5f) / (0.05f + 0.2f * blur));
     float strip = far > 12.0f ? 0.0f : fast::exp(-far) * smooth(0.75f, 0.35f, abs(r.x)) * 1.2f;
-    float az = atan2(r.x, r.z) - s.home, tall = smooth(0.75f, 0.45f, abs(up)), w = 0.07f + 0.25f * blur, light = min(s.bright, 1.0f);
-    float strips = (bar(az - 0.9f, w, up, tall) * 2.4f + bar(az + 1.7f, w, up, tall) * 1.4f + bar(az + 0.5f, w + 0.42f, up, tall) * 0.5f) * tall;
+    float az = atan2(r.x, r.z) - s.home, tall = smooth(0.75f, 0.45f, abs(up)), w = 0.07f + 0.25f * blur + broad, light = min(s.bright, 1.0f);
+    float strips = (bar(az - 0.9f, w, up, tall) * 2.4f + bar(az + 1.7f, w, up, tall) * 1.4f + bar(az + 0.5f, w + 0.42f, up, tall) * 0.5f) * tall * (1.0f - 1.5f * broad);
     float lift = 0.2f + 0.5f * power(max(up, 0.0f), 0.7f) + 0.35f * light;
     float flag = 1.0f - (0.5f * light + 0.1f) * max(bar(az - 0.3f, 0.16f + 0.3f * blur, up, tall), bar(az + 2.4f, 0.4f + 0.3f * blur, up, tall)) * smooth(0.95f, 0.6f, abs(up));
     float3 lamp = s.lamp, low = float3(s.air.ground) * (0.2f + 0.3f * light), high = lamp * lift;
@@ -1004,7 +1004,7 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
             col = (col + (float3(1.5f, 1.1f, 0.55f) - col) * core) * (1.0f - blue * 0.6f) + float3(0.02f, 0.06f, 0.25f) * blue;
         }
         float3 glare = 0.0f;
-        if ((mat.flags & SCREEN) && mat.metal > 0.0f) glare = studio(kit, n * (2.0f * dot(n, view)) - view, 0.97f) * (mat.metal * (0.3f + 0.7f * (0.05f + 0.95f * fast::pow(1.0f - facing, 4.0f))));
+        if ((mat.flags & SCREEN) && mat.metal > 0.0f) glare = studio(kit, n * (2.0f * dot(n, view)) - view, 0.97f, 0.0f) * (mat.metal * (0.3f + 0.7f * (0.05f + 0.95f * fast::pow(1.0f - facing, 4.0f))));
         return aired(kit, th, wp, col, glare, facing);
     }
     float3 felt = float3(mat.rough, mat.metal, 1.0f);
@@ -1075,14 +1075,15 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
     float3 col, bounce = n * (2.0f * dot(n, view)) - view;
     if (metal > 0.0f || shine > 0.55f) {
         float3 env = 0.0f;
-        float sharp = (s.flags & GENTLE) && metal <= 0.0f ? min(shine, 0.74f) : shine;
+        bool calm = (s.flags & GENTLE) && metal <= 0.0f;
+        float sharp = calm ? min(shine, 0.74f) : shine, broad = calm ? 0.3f : 0.0f;
         if ((th.flags & SKIN) && (th.skin == 14 || (th.skin == 13 && (s.flags & FILMED)))) {
             for (uint i = 0; i < 7; i++) {
                 float3 m = unit(n + across * SMEAR[i].x);
-                env += studio(kit, m * (2.0f * dot(m, view)) - view, sharp) * SMEAR[i].y;
+                env += studio(kit, m * (2.0f * dot(m, view)) - view, sharp, broad) * SMEAR[i].y;
             }
         } else {
-            env = studio(kit, bounce, sharp);
+            env = studio(kit, bounce, sharp, broad);
         }
         if (bounce.y < 0.15f && (s.flags & FLOOR)) {
             float c = smooth(0.06f + 0.2f * (1.0f - shine), -0.05f - 0.2f * (1.0f - shine), bounce.y);
@@ -1152,7 +1153,7 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         gloss += c * (fall * gl) * (1.0f + (base - 1.0f) * metal) + metal * base * c * (fall * soft);
     }
     if ((mat.flags & BLEND) && shine > 0.6f) {
-        float3 env = studio(kit, bounce, s.flags & GENTLE ? 0.74f : 0.97f);
+        float3 env = studio(kit, bounce, s.flags & GENTLE ? 0.74f : 0.97f, s.flags & GENTLE ? 0.3f : 0.0f);
         gloss += (max(env - 0.95f, 0.0f) * (s.flags & GENTLE ? 0.7f : 1.6f) + env * 0.09f) * (0.35f + 0.65f * (0.05f + 0.95f * sq(sq(away))));
     }
     if (!(th.flags & EMIT) && !(s.flags & TRUE_TO)) col = rich(col);

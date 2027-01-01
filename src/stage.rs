@@ -336,9 +336,51 @@ struct Stage<'a> {
     edge: Option<(usize, bool)>,
     absent: Vec<String>,
     on: Vec<(String, String)>,
+    course: Option<(f64, bool)>,
 }
 
+const TRAVEL: [&str; 19] = ["rolls", "drives", "rides", "leaves", "crosses", "passes", "travels", "arrives", "runs", "races", "speeds", "chugs", "departs", "comes", "goes", "pulls", "hauls", "stops", "steams"];
+
 impl Stage<'_> {
+    fn travel(&mut self) {
+        let Some((off, rails)) = self.course else { return };
+        let (lean, stop): (f64, f64) = (if rails || self.place == Place::Street { 0.0 } else { 20.0 }, if rails || self.place == Place::Street { self.ask.main - 0.4 } else { self.ask.main * 0.66 });
+        let far = match self.place {
+            Place::Street => stop * 2.1,
+            Place::Plain => 2.6,
+            _ => stop * 1.05,
+        };
+        let (x, z) = (lean.to_radians().cos(), lean.to_radians().sin());
+        let hero = &mut self.cast[self.hero];
+        let size = hero.size.map(|v| v * hero.k);
+        let (long, wide) = if off == 0.0 { (size[0], size[2]) } else { (size[2], size[0]) };
+        hero.face = off - lean;
+        hero.go[4].clear();
+        if rails {
+            let u = wide / 1.77;
+            let p = hero.at;
+            hero.at[1] += 0.31 * u;
+            let part = |w: f64, h: f64, d: f64, y: f64, z: f64, look: &str| format!("<mesh shape=\"box\" size=\"{} {} {}\" pos=\"0 {} {}\" {look}/>", num(w), num(h * u), num(d * u), num(y * u), num(z * u));
+            let count = (70.0 / (0.8 * u)).round().clamp(20.0, 140.0);
+            self.props += &format!("    <group pos=\"0 0 {}\">\n      {}\n      <repeat n=\"{}\" as=\"i\"><group pos=\"{{-35 + {}*i}} 0 0\">{}</group></repeat>\n      {}{}\n    </group>\n", num(p[2]), part(70.0, 0.16, 2.9, 0.08, 0.0, "round=\"0.05\" color=\"#8d857c\" surface=\"rock\""), num(count), num(70.0 / count), part(0.24 * u, 0.08, 2.3, 0.19, 0.0, "color=\"#5d4433\" surface=\"wood\""), part(70.0, 0.09, 0.08, 0.27, 0.66, "color=\"#aab0b6\" metal=\"1\" shine=\"0.7\""), part(70.0, 0.09, 0.08, 0.27, -0.66, "color=\"#aab0b6\" metal=\"1\" shine=\"0.7\""));
+        }
+        let along = |k: f64| if k > 0.999 { "ride".to_string() } else { format!("{}*ride", num(k)) };
+        hero.at[0] -= far * x;
+        hero.go[0].insert(0, along(x));
+        if lean > 0.0 {
+            hero.at[2] -= far * z;
+            hero.go[2].insert(0, along(z));
+        }
+        let end = [hero.at[0] + far * x, hero.at[2] + far * z];
+        for a in self.cast.iter_mut().filter(|a| a.kind == "found") {
+            let ahead = long / 2.0 + a.size[0].max(a.size[2]) * a.k / 2.0 + 0.35;
+            let side = if rails { wide * 0.82 + a.size[2] * a.k / 2.0 } else { wide * 0.2 };
+            (a.at[0], a.at[2]) = (end[0] + ahead * x * if rails { 0.4 } else { 1.0 }, end[1] + ahead * z + side);
+        }
+        self.lets.push(("ride".into(), format!("{}*(1 - (1 - line(t, 0, {}))^1.6)", num(far), num(stop))));
+        self.did.push("rides".into());
+    }
+
     fn hue(&self, k: &str) -> Option<String> {
         self.ask.hues.iter().find(|h| h.0.split_whitespace().any(|w| w == k)).map(|h| h.1.clone())
     }
@@ -1690,9 +1732,11 @@ pub fn build(ask: &Ask) -> Made {
         Some("forest") => Place::Forest,
         Some("street") => Place::Street,
         Some("beach") => Place::Beach,
-        Some("terrace") => Place::Terrace,
+        Some("terrace" | "city") => Place::Terrace,
         _ => place,
     };
+    let heads = crate::meant::course().filter(|_| !chess && all.iter().any(|w| TRAVEL.contains(&w.as_str())));
+    let place = if heads.is_some_and(|c| c.1) && found.is_none() && place == Place::Plain && !bare { Place::Hill } else { place };
     let own = afloat || place == Place::Street && sees(&["ride", "roll", "drive", "pass", "brake", "car"]) || place == Place::Beach && (sees(&["ride", "sail", "glide", "surf"]) || sees(&["wave"]) && !low.contains(" stands ")) || place == Place::Table && found.is_none();
     let ready = (!bare && !chess && !own).then(|| found.unwrap_or(match place {
         Place::Room => "living-room",
@@ -1722,7 +1766,7 @@ pub fn build(ask: &Ask) -> Made {
     } else {
         Hour::Bright
     };
-    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], on: vec![] };
+    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], on: vec![], course: heads };
     s.cast_all(&sentences, chess);
     if sees(&["stem", "leaf"]) && sees(&["grow"]) {
         if let Some(i) = s.cast.iter().position(|a| a.kind == "pot" && !a.extra) {
@@ -1754,8 +1798,8 @@ pub fn build(ask: &Ask) -> Made {
         if let Some(k) = all.iter().enumerate().find_map(|(i, w)| known(&one(w), &all, i, chess)) {
             s.add(k, 0, false, "");
         } else {
-            let (id, raw) = crate::meant::nothing();
-            s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size: [1.4, 1.4, 1.2], at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
+            let (id, raw, size) = crate::meant::nothing();
+            s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size, at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
         }
     }
     if !chess {
@@ -1786,6 +1830,7 @@ pub fn build(ask: &Ask) -> Made {
         s.props += &format!("    <mesh id=\"board\" shape=\"box\" size=\"{} 0.12 {}\" round=\"0.05\" pos=\"{} {} {}\" color=\"#8a5a34\" surface=\"wood\"/>\n", num(3.3 * k), num(1.6 * k), num(h[0] + 0.3 * k), num(h[1] + 0.06), num(h[2]));
         s.cast[s.hero].at[1] += 0.12;
     }
+    s.travel();
     let kinds: Vec<String> = s.cast.iter().map(|a| a.kind.clone()).collect();
     for (i, at, k, face) in crate::meant::spots(&kinds, s.hero, s.cast[s.hero].at) {
         (s.cast[i].at, s.cast[i].k, s.cast[i].face) = (at, k, face);
@@ -1862,6 +1907,10 @@ pub fn build(ask: &Ask) -> Made {
                 continue;
             }
             if s.lamp().is_some() && words(x).iter().any(|w| matches!(w.as_str(), "light" | "glow" | "lights")) && words(c).first().is_some_and(|w| matches!(w.as_str(), "falls" | "lights" | "reaches" | "shines")) {
+                continue;
+            }
+            if s.course.is_some() && words(c).iter().any(|w| TRAVEL.contains(&w.as_str())) {
+                last = s.hero;
                 continue;
             }
             let was = s.mark();
@@ -2085,11 +2134,12 @@ pub fn build(ask: &Ask) -> Made {
         }
     }
     let clear = if left { 42.0 } else if tall { 28.0 } else if wide { 29.0 } else { 33.0 };
-    let foot = hearth || place == Place::Street || place == Place::Terrace && !left;
+    let city = ready.is_some_and(|r| r.0 == "city");
+    let foot = hearth || place == Place::Street || place == Place::Terrace && !left && !city;
     let mut cams = String::new();
     for (i, v) in shots.iter().enumerate() {
         let time = if i > 0 { format!(" at=\"{}s\" time=\"{}\"", num(v.at), num(v.time)) } else { String::new() };
-        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && tall && place == Place::Terrace && !s.on.is_empty() { v.height.max(if up { 23.0 } else { 30.0 }) } else if foot && !hearth { v.height.max(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
+        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && tall && place == Place::Terrace && !s.on.is_empty() { v.height.max(if up { 23.0 } else { 30.0 }) } else if foot && !hearth { v.height.max(9.0) } else if city { v.height.min(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
     }
     let by = |dark: bool| ask.hues.iter().map(|h| h.1.clone()).max_by(|a, b| if dark { bright(b).total_cmp(&bright(a)) } else { bright(a).total_cmp(&bright(b)) }).unwrap_or(if dark { "16161a".into() } else { "f7f4ee".into() });
     let (darkest, lightest) = (by(true), by(false));

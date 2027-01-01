@@ -875,10 +875,10 @@ fn mirror<S: Simd>(s: S, g: &Nook, p: V<S>, r: V<S>) -> [F<S>; 4] {
 }
 
 #[inline(always)]
-fn studio<S: Simd>(s: S, d: &Desk, rig: &Rig, r: V<S>, shine: f32) -> V<S> {
+fn studio<S: Simd>(s: S, d: &Desk, rig: &Rig, r: V<S>, shine: f32, broad: f32) -> V<S> {
     let (air, bright) = (d.job.air, d.job.bright);
     if air.pano.is_some() {
-        return lanes(s, #[inline(always)] |i| d.world.studio(air, bright, rig, [r[0][i], r[1][i], r[2][i]], shine));
+        return lanes(s, #[inline(always)] |i| d.world.studio(air, bright, rig, [r[0][i], r[1][i], r[2][i]], shine, broad));
     }
     let blur = (1.0 - shine).clamp(0.0, 1.0);
     let up = r[1];
@@ -907,14 +907,14 @@ fn studio<S: Simd>(s: S, d: &Desk, rig: &Rig, r: V<S>, shine: f32) -> V<S> {
     let steep = up.abs();
     let tall = ramp(s, 0.75, 0.45, steep);
     let none = tall.simd_le(0.0) & steep.simd_gt(0.95);
-    let w = 0.07 + 0.25 * blur;
+    let w = 0.07 + 0.25 * blur + broad;
     let bar = tie(#[inline(always)] |at: f32, w: f32| {
         let k = wrap(az - rig.home - at) / w;
         let k = k * k;
         let off = k.simd_gt(9.0) | none;
         if off.all_true() { all(s, 0.0) } else { off.select(all(s, 0.0), grown(s, -k)) }
     });
-    let strips = (bar(0.9, w) * 2.4 + bar(-1.7, w) * 1.4 + bar(-0.5, w + 0.42) * 0.5) * tall;
+    let strips = (bar(0.9, w) * 2.4 + bar(-1.7, w) * 1.4 + bar(-0.5, w + 0.42) * 0.5) * tall * (1.0 - 1.5 * broad);
     let lift = 0.2 + 0.5 * power(s, up.max(0.0), 0.7) + 0.35 * bright.min(1.0);
     let flag = 1.0 - (0.5 * bright.min(1.0) + 0.1) * bar(0.3, 0.16 + 0.3 * blur).max(bar(-2.4, 0.4 + 0.3 * blur)) * ramp(s, 0.95, 0.6, steep);
     let sky = ramp(s, 0.0, 0.6, up);
@@ -1142,14 +1142,14 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
     let amb = mul(amb, calm);
     let mut col = if metal > 0.0 || shine > 0.55 {
         let bounce = sub(mul(n, 2.0 * dot(n, toward)), toward);
-        let sharp = if rig.gentle && metal <= 0.0 { shine.min(super::GENTLE) } else { shine };
+        let (sharp, broad) = if rig.gentle && metal <= 0.0 { (shine.min(super::GENTLE), super::BROAD) } else { (shine, 0.0) };
         let mut env = match across.filter(|_| satin) {
             Some(c) => super::SMEAR.iter().fold(put(s, [0.0; 3]), |sum, (by, k)| {
                 let n = norm(s, add(n, mul(c, all(s, *by))));
                 let r = sub(mul(n, 2.0 * dot(n, toward)), toward);
-                add(sum, mul(s.vectorize(#[inline(always)] || studio(s, d, rig, r, sharp)), all(s, *k)))
+                add(sum, mul(s.vectorize(#[inline(always)] || studio(s, d, rig, r, sharp, broad)), all(s, *k)))
             }),
-            None => s.vectorize(#[inline(always)] || studio(s, d, rig, bounce, sharp)),
+            None => s.vectorize(#[inline(always)] || studio(s, d, rig, bounce, sharp, broad)),
         };
         if let (Some(f), Some(c)) = (floor, soil) {
             let low = bounce[1].simd_lt(0.15);

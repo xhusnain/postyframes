@@ -638,7 +638,7 @@ fn an_agent_can_use_it_over_mcp() {
     let out = String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap();
     let lines: Vec<serde_json::Value> = out.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(lines.len(), 5);
-    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 42);
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 43);
     assert!(lines[2]["result"]["content"][0]["text"].as_str().unwrap().contains("off-screen") && lines[2]["result"]["isError"] == false);
     assert!(lines[3]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR"));
     assert!(lines[4]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR") && lines[4]["result"]["content"][0]["text"].as_str().unwrap().contains("2 films"));
@@ -6146,10 +6146,7 @@ fn texts_over_mcp_name_tools_that_exist() {
             assert!(text.contains("start(brief: host.mp4, cameras: [guest.mp4, wide.mp4], out: film.html)") && text.contains("short: 45"), "{text}");
         }
         if ask["arguments"]["part"] == "work" {
-            for c in ["postyframes preview ", "postyframes edit "] {
-                assert!(text.contains(&format!("in a terminal, `{c}")), "{c}{text}");
-                text = text.replace(c, "");
-            }
+            assert!(text.contains("`preview(film: film.html)` shows") && text.contains("`preview(film: film.html, edit: true)` opens") && !text.contains("in a terminal, `preview"), "{text}");
             let deletes = "`postyframes tidy --yes`, in a terminal";
             assert!(text.contains("`tidy` shows what") && text.contains(deletes), "{text}");
             text = text.replace(deletes, "");
@@ -10027,8 +10024,8 @@ fn start_says_when_the_main_thing_is_not_in_the_library() {
     }
     let (said, _, _) = draft_of(&d, "3D", "farm", "A red tractor drives over a field.");
     assert!(said.contains("a low-poly one by Kenney: `postyframes fetch object tractor`"), "{said}");
-    let (said, film, f) = draft_of(&d, "flat", "farm", "A red tractor drives over a field.");
-    assert!(said.contains("STAND-IN") && film.contains("<g id=\"tractor\" data-stand-in=\"tractor\""), "{said}\n{film}");
+    let (said, film, f) = draft_of(&d, "flat", "farm", "A red forklift drives over a field.");
+    assert!(said.contains("STAND-IN") && film.contains("<g id=\"forklift\" data-stand-in=\"forklift\""), "{said}\n{film}");
     assert!(run(&["check", &f]).1.contains("warning stand-in"));
     let _ = std::fs::remove_dir_all(d);
 }
@@ -14272,8 +14269,12 @@ fn a_draft_takes_the_objects_that_are_here_in_the_colour_of_the_brief() {
     };
     let (film, text) = start("A small steam train leaves the station at night, rolls through the dark and arrives when the sun rises.");
     assert!(film.contains("name=\"train-locomotive\"") && !text.contains("A FRAME") && !film.contains("data-empty"), "{text}{film}");
+    assert!(film.contains("<set name=\"meadow\"") && film.contains("<mood ") && film.contains("metal=\"1\"") && film.contains("ride=\"") && !text.contains("nothing in the draft moves for it"), "{text}{film}");
+    let turned = |film: &str, id: &str| film.lines().find(|l| l.contains(&format!("<group id=\"{id}\""))).unwrap().to_string();
+    assert!(!turned(&film, "steam-train").contains(" turn="), "{film}");
     let (film, text) = start("A red tractor drives across a field and stops beside a pumpkin.");
     assert!(film.contains("name=\"tractor\"") && film.contains("paint=\"#d62828\"") && film.matches(" paint=").count() == 1, "{film}");
+    assert!(turned(&film, "tractor").contains(" turn=\"0 70 0\"") && turned(&film, "tractor").contains("*ride"), "{film}");
     assert!(film.contains("id=\"pumpkin\"") && film.contains("name=\"pumpkin-food\"") && text.contains("#pumpkin is a low-poly pumpkin by Kenney") && !text.contains("not in the draft"), "{text}");
     let (film, _) = start("A tractor drives across a field without a pumpkin.");
     assert!(!film.contains("pumpkin-food") && !film.contains(" paint="), "{film}");
@@ -15207,7 +15208,7 @@ fn an_ellipse_cuts_a_box_to_an_oval_and_moves_into_another() {
         ("clip-path: ellipse()", "needs two sizes"),
         ("clip-path: ellipse(50% 40% 30%)", "needs two sizes"),
         ("clip-path: ellipse(-5% 40%)", "needs two sizes"),
-        ("clip-path: star(5)", "Use inset(), circle(), ellipse() or polygon()"),
+        ("clip-path: star(5)", "Use inset(), circle(), ellipse(), polygon() or path()"),
     ] {
         film(css);
         let (code, text) = run(&["check", f.to_str().unwrap()]);
@@ -21555,6 +21556,63 @@ fn parts_that_run_into_each_other_are_named_with_the_moment_that_still_works() {
     ] {
         assert_eq!(see(&body), "", "{why}");
     }
+    let wall = |body: &str| {
+        see(body);
+        run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("through-wall")).collect::<Vec<_>>().join("\n")
+    };
+    let oven = |more: &str| format!("<mesh id=\"oven\" shape=\"box\" size=\"3 3 2\" pos=\"2 1.5 0\" color=\"#444\"/>{more}");
+    let ball = |pos: &str| format!("<mesh id=\"shard\" shape=\"box\" size=\"0.3 0.3 0.3\" pos=\"{pos}\" color=\"#855\"/>");
+    let into = wall(&oven(&ball("{-2 + 3.5*fold} 1 0")));
+    assert!(into.contains("#shard") && into.contains("goes into") && into.contains("#oven") && into.contains("no opening"), "{into}");
+    assert!(wall(&oven(&ball("{1.5 - 3.5*fold} 1 0"))).contains("comes out of"));
+    for (why, body) in [
+        ("it stops before the wall", oven(&ball("{-2 + 2*fold} 1 0"))),
+        ("the large one closes over it", oven(&ball("{-0.5 + 0.9*fold} 1 0")).replace("pos=\"2 1.5 0\"", "pos=\"{3.2 - 3*fold} 1.5 0\"")),
+        ("it falls in from above", oven(&ball("2 {5 - 3.5*fold} 0"))),
+        ("it goes in on the far side", oven(&ball("2 1 {-4 + 4*fold}"))),
+        ("the side is open", ["2 0.1 0 3 0.2 2", "2 2.9 0 3 0.2 2", "3.4 1.5 0 0.2 3 2", "2 1.5 -0.9 3 3 0.2"].map(|b| { let v: Vec<&str> = b.split(' ').collect(); format!("<mesh shape=\"box\" pos=\"{}\" size=\"{}\" color=\"#444\"/>", v[..3].join(" "), v[3..].join(" ")) }).concat() + &ball("{-2 + 4*fold} 1 0")),
+    ] {
+        assert_eq!(wall(&body), "", "{why}");
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn every_place_stands_in_a_film_without_a_word_about_its_own_parts() {
+    let d = temp("every-place");
+    let names: Vec<&str> = include_str!("../assets/sets.txt").lines().filter_map(|l| l.strip_prefix("= ")?.split(" | ").next()).collect();
+    assert!(names.len() >= 17 && names.contains(&"city"), "{names:?}");
+    let scenes: String = names.iter().map(|n| format!("<scene id=\"{n}\" duration=\"1s\"><world light=\"day\" finish=\"filmed\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\"><set name=\"{n}\"/><mesh id=\"it\" shape=\"box\" size=\"1 1 1\" pos=\"0 0.5 0\" color=\"#c33\"/></world></scene>")).collect();
+    let f = d.join("f.html");
+    std::fs::write(&f, format!("<film width=\"320\" height=\"320\" fps=\"10\">{scenes}</film>")).unwrap();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    let own: Vec<&str> = text.lines().filter(|l| ["no-effect", "silent", "through-wall", "stacked-glow", "hard-shine"].iter().any(|k| l.contains(k))).collect();
+    assert!(code == 0 && own.is_empty(), "{own:#?}\n{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn every_recipe_can_be_copied_into_a_world() {
+    let d = temp("recipes");
+    for (i, l) in include_str!("../assets/recipes.txt").lines().enumerate() {
+        let code = l.splitn(4, " | ").nth(3).unwrap();
+        let f = d.join(format!("r{i}.html"));
+        std::fs::write(&f, format!("<film width=\"540\" height=\"540\" fps=\"30\"><scene duration=\"4s\"><world light=\"soft\" finish=\"filmed\" gloss=\"soft\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\"><mesh shape=\"plane\" size=\"60 1 60\" color=\"#dfe8e2\"/>{code}</world></scene></film>")).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
+    }
+    let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
+    assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
+    assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
+    let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
+    assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
+    std::fs::write(d.join("tall.md"), "# 3D\n\n## 1. night\nLength: 6 s. Size: 1080 x 1350.\nA red car stands in the city at night. The camera goes slowly around it.\nWords: \"The city stays up\"\n").unwrap();
+    let (code, said) = run(&["start", d.join("tall.md").to_str().unwrap(), "--film", "1", "-o", d.join("tall.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for film in [film, std::fs::read_to_string(d.join("tall.html")).unwrap()] {
+        let high: Vec<f64> = film.split("<shot ").skip(1).filter_map(|t| t.split("height=\"").nth(1)?.split('"').next()?.parse().ok()).collect();
+        assert!(high.len() > 1 && high.iter().all(|h| *h <= 10.0), "the towers stay in the picture: {high:?}\n{film}");
+    }
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -22788,8 +22846,17 @@ fn soft_gloss_has_no_hard_white_line_on_a_bottle_and_leaves_metal_alone() {
     let steepest = |img: &image::RgbImage| (110..290u32).map(|x| img.get_pixel(x + 1, 200)[0].abs_diff(img.get_pixel(x, 200)[0])).max().unwrap();
     for body in ["color=\"#1f7a5a\" shine=\"0.95\" opacity=\"0.92\"", "color=\"#20242c\" shine=\"0.95\""] {
         let (hard, soft) = (steepest(&drawn(&film("", body))), steepest(&drawn(&film(" gloss=\"soft\"", body))));
-        assert!((soft as f32) < hard as f32 * 0.7, "{body}: {hard} {soft}");
+        assert!((soft as f32) < hard as f32 * 0.35, "{body}: {hard} {soft}");
     }
+    let says = |film: &str| {
+        let f = d.join("says.html");
+        std::fs::write(&f, film).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let bottle = "color=\"#1f7a5a\" shine=\"0.95\" opacity=\"0.92\"";
+    assert!(says(&film("", bottle)).contains("hard-shine") && !says(&film(" gloss=\"soft\"", bottle)).contains("hard-shine") && !says(&film("", "color=\"#1f7a5a\" shine=\"0.95\"")).contains("hard-shine"));
+    let balls = |n: usize| (0..n).map(|i| format!("/><mesh shape=\"sphere\" size=\"{}\" pos=\"0 1 1.2\" color=\"#ffcf60\" glow opacity=\"0.1\"", 0.4 + 0.1 * i as f64)).collect::<String>();
+    assert!(says(&film(" gloss=\"soft\"", &balls(6))).contains("6 see-through glowing balls") && !says(&film(" gloss=\"soft\"", &balls(2))).contains("stacked-glow"));
     let metal = "color=\"#d0d4da\" metal=\"1\" shine=\"0.9\"";
     assert_eq!(drawn(&film("", metal)), drawn(&film(" gloss=\"soft\"", metal)));
     let f = d.join("f.html");

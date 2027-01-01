@@ -252,6 +252,10 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let (mut s, _) = beats(seen, main, "    ");
     let _ = writeln!(s, "{}", place.unwrap_or(format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>")));
     let wide = (all.len() as f64 - 1.0) / 2.0;
+    let taken: String = all.iter().filter_map(|t| t.line.as_deref()).collect();
+    for (name, value) in times_of(&taken, film) {
+        let _ = writeln!(s, "    <let {name}=\"{value}\"/>");
+    }
     for (i, t) in all.iter().enumerate() {
         let x = (i as f64 - wide) * 1.5;
         if let Some(line) = &t.line {
@@ -267,6 +271,21 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let ids = all.iter().map(|t| t.word.as_str()).collect::<Vec<_>>();
     let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"top\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"top\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"top\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
     Some(format!("{}\n{s}{}", &film[..from], &film[to..]))
+}
+
+fn times_of(taken: &str, film: &str) -> Vec<(String, String)> {
+    let all: Vec<(String, String)> = film.split("<let ").skip(1).flat_map(|t| {
+        let mut bits = t.split("/>").next().unwrap_or("").split('"');
+        std::iter::from_fn(move || Some((bits.next()?.trim().strip_suffix('=')?.to_string(), bits.next()?.to_string()))).collect::<Vec<_>>()
+    }).collect();
+    let uses = |text: &str, name: &str| text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name);
+    let mut kept: Vec<bool> = all.iter().map(|l| uses(taken, &l.0)).collect();
+    for i in (0..all.len()).rev().filter(|i| *i > 0) {
+        if kept[i] {
+            (0..i).for_each(|k| kept[k] |= uses(&all[i].1, &all[k].0));
+        }
+    }
+    all.into_iter().zip(kept).filter(|(l, k)| *k && !l.0.starts_with("beat")).map(|(l, _)| l).collect()
 }
 
 pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(String, String)> {
@@ -300,6 +319,15 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thing_that_is_taken_over_brings_the_times_it_moves_by() {
+        let film = "<let bump=\"1.2\" come_in=\"ramp(t, bump, 2)\" come_in2=\"ramp(t, 3, 4)\"/>";
+        let names = |taken: &str| times_of(taken, film).into_iter().map(|l| l.0).collect::<Vec<_>>().join(" ");
+        assert_eq!(names("pos=\"{2 + 2.8*(1 - come_in)} 0 0\""), "bump come_in");
+        assert_eq!(names("pos=\"{come_in2} 0 0\""), "come_in2");
+        assert_eq!(names("pos=\"0 0 0\""), "");
+    }
 
     #[test]
     fn the_things_of_a_brief_are_named_in_their_order() {

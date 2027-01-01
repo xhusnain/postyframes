@@ -541,6 +541,7 @@ fn one_ground(mut text: String, path: &Path) -> (String, String) {
         return (text, said);
     }
     let Some(mut film) = sound(&text, path).filter(|f| f.scenes.first().is_some_and(|s| s.nodes.iter().any(|n| matches!(&n.kind, Kind::Clip(c) if c.spots.is_some())))) else { return (text, said) };
+    let most_high = crate::sets::highest(&text);
     for k in 0..count {
         let when = |text: &str, k: usize, d: f64| tags(text, "shot").get(k).map(|t| value(&text[t.0..t.1], "at").and_then(|v| v.trim_end_matches('s').parse::<f64>().ok()).unwrap_or(0.0)).unwrap_or(d);
         let from = when(&text, k, 0.0) + if k == 0 { 0.4 } else { 1.0 };
@@ -574,10 +575,10 @@ fn one_ground(mut text: String, path: &Path) -> (String, String) {
             tries.push(vec![("angle", a * 0.4)]);
         }
         if let Some(h) = num("height") {
-            tries.extend([10.0, 20.0, -7.0].iter().map(|d| vec![("height", (h + d).clamp(4.0, 50.0))]));
+            tries.extend([10.0, 20.0, -7.0].iter().map(|d| vec![("height", (h + d).clamp(4.0, 50.0).min(most_high))]));
             if let Some(a) = num("angle").filter(|a| a.abs() > 6.0) {
-                tries.push(vec![("angle", -a), ("height", h + 10.0)]);
-                tries.push(vec![("angle", a * 0.4), ("height", h + 10.0)]);
+                tries.push(vec![("angle", -a), ("height", (h + 10.0).min(most_high))]);
+                tries.push(vec![("angle", a * 0.4), ("height", (h + 10.0).min(most_high))]);
             }
         }
         let mut best: Option<(f64, String, Film, String)> = None;
