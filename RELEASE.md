@@ -1,5 +1,33 @@
 <!-- Before a release, on a quiet computer: `python3 tools/measure.py old/postyframes new/postyframes --json measured.json`, then `python3 tools/release_table.py measured.json`. Paste that table under the text of the new version, also when a number got worse. -->
 
+- v1.6.0: 3D faster than before with less work for the computer, drafts that move as the brief says, and figures, cloth and written names.
+  Speed: twelve ten-second films that agents made in each tool take 38 seconds here, 86 in HyperFrames 0.10.85 and 93 in Remotion 4.0.553, one tool after another on the same Mac in normal use. Computing is 206, 488 and 293 seconds, peak memory 2.0, 4.6 and 3.8 GB. PostyFrames was first in all twelve, in both rounds; the closest was a 3D film with 6.2 to 6.4 seconds against 6.7. The films are each maker's own, so the same subject is not the same picture.
+  On Apple chips a picture point that one triangle fills is written once, the far side of a closed body is left out, and a large world is set up by several threads. `check`, `state`, `facts` and eight more commands did their work twice on a 3D film and now do it once.
+  `start`: a 3D draft whose camera had to be searched came in 2.5 to 4.8 seconds instead of 11.5 to 14.2, on a busy Mac. What rocks, wobbles or sways in a brief swings and comes to rest, a lamp that shines is on in a dark room. Where the library lacks what the film is about, `start` writes a frame with named free places and says so.
+  Figures: a soft figure whose hands and feet go where you say, from hold to hold, and a limb that bends on its way.
+  Flat films: cloth, wood and leather as materials, `<write>` lets a thread write a name with the needle in front, and a still material is painted once.
+  Light: beams that things stop and that fade on their way. Copies spread over a floor, a wall, a dome or a line with a distance that is kept.
+  `check` names a short hole between two lines (`word-gap`), a black moment (`black-gap`), a beam that lies like a sheet over the picture, and a hand out of reach.
+  Blind test: six new films, two makers for each tool, two judges who did not know the tools. Both put PostyFrames first: 7.37 on average, HyperFrames 7.24, Remotion 6.95. It is close: of the twelve first places (six subjects, two judges) HyperFrames took six, we five, and it is ahead in 3D with 7.29 against 7.20. From brief to six films our makers took 614 seconds on average, Remotion's 641, HyperFrames' 667; with two makers each that is no proof.
+  What looks different from 1.5.0: almost nothing you can see. We compared up to four pictures of each of the 31 examples and templates: 19 are the same point for point, in the other 12 at most 0.11 % of the points differ.
+  Weak: no soft light inside a see-through body yet, hard white lines on half see-through round bodies such as bottles, and big 3D films are where our lead in speed is smallest. Not tried by us: graphics chips by NVIDIA, AMD and Intel (#248).
+
+  Five fixed films, v1.5.0 → v1.6.0. Lower is better.
+
+  | Film | Memory | Processor | Disk | Time |
+  |---|---|---|---|---|
+  | Only words | 505 → 507 MB, same | 12.7 → 12.7 s, not judged | 6.34 → 6.34 MB, same | 3.07 → 3.04 s, not judged |
+  | Many shapes | 379 → 379 MB, same | 13.3 → 13.3 s, not judged | 13.7 → 13.7 MB, same | 2.84 → 2.86 s, not judged |
+  | 3D world | 343 → 345 MB, same | 11.7 → 11.4 s, not judged | 4.97 → 4.97 MB, same | 6.38 → 5.79 s, not judged |
+  | Video clip | 421 → 420 MB, same | 12.4 → 12.4 s, not judged | 35.2 → 35.2 MB, same | 3.58 → 3.56 s, not judged |
+  | Long, with sound | 565 → 586 MB, same | 40.3 → 39.9 s, not judged | 64.2 → 64.2 MB, same | 12.9 → 12.7 s, not judged |
+
+  "same" is a change below what two measurements of one version can differ by: memory 7 %; processor 5 %; disk 1 %; time 5 %. Medians of 5 runs on macOS 27.2.1 arm64, Apple M1 Max, 10 processors. Memory is the peak of all processes together, ffmpeg too; processor is their seconds added up; disk is what a render leaves behind.
+
+  Note: Processor and time are not judged: the computer was busy or on battery, and there one version alone can differ by more than 20 %. Measure again on a quiet one.
+
+  Note: The computer is busy: load 5.1 on 10 processors. Time and processor seconds can be off.
+
 - v1.5.0: faster, above all in 3D, ready places for flat films, and words heard without Python.
   Speed: six 3D films that agents made for us take 39 seconds instead of 58, and 155 seconds of computing instead of 225; the largest, a forest, 8.7 instead of 18.5. Flat films and small 3D films stay as fast as they were, and a small 3D film takes 14 % more memory (table below). Soft light and shadows in 3D take a fifth less, a world with a landscape around it is drawn by the graphics chip too, on Macs, on other chips and in the browser, and a very large world is built once and then kept: the forest has 46 trees and four million triangles.
   `check` reads a film with many 3D parts up to eight times sooner: a lawn of 884 pieces took 58 seconds and takes 7, both on a busy Mac. A forest film takes less than half the computing steps. It finds the same, and says more exactly when a 3D thing starts and stops moving. `render` checks while it draws, and a second `check` or `sheet` draws only what changed.

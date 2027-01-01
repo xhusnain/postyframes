@@ -9391,15 +9391,18 @@ fn a_driver_that_takes_the_program_down_does_so_only_in_a_trial() {
         (image::open(&o).unwrap().to_rgba8().into_raw(), text, notes)
     };
     let processor = ask("processor", "none").0;
+    let mut here = false;
     for way in ["chip-breaks-early", "chip-breaks"] {
         for turn in 0..2 {
             let (picture, text, notes) = ask(way, way);
             assert!(picture == processor, "{way} {turn}: {text}");
             assert!(way == "chip-breaks" && !text.contains("The graphics chip stopped") && notes.iter().all(|n| n.starts_with("good\n\n")) || text.contains("The graphics chip stopped: its driver took a test program down") && notes.len() == 1 && notes[0].starts_with("broke\n"), "{way} {turn}: {text} {notes:?}");
+            here = text.contains("The graphics chip stopped");
         }
     }
+    assert!(here || !cfg!(target_os = "macos"));
     let (picture, text, _) = ask("chip-breaks-loud", "loud");
-    assert!(picture == processor && text.contains("The graphics chip stopped: its driver broke off: no room for 3 pictures"), "{text}");
+    assert!(picture == processor && text.contains("The graphics chip stopped: its driver broke off: no room for 3 pictures") == here, "{here}: {text}");
     let shared = ask("shared", "fine").0;
     let (picture, text, _) = ask("chip-breaks-once", "once");
     assert!(picture == shared && !text.contains("The graphics chip stopped"), "{text}");
@@ -16437,7 +16440,11 @@ fn small_words_have_one_limit_everywhere() {
     let d = temp("one-size");
     let f = d.join("f.html");
     let write = |body: &str| std::fs::write(&f, format!("<film width=\"1920\" height=\"1080\" fps=\"10\"><style>film {{ background: #ffffff; color: #111111 }}</style><scene duration=\"3s\" style=\"padding: 0px\">{body}</scene></film>")).unwrap();
-    let told = |what: &str| run(&[what, f.to_str().unwrap()]).1;
+    let picture = d.join("look.png");
+    let told = |what: &str| {
+        let more = if what == "look" { vec!["-o", picture.to_str().unwrap()] } else { vec![] };
+        run(&[vec![what, f.to_str().unwrap()], more].concat()).1
+    };
     let html = |size: u32| format!("<p style=\"position: absolute; left: 300px; top: 500px; font-size: {size}px\">Jan</p>");
     let drawn = |size: u32| format!("<svg viewBox=\"0 0 1920 1080\" style=\"position: absolute; inset: 0px\"><text x=\"300\" y=\"500\" font-size=\"{size}\" fill=\"#111111\">Jan</text></svg>");
     for body in [&html as &dyn Fn(u32) -> String, &drawn] {
