@@ -183,8 +183,8 @@ fn deep<T: Send>(job: impl FnOnce() -> T + Send) -> T {
 fn cure(film: String, path: &Path, report: &mut Report) -> (String, Option<String>) {
     let mut film = film;
     for _ in 0..40 {
-        let problems = match crate::film::read(&film, path) {
-            Ok((_, p)) => p,
+        let (read, problems) = match crate::film::read(&film, path) {
+            Ok(both) => both,
             Err(e) => return (film, Some(e)),
         };
         let was = film.clone();
@@ -222,7 +222,7 @@ fn cure(film: String, path: &Path, report: &mut Report) -> (String, Option<Strin
             }
         }
         if film == was {
-            for p in problems.iter().filter(|p| !p.error && p.text.contains("the font \"") && p.text.contains(" was not found, so ")) {
+            for p in problems.iter().chain(&read.notes).filter(|p| !p.error && p.text.contains("the font \"") && p.text.contains(" was not found, so ")) {
                 let Some(family) = p.text.split_once("the font \"").and_then(|x| x.1.split('"').next()) else { continue };
                 let other = p.text.split_once(" was not found, so ").and_then(|x| x.1.split(" is used").next()).unwrap_or("another font");
                 report.lose(format!("font \"{family}\": {other} stands in. For the real one put its .ttf or .otf file into a \"fonts\" folder beside the film"));
