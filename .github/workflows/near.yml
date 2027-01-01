@@ -32,6 +32,9 @@ jobs:
     if: github.event_name != 'schedule' || github.repository == 'xhusnain/postyframes'
     runs-on: ${{ inputs.os || 'ubuntu-latest' }}
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
