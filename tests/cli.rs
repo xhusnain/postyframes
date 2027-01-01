@@ -23448,3 +23448,207 @@ fn a_drawn_person_wears_a_thing_on_the_head_and_changes_the_face() {
     assert!(code != 0 && said.contains("there is no crown") && said.contains("chefhat"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_hyperframes_project_becomes_a_film_with_its_clips_sounds_and_parts() {
+    let d = temp("hyperframes");
+    let p = d.join("project");
+    std::fs::create_dir_all(p.join("compositions")).unwrap();
+    std::fs::create_dir_all(p.join("assets")).unwrap();
+    std::fs::write(d.join("secret.png"), "x").unwrap();
+    let rate = 8000u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + rate * 2).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend([16, 0, 0, 0, 1, 0, 1, 0]);
+    wav.extend(rate.to_le_bytes());
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend([2, 0, 16, 0]);
+    wav.extend(b"data");
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend((0..rate).flat_map(|i| ((i % 40) as i16 * 400).to_le_bytes()));
+    std::fs::write(p.join("assets/beep.wav"), wav).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Away; src: url(assets/away.woff2); }
+html, body { margin: 0; background: #101820 } #root { position: relative; width: 640px; height: 360px; color: #ffffff; font-family: Away, sans-serif }
+h1 { position: absolute; left: 40px; font-size: 48px; margin: 0; font-variant-ligatures: none }
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="640" data-height="360">
+<h1 id="one" class="clip" style="top: 40px" data-start="0" data-duration="2">First words</h1>
+<h1 id="two" class="clip" style="top: 140px" data-start="one + 0.5" data-duration="1">Second words</h1>
+<div id="host" data-composition-id="badge" data-composition-src="compositions/badge.html" data-start="2" data-duration="2"></div>
+<img src="../secret.png"><img src="https://example.com/far.png">
+<audio id="beep" src="assets/beep.wav" data-start="1" data-duration="0.5" data-volume="0.6"></audio>
+</div>
+<script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = { seek(t) { document.getElementById("one").style.transform = `translateX(${Math.min(t, 1) * 100}px)`; } };</script>
+</body></html>"##).unwrap();
+    std::fs::write(p.join("compositions/badge.html"), r##"<template><style>#root { position: absolute; left: 40px; top: 240px } .n { font-size: 40px; color: #ffd166 }</style>
+<div id="root" data-composition-id="badge"><div class="n" id="tag">Badge</div></div>
+<script>window.__timelines["badge"] = { seek(t) { document.getElementById("tag").textContent = "Badge " + t.toFixed(0); } };</script></template>"##).unwrap();
+    let out = d.join("out/film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    for said in ["HyperFrames", "640×360, 4 s", "2 timed clips, 1 sub-composition", "1 sound", "../secret.png", "https://example.com/far.png", "only .ttf and .otf", "font \"Away\"", "font-variant-ligatures"] {
+        assert!(text.contains(said), "{said}\n{text}");
+    }
+    assert!(!text.contains("can't be used") && d.join("out/assets/beep.wav").is_file() && !d.join("out/secret.png").exists(), "{text}");
+    let film = std::fs::read_to_string(&out).unwrap();
+    assert!(film.contains("<audio src=\"assets/beep.wav\" start=\"1s\" until=\"1.5s\" volume=\"0.6\"/>"), "{film}");
+    let facts = |t: &str| run(&["facts", out.to_str().unwrap(), "--at", t]).1;
+    let (early, later, late) = (facts("1.5"), facts("2.7"), facts("3.5"));
+    assert!(early.contains("First words") && !early.contains("Second words") && !early.contains("Badge"), "{early}");
+    assert!(!later.contains("First words") && later.contains("Second words") && later.contains("Badge 1"), "{later}");
+    assert!(!late.contains("Second words"), "{late}");
+    let line = |all: &str| all.lines().find(|l| l.contains("First words")).unwrap().to_string();
+    assert_ne!(line(&facts("0.2")), line(&early));
+}
+
+#[test]
+fn a_remotion_project_becomes_a_first_draft_with_what_it_could_not_read_named() {
+    let dir = temp("from-react");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r#"import {Composition} from "remotion";
+import {Ad} from "./Ad";
+export const Root: React.FC = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={60} defaultProps={{title: "Open late"}} />;
+"#).unwrap();
+    std::fs::write(dir.join("shop/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill, Sequence, interpolate, useCurrentFrame} from "remotion";
+import {noise2D} from "@remotion/noise";
+
+const Price: React.FC<{value: number}> = ({value}) => <p style={{fontSize: 40, margin: 0}}>Only {value} euros</p>;
+
+export const Ad: React.FC<{title: string}> = ({title}) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 30], [0, 1], {extrapolateRight: "clamp"});
+  return (
+    <AbsoluteFill style={{backgroundColor: "#101418", color: "white", padding: 40}}>
+      <h1 style={{fontSize: 60, opacity}}>{title}</h1>
+      <div style={{width: noise2D("a", frame, 0)}} />
+      <Sequence from={30} layout="none">
+        <Price value={12} />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+"##).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["Remotion composition \"Ad\"", "640×360, 2 s", "src/Ad.tsx:", "@remotion/noise"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    for part in ["Open late", "Only 12 euros", "@keyframes", "opacity: 1"] {
+        assert!(page.contains(part), "no {part} in:\n{page}");
+    }
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let (code, later) = run(&["facts", film.to_str().unwrap(), "--at", "0.5"]);
+    assert_eq!(code, 0, "{later}");
+    assert!(!later.contains("Only 12 euros"), "the price is shown before its sequence:\n{later}");
+    let (_, later) = run(&["facts", film.to_str().unwrap(), "--at", "1.5"]);
+    assert!(later.contains("Only 12 euros"), "{later}");
+}
+
+#[test]
+fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
+    let dir = temp("from-figma");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("file.json"), r##"{"document":{"type":"DOCUMENT","children":[{"type":"CANVAS","children":[
+{"type":"FRAME","name":"One","absoluteBoundingBox":{"x":100,"y":50,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0.06,"g":0.08,"b":0.1,"a":1}}],"children":[
+{"type":"TEXT","name":"Title","characters":"Open late","absoluteBoundingBox":{"x":140,"y":90,"width":500,"height":80},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}],"style":{"fontFamily":"Nowhere Sans","fontSize":64,"fontWeight":700}},
+{"type":"VECTOR","name":"Mark","absoluteBoundingBox":{"x":140,"y":300,"width":40,"height":40},"fills":[]}]},
+{"type":"FRAME","name":"Two","absoluteBoundingBox":{"x":900,"y":50,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0.9,"g":0.4,"b":0.1,"a":1}}],"children":[{"type":"ELLIPSE","name":"Dot","absoluteBoundingBox":{"x":1160,"y":170,"width":120,"height":120},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}]}]},
+{"type":"FRAME","name":"Three","absoluteBoundingBox":{"x":1700,"y":50,"width":640,"height":360},"fills":[],"children":[]}]}]}}"##).unwrap();
+    let film = dir.join("out/from-file.html");
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["a Figma file", "640×360, 2 frames", "1 piece of text", "\"Mark\"", "geometry=paths", "Nowhere Sans", "empty frame"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    for part in ["Open late", "left: 40px; top: 40px", "#0f141a"] {
+        assert!(page.contains(part), "no {part} in:\n{page}");
+    }
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+
+    std::fs::write(dir.join("card.svg"), r##"<?xml version="1.0"?><svg width="640" height="360" viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="360" fill="#101418"/><text x="40" y="120" font-size="64" fill="#ffffff">Open late</text><image href="https://example.com/a.png" width="10" height="10"/></svg>"##).unwrap();
+    let film = dir.join("out/from-drawing.html");
+    let (code, said) = run(&["start", dir.join("card.svg").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["a Figma SVG export", "1 piece of text", "points outside the file"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(page.contains(">Open late</text>") && !page.contains("example.com"), "{page}");
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+}
+
+#[test]
+fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
+    let dir = temp("from-greedy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Ad.tsx"), r#"import React from "react";
+
+const Twice: React.FC = () => <><Twice /><Twice /></>;
+
+export default () => {
+  let word = "x";
+  for (let i = 0; i < 40; i++) word = word + word;
+  let list = [1];
+  for (let i = 0; i < 40; i++) list = [...list, ...list];
+  return (
+    <div>
+      <h1>Still here</h1>
+      <p>{word}</p>
+      <p>{"y".repeat(10000).repeat(10000)}</p>
+      <p>{list.length}</p>
+      <Twice />
+    </div>
+  );
+};
+"#).unwrap();
+    let film = dir.join("out.html");
+    let began = std::time::Instant::now();
+    let (code, said) = run(&["start", dir.join("Ad.tsx").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
+    for part in ["Ad.tsx:13", "Ad.tsx:14", "the code builds too much to be read", "more than 50,000 elements in one frame"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    assert!(std::fs::read_to_string(&film).unwrap().contains("Still here"));
+}
+
+#[test]
+fn a_figma_source_too_deep_or_too_long_is_named_and_not_cut_without_a_word() {
+    let dir = temp("from-figma-large");
+    std::fs::create_dir_all(dir.join("many")).unwrap();
+    let frame = r##"{"type":"FRAME","name":"F","absoluteBoundingBox":{"x":0,"y":0,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}],"children":[]}"##;
+    std::fs::write(dir.join("file.json"), format!(r#"{{"document":{{"type":"DOCUMENT","children":[{{"type":"CANVAS","children":[{}]}}]}}}}"#, vec![frame; 103].join(","))).unwrap();
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", dir.join("many/film.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("103 frames: only the first 100"), "{said}");
+
+    std::fs::write(dir.join("deep.svg"), format!(r#"<svg width="64" height="64">{}{}</svg>"#, "<g>".repeat(200_000), "</g>".repeat(200_000))).unwrap();
+    let (code, said) = run(&["start", dir.join("deep.svg").to_str().unwrap(), "-o", dir.join("deep.html").to_str().unwrap()]);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("nested more than 200 deep"), "{said}");
+}
+
+#[test]
+fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_hang() {
+    let dir = temp("from-hyperframes-odd");
+    std::fs::create_dir_all(dir.join("shop")).unwrap();
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/Inter.ttf"), dir.join("shop/a.ttf")).unwrap();
+    std::fs::write(dir.join("shop/note.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#).unwrap();
+    std::fs::write(dir.join("out/note.svg"), "something else").unwrap();
+    std::fs::write(dir.join("shop/index.html"), "<html><head><style>@font-face { font-family: \"\"; src: url(a.ttf) } .card { box-shadow: 0 \u{2212}2cqw 4px #000 }</style></head><body><div id=\"root\" data-composition-id=\"main\" data-width=\"640\" data-height=\"360\" data-duration=\"2\"><div class=\"card\">Open late</div><img src=\"note.svg\"></div></body></html>").unwrap();
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", dir.join("out/film.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("note.svg: another file of this name"), "{said}");
+    assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
+}
