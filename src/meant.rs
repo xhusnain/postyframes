@@ -293,6 +293,7 @@ fn choose(part: &str, seen: &str) -> Main {
         }
     }
     for (at, s) in text.split(". ").enumerate() {
+        let acted = text.split(". ").take(at).any(|s| split(s).iter().any(|w| crate::frame::PEOPLE.contains(&crate::stage::one(w).as_str())));
         let Some(p) = phrase(s) else { continue };
         let whole = p.len() > 1 && ["face", "head", "shape", "outline", "icon"].contains(&p[p.len() - 1].as_str());
         let p = if whole { p[..p.len() - 1].to_vec() } else { p };
@@ -310,7 +311,7 @@ fn choose(part: &str, seen: &str) -> Main {
         if counted && crate::stage::known(&word, &p, p.len() - 1, all.iter().any(|w| ["chess", "queen", "bishop", "rook", "pawn"].contains(&w.as_str()))).is_some() {
             return none;
         }
-        if !counted || PLAIN.contains(&word.as_str()) || p.len() > 5 || word.chars().any(|c| c.is_ascii_digit()) || p[p.len() - 1] != word || at > 1 {
+        if !counted || PLAIN.contains(&word.as_str()) || p.len() > 5 || word.chars().any(|c| c.is_ascii_digit()) || p[p.len() - 1] != word || at > 1 || acted {
             continue;
         }
         let body = &p[p.iter().rposition(|w| PLAIN.contains(&w.as_str()) || COUNTS.contains(&w.as_str())).map_or(0, |i| i + 1).max(p.len().saturating_sub(2))..];
@@ -841,6 +842,8 @@ mod tests {
             ("odd", "A flumphing gizmotron rises slowly.", "flumphing gizmotron", None, true),
             ("barber", "A barber's pole turns.", "barber's pole", Some("barber-pole"), false),
             ("crane hire", "A tall crane lifts a beam.", "crane", None, true),
+            ("climbing", "A rough wall with coloured holds and a small round figure that climbs it. A thick mat lies below.", "", None, false),
+            ("yoga", "Rain falls outside. A thick mat lies on the floor.", "mat", None, true),
             ("hats", "A big round-topped knitted beanie fills the centre.", "beanie", Some("beanie"), false),
             ("ice", "A big ice lolly slides in.", "ice lolly", Some("ice-lolly"), false),
         ] {

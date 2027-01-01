@@ -12,6 +12,7 @@ const SEEN: f32 = 0.02;
 const STEP: f64 = 0.05;
 const MOMENTS: usize = 60;
 const INSIDE: f32 = 0.5;
+const MOST: [usize; 2] = [120, 40];
 
 type Bounds = (V3, V3);
 type Spans = Vec<Vec<(f32, f32)>>;
@@ -353,7 +354,26 @@ impl World {
             let lets = self.lets.iter().map(|(n, v)| (n.clone(), v.at(lo), v.at(times[worst.0]))).filter(|(_, x, y)| x.is_finite() && y.is_finite() && (x - y).abs() > 0.02 * x.abs().max(y.abs()).max(0.05)).collect();
             Some((who, Clash { from: times[bad[0].0] - 0.02, to: (times[end] - 0.02 + PACE).min(long), touch: lo, a: String::new(), b: String::new(), part: worst.1.0, deep: worst.1.1, lets, wall: None }))
         };
-        let pairs: Vec<(usize, usize)> = (0..parts.len()).flat_map(|a| (a + 1..parts.len()).map(move |b| (a, b))).collect();
+        let weigh = |(a, b): (usize, usize)| {
+            let seen: Vec<usize> = (0..times.len()).filter(|i| near(*i, a, b)).collect();
+            let (first, last) = (seen.first()?.saturating_sub(1), (seen.last()? + 1).min(times.len() - 1));
+            let across = |i: usize, p: usize| boxes[i][p].map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0)).sqrt());
+            let uneven = (0..times.len()).filter(|i| boxes[*i][a].is_some() && boxes[*i][b].is_some()).all(|i| across(i, a).min(across(i, b)) * 4.0 < across(i, a).max(across(i, b)));
+            let small = if across(seen[0], a) < across(seen[0], b) { a } else { b };
+            let size = across(seen[0], small);
+            if uneven {
+                let middles: Vec<V3> = (first..=last).filter_map(|i| boxes[i][small]).map(|b| mul(super::add(b.0, b.1), 0.5)).collect();
+                let way = bounds(middles.iter()).map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0)).sqrt());
+                if way < size * 0.2 {
+                    return None;
+                }
+            }
+            Some((uneven, size, (a, b)))
+        };
+        let all: Vec<(usize, usize)> = (0..parts.len()).flat_map(|a| (a + 1..parts.len()).map(move |b| (a, b))).collect();
+        let mut weighed: Vec<(bool, f32, (usize, usize))> = all.into_par_iter().filter_map(weigh).collect();
+        weighed.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.2.cmp(&y.2)));
+        let pairs: Vec<(usize, usize)> = [false, true].into_iter().flat_map(|u| weighed.iter().filter(move |w| w.0 == u).take(MOST[usize::from(u)])).map(|w| w.2).collect();
         let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(meet).collect();
         let name = |k: Option<usize>| k.map_or(String::new(), |k| self.told(&[k], false));
         let kind = |n: &str| n.split([',', '(']).nth(usize::from(n.contains('('))).unwrap_or(n).split(" in line").next().unwrap_or("").to_lowercase();

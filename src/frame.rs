@@ -6,7 +6,7 @@ const NONE: [&str; 93] = [
     "title", "line", "text", "logo", "letter", "headline", "time", "way", "edge", "air", "front", "back", "left", "right", "center", "centre", "moment", "second", "shadow", "film", "view", "shape", "form", "movement", "glow", "brand", "viewer",
     "off", "another", "evening", "morning", "snap", "shake", "meet", "swing", "turn", "pace", "floor", "table", "desk", "shelf", "app", "world", "advert", "video", "clip", "question", "price", "address", "brief", "viewer", "double", "whole", "little", "gap", "darkness", "silence", "distance", "first", "last", "next", "rest", "other", "place", "thing", "start", "beginning", "bit",
 ];
-const PEOPLE: [&str; 20] = ["person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "children", "figure", "character", "climber", "runner", "walker", "worker", "customer", "friend", "friends", "human"];
+pub const PEOPLE: [&str; 20] = ["person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "children", "figure", "character", "climber", "runner", "walker", "worker", "customer", "friend", "friends", "human"];
 const MOST: usize = 6;
 
 pub struct Thing {
@@ -263,7 +263,10 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     for (i, t) in all.iter().enumerate() {
         let x = (i as f64 - wide) * 1.5;
         if let Some(line) = &t.line {
-            let _ = writeln!(s, "{line}");
+            let _ = match stands_at(line).filter(|at| (at - x).abs() > 0.05 && !line.contains('\n')) {
+                Some(at) => writeln!(s, "    <group pos=\"{:.2} 0 0\">{}</group>", x - at, line.trim_start()),
+                None => writeln!(s, "{line}"),
+            };
         } else if let Some(name) = &t.drawn {
             let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{x:.2} 0 0\"/>", t.word);
         } else if PEOPLE.contains(&t.word.as_str()) {
@@ -275,6 +278,11 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let ids = all.iter().map(|t| t.word.as_str()).collect::<Vec<_>>();
     let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"top\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"top\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"top\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
     Some(format!("{}\n{s}{}", &film[..from], &film[to..]))
+}
+
+fn stands_at(line: &str) -> Option<f64> {
+    let first = line.trim_start().strip_prefix("<group ")?.split('>').next()?.split(" pos=\"").nth(1)?;
+    first.trim_start_matches('{').split([' ', '}', '"']).next()?.parse().ok()
 }
 
 fn times_of(taken: &str, film: &str) -> Vec<(String, String)> {
@@ -331,6 +339,14 @@ mod tests {
         assert_eq!(names("pos=\"{2 + 2.8*(1 - come_in)} 0 0\""), "bump come_in");
         assert_eq!(names("pos=\"{come_in2} 0 0\""), "come_in2");
         assert_eq!(names("pos=\"0 0 0\""), "");
+    }
+
+    #[test]
+    fn a_thing_that_is_taken_over_is_read_for_where_it_stands() {
+        assert_eq!(stands_at("    <group id=\"lantern\" pos=\"{2.41 + 2.8*(1 - come_in)} 0.62 0.35\" turn=\"0 0 0\"><mesh pos=\"9 0 0\"/></group>"), Some(2.41));
+        assert_eq!(stands_at("<group id=\"jar\" pos=\"-1.5 0 0\">"), Some(-1.5));
+        assert_eq!(stands_at("<group id=\"jar\"><mesh pos=\"9 0 0\"/></group>"), None);
+        assert_eq!(stands_at("<group pos=\"{come_in} 0 0\">"), None);
     }
 
     #[test]
