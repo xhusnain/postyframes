@@ -187,7 +187,7 @@ pub fn instead(seen: &str, film: &str, said: &str) -> Option<(String, String)> {
     let last = film[end..].replace("open #stage 0.6s", "cut").replace("wipe 0.6s", "cut");
     let (a, b) = (last.find("<ending ")?, last.find("</ending>")?);
     let inner = a + last[a..].find('>')? + 1;
-    out += &format!("{}\n      <!-- the main drawing of the film again, large: <svg viewBox=\"0 0 100 100\" style=\"width: 100%\"> … </svg> -->\n    {}", &last[..inner], &last[b..]);
+    out += &format!("{}\n      <!-- the last place or the main thing of the film again, large, at rest and in its best pose, not a small badge on a plain ground: <svg viewBox=\"0 0 100 100\" style=\"width: 100%\"> … </svg> -->\n    {}", &last[..inner], &last[b..]);
     lacks.sort();
     lacks.dedup();
     let first = said.split(". Stage:").next().unwrap_or("");
