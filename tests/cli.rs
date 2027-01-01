@@ -21476,12 +21476,30 @@ fn parts_that_run_into_each_other_are_named_with_the_moment_that_still_works() {
     assert!(wall(&oven(&ball("{1.5 - 3.5*fold} 1 0"))).contains("comes out of"));
     for (why, body) in [
         ("it stops before the wall", oven(&ball("{-2 + 2*fold} 1 0"))),
+        ("the large one closes over it", oven(&ball("{-0.5 + 0.9*fold} 1 0")).replace("pos=\"2 1.5 0\"", "pos=\"{3.2 - 3*fold} 1.5 0\"")),
         ("it falls in from above", oven(&ball("2 {5 - 3.5*fold} 0"))),
         ("it goes in on the far side", oven(&ball("2 1 {-4 + 4*fold}"))),
         ("the side is open", ["2 0.1 0 3 0.2 2", "2 2.9 0 3 0.2 2", "3.4 1.5 0 0.2 3 2", "2 1.5 -0.9 3 3 0.2"].map(|b| { let v: Vec<&str> = b.split(' ').collect(); format!("<mesh shape=\"box\" pos=\"{}\" size=\"{}\" color=\"#444\"/>", v[..3].join(" "), v[3..].join(" ")) }).concat() + &ball("{-2 + 4*fold} 1 0")),
     ] {
         assert_eq!(wall(&body), "", "{why}");
     }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn every_recipe_can_be_copied_into_a_world() {
+    let d = temp("recipes");
+    for (i, l) in include_str!("../assets/recipes.txt").lines().enumerate() {
+        let code = l.splitn(3, " | ").nth(2).unwrap();
+        let f = d.join(format!("r{i}.html"));
+        std::fs::write(&f, format!("<film width=\"540\" height=\"540\" fps=\"30\"><scene duration=\"4s\"><world light=\"soft\" finish=\"filmed\" gloss=\"soft\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\">{code}</world></scene></film>")).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
+    }
+    let (text, _, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
+    assert!(text.contains("Ready in the engine for words of this brief") && text.contains("  amber: "), "{text}");
+    let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
+    assert!(film.contains("<set name=\"city\""), "{film}");
     std::fs::remove_dir_all(d).unwrap();
 }
 

@@ -212,7 +212,7 @@ impl World {
         }
         let all: Vec<usize> = (0..self.things.len()).filter(|k| {
             let th = &self.things[*k];
-            th.glass.is_none() && !th.liquid && ["lathe", "cylinder", "capsule"].iter().any(|w| th.kind.contains(w)) && th.mesh.mats.iter().any(|m| m.blend && !m.glow && m.metal <= 0.0 && m.alpha > 0.3 && m.rough < 0.3)
+            th.glass.is_none() && !th.liquid && ["lathe", "cylinder", "capsule"].iter().any(|w| th.kind.contains(w)) && th.mesh.mats.iter().any(|m| m.blend && !m.glow && m.metal <= 0.0 && m.alpha > 0.3 && th.shine.unwrap_or((1.0 - m.rough) * 0.9) > 0.6)
         }).collect();
         all.first().map(|k| (self.told(&[*k], false), all.len()))
     }
@@ -235,9 +235,11 @@ impl World {
         let center = |b: &Bounds| mul(super::add(b.0, b.1), 0.5);
         let way = sub(center(&free), center(&deep));
         let gone = dot(way, way).sqrt();
+        let stays = |k: usize| bounds(large.iter().flat_map(|w| World::corners(self, *w, times[k], &self.at_all(times[k]))).collect::<Vec<_>>().iter()).map(|b| center(&b));
+        let shift = { let v = sub(stays(out)?, stays(held)?); dot(v, v).sqrt() };
         let size = { let v = sub(free.1, free.0); dot(v, v).sqrt() };
         let grown = { let v = sub(deep.1, deep.0); (dot(v, v).sqrt() - size).abs() > size * 0.25 };
-        if grown || gone < size * 0.25 || way[1].abs() > (way[0] * way[0] + way[2] * way[2]).sqrt() {
+        if grown || shift > gone * 0.5 || gone < size * 0.25 || way[1].abs() > (way[0] * way[0] + way[2] * way[2]).sqrt() {
             return None;
         }
         let view = self.view_by(times[out], 1000, (1000.0 / self.wide).round() as usize, &Default::default());

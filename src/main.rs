@@ -89,6 +89,7 @@ mod points;
 mod comments;
 mod cutlist;
 mod handoff;
+mod recipe;
 mod reach;
 mod cloud;
 mod shown;
@@ -1899,9 +1900,9 @@ fn run() -> Result<bool, String> {
             };
             let open = asked::unsaid(&text, pick, &film)?;
             film::room_for(Path::new(out))?;
-            std::fs::write(out, film).map_err(|e| format!("can't write {out}: {e}"))?;
+            std::fs::write(out, &film).map_err(|e| format!("can't write {out}: {e}"))?;
             past::start(Path::new(out), Path::new(file));
-            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{offer}");
+            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{}{offer}", if solid { recipe::told(brief::section(&text, pick)?.as_ref(), &film) } else { String::new() });
             if !open.is_empty() {
                 let more = open.len().saturating_sub(12);
                 let _ = writeln!(text_out, "  Numbers and addresses of the brief that are not on screen: {}{}. start places only words in quotation marks or after `Words:`, so add what the film should say.", open.iter().take(12).map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });

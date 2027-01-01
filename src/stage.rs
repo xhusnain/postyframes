@@ -1732,7 +1732,7 @@ pub fn build(ask: &Ask) -> Made {
         Some("forest") => Place::Forest,
         Some("street") => Place::Street,
         Some("beach") => Place::Beach,
-        Some("terrace") => Place::Terrace,
+        Some("terrace" | "city") => Place::Terrace,
         _ => place,
     };
     let heads = crate::meant::course().filter(|_| !chess && all.iter().any(|w| TRAVEL.contains(&w.as_str())));
