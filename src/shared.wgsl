@@ -31,18 +31,20 @@ struct Scene {
     least_at: u32, near_at: u32, cones_at: u32, rough_at: u32,
     mid_at: u32, far_at: u32, mats_at: u32, kept_at: u32,
     halo_at: u32, nodes_at: u32, room: u32, kinds_at: u32,
-    sides_at: u32, boxes_at: u32, busy: u32, x1: u32,
+    sides_at: u32, boxes_at: u32, busy: u32, rang: u32,
     tiny: f32, small: f32, x2: f32, x3: f32,
     fill: vec3f, x4: f32,
     pond_at: u32, pond_w: u32, pond_h: u32, top: u32,
     rows: u32, span: u32, deep_at: u32, live_at: u32,
     panes: array<vec4f, 6>,
+    rings: array<vec4f, 8>,
+    ringed: array<vec4u, 2>,
 }
 
 const LEAFY = 1u; const GROUND = 2u; const ENDLESS = 4u; const EMIT = 8u; const SOFT = 16u; const MIRROR = 32u; const FLAME = 64u; const SKIN = 128u; const SEA = 256u; const TINT = 512u; const SHINE = 1024u; const SNOW = 2048u; const POOL = 4096u; const BLOCK = 8192u; const BEVEL = 16384u; const NIGHT = 32768u; const LIQUID = 65536u; const THIN = 131072u; const WOOD = 262144u;
 const BLEND = 1u; const GLOW = 2u; const CUT = 4u; const TEX = 8u; const HOLES = 16u; const SMALL = 32u; const WORN = 64u; const SCREEN = 128u;
 const BACK = 1u; const ZENITH = 2u; const PANO = 4u;
-const FLOOR = 1u; const NOOK = 2u; const SHADE = 4u; const HAZE = 8u; const SPOT = 16u; const SIDES = 32u; const GLOWING = 64u; const BEAMS = 128u; const LENSES = 256u; const SHADOWS = 512u; const NOOK_FLOOR = 1024u; const CLEAR = 2048u; const SOIL = 4096u; const DEEP = 8192u; const WINDOW = 16384u; const FILMED = 32768u; const TRUE_TO = 65536u;
+const FLOOR = 1u; const NOOK = 2u; const SHADE = 4u; const HAZE = 8u; const SPOT = 16u; const SIDES = 32u; const GLOWING = 64u; const BEAMS = 128u; const LENSES = 256u; const SHADOWS = 512u; const NOOK_FLOOR = 1024u; const CLEAR = 2048u; const SOIL = 4096u; const DEEP = 8192u; const WINDOW = 16384u; const FILMED = 32768u; const TRUE_TO = 65536u; const GENTLE = 131072u;
 const AIMED = 1u; const SHADED = 2u; const SHAFTS = 4u;
 const NONE = 0xFFFFFFFFu;
 const TURN = 6.28318530718;
@@ -500,6 +502,22 @@ fn ripple(x: f32, z: f32, t: f32, blur: f32) -> vec2f {
     let e = max(blur, 0.01);
     let h = swell(x, z, t, a, b);
     return vec2f(swell(x + e, z, t, a, b) - h, swell(x, z + e, t, a, b) - h) / e;
+}
+
+fn ringed(who: u32, x: f32, z: f32, blur: f32) -> vec3f {
+    var g = vec3f(0.0);
+    for (var i = 0u; i < s.rang; i++) {
+        if (s.ringed[i / 4u][i % 4u] != who) { continue; }
+        let c = s.rings[i];
+        let d = vec2f(x, z) - c.xy;
+        let r = max(length(d), 1e-4);
+        let behind = c.z * 1.15 - r;
+        if (behind <= 0.0) { continue; }
+        let k = 15.0 / (0.6 + 0.4 * c.w);
+        let here = ease(0.0, 0.2, behind) * exp(-behind * 0.8 - c.z * 0.3);
+        g = vec3f(g.xy + d / r * (sqrt(c.w) * 1.1 * here / (0.7 + r) * sin(k * behind) * clamp(1.0 - blur * k * 0.5, 0.0, 1.0)), max(g.z, here));
+    }
+    return g;
 }
 
 fn toward(a: u32, way: vec3f) -> vec4f {
@@ -1249,7 +1267,11 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         let away = max(dot(wp - eye, s.fwd), 0.05);
         let blur = 2.0 * away / (s.f * f32(s.h)) / max(dot(n, view), 0.12);
         let c = sea_look(who, q.x, q.z, s.t, base, blur);
-        let g = ripple(q.x, q.z, s.t, blur);
+        var g = ripple(q.x, q.z, s.t, blur);
+        if (s.rang > 0u) {
+            let r = ringed(who, q.x, q.z, blur);
+            g = g * (1.0 - 0.85 * sqrt(r.z)) + r.xy;
+        }
         base = c.xyz;
         foam = c.w;
         n = unit(n - vec3f(g.x, 0.0, g.y) * (1.0 - 0.5 * foam));
@@ -1353,14 +1375,15 @@ fn shade(id: u32, k: vec3f) -> Shaded {
     let bounce = n * (2.0 * dot(n, view)) - view;
     if (metal > 0.0 || shine > 0.55) {
         var env = vec3f(0.0);
+        let sharp = select(shine, min(shine, 0.74), has(s.flags, GENTLE) && metal <= 0.0);
         if (has(bits, SKIN) && (things[who].skin == 14u || (things[who].skin == 13u && has(s.flags, FILMED)))) {
             for (var i = -3; i <= 3; i++) {
                 let far = f32(abs(i));
                 let m = unit(n + across * (f32(i) * 0.15));
-                env += studio(m * (2.0 * dot(m, view)) - view, shine) * select(select(select(0.054, 0.123, far < 2.5), 0.203, far < 1.5), 0.24, far < 0.5);
+                env += studio(m * (2.0 * dot(m, view)) - view, sharp) * select(select(select(0.054, 0.123, far < 2.5), 0.203, far < 1.5), 0.24, far < 0.5);
             }
         } else {
-            env = studio(bounce, shine);
+            env = studio(bounce, sharp);
         }
         if (bounce.y < 0.15 && has(s.flags, FLOOR)) {
             let c = ease(0.06 + 0.2 * (1.0 - shine), -0.05 - 0.2 * (1.0 - shine), bounce.y);
@@ -1381,7 +1404,7 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         if (has(s.flags, FILMED)) { white = max(white, 0.55 * ease(0.9, 2.8, lit_by)); }
         let tone = base + (1.0 - base) * white;
         var coat_env = env;
-        if (has(s.flags, FILMED)) { coat_env += max(env - 1.9, vec3f(0.0)) * 7.0; }
+        if (has(s.flags, FILMED)) { coat_env += max(env - 1.9, vec3f(0.0)) * select(7.0, 1.5, has(s.flags, GENTLE)); }
         let shiny = tone * (env * 1.1 * (0.35 + 0.65 * pool) + diff * 0.1);
         var own = vec3f(1.0);
         if (has(bits, LIQUID)) { own += ((0.1 + 0.9 * base / max(max(base.x, max(base.y, base.z)), 1e-4)) * 0.7 - 1.0) * ease(0.9, 0.99, smooth_n.y); }
@@ -1443,8 +1466,8 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         gloss += c * (fall * gl) * (1.0 + (base - 1.0) * metal) + metal * base * c * (fall * soft);
     }
     if (has(m.flags, BLEND) && shine > 0.6) {
-        let env = studio(bounce, 0.97);
-        gloss += (max(env - 0.95, vec3f(0.0)) * 1.6 + env * 0.09) * (0.35 + 0.65 * (0.05 + 0.95 * sq(sq(away))));
+        let env = studio(bounce, select(0.97, 0.74, has(s.flags, GENTLE)));
+        gloss += (max(env - 0.95, vec3f(0.0)) * select(1.6, 0.7, has(s.flags, GENTLE)) + env * 0.09) * (0.35 + 0.65 * (0.05 + 0.95 * sq(sq(away))));
     }
     if (!has(bits, EMIT) && !has(s.flags, TRUE_TO)) { col = rich(col); }
     return aired(bits, wp, col, gloss, facing);

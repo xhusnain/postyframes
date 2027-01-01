@@ -21,6 +21,7 @@ pub struct Flat {
     pub hero: String,
     pub plot: Plot,
     pub stays: Option<String>,
+    pub acts: Option<(String, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -40,6 +41,7 @@ struct Beat {
     caused: bool,
     into: Option<String>,
     away: bool,
+    nth: usize,
 }
 
 const DEEDS: [(Deed, &[&str]); 6] = [
@@ -50,6 +52,8 @@ const DEEDS: [(Deed, &[&str]); 6] = [
     (Deed::Light, &["lights", "glows", "glow", "switches", "shines", "blinks"]),
     (Deed::Turn, &["spins", "spin", "turns", "turn", "rotates"]),
 ];
+
+const FORWARD: [&str; 7] = ["car", "bus", "truck", "train", "plane", "van", "bike"];
 
 pub fn deed(word: &str) -> bool {
     DEEDS.iter().any(|d| d.1.contains(&word))
@@ -148,12 +152,18 @@ fn marked(seen: &str, head: &str, things: bool) -> String {
     out
 }
 
-fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>) -> Vec<Beat> {
+fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>, theirs: &[usize]) -> Vec<Beat> {
     let mut out: Vec<Beat> = vec![];
     let mut last: Option<String> = None;
+    let mut count = 0;
     for sentence in seen.to_lowercase().split(['.', ';']) {
         let mut due = caused(sentence);
         for clause in sentence.replace(" and ", ", ").replace(" then ", ", then ").split(',') {
+            let nth = count;
+            count += 1;
+            if theirs.contains(&nth) {
+                continue;
+            }
             let all: Vec<&str> = clause.split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).collect();
             due |= caused(clause);
             let cue = matches!(all.first(), Some(&("when" | "once" | "after" | "as")));
@@ -161,7 +171,7 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>) -> Vec<Beat> {
             let who = all.iter().take(verb.unwrap_or(all.len())).find_map(|w| find(w));
             if clause.contains("steam") || clause.contains("smoke") {
                 if !out.iter().any(|b| b.deed == Deed::Steam) {
-                    out.push(Beat { who: "steam".into(), deed: Deed::Steam, caused: due, into: None, away: false });
+                    out.push(Beat { who: "steam".into(), deed: Deed::Steam, caused: due, into: None, away: false, nth });
                 }
                 continue;
             }
@@ -174,15 +184,16 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>) -> Vec<Beat> {
             let deed = if deed == Deed::Turn && (clause.contains("turns on") || clause.contains("turn on")) { Deed::Light } else { deed };
             let into = all.iter().skip(v).skip_while(|w| !matches!(**w, "into" | "in" | "inside")).skip(1).filter_map(|w| find(w)).last().filter(|w| deed == Deed::Fall && *w != who);
             let away = all[v..].iter().any(|w| matches!(*w, "off" | "away" | "leaves" | "out"));
-            out.push(Beat { who, deed, caused: due, into, away });
+            out.push(Beat { who, deed, caused: due, into, away, nth });
             due = false;
         }
     }
     out
 }
 
-pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, words_over: Option<f64>) -> Option<Flat> {
+pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, words_over: Option<f64>, lead: Option<&str>) -> Option<Flat> {
     let text = seen.split_once(":**").map_or(seen, |b| b.1);
+    let text = &["street lamp", "street light", "traffic light"].iter().fold(text.to_string(), |t, two| t.replace(two, if two.starts_with("street") { "streetlamp" } else { "trafficlight" }));
     let all = crate::things::all();
     let low = text.to_lowercase();
     let exact = low.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| all.iter().any(|t| [Some(w), w.strip_suffix("es"), w.strip_suffix('s')].contains(&Some(t.0))));
@@ -191,7 +202,8 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         let bare: Vec<&str> = [Some(word), word.strip_suffix("es"), word.strip_suffix('s')].into_iter().flatten().collect();
         all.iter().find(|t| bare.contains(&t.0)).or_else(|| all.iter().filter(|_| !exact && naming.contains(word)).find(|t| t.1.split_whitespace().any(|k| k.len() > 3 && bare.contains(&k)))).map(|t| t.0.to_string())
     };
-    let mut beats = told(text, &|w| if w == VIEW { Some(VIEW.into()) } else { find(w) });
+    let actor = crate::actor::read(text, &find);
+    let mut beats = told(text, &|w| if w == VIEW { Some(VIEW.into()) } else { find(w) }, actor.as_ref().map_or(&[], |a| &a.clauses));
     let mut cast: Vec<String> = vec![];
     for word in text.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-') {
         if DEEDS.iter().any(|d| d.1.contains(&word)) {
@@ -201,9 +213,13 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             cast.push(n);
         }
     }
+    if let Some(a) = &actor {
+        cast.retain(|c| a.carries.as_ref() != Some(c) && a.seat.as_ref() != Some(c) && !["streetlamp", "sun", "moon", "star", "cloud", "raindrop"].contains(&c.as_str()) && !(low.contains(&format!("its {c}")) && !low.contains(&format!("a {c}"))));
+    }
     let order = cast.clone();
     cast.sort_by_key(|c| !beats.iter().any(|b| b.who == *c));
-    cast.truncate(3);
+    cast.sort_by_key(|c| Some(c.as_str()) != lead);
+    cast.truncate(if actor.is_some() { 2 } else { 3 });
     cast.sort_by_key(|c| order.iter().position(|o| o == c));
     beats.retain(|b| b.deed == Deed::Steam || cast.contains(&b.who));
     let pair = beats.iter().find_map(|b| b.into.clone().filter(|t| cast.contains(t) && cast.contains(&b.who)).map(|t| (b.who.clone(), t)));
@@ -215,19 +231,25 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     }
     let fallen = pair.as_ref().map(|p| p.0.clone());
     cast.retain(|c| Some(c) != fallen.as_ref());
-    let hero = cast.first()?.clone();
-    if !beats.iter().any(|b| b.deed != Deed::Steam) {
+    let hero = match &actor {
+        Some(a) => cast.iter().find(|c| Some(c.as_str()) == lead).or(cast.first()).unwrap_or(&a.word).clone(),
+        None => cast.first()?.clone(),
+    };
+    if actor.is_none() && !beats.iter().any(|b| b.deed != Deed::Steam) {
         return None;
     }
     let share: &[f64] = match cast.len() { 1 => &[0.8], 2 => &[0.54, 0.34], _ => &[0.42, 0.26, 0.22] };
     let floor = (h * 0.87).round();
+    let zone = actor.as_ref().map_or(0.0, |a| if cast.is_empty() { w * 0.94 } else { a.zone(w, h, floor) });
+    let room = w - zone;
     let boxes: Vec<(f64, (f64, f64, f64, f64))> = cast.iter().zip(share).map(|(n, s)| {
         let e = extent(n);
-        ((w * s / (e.2 - e.0)).min(floor * if *s > 0.4 { 0.86 } else { 0.6 } / (e.3 - e.1)) * 100.0, e)
+        let most = actor.as_ref().filter(|_| crate::actor::SMALL.contains(&n.as_str())).map_or(f64::MAX, |a| a.high(w, h, floor) * 0.52 / (e.3 - e.1));
+        ((room * s / (e.2 - e.0)).min(floor * if *s > 0.4 { 0.86 } else { 0.6 } / (e.3 - e.1)).min(most) * 100.0, e)
     }).collect();
     let used: f64 = boxes.iter().map(|(k, e)| k * (e.2 - e.0) / 100.0).sum();
-    let gap = ((w - used) / (cast.len() + 1) as f64).min(w * 0.08);
-    let mut x = (w - used - gap * (cast.len() - 1) as f64) / 2.0;
+    let gap = ((room - used) / (cast.len() + 1) as f64).min(room * 0.08);
+    let mut x = zone + (room - used - gap * cast.len().saturating_sub(1) as f64) / 2.0;
     let mut cast = cast;
     let mut boxes = boxes;
     if let Some(f) = &fallen {
@@ -237,14 +259,19 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         cast.insert(0, f.clone());
         boxes.insert(0, (most, e));
     }
-    let mut out = Flat { style: String::new(), things: format!("      <g style=\"animation: float 3s ease-in-out infinite alternate\">\n      <rect id=\"floor\" x=\"-400\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#{dark}\" opacity=\"0.16\"/>\n", floor, w + 800.0, h * 1.2), hero: hero.clone(), stays, plot: Plot { hero: format!("#{hero}"), ..Default::default() } };
+    let mut out = Flat { style: String::new(), things: format!("      <g style=\"animation: float 3s ease-in-out infinite alternate\">\n      <rect id=\"floor\" x=\"-400\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#{dark}\" opacity=\"0.16\"/>\n", floor, w + 800.0, h * 1.2), hero: hero.clone(), stays, acts: None, plot: Plot { hero: format!("#{hero}"), ..Default::default() } };
     let spread = (long * 0.62 / beats.len() as f64).clamp(0.5, 2.0);
     let mut at: Vec<(String, String)> = vec![];
     let mut clock: Vec<f64> = vec![];
-    let mut free = 0.2;
+    let mut order: Vec<usize> = beats.iter().map(|b| b.nth).chain(actor.iter().flat_map(|a| a.steps())).collect();
+    order.sort();
+    order.dedup();
+    let slot = (long * 0.8 / order.len().max(1) as f64).clamp(0.9, 2.2);
+    let late = actor.as_ref().zip(beats.first()).map_or(0.0, |(a, b)| a.before(b.nth) as f64 * slot);
+    let mut free = 0.2 + late;
     for (i, b) in beats.iter().enumerate() {
         let before = i.checked_sub(1).map(|k| &beats[k]);
-        let words = before.map_or("0.2s".to_string(), |p| {
+        let words = before.map_or(format!("{}s", num(0.2 + late)), |p| {
             let event = if p.deed == Deed::Fall { "lands" } else { "ends" };
             let wait = if b.caused { 0.0 } else { (spread - 0.8).max(0.2) };
             free += wait;
@@ -253,7 +280,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             if wait > 0.0 { format!("{cause} + {}s", num(wait)) } else { cause }
         });
         if i > 0 {
-            out.plot.causes.push((words.clone(), format!("{}s", num(0.2 + i as f64 * spread))));
+            out.plot.causes.push((words.clone(), format!("{}s", num(0.2 + late + i as f64 * spread))));
         }
         if b.deed == Deed::Fall {
             out.plot.falls.push((format!("#{}", b.who), "#floor".into()));
@@ -287,14 +314,14 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             let wait = num(wait + 0.6);
             let said = if base.is_empty() { format!("{wait}s") } else { format!("{base} + {wait}s") };
             if !base.is_empty() {
-                out.plot.causes.push((said.clone(), format!("{}s", num(0.8 + k as f64 * spread))));
+                out.plot.causes.push((said.clone(), format!("{}s", num(0.8 + late + k as f64 * spread))));
             }
             let high = words_over.map(|gap| (cy - (50.0 - e.1) * size / 100.0 + gap).max(h * 0.04));
             high.map_or(format!(" lands=\"{said}\""), |d| format!(" lands=\"{}s {}\"", num(clock[k] + 0.6), num(d.round())))
         } else {
             format!(" at=\"{}\"", at[k].1)
         });
-        let opens = n == 0 && beat == Some(0) && matches!(beats[0].deed, Deed::Rise | Deed::Slide);
+        let opens = actor.is_none() && n == 0 && beat == Some(0) && matches!(beats[0].deed, Deed::Rise | Deed::Slide);
         let when = if opens { String::new() } else { when };
         let base = format!("transform-origin: {}px {}px", num(x + wide / 2.0), floor);
         let how = match beat.map(|k| beats[k].deed) {
@@ -309,7 +336,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
                 format!(" style=\"animation: up 0.9s 0.2s soft both; {base}\"")
             }
             Some(Deed::Slide) => {
-                let left = n == 0 && cast.len() > 1;
+                let left = n == 0 && cast.len() > 1 || actor.is_some() && FORWARD.contains(&name.as_str());
                 let name = if left { "in-left" } else { "in-right" };
                 if !out.style.contains(name) {
                     out.style += &format!("    @keyframes {name} {{ from {{ transform: translateX({}px) }} to {{ transform: translateX(0px) }} }}\n", if left { -w } else { w });
@@ -343,6 +370,15 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         x = if inside { first_x } else { x + wide + gap };
     }
     out.things += &steam;
+    if let Some(a) = &actor {
+        let shown = a.show((w, h, floor), zone, slot, &order, colors, light == "ffffff");
+        out.things += &shown.place;
+        out.things += &shown.line;
+        if cast.is_empty() {
+            out.hero = a.carries.clone().unwrap_or(out.hero);
+        }
+        out.acts = Some((a.word.clone(), format!("does=\"{}\"{}", shown.does, shown.left)));
+    }
     out.things += "      </g>\n";
     Some(out)
 }

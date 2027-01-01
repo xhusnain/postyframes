@@ -1665,8 +1665,11 @@ struct Rig {
     home: f32,
     lamp: V3,
     filmed: bool,
+    gentle: bool,
     faithful: bool,
 }
+
+const GENTLE: f32 = 0.74;
 
 impl Rig {
     fn frame(&self) -> (V3, V3) {
@@ -1676,13 +1679,14 @@ impl Rig {
         (a, cross(k, a))
     }
 
-    fn new(air: &Air, filmed: bool, faithful: bool) -> Rig {
+    fn new(air: &Air, filmed: bool, gentle: bool, faithful: bool) -> Rig {
         let light = 0.2126 * air.sky[0] + 0.7152 * air.sky[1] + 0.0722 * air.sky[2];
         Rig {
             key: norm([air.sun[0], air.sun[1].max(0.2) + 0.25, air.sun[2]]),
             side: norm([-air.sun[0] - 0.4 * air.sun[2], 0.3, -air.sun[2] + 0.4 * air.sun[0]]),
             home: air.sun[0].atan2(air.sun[2]),
             faithful,
+            gentle,
             filmed: filmed && air.zenith.is_none() && air.pano.is_none(),
             lamp: [0, 1, 2].map(|c| air.sky[c].max(0.55 * (air.sky[c] * 0.6 + light * 0.4) / light.max(0.02))),
         }
@@ -2046,6 +2050,57 @@ struct Sea {
     speed: f32,
     deep: f32,
     shore: bool,
+    rings: Vec<[f32; 4]>,
+}
+
+const RINGS: usize = 8;
+
+fn ring_list(raw: &str) -> Result<Vec<[f32; 4]>, String> {
+    let wrong = || format!("rings=\"{raw}\" is a list of places and times where something touches the water, like rings=\"0.4 1 2.5s; -1 0.5 3s 1.6\": across, towards the camera, when, and how strong (1 is a drop)");
+    let list: Vec<[f32; 4]> = raw.split(';').filter(|r| !r.trim().is_empty()).map(|r| {
+        let v: Vec<f32> = r.split_whitespace().enumerate().map(|(i, w)| if i == 2 { w.strip_suffix('s').unwrap_or(w) } else { w }.parse().ok().filter(|v: &f32| v.is_finite())).collect::<Option<_>>()?;
+        match v[..] {
+            [x, z, at] => Some([x, z, at, 1.0]),
+            [x, z, at, much] if much > 0.0 => Some([x, z, at, much]),
+            _ => None,
+        }
+    }).collect::<Option<_>>().ok_or_else(wrong)?;
+    if list.is_empty() { Err(wrong()) } else { Ok(list) }
+}
+
+fn ring(r: f32, age: f32, much: f32, blur: f32) -> [f32; 2] {
+    let behind = age * 1.15 - r;
+    if behind <= 0.0 {
+        return [0.0; 2];
+    }
+    let k = 15.0 / (0.6 + 0.4 * much);
+    let here = smooth(0.0, 0.2, behind) * grown(-behind * 0.8 - age * 0.3);
+    [much.sqrt() * 1.1 * here / (0.7 + r) * (k * behind).sin() * (1.0 - blur * k * 0.5).clamp(0.0, 1.0), here]
+}
+
+impl World {
+    fn rings(&self, t: f64) -> Vec<(u32, [f32; 4])> {
+        let mut all: Vec<(u32, [f32; 4])> = vec![];
+        for (who, th) in self.things.iter().enumerate() {
+            let Some(sea) = th.sea.as_ref().filter(|s| !s.rings.is_empty()) else { continue };
+            let from = if sea.amp > 0.0 { [th.pos[0].at(t), th.pos[2].at(t)] } else { [0.0; 2] };
+            all.extend(sea.rings.iter().map(|r| (who as u32, [r[0] - from[0], r[1] - from[1], t as f32 - r[2], r[3]])).filter(|r| r.1[2] > 0.0 && r.1[2] < 7.0));
+        }
+        all.sort_by(|a, b| a.1[2].total_cmp(&b.1[2]));
+        all.truncate(RINGS);
+        all
+    }
+}
+
+fn ringed(rings: &[(u32, [f32; 4])], who: u32, x: f32, z: f32, blur: f32) -> [f32; 3] {
+    let mut g = [0.0f32; 3];
+    for (_, [cx, cz, age, much]) in rings.iter().filter(|r| r.0 == who) {
+        let (dx, dz) = (x - cx, z - cz);
+        let r = (dx * dx + dz * dz).sqrt().max(1e-4);
+        let [s, here] = ring(r, *age, *much, blur);
+        g = [g[0] + dx * s / r, g[1] + dz * s / r, g[2].max(here)];
+    }
+    g
 }
 
 impl Sea {
@@ -2371,6 +2426,7 @@ pub struct World {
     props: Vec<Prop>,
     floor: Option<f32>,
     pub filmed: bool,
+    gentle: bool,
     faithful: bool,
     camera: Vec<Num>,
     look: Vec<Num>,
@@ -3518,7 +3574,7 @@ fn shape(kind: &str, size: [f32; 3], n: usize, tube: f32, round: f32, arc: f32) 
             }
             caps = Some(side);
         }
-        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain or sweep")),
+        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain, sweep, cave or crystals")),
     }
     if kind == "torus" && arc < 360.0 {
         let small = w * tube;
@@ -3845,6 +3901,11 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         Some("filmed") => true,
         Some("plain") => false,
         Some(v) => return Err(format!("finish=\"{v}\" is filmed (metal and gloss as in a product photo) or plain")),
+    };
+    let gentle = match a("gloss").map(str::trim) {
+        None => false,
+        Some("soft") => true,
+        Some(v) => return Err(format!("gloss=\"{v}\" is soft: lamps show in lacquer, glaze and plastic as broad soft light, without bright stripes. Metal and bent glass stay as they are")),
     };
     RAWS.with_borrow_mut(|r| r.clear());
     let _building = Building::begin();
@@ -4197,6 +4258,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             None
         };
         let skin = match g("surface") {
+            _ if g("rings").is_some() && g("surface") != Some("water") && g("shape") != Some("sea") => return Err(format!("{place} rings=\"…\" are for water: surface=\"water\" on a plane, a cut or a flat cylinder, or shape=\"sea\"")),
             Some("water") if matches!(g("shape"), Some("plane" | "sea" | "cut" | "cylinder")) => None,
             Some("water") => return Err(format!("{place} surface=\"water\" is for a plane, a flat cylinder or a cut (a pool, a puddle). For moving waves use <mesh shape=\"sea\" size=\"24 0.5 16\"/>")),
             Some(v) => Some(SKINS.iter().find(|k| k.0 == v).map(|k| k.1).ok_or(format!("{place} surface=\"{v}\" is not a surface. Use {}", SKINS.map(|k| k.0).join(", ")))?),
@@ -4229,7 +4291,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             let waves = g("shape") == Some("sea");
             let deep = mesh.pos.iter().map(|p| p[2]).fold(0.0, f32::max).max(0.01);
             let tall = if waves { g("size").and_then(|v| v.split_whitespace().nth(1)).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.5) } else { 0.0 };
-            Some(Sea { amp: tall * 0.58, long: one("length", (tall * 6.0).max(1.2))?.max(0.05), speed: one("wind", 1.0)?, deep, shore: g("shore").is_some() })
+            Some(Sea { amp: tall * 0.58, long: one("length", (tall * 6.0).max(1.2))?.max(0.05), speed: one("wind", 1.0)?, deep, shore: g("shore").is_some(), rings: g("rings").map_or(Ok(vec![]), |v| ring_list(v).map_err(|m| format!("{place} {m}")))? })
         } else {
             None
         };
@@ -4461,6 +4523,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         props,
         floor,
         filmed,
+        gentle,
         faithful: a("data-raw-world").is_some(),
         camera: triple("camera", "0 1.6 5")?,
         look: triple("look", "0 0.3 0")?,
@@ -5633,6 +5696,7 @@ impl World {
                 Some(Bulb { p, c: mul(color, power), reach, aim, shade, shafts: l.shafts })
             })
             .collect() };
+        let rang = self.rings(t);
         let pond = if under.is_none() { self.pond(t, w, h, rough, eye, shadow, nook, tris, fades, skins, &lamps_own) } else { None };
         let soil = floor.as_ref().map(|f| {
             let up = air.sun[1].max(0.0);
@@ -5643,7 +5707,7 @@ impl World {
             0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2]
         };
         let bands = 27.0 * self.cell;
-        let rig = Rig::new(&air, self.filmed, self.faithful);
+        let rig = Rig::new(&air, self.filmed, self.gentle, self.faithful);
         let fill = norm([-fwd[0] - air.sun[0] * 0.5, 0.25, -fwd[2] - air.sun[2] * 0.5]);
         let lens = if rough || under.is_some() { None } else { self.focused(t, eye, look, fwd, h) };
         let near = 0.05f32;
@@ -5909,7 +5973,12 @@ impl World {
                 let away = dot(sub(wp, eye), fwd).max(near);
                 let blur = 2.0 * away / (f * h as f32) / dot(n, view).max(0.12);
                 let (c, k) = sea.look(q[0], q[2], t as f32, base, blur);
-                let [gx, gz] = sea.ripple(q[0], q[2], t as f32, blur);
+                let [mut gx, mut gz] = sea.ripple(q[0], q[2], t as f32, blur);
+                if !rang.is_empty() {
+                    let [rx, rz, here] = ringed(&rang, sb.who, q[0], q[2], blur);
+                    let calm = 1.0 - 0.85 * here.sqrt();
+                    (gx, gz) = (gx * calm + rx, gz * calm + rz);
+                }
                 base = c;
                 n = norm(sub(n, mul([gx, 0.0, gz], 1.0 - 0.5 * k)));
                 foam = Some(k);
@@ -5982,12 +6051,13 @@ impl World {
             let amb = amb.map(|a| a * (0.1 + 0.9 * pool) * (1.0 - 0.65 * air.dim * (1.0 - lit) * smooth(0.0, 0.4, dot(n, air.sun).abs())));
             let col = if metal > 0.0 || shine > 0.55 {
                 let bounce = sub(mul(n, 2.0 * dot(n, view)), view);
+                let sharp = if rig.gentle && metal <= 0.0 { shine.min(GENTLE) } else { shine };
                 let mut env = match across.filter(|_| satin) {
                     Some(c) => SMEAR.iter().fold([0.0; 3], |sum, (by, k)| {
                         let n = norm(add(n, mul(c, *by)));
-                        add(sum, mul(self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), shine), *k))
+                        add(sum, mul(self.studio(&air, bright, &rig, sub(mul(n, 2.0 * dot(n, view)), view), sharp), *k))
                     }),
-                    None => self.studio(&air, bright, &rig, bounce, shine),
+                    None => self.studio(&air, bright, &rig, bounce, sharp),
                 };
                 if bounce[1] < 0.15 {
                     if let (Some(f), Some(c)) = (&floor, soil) {
@@ -6010,7 +6080,7 @@ impl World {
                 let lit_by = (0.2126 * env[0] + 0.7152 * env[1] + 0.0722 * env[2]) * metal;
                 let edge = (1.0 - facing).powi(5) * 0.7;
                 let edge = if rig.filmed { edge.max(0.55 * smooth(0.9, 2.8, lit_by)) } else { edge };
-                let coat_env = env.map(|v| if !rig.filmed { v } else { v + (v - 1.9).max(0.0) * 7.0 });
+                let coat_env = env.map(|v| if !rig.filmed { v } else { v + (v - 1.9).max(0.0) * if rig.gentle { 1.5 } else { 7.0 } });
                 [0, 1, 2].map(|c| {
                     let plain = base[c] * (amb[c] * 0.42 + diff * 0.95 * sl[c]);
                     let tone = base[c] + (1.0 - base[c]) * edge;
@@ -6078,9 +6148,10 @@ impl World {
             }
             if mat.blend && shine > 0.6 {
                 let bounce = sub(mul(n, 2.0 * dot(n, view)), view);
-                let env = self.studio(&air, bright, &rig, bounce, 0.97);
+                let (sharp, spark) = if rig.gentle { (GENTLE, 0.7) } else { (0.97, 1.6) };
+                let env = self.studio(&air, bright, &rig, bounce, sharp);
                 let fr = 0.05 + 0.95 * (1.0 - facing).powi(4);
-                gloss = [0, 1, 2].map(|c| gloss[c] + ((env[c] - 0.95).max(0.0) * 1.6 + env[c] * 0.09) * (0.35 + 0.65 * fr));
+                gloss = [0, 1, 2].map(|c| gloss[c] + ((env[c] - 0.95).max(0.0) * spark + env[c] * 0.09) * (0.35 + 0.65 * fr));
             }
             let (col, gloss) = if mat.glow {
                 let mut c = base.map(|v| v * mat.lift());

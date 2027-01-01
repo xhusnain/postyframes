@@ -281,6 +281,9 @@ struct Scene {
     panes: [[f32; 4]; 6],
     lit: [u32; 4],
     veil: [u32; 4],
+    rings: [[f32; 4]; 8],
+    ringed: [u32; 8],
+    rang: u32,
 }
 
 fn reach<'a>(subs: impl Iterator<Item = &'a Sub>, ss: usize, [w, h]: [usize; 2]) -> [u32; 4] {
@@ -821,7 +824,8 @@ pub(in super::super) fn draw(world: &World, job: &Job) -> Option<Drawn> {
     unsafe { left.byte_add(room).copy_from_nonoverlapping([0u32, 1, 1, 0].as_ptr(), 4) };
     let air = GAir::new(job.air);
     let (floor, shadow, nook) = (job.floor, job.shadow, job.nook);
-    let flags = [floor.is_some(), nook.is_some(), shadow.is_some(), job.air.haze.is_some(), job.air.spot.is_some(), job.sides.is_some(), job.glowing, job.beams, job.lenses, world.shadows, nook.is_some_and(|n| n.floor.is_some()), clears > 0, job.deep, false, job.pane.is_some(), job.rig.filmed, job.rig.faithful];
+    let flags = [floor.is_some(), nook.is_some(), shadow.is_some(), job.air.haze.is_some(), job.air.spot.is_some(), job.sides.is_some(), job.glowing, job.beams, job.lenses, world.shadows, nook.is_some_and(|n| n.floor.is_some()), clears > 0, job.deep, false, job.pane.is_some(), job.rig.filmed, job.rig.faithful, job.rig.gentle];
+    let rings = world.rings(job.t);
     let mut scene = Scene {
         eye: job.view.eye,
         look: job.view.focus,
@@ -880,6 +884,9 @@ pub(in super::super) fn draw(world: &World, job: &Job) -> Option<Drawn> {
         panes: job.pane.map_or([[0.0; 4]; 6], |p| p.packed()),
         lit: reach(solids.iter().filter(|s| glows(s)), ss, [w, h]),
         veil: reach(job.subs[solids.len()..].iter().filter(|s| glows(s)), ss, [w, h]),
+        rings: std::array::from_fn(|i| rings.get(i).map_or([0.0; 4], |r| r.1)),
+        ringed: std::array::from_fn(|i| rings.get(i).map_or(0, |r| r.0)),
+        rang: rings.len() as u32,
     };
     let parts: Vec<(usize, usize)> = (0..h).step_by(span).flat_map(|top| (top..(top + span).min(h)).step_by(tall).map(move |from| (top, from))).collect();
     let rows = parts.iter().map(|&(top, from)| [from * ss, (from + tall).min((top + span).min(h)) * ss].map(|v| v as f32)).collect::<Vec<_>>();

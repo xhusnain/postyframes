@@ -948,3 +948,314 @@
 <polygon points="34,36 36.9,44 45.4,44.3 38.8,49.5 41.1,57.7 34,53 26.9,57.7 29.2,49.5 22.6,44.3 31.1,44" fill="$c"/>
 <line x1="71" y1="38" x2="80" y2="38" stroke="$d" stroke-width="3.5" stroke-linecap="round"/>
 <line x1="71" y1="63" x2="80" y2="63" stroke="$d" stroke-width="3.5" stroke-linecap="round"/>
+= hedgehog | hedgehogs hog spiny prickly animal garden night wildlife
+- legs-back
+<ellipse cx="24" cy="86" rx="7" ry="5" fill="$d"/>
+<ellipse cx="62" cy="86" rx="7" ry="5" fill="$d"/>
+- legs-front
+<ellipse cx="33" cy="87.5" rx="7.5" ry="5.5" fill="$a"/>
+<ellipse cx="70" cy="87.5" rx="7.5" ry="5.5" fill="$a"/>
+- body
+<path d="M8 74 Q8 88 30 88 H68 Q80 88 80 76 L74 52 H20 Z" fill="$c"/>
+<path d="M58 48 Q74 44 84 58 Q92 67 97 71 Q99 76 93 79 Q84 84 70 84 Q56 80 56 62 Z" fill="$c"/>
+<path d="M8.3 59.9 L-2.4 59.8 L9.8 55.7 L-0.4 54.3 L11.9 51.7 L1.3 48.7 L14.8 48.0 L5.4 44.1 L18.2 44.7 L9.8 39.8 L22.2 41.9 L14.2 35.3 L26.6 39.7 L19.1 31.0 L31.4 38.0 L25.6 28.8 L36.4 37.0 L32.3 27.2 L41.6 36.6 L39.3 27.7 L46.7 36.9 L46.1 27.0 L51.8 37.8 L52.7 28.6 L56.6 39.4 L59.0 30.6 L61.1 41.5 L64.9 33.4 L65.1 44.2 L70.6 36.4 L68.7 47.4 L76.9 39.2 L71.6 51.0 L81.0 44.1 L73.9 55.0 Q75.6 81 42.0 81 Q3.1 81 8.3 59.9 Z" fill="$d" stroke="$d" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M14.9 61.3 L5.1 60.6 L16.4 57.3 L6.9 55.2 L18.7 53.7 L11.1 50.8 L21.8 50.4 L14.8 46.3 L25.6 47.7 L19.1 42.1 L29.9 45.6 L24.7 38.9 L34.6 44.1 L30.9 36.6 L39.6 43.4 L37.5 35.4 L44.6 43.4 L44.3 36.7 L49.6 44.2 L51.0 36.6 L54.3 45.7 L57.4 38.3 L58.6 47.8 L63.1 41.3 L62.3 50.6 L67.7 45.3 L65.4 53.8 L72.4 49.1 L67.7 57.5 Q69.1 78 42.0 78 Q10.7 78 14.9 61.3 Z" fill="$a" stroke="$a" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M22.3 62.9 L16.5 62.1 L23.8 59.5 L17.1 57.3 L26.2 56.6 L20.5 53.3 L29.5 54.1 L25.3 50.3 L33.5 52.3 L30.7 48.1 L37.9 51.2 L36.3 45.9 L42.6 50.9 L42.6 45.8 L47.2 51.4 L48.9 46.1 L51.5 52.7 L54.8 47.9 L55.3 54.7 L59.6 50.9 L58.5 57.3 L63.6 54.4 L60.7 60.3 Q61.7 75 42.0 75 Q19.2 75 22.3 62.9 Z" fill="$b" stroke="$b" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="66" cy="55" r="6.5" fill="$a"/>
+<circle cx="66.5" cy="55.8" r="3.6" fill="$c"/>
+<circle cx="80" cy="64" r="2.9" fill="$d"/>
+<circle cx="81" cy="63" r="0.9" fill="$c"/>
+<circle cx="96.5" cy="72.5" r="3.4" fill="$d"/>
+<path d="M90 78 Q86 80 82 77.5" fill="none" stroke="$d" stroke-width="1.5" stroke-linecap="round"/>
+= bench | seat park street garden sit rest wood
+- frame
+<path d="M14 62 V92 M86 62 V92 M18 62 L12 20 M82 62 L88 20" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+<path d="M8 50 H20 M80 50 H92" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+- back
+<rect x="4" y="20" width="92" height="10" rx="3.5" fill="$a"/>
+<rect x="6" y="34" width="88" height="10" rx="3.5" fill="$a"/>
+<rect x="4" y="27" width="92" height="3" rx="1.5" fill="$b"/>
+<rect x="6" y="41" width="88" height="3" rx="1.5" fill="$b"/>
+- seat
+<rect x="3" y="57" width="94" height="10" rx="3.5" fill="$a"/>
+<rect x="3" y="64" width="94" height="3.5" rx="1.7" fill="$b"/>
+<rect x="9" y="59.5" width="30" height="2" rx="1" fill="$c" opacity="0.5"/>
+= fence | picket garden wood border yard boards
+- rails
+<rect x="0" y="36" width="100" height="7" fill="$d"/>
+<rect x="0" y="72" width="100" height="7" fill="$d"/>
+- boards
+<path d="M1.75 92 V26 L8.25 16 L14.75 26 V92 Z" fill="$a"/>
+<path d="M11.25 92 V21 L14.75 26 V92 Z" fill="$b"/>
+<path d="M5.25 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M18.5 92 V26 L25.0 16 L31.5 26 V92 Z" fill="$a"/>
+<path d="M28.0 92 V21 L31.5 26 V92 Z" fill="$b"/>
+<path d="M22.0 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M35.25 92 V26 L41.75 16 L48.25 26 V92 Z" fill="$a"/>
+<path d="M44.75 92 V21 L48.25 26 V92 Z" fill="$b"/>
+<path d="M38.75 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M52 92 V26 L58.5 16 L65 26 V92 Z" fill="$a"/>
+<path d="M61.5 92 V21 L65 26 V92 Z" fill="$b"/>
+<path d="M55.5 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M68.75 92 V26 L75.25 16 L81.75 26 V92 Z" fill="$a"/>
+<path d="M78.25 92 V21 L81.75 26 V92 Z" fill="$b"/>
+<path d="M72.25 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M85.5 92 V26 L92.0 16 L98.5 26 V92 Z" fill="$a"/>
+<path d="M95.0 92 V21 L98.5 26 V92 Z" fill="$b"/>
+<path d="M89.0 32 V46" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+= streetlamp | lamppost street lamp road night light city lantern
+- glow
+<circle cx="68" cy="22" r="20" fill="$b" opacity="0.28"/>
+<path d="M58 22 L40 94 H96 L78 22 Z" fill="$b" opacity="0.2"/>
+- post
+<path d="M30 92 V26 Q30 10 46 10 H58" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+<rect x="22" y="86" width="16" height="9" rx="2.5" fill="$d"/>
+<rect x="26" y="74" width="8" height="5" rx="2" fill="$a"/>
+<path d="M54 18 Q55 7 68 7 Q81 7 82 18 Z" fill="$a"/>
+<path d="M57 18 Q59 26 68 26 Q77 26 79 18 Z" fill="$c"/>
+= thermometer | temperature heat hot cold fever weather degrees warm
+- glass
+<path d="M36 16 Q36 3 50 3 Q64 3 64 16 V60 Q74 66 74 77 Q74 97 50 97 Q26 97 26 77 Q26 66 36 60 Z" fill="$d"/>
+<path d="M40 16 Q40 7 50 7 Q60 7 60 16 V62 Q70 67 70 77 Q70 93 50 93 Q30 93 30 77 Q30 67 40 62 Z" fill="$c"/>
+- level
+<path d="M45 21 Q45 16 50 16 Q55 16 55 21 V72 H45 Z" fill="$a"/>
+- bulb
+<circle cx="50" cy="77" r="14" fill="$a"/>
+<path d="M42 77 Q42 69 49 68" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+<path d="M60 18 H55.5 M60 26 H57 M60 34 H55.5 M60 42 H57 M60 50 H55.5" stroke="$d" stroke-width="1.8" stroke-linecap="round"/>
+= violin | fiddle music instrument strings orchestra concert play viola
+- body
+<path d="M50 38 C66 38 70 46 69 54 C68 61 62 62 62 67 C62 72 74 74 74 84 C74 95 64 98 50 98 C36 98 26 95 26 84 C26 74 38 72 38 67 C38 62 32 61 31 54 C30 46 34 38 50 38 Z" fill="$d"/>
+<path d="M50 40 C64 40 68 47 67 54 C66 60 60 62 60 67 C60 73 72 75 72 84 C72 93 63 96 50 96 C37 96 28 93 28 84 C28 75 40 73 40 67 C40 62 34 60 33 54 C32 47 36 40 50 40 Z" fill="$a"/>
+<path d="M37.5 53 Q37.5 45.5 45 44.5 M32.5 86 Q32 79 38 76.5" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+<path d="M42 66 Q39 70 41 74 Q43 78 40 82 M58 66 Q61 70 59 74 Q57 78 60 82" fill="none" stroke="$d" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M44 86 H56 L54 96 H46 Z" fill="$d"/>
+<rect x="42" y="73" width="16" height="3" rx="1.2" fill="$b"/>
+- neck
+<path d="M47 12 H53 L54.5 62 H45.5 Z" fill="$d"/>
+<path d="M46.5 13 Q46 5 50 2.5 Q54 5 53.5 13 Z" fill="$b"/>
+<path d="M41 7 H46.5 M41.5 11.5 H46.5 M53.5 7 H59 M53.5 11.5 H58.5" stroke="$d" stroke-width="2.6" stroke-linecap="round"/>
+- strings
+<path d="M48 13 L46.5 88 M49.4 13 L48.9 88 M50.6 13 L51.1 88 M52 13 L53.5 88" fill="none" stroke="$c" stroke-width="0.7"/>
+- bow
+<path d="M8 74 L94 62" fill="none" stroke="$b" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M9 77 L93 65.5" fill="none" stroke="$c" stroke-width="1.3"/>
+<path d="M88 60.5 L96 59.5 L97 65.5 L89 67 Z" fill="$d"/>
+= car | automobile drive road traffic vehicle taxi sedan
+- body
+<path d="M4 64 Q4 54 14 52 L24 50 L34 35 Q37 31 43 31 H61 Q66 31 70 35 L82 49 L91 52 Q97 54 97 61 V68 Q97 72 92 72 H9 Q4 72 4 67 Z" fill="$a"/>
+<path d="M4 64 H97 V68 Q97 72 92 72 H9 Q4 72 4 67 Z" fill="$b"/>
+<path d="M30 50 L38 38 Q39.5 36 42 36 H50 V50 Z" fill="$c"/>
+<path d="M54 36 H60 Q63.5 36 66 38.5 L75.5 50 H54 Z" fill="$c"/>
+<path d="M52 52 V68" stroke="$b" stroke-width="1.4"/>
+<rect x="56" y="54.5" width="7" height="2.2" rx="1.1" fill="$d"/>
+<path d="M97 58 H92 Q89 58 89 55 L90 52 Q96 53.5 97 58 Z" fill="$c"/>
+<rect x="4" y="57" width="4" height="5" rx="1.5" fill="$d"/>
+- wheel-back
+<circle cx="25" cy="72" r="10" fill="$d"/>
+<circle cx="25" cy="72" r="5.6" fill="$c"/>
+<path d="M20.0 72 H30.0 M25 67.0 V77.0" stroke="$d" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="25" cy="72" r="1.8" fill="$d"/>
+- wheel-front
+<circle cx="76" cy="72" r="10" fill="$d"/>
+<circle cx="76" cy="72" r="5.6" fill="$c"/>
+<path d="M71.0 72 H81.0 M76 67.0 V77.0" stroke="$d" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="76" cy="72" r="1.8" fill="$d"/>
+= bus | coach school transport public city travel vehicle
+- body
+<path d="M3 30 Q3 22 11 22 H87 Q94 22 95.5 29 L98 52 V72 Q98 77 93 77 H8 Q3 77 3 72 Z" fill="$a"/>
+<path d="M3 62 H98 V72 Q98 77 93 77 H8 Q3 77 3 72 Z" fill="$b"/>
+<rect x="9" y="30" width="14" height="19" rx="2.5" fill="$c"/>
+<rect x="26" y="30" width="14" height="19" rx="2.5" fill="$c"/>
+<rect x="43" y="30" width="14" height="19" rx="2.5" fill="$c"/>
+<path d="M83 30 H89 Q91 30 91.5 32 L94 51 H83 Z" fill="$c"/>
+<rect x="93" y="64" width="5" height="5" rx="2" fill="$c"/>
+- door
+<rect x="62" y="29" width="17" height="45" rx="2.5" fill="$d"/>
+<rect x="64" y="31" width="6" height="38" rx="1.5" fill="$c"/>
+<rect x="71" y="31" width="6" height="38" rx="1.5" fill="$c"/>
+- wheel-back
+<circle cx="22" cy="77" r="9" fill="$d"/>
+<circle cx="22" cy="77" r="5.0" fill="$c"/>
+<path d="M17.5 77 H26.5 M22 72.5 V81.5" stroke="$d" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="22" cy="77" r="1.6" fill="$d"/>
+- wheel-front
+<circle cx="86" cy="77" r="9" fill="$d"/>
+<circle cx="86" cy="77" r="5.0" fill="$c"/>
+<path d="M81.5 77 H90.5 M86 72.5 V81.5" stroke="$d" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="86" cy="77" r="1.6" fill="$d"/>
+= truck | lorry delivery van cargo freight haul transport vehicle
+- box
+<rect x="2" y="22" width="60" height="49" rx="4" fill="$a"/>
+<rect x="2" y="60" width="60" height="11" rx="3" fill="$b"/>
+<path d="M12 30 V54 M22 30 V54 M32 30 V54 M42 30 V54 M52 30 V54" stroke="$b" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+- cab
+<path d="M65 38 Q65 34 69 34 H81 Q85 34 87 37 L94 51 Q98 53 98 58 V71 H65 Z" fill="$b"/>
+<path d="M71 40 H80 Q82 40 83 42 L87.5 52 H71 Z" fill="$c"/>
+<rect x="72" y="56" width="6" height="2.2" rx="1.1" fill="$d"/>
+<rect x="93" y="60" width="5" height="5" rx="2" fill="$c"/>
+<rect x="2" y="70" width="96" height="5" rx="2" fill="$d"/>
+- wheel-back
+<circle cx="20" cy="76" r="9" fill="$d"/>
+<circle cx="20" cy="76" r="5.0" fill="$c"/>
+<path d="M15.5 76 H24.5 M20 71.5 V80.5" stroke="$d" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="20" cy="76" r="1.6" fill="$d"/>
+- wheel-front
+<circle cx="81" cy="76" r="9" fill="$d"/>
+<circle cx="81" cy="76" r="5.0" fill="$c"/>
+<path d="M76.5 76 H85.5 M81 71.5 V80.5" stroke="$d" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="81" cy="76" r="1.6" fill="$d"/>
+= train | rail railway locomotive tram metro travel station
+- body
+<path d="M2 28 Q2 24 6 24 H66 Q84 24 92 42 L97 56 Q99 70 90 70 H6 Q2 70 2 66 Z" fill="$a"/>
+<path d="M2 56 H97 Q99 70 90 70 H6 Q2 70 2 66 Z" fill="$b"/>
+<path d="M2 53 H96" stroke="$c" stroke-width="2.4"/>
+<path d="M72 31 Q81 33 86.5 45 H72 Z" fill="$c"/>
+<path d="M90 58 H96.5 Q97.5 62 95.5 64 H90 Q88 61 90 58 Z" fill="$c"/>
+- windows
+<rect x="8" y="31" width="13" height="14" rx="2.5" fill="$c"/>
+<rect x="25" y="31" width="13" height="14" rx="2.5" fill="$c"/>
+<rect x="42" y="31" width="13" height="14" rx="2.5" fill="$c"/>
+- track
+<rect x="0" y="82" width="100" height="3.5" fill="$d"/>
+<path d="M6 87.5 H16 M26 87.5 H36 M46 87.5 H56 M66 87.5 H76 M86 87.5 H96" stroke="$d" stroke-width="4"/>
+- wheel-back
+<circle cx="17" cy="75" r="7" fill="$d"/>
+<circle cx="17" cy="75" r="3.9" fill="$c"/>
+<path d="M13.5 75 H20.5 M17 71.5 V78.5" stroke="$d" stroke-width="1.1" stroke-linecap="round"/>
+<circle cx="17" cy="75" r="1.3" fill="$d"/>
+- wheel-middle
+<circle cx="48" cy="75" r="7" fill="$d"/>
+<circle cx="48" cy="75" r="3.9" fill="$c"/>
+<path d="M44.5 75 H51.5 M48 71.5 V78.5" stroke="$d" stroke-width="1.1" stroke-linecap="round"/>
+<circle cx="48" cy="75" r="1.3" fill="$d"/>
+- wheel-front
+<circle cx="79" cy="75" r="7" fill="$d"/>
+<circle cx="79" cy="75" r="3.9" fill="$c"/>
+<path d="M75.5 75 H82.5 M79 71.5 V78.5" stroke="$d" stroke-width="1.1" stroke-linecap="round"/>
+<circle cx="79" cy="75" r="1.3" fill="$d"/>
+= plane | airplane aeroplane aircraft flight fly travel airport jet
+- wing-far
+<path d="M50 44 L66 20 H74 L64 46 Z" fill="$b"/>
+- body
+<path d="M14 46 L4 24 H13 L26 42 Z" fill="$b"/>
+<path d="M10 48 Q12 42 22 42 H76 Q92 43 97 53 Q94 62 76 62 H30 Q14 60 10 48 Z" fill="$a"/>
+<path d="M13 54 Q20 57 32 57 H96 Q91 62 76 62 H30 Q17 61 13 54 Z" fill="$b" opacity="0.55"/>
+<path d="M80 45 Q88 46 92 51 H81 Q79 48 80 45 Z" fill="$c"/>
+<circle cx="33" cy="50" r="2.1" fill="$c"/>
+<circle cx="41" cy="50" r="2.1" fill="$c"/>
+<circle cx="49" cy="50" r="2.1" fill="$c"/>
+<circle cx="57" cy="50" r="2.1" fill="$c"/>
+<circle cx="65" cy="50" r="2.1" fill="$c"/>
+<circle cx="73" cy="50" r="2.1" fill="$c"/>
+- wing-near
+<rect x="42" y="64" width="17" height="8" rx="4" fill="$d"/>
+<path d="M44 56 H63 L42 82 H32 Z" fill="$b"/>
+<path d="M44 56 H63 L60.5 59 H43 Z" fill="$d" opacity="0.35"/>
+= building | tower skyscraper office block flats apartment city skyline
+- left
+<rect x="5" y="44" width="24" height="52" rx="2" fill="$b"/>
+<path d="M10 52 H24 M10 61 H24 M10 70 H24 M10 79 H24" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.65"/>
+- right
+<rect x="64" y="34" width="30" height="62" rx="2" fill="$b"/>
+<path d="M72 43 H89 M72 52 H89 M72 61 H89 M72 70 H89 M72 79 H89" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.65"/>
+- main
+<path d="M46 8 V1" stroke="$d" stroke-width="2" stroke-linecap="round"/>
+<rect x="24" y="7" width="44" height="89" rx="2.5" fill="$a"/>
+<path d="M62 7 H65.5 Q68 7 68 9.5 V96 H62 Z" fill="$b" opacity="0.5"/>
+<path d="M40 96 V86 Q40 82 46 82 Q52 82 52 86 V96 Z" fill="$d"/>
+- windows
+<rect x="31" y="16" width="7" height="8" rx="1" fill="$c"/>
+<rect x="42.5" y="16" width="7" height="8" rx="1" fill="$c"/>
+<rect x="54" y="16" width="7" height="8" rx="1" fill="$c"/>
+<rect x="31" y="29" width="7" height="8" rx="1" fill="$c"/>
+<rect x="42.5" y="29" width="7" height="8" rx="1" fill="$c"/>
+<rect x="31" y="42" width="7" height="8" rx="1" fill="$c"/>
+<rect x="42.5" y="42" width="7" height="8" rx="1" fill="$c"/>
+<rect x="54" y="42" width="7" height="8" rx="1" fill="$c"/>
+<rect x="42.5" y="55" width="7" height="8" rx="1" fill="$c"/>
+<rect x="54" y="55" width="7" height="8" rx="1" fill="$c"/>
+<rect x="31" y="68" width="7" height="8" rx="1" fill="$c"/>
+<rect x="54" y="68" width="7" height="8" rx="1" fill="$c"/>
+<rect x="54" y="29" width="7" height="8" rx="1" fill="$d" opacity="0.55"/>
+<rect x="31" y="55" width="7" height="8" rx="1" fill="$d" opacity="0.55"/>
+= trafficlight | traffic light signal stop go road crossing street red green
+- post
+<rect x="46" y="66" width="8" height="28" fill="$d"/>
+<rect x="36" y="91" width="28" height="6" rx="2.5" fill="$d"/>
+<path d="M33 12 H22 Q22 24 33 24 Z M33 32 H22 Q22 44 33 44 Z M33 52 H22 Q22 64 33 64 Z M67 12 H78 Q78 24 67 24 Z M67 32 H78 Q78 44 67 44 Z M67 52 H78 Q78 64 67 64 Z" fill="$d"/>
+<rect x="31" y="4" width="38" height="66" rx="9" fill="$d"/>
+<circle cx="50" cy="17.5" r="8.6" fill="$c" opacity="0.16"/>
+<circle cx="50" cy="37" r="8.6" fill="$c" opacity="0.16"/>
+<circle cx="50" cy="56.5" r="8.6" fill="$c" opacity="0.16"/>
+- stop
+<circle cx="50" cy="17.5" r="8.6" fill="$a"/>
+- wait
+<circle cx="50" cy="37" r="8.6" fill="$c"/>
+- go
+<circle cx="50" cy="56.5" r="8.6" fill="$b"/>
+= suitcase | luggage baggage trolley travel trip holiday pack
+- handle
+<path d="M39 30 V8 Q39 5 42 5 H58 Q61 5 61 8 V30" fill="none" stroke="$d" stroke-width="4" stroke-linejoin="round"/>
+- body
+<circle cx="32" cy="92" r="5" fill="$d"/>
+<circle cx="68" cy="92" r="5" fill="$d"/>
+<rect x="18" y="26" width="64" height="63" rx="9" fill="$a"/>
+<path d="M18 74 H82 V80 Q82 89 73 89 H27 Q18 89 18 80 Z" fill="$b"/>
+<path d="M32 35 V80 M50 35 V80 M68 35 V80" stroke="$b" stroke-width="3" stroke-linecap="round"/>
+<path d="M24 38 Q24 32 29 32" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+- tag
+<path d="M59 27 L70 40" stroke="$d" stroke-width="1.6"/>
+<rect x="64" y="38" width="13" height="18" rx="3" fill="$c"/>
+<path d="M67.5 45 H73.5 M67.5 49.5 H71.5" stroke="$d" stroke-width="1.6" stroke-linecap="round"/>
+= table | desk dining kitchen furniture wood
+- legs
+<path d="M17 46 L12 94 M83 46 L88 94" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+<path d="M29 46 L27 84 M71 46 L73 84" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+- top
+<rect x="12" y="45" width="76" height="9" rx="2" fill="$b"/>
+<rect x="2" y="36" width="96" height="10" rx="4" fill="$a"/>
+<path d="M9 39.5 H40" stroke="$c" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+= guitar | acoustic music instrument strings band song play
+- body
+<path d="M50 42 C62 41 67 46 66 54 C65 60 71 63 73 72 C76 87 66 97 50 97 C34 97 24 87 27 72 C29 63 35 60 34 54 C33 46 38 41 50 42 Z" fill="$b"/>
+<path d="M50 45 C60 44 64 48 63 54 C62 61 68 64 70 73 C72 86 64 94 50 94 C36 94 28 86 30 73 C32 64 38 61 37 54 C36 48 40 44 50 45 Z" fill="$a"/>
+<circle cx="50" cy="66" r="8.5" fill="$d"/>
+<circle cx="50" cy="66" r="10.4" fill="none" stroke="$c" stroke-width="1.3"/>
+<rect x="40" y="82" width="20" height="4" rx="2" fill="$d"/>
+- neck
+<path d="M47 14 H53 V60 H47 Z" fill="$d"/>
+<path d="M47 20 H53 M47 26 H53 M47 32 H53 M47 38 H53 M47 44 H53" stroke="$c" stroke-width="0.9"/>
+<path d="M45.5 3 H54.5 L53.5 15 H46.5 Z" fill="$b"/>
+<path d="M45.5 5.5 H41.5 M46 9 H42 M46.3 12.5 H42.4 M54.5 5.5 H58.5 M54 9 H58 M53.7 12.5 H57.6" stroke="$d" stroke-width="2" stroke-linecap="round"/>
+- strings
+<path d="M48.2 14 V83 M49.4 14 V83 M50.6 14 V83 M51.8 14 V83" stroke="$c" stroke-width="0.55"/>
+= bin | trash rubbish garbage waste recycling litter can
+- body
+<path d="M20 28 H80 L74 90 Q73.5 96 68 96 H32 Q26.5 96 26 90 Z" fill="$a"/>
+<path d="M68 28 H80 L74 90 Q73.5 96 68 96 H62 Z" fill="$b"/>
+<path d="M36 42 L39 82 M50 42 V82 M64 42 L61 82" stroke="$d" stroke-width="3.4" stroke-linecap="round" opacity="0.45"/>
+- lid
+<path d="M40 15 V10 Q40 6 44 6 H56 Q60 6 60 10 V15" fill="none" stroke="$d" stroke-width="4"/>
+<rect x="13" y="14" width="74" height="12" rx="5" fill="$b"/>
+<path d="M20 18 H42" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+= rabbit | bunny hare pet animal easter garden
+- ear-far
+<path d="M62 32 Q50 8 57 3 Q65 2 69 30 Z" fill="$a"/>
+<path d="M62 32 Q50 8 57 3 Q65 2 69 30 Z" fill="$d" opacity="0.22"/>
+- body
+<circle cx="13" cy="72" r="8" fill="$c"/>
+<path d="M14 82 Q10 50 38 48 Q56 46 66 52 Q73 72 67 91 H24 Q15 90 14 82 Z" fill="$a"/>
+<ellipse cx="33" cy="76" rx="16" ry="15" fill="$d" opacity="0.1"/>
+<ellipse cx="34" cy="90.5" rx="15" ry="4.8" fill="$a"/>
+<ellipse cx="62" cy="90.5" rx="9" ry="4.5" fill="$a"/>
+- head
+<ellipse cx="70" cy="44" rx="18" ry="15.5" fill="$a"/>
+<ellipse cx="80" cy="50" rx="9" ry="7" fill="$c"/>
+<circle cx="73" cy="40" r="2.9" fill="$d"/>
+<circle cx="74" cy="39" r="0.9" fill="$c"/>
+<path d="M85 44 H90 L87.5 47.5 Z" fill="$d"/>
+<path d="M87.5 47.5 V50 Q85.5 53 82.5 51.5" fill="none" stroke="$d" stroke-width="1.3" stroke-linecap="round"/>
+- ear-near
+<path d="M68 33 Q68 6 78 4 Q86 8 78 35 Z" fill="$a"/>
+<path d="M72 30 Q72 12 77.5 9.5 Q81.5 13 76 31 Z" fill="$c" opacity="0.75"/>

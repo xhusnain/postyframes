@@ -484,6 +484,11 @@ impl Main {
         s + "      </g>\n"
     }
 
+    pub fn drawn(&self) -> Option<&'static str> {
+        let w = crate::stage::one(self.word.split(' ').next_back().unwrap_or(""));
+        crate::things::all().iter().find(|t| t.0 == self.id || t.0 == w).map(|t| t.0)
+    }
+
     pub fn not_drawn(&self, found: Option<&str>) -> bool {
         let names = |t: &(&str, &str, &str)| {
             let w = crate::stage::one(self.word.split(' ').next_back().unwrap_or(""));

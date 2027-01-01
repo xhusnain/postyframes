@@ -2,7 +2,7 @@ use crate::world::{Mat, Mesh};
 
 type V3 = [f32; 3];
 
-pub const SHAPES: [&str; 11] = ["grass", "flowers", "ferns", "stones", "leaves", "fir", "hills", "woods", "panes", "curtain", "sweep"];
+pub const SHAPES: [&str; 13] = ["grass", "flowers", "ferns", "stones", "leaves", "fir", "hills", "woods", "panes", "curtain", "sweep", "cave", "crystals"];
 
 pub fn leafy(kind: &str) -> bool {
     matches!(kind, "grass" | "flowers" | "ferns" | "leaves" | "fir" | "woods")
@@ -157,6 +157,8 @@ pub fn shape<'a>(kind: &str, size: V3, get: &dyn Fn(&str) -> Option<&'a str>, co
         "stones" => "#8b867d #a39d92 #75716a",
         "panes" => "#ffd38a",
         "curtain" | "sweep" => "#efe7da",
+        "cave" => "#4a4458 #3b3646",
+        "crystals" => "#8a5cd1 #b48cf0 #6f49b8",
         _ => "#3f7a35 #4f8f3d #6aa84a",
     };
     let tones = get("tones").or(get("color")).unwrap_or(usual).split_whitespace().map(colour).collect::<Result<Vec<V3>, String>>()?;
@@ -452,6 +454,118 @@ pub fn shape<'a>(kind: &str, size: V3, get: &dyn Fn(&str) -> Option<&'a str>, co
                     }
                 } else {
                     sprig(&mut k, &mut d, at, s * 1.25, s * 0.55, tones.len());
+                }
+            }
+            k
+        }
+        "cave" => {
+            let mut k = Maker::new(&tones, &[1.0]);
+            let cap = (l * 0.45).min(w * 0.7);
+            let long = l - cap + cap * std::f32::consts::FRAC_PI_2;
+            let lump = |p: V3| {
+                let q = p.map(|v| v / h * 2.4 + seed * 3.1);
+                let ridge = 1.0 - (crate::world::noise(q) * 2.0).abs();
+                0.5 * ridge + 0.34 * crate::world::noise(q.map(|v| v * 2.3 + 5.0)) + 0.13 * crate::world::noise(q.map(|v| v * 5.7 + 11.0)) + 0.06 * crate::world::noise(q.map(|v| v * 13.0 + 2.0))
+            };
+            let wall = |u: f32, v: f32| -> V3 {
+                let s = v * long;
+                let (z, r) = if s <= l - cap { (l / 2.0 - s, 1.0) } else {
+                    let a = (s - l + cap) / cap;
+                    (-l / 2.0 + cap - cap * a.sin(), a.cos().max(0.02))
+                };
+                let a = (u * 1.16 - 0.08) * std::f32::consts::PI;
+                let (c, t) = (a.cos(), a.sin());
+                let base = [c * w / 2.0 * r, t * h * r.max(0.02), z];
+                let inward = 1.0 - 0.3 * lump(base);
+                [base[0] * inward, base[1] * (1.0 - 0.24 * lump(add(base, [7.0, 3.0, 1.0]))), base[2] + (1.0 - r) * cap * 0.3 * lump(base)]
+            };
+            let (rows, cols) = (((l / h * 26.0) as usize).clamp(24, 110), 96);
+            k.sheet(rows, cols, 0, &|u, v| {
+                let e = 0.004;
+                let p = wall(u, v);
+                let (a, b) = (wall(u + e, v), wall(u - e, v));
+                let (c, d) = (wall(u, (v + e).min(1.0)), wall(u, v - e));
+                let sub = |a: V3, b: V3| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+                let n = norm(cross(sub(a, b), sub(c, d)));
+                let to = [-p[0], h * 0.35 - p[1], 0.0];
+                (p, if n[0] * to[0] + n[1] * to[1] + n[2] * to[2] < 0.0 { mul(n, -1.0) } else { n })
+            });
+            let flat = if free > 0.0 { free } else { w * 0.2 };
+            let ground = |x: f32, z: f32| {
+                let far = ((x + ox).powi(2) + (z + oz).powi(2)).sqrt();
+                let rough = crate::world::noise([x / h * 3.0 + seed, 1.0, z / h * 3.0]) * 0.07 + crate::world::noise([x / h * 9.0, seed, z / h * 9.0]) * 0.02;
+                h * smooth(flat, flat * 2.2, far) * (0.03 + rough + 0.16 * smooth(0.5, 1.0, x.abs() * 2.0 / w))
+            };
+            k.sheet((rows * 2 / 3).max(20), 60, 1, &|u, v| {
+                let (x, z) = ((u - 0.5) * w * 1.06, (0.5 - v) * l);
+                let e = w * 0.004;
+                let (dx, dz) = ((ground(x + e, z) - ground(x - e, z)) / (2.0 * e), (ground(x, z + e) - ground(x, z - e)) / (2.0 * e));
+                ([x, ground(x, z), z], [-dx, 1.0, -dz])
+            });
+            let mut spike = |d: &mut Dice, at: V3, r: f32, tall: f32, mat: usize| {
+                let (turn, bent) = (d.next() * 40.0, [d.side() * r * 0.5, d.side() * r * 0.5]);
+                k.sheet(9, 12, mat, &|u, v| {
+                    let a = -u * std::f32::consts::TAU * tall.signum();
+                    let (c, s) = (a.cos(), a.sin());
+                    let g = r * ((1.0 - v).powf(1.25) + 0.05 * (1.0 - v)) * (1.0 + 0.32 * crate::world::noise([c * 1.4 + turn, v * 3.0, s * 1.4]));
+                    (add(at, [c * g + bent[0] * v * v, tall * v, s * g + bent[1] * v * v]), [c, 0.35 * tall.signum(), s])
+                });
+            };
+            for i in 0..n(26.0)? {
+                let (v, hang) = ((i as f32 + d.next()) / n(26.0)? as f32 * 0.8 + 0.08, i % 3 != 2);
+                if hang {
+                    let p = wall(0.28 + 0.44 * d.next(), v);
+                    let tall = h * (0.07 + 0.24 * d.next().powi(2));
+                    let r = tall * (0.16 + 0.1 * d.next()) + h * 0.008;
+                    spike(&mut d, [p[0], p[1] + h * 0.05, p[2]], r, -tall - h * 0.05, 0);
+                } else {
+                    let p = [d.side().signum() * w * (0.3 + 0.13 * d.next()), 0.0, l / 2.0 - v * l];
+                    if ((p[0] + ox).powi(2) + (p[2] + oz).powi(2)).sqrt() > flat * 1.5 {
+                        let tall = h * (0.06 + 0.16 * d.next().powi(2));
+                        spike(&mut d, [p[0], ground(p[0], p[2]) - h * 0.02, p[2]], tall * 0.32 + h * 0.01, tall, 1);
+                    }
+                }
+            }
+            k
+        }
+        "crystals" => {
+            let n = n(9.0)?;
+            let wide = number("wide", h * 0.2)?;
+            let mut k = Maker::new(&tones, &[0.62, 0.85, 1.0, 1.25]);
+            for i in 0..n {
+                let (a, r) = (i as f32 * 2.4 + d.next(), if n == 1 { 0.0 } else { ((i as f32 + 0.3) / n as f32).sqrt() });
+                let (x, z) = (a.cos() * r * w * 0.36, a.sin() * r * l * 0.36);
+                if free > 0.0 && ((x + ox).powi(2) + (z + oz).powi(2)).sqrt() < free {
+                    continue;
+                }
+                let tall = h * (1.0 - 0.62 * r) * (0.72 + 0.28 * d.next()) * if i == 0 { 1.0 } else { 0.94 };
+                let b = wide * 0.5 * (0.6 + 0.4 * tall / h) * (0.8 + 0.4 * d.next());
+                let lean = [a.cos() * r * 0.75 + d.side() * 0.08, 1.0, a.sin() * r * 0.75 + d.side() * 0.08];
+                let up = norm(lean);
+                let u = norm(cross(up, [0.3, 0.1, 1.0]));
+                let v = cross(up, u);
+                let (spin, tone) = (d.next() * 6.3, d.pick(tones.len()));
+                let (neck, off) = (0.72 + 0.12 * d.next(), d.side() * 0.4);
+                let side = |q: usize, s: f32, g: f32| {
+                    let a = spin + (q % 6) as f32 / 6.0 * std::f32::consts::TAU;
+                    add([x, -h * 0.03, z], add(mul(up, tall * s), add(mul(u, a.cos() * b * g), mul(v, a.sin() * b * g))))
+                };
+                let tip = add([x, -h * 0.03, z], add(mul(up, tall), mul(u, b * off)));
+                for q in 0..6 {
+                    let c = [side(q, 0.0, 0.86), side(q + 1, 0.0, 0.86), side(q + 1, neck, 1.0), side(q, neck, 1.0)];
+                    let out = |a: V3, b: V3, c: V3| {
+                        let n = norm(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]));
+                        let to = add(a, mul(add([x, 0.0, z], mul(up, tall * 0.4)), -1.0));
+                        if n[0] * to[0] + n[1] * to[1] + n[2] * to[2] < 0.0 { mul(n, -1.0) } else { n }
+                    };
+                    let face = out(c[0], c[1], c[2]);
+                    let ids = c.map(|p| k.point(p, face));
+                    let shade = tone * 4 + [1, 2, 0, 1, 3, 2][q];
+                    k.face([ids[0], ids[2], ids[1]], shade);
+                    k.face([ids[0], ids[3], ids[2]], shade);
+                    let face = out(c[3], c[2], tip);
+                    let ids = [c[3], c[2], tip].map(|p| k.point(p, face));
+                    k.face([ids[0], ids[2], ids[1]], tone * 4 + [2, 3, 1, 2, 3, 3][q]);
                 }
             }
             k

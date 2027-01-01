@@ -776,6 +776,8 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
     let related = |k: &str| at_word(k).filter(|_| [String::new(), "s".into(), "es".into()].iter().any(|e| naming.contains(&format!("{k}{e}"))));
     let found = all.iter().filter_map(|t| at_word(t.0).map(|i| (i, t.0))).min().or_else(|| all.iter().filter_map(|t| t.1.split_whitespace().filter(|w| w.len() > 3).filter_map(|w| related(w)).min().map(|i| (i, t.0))).min());
     let (meant, boxless) = crate::meant::main(&part, &line("seen")).flatten().speaker(&line("seen"));
+    let lead = meant.drawn().filter(|l| at_word(l).is_some());
+    let found = lead.and_then(|l| at_word(l).map(|i| (i, l))).or(found);
     let named = found.filter(|f| at_word(f.1).is_some()).map(|f| f.1);
     let gone = meant.not_drawn(found.map(|f| f.1));
     let blank = gone && named.is_none();
@@ -787,7 +789,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
     let other = if main_hue == other { accent.clone() } else { other };
     let object = found.map_or_else(|| if blank { meant.flat(w, stage_high, &main_hue) } else { String::new() }, |(_, name)| format!("      <thing name=\"{name}\" id=\"{name}\" x=\"{}\" y=\"{}\" size=\"{size}\" colors=\"#{main_hue} #{other} #fff8ee #{dark}\" style=\"animation: zoom 0.9s overshoot both, float 3s ease-in-out 0.9s infinite alternate\"/>\n", (w / 2.0).round(), (stage_high / 2.0).round()));
     let above = seen.replace("from above", "").contains(" above ");
-    let build = |high: f64| if blank { None } else { crate::plot::flat(&shown, (w, high), main, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &dark, if light(&ground) > 0.6 { &dark } else { "ffffff" }, beside.then_some(h * 0.02)) };
+    let build = |high: f64| if blank { None } else { crate::plot::flat(&shown, (w, high), main, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &dark, if light(&ground) > 0.6 { &dark } else { "ffffff" }, beside.then_some(h * 0.02), lead) };
     let sinks = |p: &crate::plot::Plot| !(p.falls.is_empty() || body.is_empty() || above);
     let flat = build(stage_high);
     let (flat, stage_high) = match free.filter(|_| flat.as_ref().is_some_and(|f| sinks(&f.plot))) {
@@ -799,6 +801,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
         }
         None => (flat, stage_high),
     };
+    let acts = flat.as_ref().and_then(|f| f.acts.clone()).map_or(String::new(), |(who, does)| format!("  The {who} is a <person>: {does}. `postyframes things person` has looks, clothes and all they do\n"));
     let stays = flat.as_ref().and_then(|f| f.stays.clone()).map_or(String::new(), |s| format!("  The brief lets the {s} leave. In this draft it stays, so that no picture is empty: move it off (`path`, or `leave`) when you have drawn the picture that follows\n"));
     let (style, object, found, mut plot) = match flat {
         Some(f) => (f.style, f.things, all.iter().find(|t| t.0 == f.hero).map(|t| (0, t.0)), f.plot),
@@ -844,7 +847,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
         (film, said, plot)
     } else {
         let shown = film.contains(&format!("<thing name=\"{}\"", meant.id));
-        (film, said + &stays + &meant.swapped(named.filter(|_| gone && !shown)) + &boxless, plot)
+        (film, said + &acts + &stays + &meant.swapped(named.filter(|_| gone && !shown && acts.is_empty())) + &boxless, plot)
     })
 }
 

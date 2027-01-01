@@ -310,7 +310,7 @@ impl<'a> Reader<'a> {
                 let path = self.window(v, k, at)?;
                 clips.push(self.out.groups.len());
                 let area = path.bounding_box();
-                self.out.groups.push(Group { style: self.base.clone(), moves: vec![], place: Affine::IDENTITY, area, live: None, name: "clip".into(), clip: Some(path), cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, side: None, mist: None, cast: [None, None] });
+                self.out.groups.push(Group { style: self.base.clone(), moves: vec![], place: Affine::IDENTITY, area, live: None, name: "clip".into(), clip: Some(path), cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, held: None, side: None, mist: None, cast: [None, None] });
             }
         }
         let first = self.out.pieces.len();
@@ -318,7 +318,7 @@ impl<'a> Reader<'a> {
         let mist = soft.as_ref().map(|_| self.out.groups.len());
         if let Some(k) = mist {
             clips.push(k);
-            self.out.groups.push(Group { style: self.base.clone(), moves: vec![], place: Affine::IDENTITY, area: Rect::ZERO, live: None, name: "filter".into(), clip: None, cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, side: None, mist: None, cast: [None, None] });
+            self.out.groups.push(Group { style: self.base.clone(), moves: vec![], place: Affine::IDENTITY, area: Rect::ZERO, live: None, name: "filter".into(), clip: None, cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, held: None, side: None, mist: None, cast: [None, None] });
         }
         let faded = own.opacity * up.opacity;
         let own = Look { opacity: faded, ..own };

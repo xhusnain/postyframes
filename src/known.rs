@@ -25,7 +25,7 @@ type Row = (&'static str, Want);
 const ALWAYS: [&str; 5] = ["id", "class", "style", "at", "title"];
 const PAGE: [&str; 21] = ["over", "until", "shutter", "sound", "over-music", "depth", "decorative", "join", "path", "time", "ease", "arc", "turn", "loop", "motion", "split", "stagger", "volume", "enter", "hidden", "lang"];
 const AIR: [Row; 9] = [("sun", Live), ("sunlight", Colour), ("sky", Colour), ("ground", Colour), ("background", Colour), ("haze", Live), ("spot", Live), ("stars", Live), ("sky-turn", Live)];
-const WORLD: [Row; 17] = [("finish", Free), ("window", Free), ("window-on", Free), ("window-size", Plain), ("window-soft", Plain), ("wet", Plain), ("focus", Free), ("drift", Number), ("clear", Free), ("light", Free), ("camera", Live), ("look", Live), ("fov", Live), ("orbit", Plain), ("shadows", Off), ("aa", Plain), ("gravity", Plain)];
+const WORLD: [Row; 18] = [("finish", Free), ("gloss", Free), ("window", Free), ("window-on", Free), ("window-size", Plain), ("window-soft", Plain), ("wet", Plain), ("focus", Free), ("drift", Number), ("clear", Free), ("light", Free), ("camera", Live), ("look", Live), ("fov", Live), ("orbit", Plain), ("shadows", Off), ("aa", Plain), ("gravity", Plain)];
 const PLACED: [Row; 8] = [("join", Free), ("avoid", Free), ("pos", Live), ("turn", Live), ("scale", Live), ("opacity", Live), ("from", Time), ("to", Time)];
 const LOOKS: [Row; 18] = [("color", Mixed), ("glass", Free), ("shine", Plain), ("metal", Plain), ("texture", Free), ("surface", Free), ("grain", Plain), ("snow", Plain), ("glow", Flag), ("light", Off), ("shadow", Off), ("flat", Flag), ("soft", Free), ("sway", Live), ("oneside", Flag), ("thin", Flag), ("mirror", Flag), ("wet", Plain)];
 const BODY: [Row; 16] = [("volume", Plain), ("over-music", Flag), ("moves", Free), ("goal", Free), ("soft", Free), ("tips", Free), ("made", Free), ("falls", Moment), ("lands", Moment), ("push", Free), ("hang", Free), ("solid", Off), ("bounce", Plain), ("mass", Plain), ("grip", Plain), ("sound", Free)];
@@ -48,7 +48,7 @@ pub const THING: [&str; 42] = ["screen", "screen-start", "screen-skip", "screen-
 const READY: [Row; 3] = [("name", Free), ("colors", Free), ("float", Flag)];
 const MESH: [Row; 3] = [("shape", Free), ("size", Size), ("night", Flag)];
 const MOVES: [Row; 2] = [("name", Free), ("values", Free)];
-const SHAPED: [(Row, &str); 50] = [
+const SHAPED: [(Row, &str); 51] = [
     (("round", Plain), "box cut sweep body"),
     (("tube", Number), "torus pipe rope chain"),
     (("arc", Plain), "torus"),
@@ -74,11 +74,12 @@ const SHAPED: [(Row, &str); 50] = [
     (("wind", Plain), "flag sea"),
     (("length", Plain), "sea plane"),
     (("shore", Flag), "sea plane"),
-    (("seed", Number), "mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
-    (("tones", Free), "grass flowers ferns stones leaves fir hills woods panes curtain sweep sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
-    (("n", Plain), "grass flowers ferns stones leaves fir hills woods curtain"),
-    (("clear", Plain), "grass flowers ferns stones"),
-    (("wide", Plain), "grass flowers leaves"),
+    (("rings", Free), "sea plane cut cylinder"),
+    (("seed", Number), "mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("tones", Free), "grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("n", Plain), "grass flowers ferns stones leaves fir hills woods curtain cave crystals"),
+    (("clear", Plain), "grass flowers ferns stones cave crystals"),
+    (("wide", Plain), "grass flowers leaves crystals"),
     (("blobs", Plain), "leaves"),
     (("island", Flag), "hills woods"),
     (("tall", Plain), "woods"),
@@ -150,7 +151,7 @@ const MEANT: [(&str, &str); 46] = [
     ("src", "texture"),
 ];
 
-const PLACES: [&str; 11] = crate::scenery::SHAPES;
+const PLACES: [&str; 13] = crate::scenery::SHAPES;
 
 fn rows(tag: &str) -> Vec<Row> {
     let looks = |skip: &[&str]| LOOKS.iter().filter(|r| !skip.contains(&r.0)).copied().collect::<Vec<Row>>();

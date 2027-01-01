@@ -13,6 +13,7 @@ pub struct Set {
     pub free: &'static str,
     pub shot: &'static str,
     pub light: &'static str,
+    pub air: &'static str,
     pub body: &'static str,
 }
 
@@ -20,7 +21,7 @@ pub fn all() -> Vec<Set> {
     crate::things::list(ALL)
         .into_iter()
         .map(|(name, also, body)| {
-            let mut s = Set { name, also, place: vec![], colors: vec![], joints: vec![], note: "", free: "", shot: "", light: "day", body: "" };
+            let mut s = Set { name, also, place: vec![], colors: vec![], joints: vec![], note: "", free: "", shot: "", light: "day", air: "", body: "" };
             let mut rest = body;
             while let Some(line) = rest.lines().next() {
                 match line.split_once(": ").filter(|_| !line.starts_with('<')) {
@@ -31,6 +32,7 @@ pub fn all() -> Vec<Set> {
                     Some(("free", v)) => s.free = v,
                     Some(("shot", v)) => s.shot = v,
                     Some(("light", v)) => s.light = v,
+                    Some(("air", v)) => s.air = v,
                     _ => break,
                 }
                 rest = rest[line.len()..].trim_start_matches(['\r', '\n']);
@@ -136,7 +138,7 @@ impl Set {
     pub fn about(&self) -> String {
         let own = self.pieces();
         let less = if own.is_empty() { String::new() } else { format!("\n  Can be left out, so your own does not stand there twice: without=\"{}\"{}", own[0], if own.len() > 1 { format!(" (also: {})", own[1..].join(", ")) } else { String::new() }) };
-        format!("{}\n  {}\n  Free for the product: {}{less}\n  Camera that fits: {}\n  Looks best with light=\"{}\"; every light and <mood> works.", self.tag(), self.note, self.free, self.shot, self.light)
+        format!("{}\n  {}\n  Free for the product: {}{less}\n  Camera that fits: {}\n  Looks best with <world light=\"{}\"{}>; {}.", self.tag(), self.note, self.free, self.shot, self.light, if self.air.is_empty() { String::new() } else { format!(" {}", self.air) }, if self.air.is_empty() { "every light and <mood> works" } else { "its air belongs to it" })
     }
 }
 

@@ -23,13 +23,14 @@ struct Scene {
     P3 fill; uint pond_w; uint pond_h;
     packed_float4 panes[6];
     packed_uint4 lit; packed_uint4 veil;
+    packed_float4 rings[8]; uint ringed[8]; uint rang;
 };
 
 constant bool EVERYDAY [[function_constant(0)]];
 constant uint LEAFY = 1, GROUND = 2, ENDLESS = 4, EMIT = 8, SOFT = (EVERYDAY ? 0 : 16), MIRROR = (EVERYDAY ? 0 : 32), FLAME = (EVERYDAY ? 0 : 64), SKIN = 128, SEA = (EVERYDAY ? 0 : 256), TINT = (EVERYDAY ? 0 : 512), SHINE = 1024, SNOW = (EVERYDAY ? 0 : 2048), POOL = (EVERYDAY ? 0 : 4096), BLOCK = 8192, BEVEL = 16384, NIGHT = (EVERYDAY ? 0 : 32768), LIQUID = 65536, THIN = 131072, WOOD = 262144;
 constant uint BLEND = 1, GLOW = 2, CUT = 4, TEX = 8, HOLES = 16, SMALL = 32, SCREEN = 128;
 constant uint BACK = 1, ZENITH = (EVERYDAY ? 0 : 2), PANO = (EVERYDAY ? 0 : 4);
-constant uint FLOOR = 1, NOOK = 2, SHADE = 4, HAZE = 8, SPOT = 16, SIDES = 32, GLOWING = 64, BEAMS = 128, LENSES = 256, SHADOWS = 512, NOOK_FLOOR = 1024, CLEAR = 2048, DEEP = 4096, WINDOW = 16384, FILMED = 32768, TRUE_TO = 65536;
+constant uint FLOOR = 1, NOOK = 2, SHADE = 4, HAZE = 8, SPOT = 16, SIDES = 32, GLOWING = 64, BEAMS = 128, LENSES = 256, SHADOWS = 512, NOOK_FLOOR = 1024, CLEAR = 2048, DEEP = 4096, WINDOW = 16384, FILMED = 32768, TRUE_TO = 65536, GENTLE = 131072;
 constant uint AIMED = (EVERYDAY ? 0 : 1), SHADED = (EVERYDAY ? 0 : 2), SHAFTS = (EVERYDAY ? 0 : 4);
 constant uint NONE = 0xFFFFFFFF;
 
@@ -395,6 +396,21 @@ static float2 ripple(float x, float z, float t, float blur) {
     float a = clamp(1.0f - blur * 3.0f, 0.0f, 1.0f), b = clamp(1.0f - blur * 9.0f, 0.0f, 1.0f), e = max(blur, 0.01f);
     float h = swell(x, z, t, a, b);
     return float2(swell(x + e, z, t, a, b) - h, swell(x, z + e, t, a, b) - h) / e;
+}
+
+static float3 ringed(constant Scene &s, uint who, float x, float z, float blur) {
+    float3 g = 0.0f;
+    for (uint i = 0; i < s.rang; i++) {
+        if (s.ringed[i] != who) continue;
+        float4 c = s.rings[i];
+        float2 d = float2(x, z) - c.xy;
+        float r = max(length(d), 1e-4f), behind = c.z * 1.15f - r;
+        if (behind <= 0.0f) continue;
+        float k = 15.0f / (0.6f + 0.4f * c.w);
+        float here = smooth(0.0f, 0.2f, behind) * fast::exp(-behind * 0.8f - c.z * 0.3f);
+        g = float3(g.xy + d / r * (sqrt(c.w) * 1.1f * here / (0.7f + r) * fast::sin(k * behind) * clamp(1.0f - blur * k * 0.5f, 0.0f, 1.0f)), max(g.z, here));
+    }
+    return g;
 }
 
 static float3 pano(thread const Kit &kit, constant Air &a, float3 d, float blur);
@@ -972,6 +988,10 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         float away = max(dot(wp - eye, float3(s.fwd)), 0.05f), blur = 2.0f * away / (s.f * float(s.h)) / max(dot(n, view), 0.12f);
         float4 c = sea_look(th, q.x, q.z, s.t, base, blur);
         float2 g = ripple(q.x, q.z, s.t, blur);
+        if (s.rang > 0) {
+            float3 r = ringed(s, fl.who, q.x, q.z, blur);
+            g = g * (1.0f - 0.85f * sqrt(r.z)) + r.xy;
+        }
         base = c.xyz;
         foam = c.w;
         n = unit(n - float3(g.x, 0.0f, g.y) * (1.0f - 0.5f * foam));
@@ -1055,13 +1075,14 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
     float3 col, bounce = n * (2.0f * dot(n, view)) - view;
     if (metal > 0.0f || shine > 0.55f) {
         float3 env = 0.0f;
+        float sharp = (s.flags & GENTLE) && metal <= 0.0f ? min(shine, 0.74f) : shine;
         if ((th.flags & SKIN) && (th.skin == 14 || (th.skin == 13 && (s.flags & FILMED)))) {
             for (uint i = 0; i < 7; i++) {
                 float3 m = unit(n + across * SMEAR[i].x);
-                env += studio(kit, m * (2.0f * dot(m, view)) - view, shine) * SMEAR[i].y;
+                env += studio(kit, m * (2.0f * dot(m, view)) - view, sharp) * SMEAR[i].y;
             }
         } else {
-            env = studio(kit, bounce, shine);
+            env = studio(kit, bounce, sharp);
         }
         if (bounce.y < 0.15f && (s.flags & FLOOR)) {
             float c = smooth(0.06f + 0.2f * (1.0f - shine), -0.05f - 0.2f * (1.0f - shine), bounce.y);
@@ -1078,7 +1099,7 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         float3 plain = base * (amb * 0.42f + diff * 0.95f * sl);
         float lit_by = dot(env, float3(0.2126f, 0.7152f, 0.0722f)) * metal;
         float3 tone = base + (1.0f - base) * (s.flags & FILMED ? max(edge5 * 0.7f, 0.55f * smooth(0.9f, 2.8f, lit_by)) : edge5 * 0.7f);
-        float3 coat_env = !(s.flags & FILMED) ? env : env + max(env - 1.9f, 0.0f) * 7.0f;
+        float3 coat_env = !(s.flags & FILMED) ? env : env + max(env - 1.9f, 0.0f) * (s.flags & GENTLE ? 1.5f : 7.0f);
         float3 shiny = tone * (env * 1.1f * (0.35f + 0.65f * pool) + diff * 0.1f);
         float3 tinge = 1.0f;
         if (th.flags & LIQUID) tinge += ((0.1f + 0.9f * base / max(max(base.x, max(base.y, base.z)), 1e-4f)) * 0.7f - 1.0f) * smooth(0.9f, 0.99f, smooth_n.y);
@@ -1131,8 +1152,8 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         gloss += c * (fall * gl) * (1.0f + (base - 1.0f) * metal) + metal * base * c * (fall * soft);
     }
     if ((mat.flags & BLEND) && shine > 0.6f) {
-        float3 env = studio(kit, bounce, 0.97f);
-        gloss += (max(env - 0.95f, 0.0f) * 1.6f + env * 0.09f) * (0.35f + 0.65f * (0.05f + 0.95f * sq(sq(away))));
+        float3 env = studio(kit, bounce, s.flags & GENTLE ? 0.74f : 0.97f);
+        gloss += (max(env - 0.95f, 0.0f) * (s.flags & GENTLE ? 0.7f : 1.6f) + env * 0.09f) * (0.35f + 0.65f * (0.05f + 0.95f * sq(sq(away))));
     }
     if (!(th.flags & EMIT) && !(s.flags & TRUE_TO)) col = rich(col);
     return aired(kit, th, wp, col, gloss, facing);

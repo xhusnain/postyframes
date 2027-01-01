@@ -1142,13 +1142,14 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
     let amb = mul(amb, calm);
     let mut col = if metal > 0.0 || shine > 0.55 {
         let bounce = sub(mul(n, 2.0 * dot(n, toward)), toward);
+        let sharp = if rig.gentle && metal <= 0.0 { shine.min(super::GENTLE) } else { shine };
         let mut env = match across.filter(|_| satin) {
             Some(c) => super::SMEAR.iter().fold(put(s, [0.0; 3]), |sum, (by, k)| {
                 let n = norm(s, add(n, mul(c, all(s, *by))));
                 let r = sub(mul(n, 2.0 * dot(n, toward)), toward);
-                add(sum, mul(s.vectorize(#[inline(always)] || studio(s, d, rig, r, shine)), all(s, *k)))
+                add(sum, mul(s.vectorize(#[inline(always)] || studio(s, d, rig, r, sharp)), all(s, *k)))
             }),
-            None => s.vectorize(#[inline(always)] || studio(s, d, rig, bounce, shine)),
+            None => s.vectorize(#[inline(always)] || studio(s, d, rig, bounce, sharp)),
         };
         if let (Some(f), Some(c)) = (floor, soil) {
             let low = bounce[1].simd_lt(0.15);
@@ -1172,7 +1173,7 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
         let coat = if metal > 0.0 { all(s, 0.0) } else { (0.04 + 0.96 * off5) * (shine - 0.55) * 2.0 };
         let lit_by = (0.2126 * env[0] + 0.7152 * env[1] + 0.0722 * env[2]) * metal;
         let edge = if rig.filmed { (off5 * 0.7).max(0.55 * ramp(s, 0.9, 2.8, lit_by)) } else { off5 * 0.7 };
-        let coat_env = if !rig.filmed { env } else { three!(c, env[c] + (env[c] - 1.9).max(0.0) * 7.0) };
+        let coat_env = if !rig.filmed { env } else { three!(c, env[c] + (env[c] - 1.9).max(0.0) * if rig.gentle { 1.5 } else { 7.0 }) };
         let own = if th.liquid {
             let top = base[0].max(base[1]).max(base[2]).max(1e-4);
             let k = ramp(s, 0.9, 0.99, smooth_n[1]);

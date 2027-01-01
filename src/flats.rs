@@ -5,7 +5,7 @@ pub const ALL: [(&str, &str, &str, f64); 9] = [
     ("room", "home living bedroom wall floor sofa flat apartment interior evening", "a wall with light from a window, a picture, a plant, a lamp and a floor. lights=\"0 to 1\" is the lamp", 0.84),
     ("shelf", "shelves book books library shop store bookshop pantry", "a wall of shelves full of books and jars", 0.88),
     ("desk", "table office work app calendar study school laptop kitchen counter", "a table before a wall with window light, a mug, a lamp and books. lights=\"0 to 1\" is the lamp", 0.76),
-    ("hills", "nature mountain mountains field forest park trail garden travel morning farm", "ridges behind each other, a low sun, trees and a meadow", 0.86),
+    ("hills", "nature mountain mountains field forest park trail garden travel morning farm grass meadow fence rabbit hedgehog", "ridges behind each other, a low sun, trees and a meadow", 0.86),
     ("sea", "water beach ocean lake boat summer holiday wave waves fish", "a horizon with a low sun, its path on the water and moving waves", 0.8),
     ("map", "route delivery stops navigation district address gps", "a city from above: blocks, a park, a river and streets", 0.5),
     ("sky", "cloud clouds stars space air weather flight dream", "a deep sky with moving clouds, stars on a dark ground and a light", 0.8),
