@@ -1,4 +1,5 @@
 mod eval;
+mod figma;
 mod frames;
 mod page;
 mod react;
@@ -118,6 +119,7 @@ impl Home {
 enum Kind {
     Frames(PathBuf),
     React(PathBuf),
+    Figma(figma::Design),
 }
 
 fn kind(file: &Path) -> Option<Kind> {
@@ -127,10 +129,16 @@ fn kind(file: &Path) -> Option<Kind> {
         if page(&index) {
             return Some(Kind::Frames(index));
         }
-        return react::project(file).then(|| Kind::React(file.to_path_buf()));
+        if react::project(file) {
+            return Some(Kind::React(file.to_path_buf()));
+        }
+        return figma::found(file).map(Kind::Figma);
     }
     if file.is_file() && file.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx") || e.eq_ignore_ascii_case("jsx")) {
         return Some(Kind::React(file.to_path_buf()));
+    }
+    if let Some(design) = figma::found(file) {
+        return Some(Kind::Figma(design));
     }
     let html = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
     (html && page(file)).then(|| Kind::Frames(file.to_path_buf()))
@@ -151,6 +159,7 @@ pub fn start(file: &Path, out: Option<&str>, size: Option<(u32, u32)>) -> Result
     match kind(file) {
         Some(Kind::Frames(index)) => frames::start(&index, &to),
         Some(Kind::React(at)) => react::start(&at, &to),
+        Some(Kind::Figma(design)) => figma::start(&design, &to),
         None => Err(format!("{} is not a project that can be brought in", file.display())),
     }
 }

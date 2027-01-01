@@ -22514,3 +22514,38 @@ export const Ad: React.FC<{title: string}> = ({title}) => {
     let (_, later) = run(&["facts", film.to_str().unwrap(), "--at", "1.5"]);
     assert!(later.contains("Only 12 euros"), "{later}");
 }
+
+#[test]
+fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
+    let dir = temp("from-figma");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("file.json"), r##"{"document":{"type":"DOCUMENT","children":[{"type":"CANVAS","children":[
+{"type":"FRAME","name":"One","absoluteBoundingBox":{"x":100,"y":50,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":0.06,"g":0.08,"b":0.1,"a":1}}],"children":[
+{"type":"TEXT","name":"Title","characters":"Open late","absoluteBoundingBox":{"x":140,"y":90,"width":500,"height":80},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}],"style":{"fontFamily":"Nowhere Sans","fontSize":64,"fontWeight":700}},
+{"type":"VECTOR","name":"Mark","absoluteBoundingBox":{"x":140,"y":300,"width":40,"height":40},"fills":[]}]},
+{"type":"FRAME","name":"Two","absoluteBoundingBox":{"x":900,"y":50,"width":640,"height":360},"fills":[],"children":[]}]}]}}"##).unwrap();
+    let film = dir.join("out/from-file.html");
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["a Figma file", "640×360, 2 frames", "1 piece of text", "\"Mark\"", "geometry=paths", "Nowhere Sans"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    for part in ["Open late", "left: 40px; top: 40px", "#0f141a"] {
+        assert!(page.contains(part), "no {part} in:\n{page}");
+    }
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+
+    std::fs::write(dir.join("card.svg"), r##"<?xml version="1.0"?><svg width="640" height="360" viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="360" fill="#101418"/><text x="40" y="120" font-size="64" fill="#ffffff">Open late</text><image href="https://example.com/a.png" width="10" height="10"/></svg>"##).unwrap();
+    let film = dir.join("out/from-drawing.html");
+    let (code, said) = run(&["start", dir.join("card.svg").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for part in ["a Figma SVG export", "1 piece of text", "points outside the file"] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(page.contains(">Open late</text>") && !page.contains("example.com"), "{page}");
+    let (code, said) = run(&["check", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+}
