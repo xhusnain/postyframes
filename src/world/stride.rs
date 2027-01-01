@@ -1,7 +1,7 @@
 use super::World;
 use super::fall::{Seat, turn_of};
-use crate::bodies::{Body, Part, Q, RATE, V, add, dot, len, mul, rot, sub};
-use crate::figure::{self, Build, Deed, M, Reach, Stance, Steps, Tread, back, deeds, joined, put, shift};
+use crate::bodies::{self, Body, Part, Q, RATE, V, add, cross, dot, len, mul, rot, spun, sub};
+use crate::figure::{self, Build, Deed, GAP, M, Reach, Stance, Steps, Tread, Wrap, back, deeds, joined, put, shift};
 use crate::kinds::{Gait, Site, facts, stride};
 use crate::model::Rig;
 use crate::rules::EARTH;
@@ -15,9 +15,17 @@ struct Look {
 struct Holds {
     who: String,
     from: f64,
+    grips: bool,
     arm: usize,
     got: bool,
     points: Vec<V>,
+    wrap: Option<Wrapped>,
+}
+
+#[derive(Clone, Copy)]
+struct Wrapped {
+    wrap: Wrap,
+    yaw: f64,
 }
 
 pub struct Figure {
@@ -52,7 +60,7 @@ pub fn figure(c: scraper::ElementRef, rig: Option<&mut Rig>) -> Result<Option<Fi
     let walks = deeds.contains(&Deed::Walk);
     let arms = walks && g("play").is_none();
     let looks: Vec<Look> = deeds.iter().filter_map(|d| if let Deed::Look(who, from) = d { Some(Look { who: who.clone(), from: *from, points: vec![] }) } else { None }).collect();
-    let holds: Vec<Holds> = deeds.iter().filter_map(|d| if let Deed::Hold(who, from) = d { Some(Holds { who: who.clone(), from: *from, arm: 0, got: false, points: vec![] }) } else { None }).collect();
+    let holds: Vec<Holds> = deeds.iter().filter_map(|d| if let Deed::Hold(who, from, grips) = d { Some(Holds { who: who.clone(), from: *from, grips: *grips, arm: 0, got: false, points: vec![], wrap: None }) } else { None }).collect();
     if !holds.is_empty() && build.arms.len() < holds.len() {
         return Err(if build.legs.len() > 2 { format!("does=\"{text}\": hold needs an arm, and this figure stands on four legs") } else if build.arms.is_empty() { format!("does=\"{text}\": hold needs an arm, and no pair of arms was found in its bones") } else { format!("does=\"{text}\": a figure holds one thing in each hand, so two at most") });
     }
@@ -88,7 +96,8 @@ impl Figure {
             let x = (t * RATE).clamp(0.0, h.points.len().checked_sub(1)? as f64);
             let i = x.floor() as usize;
             let (a, b) = (h.points[i], h.points[(i + 1).min(h.points.len() - 1)]);
-            (much > 0.0).then(|| Reach { arm: h.arm, to: add(a, mul(sub(b, a), x - i as f64)), much })
+            let wrap = h.wrap.map(|w| Wrap { palm: rot(bodies::about(UP, w.yaw * level((t - h.from) / LIFTS)), w.wrap.palm), ..w.wrap });
+            (much > 0.0).then(|| Reach { arm: h.arm, to: add(a, mul(sub(b, a), x - i as f64)), much, wrap })
         }).collect();
         let Some(s) = &self.steps else {
             if !look.is_empty() || !hands.is_empty() || self.rests {
@@ -109,6 +118,12 @@ impl Figure {
         let up = shift([0.0, self.settle, 0.0]);
         now.iter_mut().for_each(|m| *m = joined(&up, m));
     }
+}
+
+const UP: V = [0.0, 1.0, 0.0];
+
+fn level(u: f64) -> f64 {
+    figure::eased((u - 0.25) / 0.75)
 }
 
 const TURNS: f64 = 0.5;
@@ -307,7 +322,7 @@ impl World {
         for who in 0..self.things.len() {
             for n in 0..self.things[who].figure.as_ref().map_or(0, |f| f.holds.len()) {
                 let name = self.whose(who);
-                let (arm, got, points, told, wrong, path) = self.held(who, n, long)?;
+                let (arm, got, points, told, wrong, path, wrap) = self.held(who, n, long)?;
                 if let Some((things, path)) = path {
                     let path = std::sync::Arc::new(path);
                     let part = |i: usize| super::Num::Path(path.clone(), i);
@@ -317,7 +332,7 @@ impl World {
                     things.into_iter().for_each(|i| self.things[i].inside.push(new));
                 }
                 let Some(f) = &mut self.things[who].figure else { continue };
-                (f.holds[n].arm, f.holds[n].got, f.holds[n].points) = (arm, got, points);
+                (f.holds[n].arm, f.holds[n].got, f.holds[n].points, f.holds[n].wrap) = (arm, got, points, wrap);
                 f.told = std::iter::once(std::mem::take(&mut f.told)).filter(|t| !t.is_empty()).chain(got.then(|| format!("  {name}  {told}"))).collect::<Vec<_>>().join("\n");
                 f.wrong.extend(wrong);
             }
@@ -326,7 +341,7 @@ impl World {
     }
 
     #[allow(clippy::type_complexity)]
-    fn held(&self, who: usize, n: usize, long: f64) -> Result<(usize, bool, Vec<V>, String, Option<(String, f64, f64)>, Option<(Vec<usize>, crate::physics::Path)>), String> {
+    fn held(&self, who: usize, n: usize, long: f64) -> Result<(usize, bool, Vec<V>, String, Option<(String, f64, f64)>, Option<(Vec<usize>, crate::physics::Path)>, Option<Wrapped>), String> {
         let name = self.whose(who);
         let (Some(f), Some(rig)) = (&self.things[who].figure, &self.things[who].rig) else { return Err(format!("{name} has no bones to move")) };
         let (id, from) = (f.holds[n].who.clone(), f.holds[n].from);
@@ -370,6 +385,29 @@ impl World {
         let arm = (0..b.arms.len()).filter(|a| !taken.contains(a)).min_by(|x, y| far(*x).total_cmp(&far(*y))).ok_or_else(|| say("both hands are full".into()))?;
         let (_, grip) = beside(arm);
         let undo = |k: usize| back(&place[k]);
+        let half = 0.5 * size[0].min(size[2]);
+        let long = b.arms[arm].long * unit;
+        let fingers = b.arms[arm].hand.is_some();
+        let wrapped = (f.holds[n].grips && fingers && half < 0.3 * long && far(arm) <= b.span(arm).1 * unit).then(|| {
+            let back = bodies::unit(sub([grip[0], 0.0, grip[2]], [centre[0], 0.0, centre[2]]));
+            let right = cross(mul(back, -1.0), UP);
+            let inside = |v: V| bodies::unit(sub(put(&undo(first), v), put(&undo(first), [0.0; 3])));
+            let to = inside(mul(back, -1.0));
+            let carry = bodies::unit(add(b.ahead, mul(b.side, if b.arms[arm].left { 0.25 } else { -0.25 })));
+            let yaw = if from > 0.0 { crate::exact::atan2(dot(cross(to, carry), UP), dot(to, carry)) } else { 0.0 };
+            (3..=9).rev().find_map(|k| {
+                let aside = k as f64 / 10.0;
+                let out = bodies::unit(add(mul(right, if b.arms[arm].left { -aside } else { aside }), mul(back, 1.2 - aside)));
+                let wrap = Wrap { palm: inside(mul(out, -1.0)), round: half / unit.max(1e-9) };
+                let at = add(centre, mul(out, half + GAP * long));
+                (from <= 0.0 || b.reaches_round(arm, wrap, put(&undo(first), at), dip(first))).then_some((at, Wrapped { wrap, yaw }))
+            })
+        }).flatten();
+        let open = (f.holds[n].grips && wrapped.is_none()).then(|| {
+            let why = if !fingers { "its hand has no bones for the fingers".to_string() } else if half >= 0.3 * long { format!("{id} is {} wide, more than its hand can close around", neat(2.0 * half)) } else { format!("its hand only just gets to {id}. Put {id} {} nearer", neat(half + 0.1 * long)) };
+            (format!("{name} holds {id} with an open hand: {why}"), from, from + 0.1)
+        });
+        let (grip, wrap) = wrapped.map_or((grip, None), |w| (w.0, Some(w.1)));
         let start = put(&undo(first), grip);
         let above = (hi[1] - grip[1]) / unit.max(1e-9);
         let rest = b.carries(arm, f.looks.iter().any(|l| l.who.as_deref() == Some(id.as_str())), above);
@@ -384,7 +422,7 @@ impl World {
         };
         let moving = |k: usize| {
             let u = (k - first) as f64 / RATE / LIFTS;
-            (figure::eased(1.5 * u), figure::eased((u - 0.25) / 0.75))
+            (figure::eased(1.5 * u), level(u))
         };
         let reach = b.span(arm).1 * unit;
         let short = far(arm) - reach;
@@ -427,17 +465,18 @@ impl World {
         }).collect();
         if !got {
             let wrong = format!("{name} can't reach {id} at {} s: its hand ends {} short of it, as its arm is {} long. So {id} stays where it is. Let the way of {name} end {} nearer to {id}, or put {id} nearer to it", neat(from), neat(short), neat(b.arms[arm].long * unit), neat(short + 0.05 * reach));
-            return Ok((arm, false, points, String::new(), Some((wrong, from, from + 0.1)), None));
+            return Ok((arm, false, points, String::new(), Some((wrong, from, from + 0.1)), None, None));
         }
         let steps = (0..count).map(|k| {
             if k < first {
                 return ([0.0; 3], [0.0, 0.0, 0.0, 1.0]);
             }
-            let q = turn_of(&seats[k], &seats[first]);
+            let own = wrap.map_or([0.0, 0.0, 0.0, 1.0], |w| bodies::about(UP, w.yaw * if from > 0.0 { level((k - first) as f64 / RATE / LIFTS) } else { 0.0 }));
+            let q = spun(turn_of(&seats[k], &seats[first]), own);
             (sub(put(&place[k], points[k]), rot(q, grip)), q)
         }).collect();
         let told = format!("holds {id} from {} s in its {} hand", neat(from), if b.arms[arm].left { "left" } else { "right" });
-        Ok((arm, true, points, told, None, Some((things, crate::physics::Path { here: 0.0, com: [0.0; 3], steps, give: vec![] }))))
+        Ok((arm, true, points, told, open, Some((things, crate::physics::Path { here: 0.0, com: [0.0; 3], steps, give: vec![] })), wrap))
     }
 
     fn sight(&self, who: &[usize], t: f64) -> V {
@@ -716,6 +755,52 @@ mod tests {
         assert!(err(&glb, "falls", "hold #cup 1s").contains("moved by weight"));
         assert!(err(&glb, "", "hold #pot 1s").contains("#pot is not in this world"));
         assert!(err(&made::glb(&made::dog(), false), "", "hold #cup 1s").contains("four legs"));
+    }
+
+    #[test]
+    fn a_gripped_thing_has_the_fingers_around_it_and_a_held_one_keeps_an_open_hand() {
+        let mut body = made::person(false);
+        for (side, x, hand) in [("left", 1.0f32, 5), ("right", -1.0, 8)] {
+            for (name, z) in [("index", 0.035f32), ("middle", 0.0), ("little", -0.035)] {
+                for k in 0..3 {
+                    let (a, b) = (0.88 + 0.035 * k as f32, 0.915 + 0.035 * k as f32);
+                    let up = if k == 0 { hand } else { body.len() - 1 };
+                    body.push((format!("{name}{k}-{side}"), Some(up), [a * x, 1.4, z], [(a * x).min(b * x), 1.392, z - 0.008], [(a * x).max(b * x), 1.408, z + 0.008]));
+                }
+            }
+            for k in 0..2 {
+                let (a, z) = (0.76 + 0.03 * k as f32, 0.05 + 0.03 * k as f32);
+                let up = if k == 0 { hand } else { body.len() - 1 };
+                body.push((format!("thumb{k}-{side}"), Some(up), [a * x, 1.4, z], [(a * x).min((a + 0.03) * x), 1.392, z], [(a * x).max((a + 0.03) * x), 1.408, z + 0.03]));
+            }
+        }
+        let glb = made::glb(&body, false);
+        let cup = |wide: f64| format!("<mesh id=\"cup\" shape=\"cylinder\" size=\"{wide} 0.16 {wide}\" pos=\"0.25 1.1 0.3\"></mesh>");
+        let make = |deed: &str, wide: f64| world(deed, &glb, &format!("{}{}", cup(wide), walker(&format!("pos=\"0 0 0\" does=\"{deed} #cup 1s\"")).replace(" time=\"4s\" turn", ""))).unwrap();
+        let mean = |p: Vec<[f64; 3]>| crate::bodies::mul(p.iter().fold([0.0; 3], |a, p| crate::bodies::add(a, *p)), 1.0 / p.len() as f64);
+        let about = |w: &World, t: f64| {
+            let k = w.things.iter().position(|t| t.head.contains("cup")).unwrap();
+            let (lo, hi) = w.extent(&[k], t);
+            let middle = crate::bodies::mul(crate::bodies::add(lo, hi), 0.5);
+            let first = body.iter().position(|b| b.0 == "index0-left").unwrap();
+            [2, 5, 8, 10].map(|k| {
+                let d = crate::bodies::sub(mean(corners(w, first + k, t)), middle);
+                ((d[0] * d[0] + d[2] * d[2]).sqrt(), crate::exact::atan2(d[2], d[0]))
+            })
+        };
+        let (grip, hold) = (make("grip", 0.07), make("hold", 0.07));
+        assert!(grip.figures().all(|f| f.wrong().is_empty() && f.told().contains("left hand")), "{:?}", grip.figures().map(|f| f.wrong().to_vec()).collect::<Vec<_>>());
+        for t in [1.0, 1.4, 2.0, 4.0] {
+            let all = about(&grip, t);
+            assert!(all.iter().all(|a| a.0 > 0.03 && a.0 < 0.065), "{t}: {all:?}");
+        }
+        let open = about(&hold, 4.0);
+        assert!(open.iter().any(|a| a.0 > 0.065 || a.0 < 0.03), "{open:?}");
+        let steps = |k: usize| far(crate::bodies::sub(mean(corners(&grip, 5, k as f64 / 60.0)), mean(corners(&grip, 5, (k + 1) as f64 / 60.0))));
+        assert!((0..200).all(|k| steps(k) < 0.08));
+        assert!(make("grip", 0.5).figures().any(|f| f.wrong().iter().any(|x| x.0.contains("with an open hand: #cup is 0.5 wide"))));
+        let bare = world("grip-bare", &made::glb(&made::person(false), false), &format!("{}{}", cup(0.07), walker("pos=\"0 0 0\" does=\"grip #cup 1s\"").replace(" time=\"4s\" turn", ""))).unwrap();
+        assert!(bare.figures().any(|f| f.wrong().iter().any(|x| x.0.contains("no bones for the fingers"))));
     }
 
     #[test]

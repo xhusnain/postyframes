@@ -84,7 +84,35 @@ pub struct Arm {
     pub end: V,
     pub long: f64,
     pub left: bool,
+    pub hand: Option<Hand>,
 }
+
+#[derive(Clone, Debug)]
+pub struct Hand {
+    bone: usize,
+    middle: V,
+    fore: V,
+    up: V,
+    palm: V,
+    fingers: Vec<Finger>,
+    thumb: Finger,
+}
+
+#[derive(Clone, Debug)]
+struct Finger {
+    joints: Vec<usize>,
+    tip: V,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Wrap {
+    pub palm: V,
+    pub round: f64,
+}
+
+pub const GAP: f64 = 0.03;
+const THIN: f64 = 0.015;
+const CURL: usize = 85;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Head {
@@ -309,6 +337,7 @@ impl Build {
                     chain.remove(0);
                 }
                 let hand = chain.get(2).copied();
+                let fingers = hand.and_then(|h| self.hand(h, left));
                 let start = origin(&b[chain[0]].at);
                 let end = match hand {
                     Some(h) if !b[h].skin.is_empty() => middle(&b[h].skin),
@@ -323,12 +352,47 @@ impl Build {
                 let line: Vec<V> = joints.iter().map(|k| origin(&b[*k].at)).chain([end]).collect();
                 let long = line.windows(2).map(|w| len(sub(w[1], w[0]))).sum::<f64>();
                 if best.as_ref().is_none_or(|b| long > b.long) {
-                    best = Some(Arm { joints, end, long, left });
+                    best = Some(Arm { joints, end, long, left, hand: fingers });
                 }
             }
             out.extend(best);
         }
         if out.len() == 2 { out } else { vec![] }
+    }
+
+    fn hand(&self, bone: usize, left: bool) -> Option<Hand> {
+        let wrist = self.origin(bone);
+        let mut all: Vec<Finger> = vec![];
+        for leaf in self.under(bone).into_iter().filter(|i| *i != bone && self.kids[*i].is_empty()) {
+            let mut chain = vec![leaf];
+            while let Some(p) = self.bones[chain[chain.len() - 1]].parent.filter(|p| *p != bone && self.kids[*p].len() == 1) {
+                chain.push(p);
+            }
+            chain.reverse();
+            let Some(last) = chain.iter().rposition(|i| !self.bones[*i].skin.is_empty()) else { continue };
+            let own = chain[last];
+            let tip = chain.get(last + 1).map_or_else(|| add(self.origin(own), mul(sub(middle(&self.bones[own].skin), self.origin(own)), 2.0)), |i| self.origin(*i));
+            let mut joints: Vec<usize> = chain[..=last].iter().copied().filter(|i| !self.bones[*i].skin.is_empty()).collect();
+            joints.drain(..joints.len().saturating_sub(3));
+            if joints.len() > 1 {
+                all.push(Finger { joints, tip });
+            }
+        }
+        let near = |f: &Finger| len(sub(self.origin(f.joints[0]), wrist));
+        let thumb = (0..all.len()).find(|i| self.bones[all[*i].joints[0]].name.to_lowercase().contains("thumb")).or_else(|| (0..all.len()).min_by(|a, b| near(&all[*a]).total_cmp(&near(&all[*b]))))?;
+        let thumb = all.remove(thumb);
+        if all.len() < 2 {
+            return None;
+        }
+        let roots = middle(&all.iter().map(|f| self.origin(f.joints[0])).collect::<Vec<_>>());
+        let fore = unit(sub(middle(&all.iter().map(|f| f.tip).collect::<Vec<_>>()), roots));
+        let to = sub(mul(add(self.origin(thumb.joints[0]), thumb.tip), 0.5), roots);
+        let flat = sub(to, mul(fore, dot(to, fore)));
+        if len(flat) < 1e-3 * self.tall {
+            return None;
+        }
+        let up = unit(flat);
+        Some(Hand { bone, middle: mul(add(wrist, roots), 0.5), fore, up, palm: if left { cross(fore, up) } else { cross(up, fore) }, fingers: all, thumb })
     }
 
     pub fn hips(&self) -> V {
@@ -398,6 +462,19 @@ impl Leg {
     }
 }
 
+fn spin(m: &M) -> (V, f64) {
+    let off = [m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]];
+    let trace = m[0][0] + m[1][1] + m[2][2];
+    let angle = exact::atan2(len(off), trace - 1.0);
+    if len(off) > 1e-6 {
+        return (off, angle);
+    }
+    let k = (0..3).max_by(|a, b| m[*a][*a].total_cmp(&m[*b][*b])).unwrap_or(0);
+    let mut axis = [m[0][k], m[1][k], m[2][k]];
+    axis[k] += 1.0;
+    (axis, angle)
+}
+
 fn smooth(x: f64) -> f64 {
     let x = x.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
@@ -418,6 +495,7 @@ pub struct Reach {
     pub arm: usize,
     pub to: V,
     pub much: f64,
+    pub wrap: Option<Wrap>,
 }
 
 pub type Gaze = [(Option<V>, f64)];
@@ -457,13 +535,83 @@ impl Build {
     }
 
     pub fn span(&self, arm: usize) -> (f64, f64) {
+        self.reached(arm, self.arms[arm].end)
+    }
+
+    fn reached(&self, arm: usize, end: V) -> (f64, f64) {
         let a = &self.arms[arm];
         if a.joints.len() == 1 {
             return (0.5 * a.long, 1.12 * a.long);
         }
         let (at, elbow) = (self.origin(a.joints[0]), self.origin(a.joints[1]));
-        let (up, fore) = (len(sub(elbow, at)), len(sub(a.end, elbow)));
+        let (up, fore) = (len(sub(elbow, at)), len(sub(end, elbow)));
         ((up * up + fore * fore - 2.0 * up * fore * exact::sin_cos(TIGHT.to_radians()).1).sqrt(), 0.995 * (up + fore))
+    }
+
+    fn turned<'a>(&self, arm: &'a Arm, wrap: Wrap) -> Option<(M, &'a Hand)> {
+        let hand = arm.hand.as_ref()?;
+        let fore = if arm.left { cross(UP, wrap.palm) } else { cross(wrap.palm, UP) };
+        let from = [hand.fore, hand.up, hand.palm];
+        let to = [fore, UP, wrap.palm];
+        Some((std::array::from_fn(|r| std::array::from_fn(|c| if c == 3 { 0.0 } else { (0..3).map(|k| to[k][r] * from[k][c]).sum() })), hand))
+    }
+
+    pub fn reaches_round(&self, arm: usize, wrap: Wrap, to: V, lower: V) -> bool {
+        let a = &self.arms[arm];
+        self.turned(a, wrap).is_some_and(|(turn, hand)| {
+            let wrist = self.origin(hand.bone);
+            let goal = add(to, put(&turn, sub(wrist, hand.middle)));
+            len(sub(goal, add(self.shoulder(arm), lower))) <= self.reached(arm, wrist).1
+        })
+    }
+
+    fn closes(&self, now: &mut [M], arm: &Arm, hand: &Hand, wide: f64, much: f64) {
+        let rest = |now: &[M], i: usize, p: V| put(&joined(&now[i], &back(&self.bones[i].at)), p);
+        let zero = rest(now, hand.bone, [0.0; 3]);
+        let way = |v: V| sub(rest(now, hand.bone, v), zero);
+        let (fore, up, palm) = (way(hand.fore), way(hand.up), way(hand.palm));
+        let thin = THIN * arm.long;
+        let centre = add(rest(now, hand.bone, hand.middle), mul(palm, GAP * arm.long + wide));
+        let axis = cross(fore, palm);
+        let away = |p: V| { let d = sub(p, centre); len(sub(d, mul(up, dot(d, up)))) };
+        for f in &hand.fingers {
+            let mut line: Vec<V> = f.joints.iter().map(|i| origin(&now[*i])).chain([rest(now, f.joints[f.joints.len() - 1], f.tip)]).collect();
+            for (k, bone) in f.joints.iter().enumerate() {
+                let at = line[k];
+                let gone = |a: f64| away(put(&round(at, axis, a.to_radians()), line[k + 1]));
+                let mut best = (0.0, gone(0.0));
+                for a in 1..=CURL {
+                    let now = gone(a as f64);
+                    if best.1 <= wide + thin {
+                        break;
+                    }
+                    if now <= wide + thin {
+                        best = (a as f64 - (wide + thin - now) / (best.1 - now).max(1e-12), now);
+                        break;
+                    }
+                    if now < best.1 {
+                        best = (a as f64, now);
+                    }
+                }
+                let turn = round(at, axis, best.0.to_radians());
+                line[k + 1..].iter_mut().for_each(|p| *p = put(&turn, *p));
+                let at = origin(&now[*bone]);
+                swung(now, &self.under(*bone), &round(at, axis, (best.0 * much).to_radians()));
+            }
+        }
+        let root = origin(&now[hand.thumb.joints[0]]);
+        let (s, c) = exact::sin_cos(70f64.to_radians());
+        let goal = add(add(centre, mul(add(mul(palm, -c), mul(fore, -s)), wide + thin)), mul(up, 0.6 * dot(sub(root, centre), up)));
+        for (bone, most) in hand.thumb.joints.iter().zip([55.0, 40.0, 30.0]) {
+            let at = origin(&now[*bone]);
+            let tip = rest(now, hand.thumb.joints[hand.thumb.joints.len() - 1], hand.thumb.tip);
+            let (a, b) = (unit(sub(tip, at)), unit(sub(goal, at)));
+            let turn = cross(a, b);
+            if len(turn) > 1e-9 {
+                let angle = exact::atan2(len(turn), dot(a, b)).min(f64::to_radians(most));
+                swung(now, &self.under(*bone), &round(at, turn, angle * much));
+            }
+        }
     }
 
     pub fn arms_out(&self) -> bool {
@@ -490,11 +638,16 @@ impl Build {
     fn grasp(&self, now: &mut [M], h: &Reach) {
         let arm = &self.arms[h.arm];
         let last = arm.joints[arm.joints.len() - 1];
-        let hand = put(&joined(&now[last], &back(&self.bones[last].at)), arm.end);
+        let wrap = h.wrap.and_then(|w| self.turned(arm, w).map(|(turn, hand)| (w, turn, hand)));
+        let (grip, to) = wrap.as_ref().map_or((arm.end, h.to), |(_, turn, hand)| {
+            let wrist = self.origin(hand.bone);
+            (wrist, add(h.to, put(turn, sub(wrist, hand.middle))))
+        });
+        let hand = put(&joined(&now[last], &back(&self.bones[last].at)), grip);
         let at = origin(&now[arm.joints[0]]);
         let over = arm.long * h.much * (1.0 - h.much);
-        let goal = add(add(hand, mul(sub(h.to, hand), h.much)), mul(UP, over));
-        let (near, far) = self.span(h.arm);
+        let goal = add(add(hand, mul(sub(to, hand), h.much)), mul(UP, over));
+        let (near, far) = self.reached(h.arm, grip);
         let own = self.under(arm.joints[0]);
         let Some(low) = arm.joints.get(1).copied() else {
             let far = far.max(len(sub(hand, at)));
@@ -516,9 +669,16 @@ impl Build {
         let along = (up * up - fore * fore + away * away) / (2.0 * away);
         let bent = add(at, add(mul(line, along), mul(pole, (up * up - along * along).max(0.0).sqrt())));
         swung(now, &own, &onto(at, sub(elbow, at), sub(bent, at)));
-        let hand = put(&joined(&now[low], &back(&self.bones[low].at)), arm.end);
+        let hand = put(&joined(&now[low], &back(&self.bones[low].at)), grip);
         let elbow = origin(&now[low]);
         swung(now, &self.under(low), &onto(elbow, sub(hand, elbow), sub(add(at, mul(line, away)), elbow)));
+        if let Some((w, turn, hand)) = wrap {
+            let is = joined(&now[hand.bone], &back(&self.bones[hand.bone].at));
+            let (axis, angle) = spin(&joined(&turn, &back(&is)));
+            let wrist = origin(&now[hand.bone]);
+            swung(now, &self.under(hand.bone), &round(wrist, axis, angle * h.much));
+            self.closes(now, arm, hand, w.round, h.much.max(0.0).powi(3));
+        }
     }
 
     pub fn limits(&self) -> (f64, f64, f64) {
@@ -726,7 +886,7 @@ pub fn swing(pace: f64) -> (f64, f64) {
 pub enum Deed {
     Walk,
     Look(Option<String>, f64),
-    Hold(String, f64),
+    Hold(String, f64, bool),
 }
 
 pub fn eased(x: f64) -> f64 {
@@ -734,7 +894,7 @@ pub fn eased(x: f64) -> f64 {
 }
 
 pub fn deeds(text: &str) -> Result<Vec<Deed>, String> {
-    let how = "does is what the figure does by itself: walk lets its feet step under its path, look #cup 2s turns its head to that thing from 2 s on, look none 4s ends it, hold #cup 3s takes it in the nearer hand at 3 s, like does=\"walk, look #cup 2s, hold #cup 3s\"";
+    let how = "does is what the figure does by itself: walk lets its feet step under its path, look #cup 2s turns its head to that thing from 2 s on, look none 4s ends it, hold #cup 3s takes it in the nearer hand at 3 s, grip #cup 3s does the same and closes the fingers around it, like does=\"walk, look #cup 2s, hold #cup 3s\"";
     let when = |t: &str| t.strip_suffix('s').unwrap_or(t).parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0).ok_or_else(|| format!("does=\"{text}\": \"{t}\" is not a time like 2s. {how}"));
     let mut out = vec![];
     for part in text.split(',').map(str::trim) {
@@ -744,8 +904,8 @@ pub fn deeds(text: &str) -> Result<Vec<Deed>, String> {
             ["look", who, ref rest @ ..] if rest.len() < 2 && (who == "none" || who.len() > 1 && who.starts_with('#')) => {
                 out.push(Deed::Look((who != "none").then(|| who.to_string()), rest.first().map_or(Ok(0.0), |t| when(t))?));
             }
-            ["hold", who, ref rest @ ..] if rest.len() < 2 && who.len() > 1 && who.starts_with('#') => {
-                out.push(Deed::Hold(who.to_string(), rest.first().map_or(Ok(0.0), |t| when(t))?));
+            [deed @ ("hold" | "grip"), who, ref rest @ ..] if rest.len() < 2 && who.len() > 1 && who.starts_with('#') => {
+                out.push(Deed::Hold(who.to_string(), rest.first().map_or(Ok(0.0), |t| when(t))?, deed == "grip"));
             }
             [] => return Err(format!("does=\"{text}\" has nothing in it. {how}")),
             _ => return Err(format!("does=\"{text}\": \"{part}\" is not known. {how}")),

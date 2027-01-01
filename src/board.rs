@@ -136,6 +136,10 @@ pub fn instead(seen: &str, film: &str, said: &str) -> Option<(String, String)> {
     let under = css("top")? + css("height")?;
     let shown: Vec<&str> = film.split("<h1 ").skip(1).filter_map(|p| part(p, ">", "</h1>")).collect();
     let all = shots(&lines, main);
+    let acted = film.split("<person ").skip(1).filter_map(|p| part(p, "does=\"", "\"")).any(|d| d.contains(", "));
+    if all.len() == 1 && (acted || all[0].place.is_none() && people(text).is_empty()) {
+        return None;
+    }
     let cuts: Vec<f64> = all.iter().skip(1).map(|s| s.from).collect();
     let spans = spans(shown.len(), main, &cuts);
     let floor = (h * 0.88).round();
