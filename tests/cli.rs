@@ -21617,6 +21617,14 @@ fn every_recipe_can_be_copied_into_a_world() {
     let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
     assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
+    let (text, gears, _) = draft_of(&d, "3D", "Halden (wall clocks)", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
+    assert!(text.contains("#gears is gears, made from a recipe of the engine") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
+    let (text, lockers, _) = draft_of(&d, "3D", "Parcelo (parcel lockers)", "A wall of grey lockers. One door in the middle lights up green and swings open.");
+    assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\""), "{text}\n{lockers}");
+    let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops.");
+    assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a"), "{text}\n{bike}");
+    let (text, reef, _) = draft_of(&d, "3D", "night dives", "A diver's torch shines through dark water. In its beam a sea turtle swims past.");
+    assert!(reef.contains("<set name=\"underwater\" light=\"0.12\"") && reef.contains("#04141f") && !reef.contains("<set name=\"beach\""), "{text}\n{reef}");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
     assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
     std::fs::write(d.join("tall.md"), "# 3D\n\n## 1. night\nLength: 6 s. Size: 1080 x 1350.\nA red car stands in the city at night. The camera goes slowly around it.\nWords: \"The city stays up\"\n").unwrap();

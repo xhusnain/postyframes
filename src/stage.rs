@@ -189,7 +189,43 @@ fn lit(all: &[String]) -> bool {
     all.windows(2).any(|w| matches!(w[1].as_str(), "falls" | "fall") && ["light", "glow", "shadow", "shadows", "snow", "rain", "night", "darkness", "sun", "sunlight", "moonlight"].contains(&w[0].as_str()))
 }
 
+const OWNED: [&str; 34] = ["lid", "door", "drawer", "light", "flap", "cap", "page", "arm", "leg", "hand", "screen", "slice", "handle", "curtain", "blade", "string", "shutter", "cover", "button", "needle", "hook", "strap", "belt", "ring", "tray", "panel", "gate", "bolt", "key", "shadow", "beam", "side", "half", "part"];
+const DEEP: &str = "background=\"sky #0d3f57 #04141f\" haze=\"10\" sunlight=\"#3b7f98\" sky=\"#163f52\" ground=\"#0a2530\"";
+const BODY: [&str; 7] = ["bicycle", "suitcase", "kettle", "umbrella", "sneaker", "cup", "balloon"];
+
+fn wheel_of(w: &str, all: &[String], i: usize) -> bool {
+    ["wheel", "tyre", "tire"].contains(&one(w).as_str())
+        && (all[i.saturating_sub(3)..i].iter().any(|b| ["its", "his", "her", "their"].contains(&b.as_str()))
+            || i > 0 && ["front", "rear", "back"].contains(&all[i - 1].as_str())
+            || all.iter().any(|o| ["bicycle", "bike", "car", "van", "truck", "lorry", "bus", "cart", "tractor", "scooter", "motorbike", "motorcycle", "wagon", "trolley", "pram", "skateboard"].contains(&one(o).as_str())))
+}
+
+fn droplets(all: &[String], i: usize) -> bool {
+    all[i] == "drops"
+        && (i > 0 && ["while", "rain", "water", "some", "small", "few", "of", "the", "its", "big", "tiny", "heavy", "first", "where", "as"].contains(&all[i - 1].as_str())
+            || all.get(i + 1).is_some_and(|n| ["run", "of", "hang", "roll", "form", "glisten", "fall", "drip", "slide", "bounce"].contains(&n.as_str())))
+}
+
+fn stranger(all: &[String], chess: bool) -> bool {
+    let Some(v) = all.iter().position(|w| ["slides", "rolls", "falls", "drops", "lands", "glides", "drives", "rides", "hops", "swims", "flies"].contains(&w.as_str())).filter(|v| *v > 1) else { return false };
+    let head = one(&all[v - 1]);
+    all[v.saturating_sub(6)..v - 1].iter().any(|w| ["a", "an", "another", "some"].contains(&w.as_str())) && !OWNED.contains(&head.as_str()) && known(&head, all, v - 1, chess).is_none()
+}
+
+fn darkens(low: &str, all: &[String]) -> bool {
+    told(low, &["dark water", "deep water", "black water", "in the dark", "at night", "by night"]) || all.iter().any(|w| ["night", "torch", "flashlight", "midnight"].contains(&w.as_str()))
+}
+
+fn deep(low: &str, all: &[String]) -> bool {
+    let has = |k: &[&str]| all.iter().filter(|w| k.contains(&one(w).as_str())).count();
+    let pool = has(&["pool", "board", "beach", "boat", "ship", "aquarium", "bowl", "tank"]) > 0;
+    told(low, &["under water", "underwater", "dark water", "deep water", "on the seabed", "on the sea floor", "on the ocean floor"]) && !pool || !pool && has(&["diver", "coral", "reef", "seabed", "seaweed", "turtle", "jellyfish", "octopus", "shark", "whale"]) > 0 && has(&["swim", "diver", "reef", "seabed", "coral"]) > 0
+}
+
 pub fn known(w: &str, all: &[String], i: usize, chess: bool) -> Option<&'static str> {
+    if wheel_of(w, all, i) {
+        return None;
+    }
     let next = |k: &str| all.get(i + 1).is_some_and(|n| one(n) == k);
     let prev = |k: &str| i > 0 && one(&all[i - 1]) == k;
     if all.get(i + 1).is_some_and(|n| n == "shaped" || n == "size") || w.ends_with("-shaped") {
@@ -235,7 +271,10 @@ pub fn known(w: &str, all: &[String], i: usize, chess: bool) -> Option<&'static 
         "fir" | "spruce" | "pine" => "pine",
         "planet" | "moon" => "planet",
         "lantern" => "lantern",
-        "locker" | "frame" | "shelf" => "frame",
+        "locker" => return None,
+        "gear" if crate::meant::kept("gears") => return None,
+        "clock" if prev("wall") => return None,
+        "frame" | "shelf" => "frame",
         "crumb" => "crumbs",
         "brush" => "paint-brush",
         "desk" => "table",
@@ -335,6 +374,7 @@ struct Stage<'a> {
     fell: Vec<(usize, f64, f64)>,
     edge: Option<(usize, bool)>,
     absent: Vec<String>,
+    strange: Vec<String>,
     on: Vec<(String, String)>,
     course: Option<(f64, bool)>,
 }
@@ -661,7 +701,11 @@ impl Stage<'_> {
         if let Some((word, usual)) = told {
             let [main, ..] = self.brand();
             let said = self.hue(word).unwrap_or(usual.to_string());
-            c.iter_mut().filter(|v| **v == main).for_each(|v| *v = said.clone());
+            if c.contains(&main) {
+                c.iter_mut().filter(|v| **v == main).for_each(|v| *v = said.clone());
+            } else if BODY.contains(&s.name) {
+                c[0] = said;
+            }
         }
         c
     }
@@ -1026,6 +1070,7 @@ impl Stage<'_> {
             let [main, _, _] = self.brand();
             let wall = blend(&dark, "000000", 0.15);
             let tones = match name {
+                "underwater" if words(&self.ask.seen.to_lowercase()).iter().any(|w| ["night", "dark", "torch", "flashlight", "midnight", "deep"].contains(&w.as_str())) => " light=\"0.12\"".into(),
                 "stage" if evening => format!(" colors=\"#{} #{} #{} #{}\"", blend(&dark, "000000", 0.2), blend(&dark, "ffffff", 0.2), roles::quiet(&main, &dark), blend(&main, &dark, 0.85)),
                 "stage" => format!(" colors=\"#{} #{} #{} #{}\"", blend(&light, "e6d3c3", 0.25), if self.legs.is_empty() { blend(&light, "ffffff", 0.5) } else { blend(&light, "a8957f", 0.5) }, blend(&main, &light, 0.72), blend(&main, &light, 0.82)),
                 "workshop" if evening => format!(" colors=\"#9a6a40 #{} #{} #{main}\"", blend(&dark, "ffffff", 0.12), blend(&dark, "ffffff", 0.3)),
@@ -1129,7 +1174,8 @@ impl Stage<'_> {
     }
 
     fn act(&mut self, clause: &str, who: usize, a: f64, b: f64, chess: bool) -> Option<usize> {
-        let all = words(clause);
+        let mut all = words(clause);
+        (0..all.len()).filter(|i| droplets(&all, *i)).collect::<Vec<_>>().into_iter().for_each(|i| all[i] = "droplets".into());
         let has = |k: &[&str]| k.iter().any(|k| all.iter().any(|w| w == k));
         let says = |k: &[&str]| told(clause, k);
         let mut subject = None;
@@ -1161,6 +1207,10 @@ impl Stage<'_> {
                 Some(h) => target = target.or(Some(h)),
                 None => {}
             }
+        }
+        if subject.is_none() && stranger(&all, chess) {
+            self.strange.push(clause.trim().to_string());
+            return None;
         }
         let i = subject.unwrap_or(who);
         let kind = self.cast[i].kind.clone();
@@ -1720,8 +1770,10 @@ pub fn build(ask: &Ask) -> Made {
     let sees = |k: &[&str]| k.iter().any(|k| all.iter().any(|w| w == k || one(w) == *k));
     let chess = sees(&["chess", "queen", "bishop", "rook", "pawn"]);
     let place = if chess { Place::Board } else if sees(&["beach", "sea", "shore"]) { Place::Beach } else if sees(&["street", "road", "traffic"]) { Place::Street } else if sees(&["forest", "clearing", "pine", "woods", "campsite"]) { Place::Forest } else if sees(&["hill", "valley", "field", "meadow"]) { Place::Hill } else if sees(&["terrace", "balcony", "roof", "rooftop"]) { Place::Terrace } else if sees(&["room", "living-room", "kitchen", "wall", "bedroom", "hallway"]) && !sees(&["desk"]) { Place::Room } else if ["on a table", "on a wooden table", "on the table", "on a desk", "on the desk", "on a counter", "on a wooden board", "onto a table", "onto a wooden table", "onto the table", "onto a desk", "onto the desk", "onto a counter"].iter().any(|k| low.contains(k)) { Place::Table } else { Place::Plain };
+    let under = deep(&low, &all);
+    let place = if under { Place::Plain } else { place };
     let bare = told(&low, &["plain", "white background", "empty background", "nothing else", "no background", "bare floor"]);
-    let found = crate::sets::seen(ask.seen).map(|p| p.name).filter(|n| *n != "lake" || sees(&["lake"])).filter(|n| *n != "forest" || place == Place::Forest).or(crate::meant::place()).map(|n| if n == "desk" && sees(&["workbench", "workshop"]) { "workshop" } else { n });
+    let found = under.then_some("underwater").or_else(|| crate::sets::seen(ask.seen).map(|p| p.name)).filter(|n| *n != "lake" || sees(&["lake"])).filter(|n| *n != "forest" || place == Place::Forest).or(crate::meant::place()).map(|n| if n == "desk" && sees(&["workbench", "workshop"]) { "workshop" } else { n });
     let afloat = crate::meant::afloat();
     let place = match found {
         _ if afloat => Place::Beach,
@@ -1766,7 +1818,7 @@ pub fn build(ask: &Ask) -> Made {
     } else {
         Hour::Bright
     };
-    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], on: vec![], course: heads };
+    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], strange: vec![], on: vec![], course: heads };
     s.cast_all(&sentences, chess);
     if sees(&["stem", "leaf"]) && sees(&["grow"]) {
         if let Some(i) = s.cast.iter().position(|a| a.kind == "pot" && !a.extra) {
@@ -2176,6 +2228,7 @@ pub fn build(ask: &Ask) -> Made {
     }
     let own = s.ready.and_then(|r| crate::sets::all().into_iter().find(|p| p.name == r.0)).filter(|p| LIT.contains(&p.name));
     let (light, attrs) = own.as_ref().map_or((light, attrs), |p| (p.light, if p.air.is_empty() { String::new() } else { format!(" {}", p.air) }));
+    let attrs = if under && darkens(&low, &all) { format!(" {DEEP}") } else { attrs };
     let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]) || own.as_ref().is_some_and(|p| ["cave", "underwater"].contains(&p.name));
     let ink = if dim { lightest } else { darkest };
     let ink = if dim && bright(&ink) < 0.4 { "fbf6ea".into() } else if !dim && bright(&ink) > 0.12 { "16181f".into() } else { ink };
@@ -2201,6 +2254,7 @@ pub fn build(ask: &Ask) -> Made {
     let world = if twins.is_empty() { world } else { world.replacen("    <shot ", &format!("{twins}    <shot "), 1) };
     s.plot.hero = format!("#{}", s.cast[hero].id);
     let lost = if missed.is_empty() { String::new() } else { format!(". Asked for in the brief, and nothing in the draft moves for it yet: {}", missed.iter().map(|c| format!("\"{}\"", c.chars().take(70).collect::<String>())).collect::<Vec<_>>().join(", ")) };
+    let lost = s.strange.iter().fold(lost, |l, c| format!("{l}. Something the draft does not have does this, so nothing moves for it: \"{c}\""));
     let lost = s.absent.iter().fold(lost, |l, c| format!("{l}. Not on stage as the brief counts it, so another one of its kind moves instead: \"{c}\""));
     let lost = s.arc().map_or(lost.clone(), |j| format!("{lost}. #{} comes in from the right in an arc and not straight down, so that its top is seen", s.cast[j].id));
     Made { plot: std::mem::take(&mut s.plot), world, light, ink, second: third, left, foot, clear, said: format!("On stage: {}. {}", s.cast.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", "), if story.is_empty() { "No movement of the brief could be built: write it yourself, and check that every object it names is there".to_string() } else { format!("The brief's beats: {}", story.join("; ")) }) + &lost }
@@ -2249,5 +2303,25 @@ mod tests {
         assert_eq!(studio("A perfume bottle for a skincare brand", true), "beauty");
         assert_eq!(studio("A running shoe turns", true), "product");
         assert_eq!(studio("A kitchen with a chair", false), "soft");
+    }
+
+    #[test]
+    fn a_wheel_of_something_droplets_and_strangers_are_read_as_what_they_are() {
+        let said = |t: &str| super::words(&t.to_lowercase());
+        let wheel = |t: &str| said(t).iter().position(|w| w == "wheel").map(|i| super::wheel_of("wheel", &said(t), i)).unwrap();
+        assert!(wheel("Its front wheel spins and stops"));
+        assert!(wheel("The wheel of a blue bicycle turns"));
+        assert!(!wheel("A wheel rolls across the workshop"));
+        let drops = |t: &str| said(t).iter().position(|w| w == "drops").map(|i| super::droplets(&said(t), i)).unwrap();
+        assert!(drops("It turns slowly while drops run off it"));
+        assert!(!drops("A parcel drops onto the mat"));
+        assert!(super::stranger(&said("a piece of butter slides onto it"), false));
+        assert!(!super::stranger(&said("a drawer slides open"), false));
+        assert!(!super::stranger(&said("a cup slides onto the table"), false));
+        assert!(!super::stranger(&said("the loaf slides to the left"), false));
+        let deep = |t: &str| super::deep(&t.to_lowercase(), &said(t));
+        assert!(deep("A diver's torch shines through dark water. A sea turtle swims past"));
+        assert!(!deep("A boat rides over the reef near the beach"));
+        assert!(!deep("A diver jumps from a board into the pool"));
     }
 }

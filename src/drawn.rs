@@ -90,7 +90,8 @@ pub fn own_colours(film: &str) -> String {
         let end = rest[i..].find('>').map_or(rest.len(), |e| i + e + 1);
         let tag = &rest[i..end];
         out += &rest[..i];
-        let drawn = crate::things::value(&tag[6..], "name").is_some_and(|n| one(n).is_some());
+        let solid = out.rfind("<world").is_some_and(|w| out.rfind("</world>").is_none_or(|e| e < w));
+        let drawn = !solid && crate::things::value(&tag[6..], "name").is_some_and(|n| one(n).is_some());
         match crate::things::value(&tag[6..], "colors").filter(|_| drawn) {
             Some(c) => out += &tag.replacen(&format!(" colors=\"{c}\""), "", 1),
             None => out += tag,
@@ -129,5 +130,8 @@ mod tests {
         assert_eq!(painted(body, ""), body);
         let film = own_colours("<thing name=\"giraffe\" x=\"1\" colors=\"#fff #000\"/><thing name=\"cat\" colors=\"#fff\"/>");
         assert_eq!(film, "<thing name=\"giraffe\" x=\"1\"/><thing name=\"cat\" colors=\"#fff\"/>");
+        let solid = "<world light=\"soft\"><thing name=\"bicycle\" colors=\"#1f5fa8 #6b4128\"/></world>";
+        assert!(one("bicycle").is_some());
+        assert_eq!(own_colours(&format!("{solid}<thing name=\"bicycle\" colors=\"#fff\"/>")), format!("{solid}<thing name=\"bicycle\"/>"));
     }
 }

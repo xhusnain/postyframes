@@ -187,6 +187,10 @@ pub fn known(w: &str, all: &[String], i: usize) -> Option<Option<&'static str>> 
     silent(w).then(|| find(w).and_then(whose).filter(|k| is(k)))
 }
 
+pub fn kept(id: &str) -> bool {
+    MAIN.with_borrow(|m| m.id == id)
+}
+
 pub fn alone(w: &str, all: &[String], i: usize) -> Option<&'static str> {
     if all.get(i + 1).is_some_and(|n| find(n).is_some()) {
         return None;
@@ -270,6 +274,20 @@ pub fn main(part: &str, seen: &str) -> Main {
     out
 }
 
+fn together(sentence: &str, text: &str) -> Option<Main> {
+    let all = split(sentence);
+    let low = text.to_lowercase();
+    let at = |k: &[&str]| all.iter().position(|w| k.contains(&w.as_str())).is_some_and(|i| i < 5);
+    let name = if at(&["lockers", "mailboxes"]) {
+        "lockers"
+    } else if at(&["gears", "cogs", "cogwheels"]) && ["each other", "one another", "mesh", "interlock", "clockwork"].iter().any(|k| low.contains(k)) {
+        "gears"
+    } else {
+        return None;
+    };
+    Some(Main { word: name.into(), id: name.into(), said: all.into_iter().take(5).collect(), ..Main::default() })
+}
+
 fn choose(part: &str, seen: &str) -> Main {
     let none = Main::default();
     if [".glb", ".gltf"].iter().any(|m| part.contains(m)) {
@@ -277,6 +295,9 @@ fn choose(part: &str, seen: &str) -> Main {
     }
     let text = seen.trim_start_matches(['-', ' ']);
     let text = text.split_once(":**").map_or(text, |b| b.1).trim();
+    if let Some(m) = text.split(". ").next().and_then(|s| together(s, text)) {
+        return m;
+    }
     let heading = part.lines().find(|l| l.starts_with("## ")).unwrap_or("");
     let purpose = part.lines().find(|l| l.to_lowercase().contains("purpose")).unwrap_or("");
     let purpose = purpose.split_once(":**").map_or("", |p| p.1).trim();
