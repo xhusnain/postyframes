@@ -1216,7 +1216,11 @@ impl Stage<'_> {
         let kind = self.cast[i].kind.clone();
         let robot = kind == "robot-vacuum";
         if self.cast[i].id == "gears" && has(&["turn", "turns", "turning", "spin", "mesh", "interlock", "move", "run"]) {
-            self.did.push("mesh".into());
+            self.did.push("by itself".into());
+            return Some(i);
+        }
+        if self.cast[i].id == "lockers" && has(&["door", "swings", "opens", "open"]) {
+            self.did.push("by itself".into());
             return Some(i);
         }
         if has(&["wheel", "wheels"]) && has(&["spins", "spin", "turns", "turn", "spinning"]) && self.cast[i].joints.iter().any(|j| j.0 == "wheel") {
@@ -1952,7 +1956,7 @@ pub fn build(ask: &Ask) -> Made {
     let mut views: Vec<(usize, f64, String)> = vec![];
     let mut story = vec![];
     let mut missed: Vec<String> = vec![];
-    let stirs = ["spins", "flies", "melts", "shakes", "swims", "walks", "jumps", "floats", "breaks", "splashes", "closes", "bounces", "flickers", "glides", "flows", "swirls", "spills", "burns", "bakes", "peels", "cracks", "lands", "land", "thrown", "throws", "bounce", "topples"];
+    let stirs = ["spins", "flies", "melts", "shakes", "swims", "walks", "jumps", "floats", "breaks", "splashes", "closes", "bounces", "flickers", "glides", "flows", "swirls", "spills", "burns", "bakes", "peels", "cracks", "lands", "land", "thrown", "throws", "bounce", "topples", "rings"];
     for (j, x) in sentences.iter().enumerate() {
         let list = clauses(x);
         let acts: Vec<&String> = list.iter().filter(|c| !is_camera(c)).collect();
@@ -1980,10 +1984,11 @@ pub fn build(ask: &Ask) -> Made {
                 last = s.hero;
                 continue;
             }
-            let was = s.mark();
+            let (was, done, odd) = (s.mark(), s.did.len(), s.strange.len());
             let acted = s.act(c, last, t, t + step.max(0.5), chess);
             let calms = s.did.iter().any(|d| d == "rocks") && (sways(&words(c)).is_some() || told(c, &["smaller", "swings", "upright", "steady", "still"]));
-            if s.unmoved(&was) && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
+            let told_already = s.strange.len() > odd || s.did.iter().skip(done).any(|d| d == "by itself");
+            if s.unmoved(&was) && !told_already && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
                 missed.push(c.to_string());
             }
             if let Some(i) = acted {
@@ -1991,7 +1996,7 @@ pub fn build(ask: &Ask) -> Made {
                 s.link(&was, i, n == 0 && crate::plot::caused(x) || crate::plot::caused(c) || n > 0 && crate::plot::caused(acts[n - 1]));
             }
         }
-        if !acts.is_empty() && (busy[j] || s.did.iter().skip(before).any(|d| d == "mesh")) {
+        if !acts.is_empty() && (busy[j] || s.did.iter().skip(before).any(|d| d == "by itself" || d == "spins its wheel")) {
             story.push(format!("{:.1} s {}", a, sentences[j].chars().take(60).collect::<String>()));
         }
     }

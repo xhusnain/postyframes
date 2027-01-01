@@ -21623,9 +21623,9 @@ fn every_recipe_can_be_copied_into_a_world() {
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
     let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
-    assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\""), "{text}\n{lockers}");
-    let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops.");
-    assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a") && bike.contains(" front=\"{1440*"), "{text}\n{bike}");
+    assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\"") && !text.contains("\"swings open\""), "{text}\n{lockers}");
+    let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops. Then the bell on the handlebar rings once.");
+    assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a") && bike.contains(" front=\"{1440*") && !text.contains("No movement of the brief") && text.contains("bell on the handlebar rings once\""), "{text}\n{bike}");
     let (text, reef, _) = draft_of(&d, "3D", "night dives", "A diver's torch shines through dark water. In its beam a sea turtle swims past.");
     assert!(reef.contains("<set name=\"underwater\" light=\"0.12\"") && reef.contains("#04141f") && !reef.contains("<set name=\"beach\""), "{text}\n{reef}");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
