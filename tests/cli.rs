@@ -22711,7 +22711,7 @@ fn css_that_stopped_a_film_before_is_drawn() {
         ("", "<div style=\"width: 150px; text-decoration: overline\">Harbor opens at nine every morning of the week</div>"),
         ("ul { list-style: disc }", "<ul><li>Bread</li><li>Milk</li></ul>"),
         ("", "<ul><li>Bread</li><li>Milk</li></ul>"),
-        (".g { fill: url(#a) }", "<svg viewBox=\"0 0 100 100\" style=\"width: 200px; height: 200px\"><linearGradient id=\"a\"><stop offset=\"0\" stop-color=\"#f00\"/><stop offset=\"1\" stop-color=\"#00f\"/></linearGradient><rect class=\"g\" width=\"100\" height=\"100\"/></svg>"),
+        (".g { fill: url(#a) }", "<svg viewBox=\"0 0 100 100\" style=\"width: 200px; height: 200px\"><defs><linearGradient id=\"a\"><stop offset=\"0\" stop-color=\"#f00\"/><stop offset=\"1\" stop-color=\"#00f\"/></linearGradient></defs><rect class=\"g\" width=\"100\" height=\"100\"/></svg>"),
     ] {
         film(css, body);
         let now = shot("0.5").into_raw();
