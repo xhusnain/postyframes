@@ -15703,7 +15703,7 @@ fn backgrounds_shadows_corners_and_lines_are_painted_as_in_a_browser() {
         ("background-position: left right", "how far across"),
         ("background: linear-gradient(#000, 30%, #fff)", "places"),
         ("background: color-mix(in paint, #000, #fff)", "color-mix(in srgb, #ff6a3d 30%, white)"),
-        ("text-decoration: underline wavy", "only a solid one"),
+        ("text-decoration: underline; text-decoration-style: ribbed", "dashed, dotted, double or wavy"),
         ("border-radius: 50% /", "50% / 60%"),
         ("background: url(p.png); background-clip: text", "Use a gradient"),
         ("background: linear-gradient(#000, #fff) 0 0 / 40px 40px; background-clip: text", "covers the words"),
@@ -15812,8 +15812,8 @@ fn sums_order_grids_and_boxes_before_and_after_are_laid_out_as_in_a_browser() {
         ("<div style=\"width: 200px; background: #cccccc\"><div style=\"height: 40px\"></div><div style=\"height: calc(50% + 10px); background: #cc3333\"></div></div>".into(), "Give the parent a fixed width or height"),
         (grid(two, "width: calc(100% - 10px)", ""), "Put a <div> into the cell"),
         (grid("grid-template-areas: 'a b' 'b a'", "", ""), "is not one rectangle"),
-        (format!("<style>.k::before {{ content: counter(n) }}</style>{words}"), "Write the text itself"),
-        (format!("<style>.k::before {{ content: attr(title) }}</style>{words}"), "Write the text itself"),
+        (format!("<style>.k::before {{ content: counter(n) }}</style>{words}"), "only after counter-reset"),
+        (format!("<style>.k::before {{ content: attr(title) }}</style>{words}"), "does not have"),
         (format!("<style>.k::after {{ content: \"\"; position: absolute }}</style>{}", words.replace("class", "split=\"words\" class")), "Put the split on"),
     ] {
         let (code, text) = said(&body);
@@ -22457,6 +22457,10 @@ fn css_written_in_other_ways_draws_the_same_picture() {
     film(&g, &long(""));
     assert!(shot(&f) != shot(&g));
     let just = |css: &str| format!("<div style=\"width: 300px; font-size: 24px; {css}\">Harbor opens at nine, every day of the week, all year</div>");
+    film(&f, &inner("border: 4px solid"));
+    assert!(run(&["check", f.to_str().unwrap()]).1.contains("border without a colour"));
+    film(&f, &inner("border: 4px solid currentColor"));
+    assert!(!run(&["check", f.to_str().unwrap()]).1.contains("border without a colour"));
     film(&f, &just("text-align: justify"));
     film(&g, &just(""));
     assert!(shot(&f) != shot(&g));
@@ -22464,6 +22468,31 @@ fn css_written_in_other_ways_draws_the_same_picture() {
         film(&f, &inner(css));
         film(&g, &inner(drawn));
         assert!(shot(&f) != shot(&g), "{css}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn counted_and_named_content_and_other_lines_under_words_are_drawn() {
+    let d = temp("css-counted");
+    let (f, g) = (d.join("f.html"), d.join("g.html"));
+    let film = |to: &std::path::Path, body: &str| std::fs::write(to, format!("<film width=\"400\" height=\"400\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0px; display: block; font-size: 24px\">{body}</scene></film>")).unwrap();
+    let shot = |from: &std::path::Path| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", from.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read(&o).unwrap()
+    };
+    film(&f, "<style>.l { counter-reset: n } .l p { counter-increment: n } .l p::before { content: counter(n) \". \" } .r p::before { content: counter(n, upper-roman) \" \" attr(data-of) \" \" }</style><div class=\"l\"><p>Milk</p><p>Bread</p></div><div class=\"l r\"><p data-of=\"of\">Eggs</p><div class=\"l\"><p data-of=\"x\">Tea</p></div><p data-of=\"or\">Rice</p></div>");
+    film(&g, "<div><p><span>1. </span>Milk</p><p><span>2. </span>Bread</p></div><div><p><span>I of </span>Eggs</p><div><p><span>I x </span>Tea</p></div><p><span>II or </span>Rice</p></div>");
+    assert!(shot(&f) == shot(&g));
+    let lined = |kind: &str| format!("<div style=\"width: 300px; text-decoration: underline {kind} 4px #c00\">Harbor opens</div>");
+    let mut seen: Vec<Vec<u8>> = vec![];
+    for kind in ["solid", "dashed", "dotted", "double", "wavy"] {
+        film(&f, &lined(kind));
+        let now = shot(&f);
+        assert!(!seen.contains(&now), "{kind}");
+        seen.push(now);
     }
     let _ = std::fs::remove_dir_all(d);
 }

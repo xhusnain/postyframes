@@ -566,7 +566,7 @@ impl Text {
 type Kin = (String, [f64; 6], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -869,6 +869,9 @@ impl Loader<'_> {
         }
         if let Err(m) = style::frame(&mut s, &mut lay) {
             self.fail("style", place, m);
+        }
+        if s.border.0 > 0.0 && s.border.1 == style::Color::TRANSPARENT && s.frame.colors == [None; 4] && s.frame.lined != [false; 4] {
+            self.idle(place, "a border without a colour draws nothing here, where a browser takes the text colour. Write it like border: 4px solid currentColor".into());
         }
         self.backs(&mut s, place);
         self.cubes(&mut s.looks, place);

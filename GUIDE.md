@@ -1048,6 +1048,7 @@ Beside what "CSS that works" names:
 
 - Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in q`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
 - Lines: `thin`, `medium`, `thick`; `dashed` and `dotted` also on one side and on `outline`; up to four colours in `border-color`.
+- Also `content: attr()` and `counter()` with `counter-reset` and `counter-increment`, and dashed, dotted, double and wavy underlines.
 - Movement: `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`. `transform: matrix()`, and `translate3d`, `rotate3d` that stay flat.
 - Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
 

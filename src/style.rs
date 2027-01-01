@@ -53,6 +53,7 @@ pub struct Rule {
     pub color: Option<Color>,
     pub thick: Option<Len>,
     pub off: Option<Len>,
+    pub kind: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1541,7 +1542,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             s.underline = v.contains("underline");
             s.struck = v.contains("line-through");
             if name == "text-decoration" {
-                (s.rule.color, s.rule.thick) = (None, None);
+                (s.rule.color, s.rule.thick, s.rule.kind) = (None, None, 0);
                 for p in split_top(v, ' ') {
                     match p.as_str() {
                         "underline" | "line-through" | "overline" | "blink" | "none" | "solid" => {}
@@ -1555,8 +1556,17 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "text-decoration-color" => s.rule.color = Some(color(v)?),
         "text-decoration-thickness" => s.rule.thick = crate::sheet::line(v, u)?,
         "text-underline-offset" => s.rule.off = crate::sheet::line(v, u)?,
-        "text-decoration-style" if v == "solid" => {}
-        "text-decoration-style" => return Err(format!("a {v} line is not supported, only a solid one. Leave the word out, or draw the line with an <svg> under the words")),
+        "text-decoration-style" => {
+            s.rule.kind = match v {
+                "solid" => 0,
+                "dashed" => 1,
+                "dotted" => 2,
+                "double" => 3,
+                "wavy" => 4,
+                _ => return Err(format!("text-decoration-style: {v} is not known. Use solid, dashed, dotted, double or wavy")),
+            }
+        }
+        "counter-reset" | "counter-increment" => {}
         "text-decoration-skip-ink" | "background-attachment" if matches!(v, "none" | "auto" | "scroll" | "local") => {}
         "white-space" => s.nowrap = v == "nowrap",
         "word-break" if v == "break-word" => s.anywhere = true,

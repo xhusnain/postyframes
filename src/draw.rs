@@ -569,6 +569,30 @@ fn round(s: &Style, r: Rect, grow: f64) -> BezPath {
     RoundedRect::from_rect(r, RoundedRectRadii::new(c[0], c[1], c[2], c[3])).to_path(0.1)
 }
 
+fn decoration(r: Rect, kind: u8) -> Shape2 {
+    let (t, mid) = (r.height(), r.center().y);
+    match kind {
+        1 | 2 => Shape2::Line(crate::vector::dashed(Line::new((r.x0, mid), (r.x1, mid)).to_path(0.1), 0.0, &broken(kind, t)), t, kind == 2),
+        3 => {
+            let mut both = r.to_path(0.1);
+            both.extend(Rect::new(r.x0, r.y0 + t * 2.0, r.x1, r.y1 + t * 2.0).to_path(0.1));
+            Shape2::Path(both)
+        }
+        4 => {
+            let (half, deep) = ((t * 3.0).max(2.0), (t * 1.4).max(1.0));
+            let mut wave = BezPath::new();
+            wave.move_to((r.x0, mid));
+            let steps = (r.width() / half).ceil().min(2000.0) as usize;
+            for i in 0..steps {
+                let (x, up) = (r.x0 + i as f64 * half, if i % 2 == 0 { -deep } else { deep });
+                wave.quad_to((x + half / 2.0, mid + up * 2.0), (x + half, mid));
+            }
+            Shape2::Line(wave, t, true)
+        }
+        _ => Shape2::Path(r.to_path(0.1)),
+    }
+}
+
 fn broken(kind: u8, w: f64) -> [f64; 2] {
     if kind == 2 { [0.01, w * 2.0] } else { [w * 3.0, w * 2.0] }
 }
@@ -1593,11 +1617,11 @@ impl Walk<'_> {
                         let p = if hollow { Paint::Solid(edge) } else { own_ink.clone() };
                         let ruled = look.rule.color.map_or(p.clone(), Paint::Solid);
                         if let Some(u) = g.underline {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled.clone(), m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
                         }
                         self.shot.ops.push(Op::Draw(Shape2::Glyphs(if hollow { crate::film::Glyphs { line: wide, ..g.clone() } } else { g.clone() }), p.clone(), m2, a * g.fade));
                         if let Some(u) = g.struck {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled, m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled, m2, a * g.fade));
                         }
                         if o2 * g.fade as f64 > 0.3 {
                             let c = m2.as_coeffs();
