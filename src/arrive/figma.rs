@@ -270,11 +270,14 @@ fn drawing(made: &mut Made, file: &Path) -> Result<(String, (f64, f64)), String>
         if e.is("script") || e.is("foreignObject") {
             made.report.lose(format!("{name}: <{}> is left out", e.tag));
         }
+        if e.is("image") {
+            made.report.lose(format!("{name}: a picture inside the drawing (<image>) is left out. Export it as its own PNG and add it with <img>"));
+        }
         if e.get("href").or_else(|| e.get("xlink:href")).is_some_and(|h| !h.starts_with('#') && !h.starts_with("data:")) {
             made.report.lose(format!("{name}: a <{}> that points outside the file is left out", e.tag));
         }
     });
-    if !svg.text().trim().is_empty() && page::find(&all, &|e| e.is("text")).is_none() || page::find(&all, &|e| e.is("text")).is_none() {
+    if page::find(&all, &|e| e.is("text")).is_none() {
         made.report.lose(format!("{name} has no <text>: if it should have words, export it from Figma with \"Outline text\" off"));
     }
     let mut root = page::El { tag: "svg".into(), attrs: svg.attrs.clone(), kids: copy(&svg.kids) };
@@ -282,8 +285,9 @@ fn drawing(made: &mut Made, file: &Path) -> Result<(String, (f64, f64)), String>
     if root.get("viewBox").is_none() {
         root.set("viewBox", format!("0 0 {} {}", short(w), short(h)));
     }
-    root.set("width", short(w));
-    root.set("height", short(h));
+    root.drop_attr("width");
+    root.drop_attr("height");
+    root.set("style", format!("width: {}px; height: {}px", short(w), short(h)));
     let mut out = String::new();
     page::write(&[page::Node::El(root)], &mut out);
     Ok((out + "\n", (w, h)))
@@ -293,7 +297,7 @@ fn copy(all: &[page::Node]) -> Vec<page::Node> {
     all.iter()
         .filter_map(|n| match n {
             page::Node::Text(t) => Some(page::Node::Text(t.clone())),
-            page::Node::El(e) if e.is("script") || e.is("foreignObject") => None,
+            page::Node::El(e) if e.is("script") || e.is("foreignObject") || e.is("image") => None,
             page::Node::El(e) => {
                 let mut attrs = e.attrs.clone();
                 attrs.retain(|a| !(a.0.ends_with("href") && !a.1.starts_with('#') && !a.1.starts_with("data:")) && !a.0.starts_with("on"));
