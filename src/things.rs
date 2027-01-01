@@ -384,6 +384,25 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
     out + rest
 }
 
+const WORDS_3D: [(&str, &str); 9] = [
+    ("steam vapour vapor", "<steam on=\"#cup\" from=\"1s\"/> is soft steam that rises from a thing. Don't build it from rings or balls. More: size strength wind to, kind=\"smoke\""),
+    ("smoke", "<steam on=\"#chimney\" kind=\"smoke\"/> is thin smoke that rises from a thing"),
+    ("tentacle tentacles octopus squid tail noodle noodles spaghetti pasta worm snake eel hose cable wire strand tongue trunk root vine", "<mesh shape=\"strand\" path=\"#body 0.3 0 0, 0.9 0.5 0, 1.6 0.1 0.4\" size=\"0.3 0.2 0.04\" wave=\"0.1 1.5 0.6\" curl=\"0.5\" color=\"#c8402a\"/> is one soft line with many bends, thick to thin. Many of them: <repeat n=\"8\" as=\"i\">…</repeat> with {i} in the path. Don't build it from balls"),
+    ("arm arms leg legs elbow knee", "<mesh shape=\"limb\" path=\"#body 0.36 0.8 0, #cup\" size=\"0.3 0.18\"/> is an arm or leg with a joint, and <person/> a whole person: `postyframes things person`"),
+    ("hand hands finger fingers", "<hand pos=\"0 0 0\" does=\"open, point at 1s, fist at 2.4s\"/> is a hand whose fingers bend"),
+    ("rope ropes string cord", "<mesh shape=\"rope\" path=\"0 5 0, 0 3 0\" tube=\"0.03\" moves=\"rope tied=#beam,#lamp\"/> hangs and swings. A soft line that you lead yourself is shape=\"strand\""),
+    ("chain chains", "<mesh shape=\"chain\" path=\"0 5 0, 0 3 0\" tube=\"0.04\" moves=\"chain tied=#beam,#lamp\"/> hangs and swings"),
+    ("fire flame flames", "<flame pos=\"0 1 0\" size=\"0.4\"/> is a flame that gives light"),
+    ("liquid milk tea soup broth syrup", "<pour from=\"#jug\" into=\"#cup\" at=\"1s\" over=\"2s\" color=\"#8a4a20\"/> pours and fills a vessel"),
+];
+
+pub fn made_3d(words: &str) -> Option<String> {
+    let low = words.to_lowercase();
+    let said: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let all: Vec<&str> = WORDS_3D.iter().filter(|(names, _)| names.split(' ').any(|n| said.contains(&n))).map(|x| x.1).collect();
+    (!all.is_empty()).then(|| format!("Made by the engine, inside a <world>:\n{}", all.join("\n")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::expand;

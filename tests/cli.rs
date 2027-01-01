@@ -21687,6 +21687,23 @@ fn a_limb_goes_from_one_thing_to_another_also_when_one_of_them_falls() {
 }
 
 #[test]
+fn a_search_for_steam_or_a_tentacle_names_what_the_engine_makes_itself() {
+    let dir = temp("made-3d");
+    for (word, say, whole) in [("steam", "<steam on=\"#cup\"", "<mesh id=\"cup\" shape=\"cylinder\"/><steam on=\"#cup\" from=\"1s\"/>"), ("octopus tentacle", "shape=\"strand\"", "<mesh id=\"body\" shape=\"sphere\"/><mesh shape=\"strand\" path=\"#body 0.3 0 0, 0.9 0.5 0, 1.6 0.1 0.4\" size=\"0.3 0.2 0.04\" wave=\"0.1 1.5 0.6\" curl=\"0.5\" color=\"#c8402a\"/>"), ("noodles", "shape=\"strand\"", ""), ("rope", "moves=\"rope", ""), ("hand", "<hand pos=", "")] {
+        let (code, text) = run(&["things", "3d", word]);
+        assert!(code == 0 && text.contains(say) && !text.contains("no 3D object matches"), "{word}: {text}");
+        if !whole.is_empty() {
+            let file = dir.join("made.html");
+            std::fs::write(&file, format!("<film width=\"600\" height=\"600\" fps=\"30\"><scene duration=\"2s\"><world light=\"day\" camera=\"0 2 8\" look=\"0 1 0\" style=\"position:absolute; inset:0px\">{whole}</world></scene></film>")).unwrap();
+            let (code, text) = run(&["check", file.to_str().unwrap()]);
+            assert_eq!(code, 0, "{word}: {text}");
+        }
+    }
+    let text = run(&["things", "3d", "bowl"]).1;
+    assert!(!text.contains("Made by the engine"), "{text}");
+}
+
+#[test]
 fn a_strand_bends_between_things_waves_and_curls() {
     let film = |inner: &str| format!(r##"<film width="600" height="600" fps="30" background="#ffffff"><scene duration="2s"><world light="day" background="#ffffff" camera="0 2 8" look="0 2 0" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 60" color="#ffffff"/>{inner}</world></scene></film>"##);
     let dir = temp("strand");

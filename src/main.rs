@@ -1606,6 +1606,13 @@ fn run() -> Result<bool, String> {
                 let words = asked.join(" ");
                 let (mut found, more) = (things::find_solids(&words), objects::list(&words));
                 found.retain(|s| !objects::other(&words, s.name));
+                let made = things::made_3d(&words);
+                if let Some(m) = &made {
+                    println!("{m}");
+                }
+                if made.is_some() && found.is_empty() && more.is_none() {
+                    return Ok(true);
+                }
                 if found.is_empty() && more.is_none() {
                     let flat = things::search(&words);
                     let flat = if flat.is_empty() { String::new() } else { format!("There is a flat drawing for an <svg>: {} (`postyframes things {}`). ", flat.join(", "), flat[0]) };
