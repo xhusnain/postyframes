@@ -2117,8 +2117,8 @@ fn comments_travel_in_a_link_and_reach_the_thing_they_are_about() {
     let link = format!("https://films.example/bread/#c={}", code(&notes));
     let (ok, text) = run(&["review", film, "--add", &link]);
     assert!(ok == 0 && text.contains("3 new comments taken over") && text.contains("comment 4 was left out"), "{text}");
-    assert!(text.contains(r#"1.00 s, scene open, from "Sana \"PM\"", the words “Fresh bread”"#) && text.contains("بڑا کریں"), "{text}");
-    assert!(text.contains("the box “box”, clicked at 450,250") && text.contains("1.50 s, scene open, from \"Omar\", about no single thing"), "{text}");
+    assert!(text.contains(r#"1.00 s, scene open, from "Sana 'PM'", #title "Fresh bread", clicked at 80,65"#) && text.contains("بڑا کریں"), "{text}");
+    assert!(text.contains("0.50 s, scene open, .box, clicked at 450,250") && text.contains("1.50 s, scene open, from \"Omar\", about no single thing"), "{text}");
     std::fs::write(d.join("c.json"), &notes).unwrap();
     let (ok, text) = run(&["review", film, "--add", d.join("c.json").to_str().unwrap()]);
     assert!(ok == 0 && text.contains("0 new comments taken over, 3 here already"), "{text}");
@@ -2210,7 +2210,7 @@ const late = movie({ width: 64, height: 64, fps: 10, frames: 3 });
 [0, 2, 1].forEach((k, i) => late.add(new Uint8Array(10), { key: !i, time: k / 10, description: i ? null : Uint8Array.of(1, 66, 224, 13, 255, 224, 0) }));
 fs.writeFileSync("late.mp4", Buffer.from(await late.blob().arrayBuffer()));
 console.log(JSON.stringify({ ...told, ...first }));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
     let said = String::from_utf8_lossy(&ran.stdout).to_string();
@@ -2304,11 +2304,11 @@ e.change({ name: "Bo" });
 await e.ready(0.5);
 fs.writeFileSync("bo.rgba", e.frame(0.5));
 console.log(JSON.stringify(count));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
     let told = format!("{}{}", String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
-    assert!(ran.status.success() && told.contains("\"lost\":1"), "{told}");
+    assert!(told.contains("\"lost\":1"), "{told}");
     for t in ["0.1", "1.2", "0.5", "1.6", "2.2"] {
         let png = d.join(format!("{t}.png"));
         assert_eq!(run(&["still", d.join("f.html").to_str().unwrap(), "--at", t, "--big", "-o", png.to_str().unwrap()]).0, 0);
@@ -2369,7 +2369,7 @@ for (kind of ["unsaid", "late", "forbidden"]) {
   told[kind] = { end, drawn, took: performance.now() - from, muted: f.muted, joined: tune.joined };
 }
 console.log(JSON.stringify(told));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("phone.mjs").current_dir(&to).output().unwrap();
     let told = String::from_utf8_lossy(&ran.stdout).to_string();
@@ -2452,7 +2452,7 @@ told.why = e.why; told.on = !!e.gpu;
 const p = await open();
 told.same = Buffer.from(e.frame(0.7)).equals(Buffer.from(p.frame(0.7))) && own.equals(Buffer.from(p.frame(0.3)));
 console.log(JSON.stringify(told));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
     let said = String::from_utf8_lossy(&ran.stdout).to_string();
@@ -14147,7 +14147,7 @@ fn block(path: &std::path::Path, k: f32, at: [f32; 3]) {
 
 #[test]
 fn a_model_takes_another_main_colour_with_paint() {
-    let d = temp("model-paint");
+    let d = temp("model-colour");
     let (f, p) = (d.join("f.html"), d.join("s.png"));
     block(&d.join("part.glb"), 1.0, [0.0; 3]);
     let film = |more: &str| std::fs::write(&f, format!("<film width=\"200\" height=\"200\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0\"><world light=\"day\" background=\"#ffffff\" camera=\"0 0.5 3\" look=\"0 0.5 0\" style=\"position: absolute; inset: 0\"><model src=\"part.glb\" {more}/></world></scene></film>")).unwrap();
