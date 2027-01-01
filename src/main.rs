@@ -318,6 +318,7 @@ Finish
   embed   film.html -o folder       the video with a small web player, ready to put on a website
                                     --live: no video file, the browser draws the film itself
                                     --slides: a talk. Each scene is a slide that waits for a key, with a window for the speaker
+                                    --save (with --live): a button that saves the film as .mp4 in the browser
   captions film.html -o film.srt    the spoken words as a subtitle file for YouTube, LinkedIn or Vimeo. -o film.vtt for a website.
                                     render film.html -o film.mp4 --captions srt writes it beside the video
 
@@ -415,6 +416,7 @@ struct Args {
     row: Option<usize>,
     live: bool,
     slides: bool,
+    save: bool,
     answers: Option<String>,
     film: Option<usize>,
     on: Option<String>,
@@ -440,7 +442,7 @@ struct Args {
 
 impl Args {
     fn none() -> Args {
-        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, slides: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
+        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, slides: false, save: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
     }
 }
 
@@ -466,6 +468,7 @@ fn args() -> Result<Args, String> {
             "--big" => a.big = true,
             "--live" => a.live = true,
             "--slides" => (a.live, a.slides) = (true, true),
+            "--save" => a.save = true,
             "--answers" => a.answers = Some(it.pop_front().ok_or("--answers needs a file, like --answers a.json")?),
             "--fill" => a.fill = true,
             "--setup" => a.setup = true,
@@ -2231,8 +2234,11 @@ fn run() -> Result<bool, String> {
             if dir.extension().is_some() {
                 return Err("embed writes a folder: -o folder".into());
             }
+            if a.save && !a.live {
+                return Err("--save goes with --live: without --live the folder already holds the video file".into());
+            }
             std::fs::create_dir_all(&dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
-            ["index.html", "poster.jpg", "poster.png", "film.html", "film.json", "film.mp4", "film.webm", "sound.json", "sound.m4a", "postyframes.wasm", "postyframes.js", LICENCES].iter().try_for_each(|n| film::free(dir.join(n)))?;
+            ["index.html", "poster.jpg", "poster.png", "film.html", "film.json", "film.mp4", "film.webm", "sound.json", "sound.m4a", "postyframes.wasm", "postyframes.js", "save.js", LICENCES].iter().try_for_each(|n| film::free(dir.join(n)))?;
             let title: String = Path::new(file).file_stem().map_or("film".into(), |s| s.to_string_lossy().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect());
             let frame = format!("<iframe src=\"{}/index.html\" style=\"width: 100%; aspect-ratio: {} / {}; border: 0\" allow=\"fullscreen\" loading=\"lazy\" title=\"{title}\"></iframe>", dir.file_name().map_or("embed".into(), |n| n.to_string_lossy().to_string()), film.w, film.h);
             if a.live {
@@ -2312,8 +2318,9 @@ fn run() -> Result<bool, String> {
                 let about = json!({"title": title, "width": film.w, "height": film.h, "fps": film.fps, "duration": film.dur, "poster": still, "files": names, "clips": clips, "facts": !facts.is_empty(), "sound": !film.cues.is_empty(), "back": film.back > 0.0, "clear": film.clear, "values": values.iter().cloned().collect::<std::collections::BTreeMap<String, String>>()});
                 std::fs::write(dir.join("film.json"), about.to_string()).map_err(|e| format!("can't write film.json: {e}"))?;
                 std::fs::write(dir.join("postyframes.js"), include_str!("player.js")).map_err(|e| format!("can't write the player: {e}"))?;
+                std::fs::write(dir.join("save.js"), include_str!("save.js")).map_err(|e| format!("can't write the player: {e}"))?;
                 let talk = a.slides.then(|| slides::plan(open.as_deref().unwrap_or(&written), &film)).transpose()?;
-                let page = talk.as_ref().map(|t| slides::page(&title, &film, t)).unwrap_or_else(|| include_str!("live.html").replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()));
+                let page = talk.as_ref().map(|t| slides::page(&title, &film, t)).unwrap_or_else(|| include_str!("live.html").replace("__SAVE__", if a.save { " save" } else { "" }).replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()));
                 std::fs::write(dir.join("index.html"), page).map_err(|e| format!("can't write the page: {e}"))?;
                 if let Some(t) = &talk {
                     let (n, stops) = (t.as_array().map_or(0, Vec::len), t.as_array().into_iter().flatten().filter_map(|s| s["stops"].as_array()).map(Vec::len).sum::<usize>());
