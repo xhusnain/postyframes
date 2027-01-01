@@ -386,6 +386,7 @@ pub fn mend(src: String, path: &Path, close: bool) -> String {
     let get = |line: &str, key: &str| crate::things::value(line, key).map(str::to_string);
     let (mut best, Some(mut left)) = (src.clone(), if src.contains("<shot") { trouble(&src, path, f64::MAX) } else { None }) else { return src };
     let mut spent = 0;
+    let most_high = crate::sets::highest(&src);
     for _ in 0..3 {
         let Some(worst) = left.iter().max_by(|a, b| a.2.total_cmp(&b.2)).copied() else { break };
         let lines: Vec<String> = best.lines().map(str::to_string).collect();
@@ -406,13 +407,13 @@ pub fn mend(src: String, path: &Path, close: bool) -> String {
             put(wide.clone());
             let num = |key: &str| get(line, key).and_then(|v| v.parse::<f64>().ok());
             if let Some(h) = num("height") {
-                put(with(line, "height", &format!("{}", h + 10.0)));
-                put(with(&wide, "height", &format!("{}", h + 18.0)));
+                put(with(line, "height", &format!("{}", (h + 10.0).min(most_high.max(h)))));
+                put(with(&wide, "height", &format!("{}", (h + 18.0).min(most_high.max(h)))));
                 put(with(line, "height", &format!("{}", (h * 0.4).max(3.0).round())));
             }
             if let Some(a) = num("angle") {
                 put(with(line, "angle", &format!("{}", -a)));
-                put(with(line, "angle", &format!("{}", a * 0.3)));
+                put(with(line, "angle", &format!("{}", (a * 3.0).round() / 10.0)));
             }
             if k > 0 {
                 put(with(line, "time", "0"));

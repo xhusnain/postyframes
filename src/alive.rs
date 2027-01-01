@@ -541,7 +541,7 @@ fn one_ground(mut text: String, path: &Path) -> (String, String) {
         return (text, said);
     }
     let Some(mut film) = sound(&text, path).filter(|f| f.scenes.first().is_some_and(|s| s.nodes.iter().any(|n| matches!(&n.kind, Kind::Clip(c) if c.spots.is_some())))) else { return (text, said) };
-    let most_high = if text.contains("<set name=\"city\"") { 10.0 } else { f64::MAX };
+    let most_high = crate::sets::highest(&text);
     for k in 0..count {
         let when = |text: &str, k: usize, d: f64| tags(text, "shot").get(k).map(|t| value(&text[t.0..t.1], "at").and_then(|v| v.trim_end_matches('s').parse::<f64>().ok()).unwrap_or(0.0)).unwrap_or(d);
         let from = when(&text, k, 0.0) + if k == 0 { 0.4 } else { 1.0 };

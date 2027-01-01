@@ -354,6 +354,10 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
     out + rest
 }
 
+pub fn highest(film: &str) -> f64 {
+    if film.contains("<set name=\"city\"") { 10.0 } else { f64::MAX }
+}
+
 #[cfg(test)]
 mod journeys {
     use super::{elsewhere, journey};
