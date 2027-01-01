@@ -130,6 +130,7 @@ def make():
         add(read(text), "Stepout (Apache-2.0), in the program, not in postyframes.wasm")
     add(read(KEPT / "makehuman.txt"), "The hand of MakeHuman (CC0 1.0)")
     add(read(ROOT / "assets/icons/LICENSE-lucide.txt"), "Lucide icons")
+    add(read(KEPT / "fluent-emoji.txt"), "Fluent Emoji by Microsoft (MIT): the flat hands")
     for font in sorted((ROOT / "assets/fonts").glob("*-OFL.txt")):
         add(read(font), f"The font {font.name.removesuffix('-OFL.txt')}")
 

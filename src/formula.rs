@@ -313,7 +313,8 @@ impl Reader<'_> {
         }
         let w = word(self, |c| c.is_ascii_alphanumeric() || *c == '_').to_ascii_lowercase();
         if w.is_empty() {
-            return Err("a number or a name is missing in a formula".into());
+            let quoted = self.s.get(self.i).is_some_and(|c| matches!(c, '\'' | '"'));
+            return Err(if quoted { "a formula gives a number, so it takes no words in quotes. Write two <text>, each with its own time: style=\"animation: fade 0.01s 1s both\"".into() } else { "a number or a name is missing in a formula".into() });
         }
         if self.take("(") {
             let (f, least, most) = CALLS.iter().find(|c| c.0 == w).ok_or(format!("{w}() is not known. Use {}", CALLS.map(|c| c.0).join(", ")))?;
@@ -375,6 +376,9 @@ fn cut(v: &str) -> Result<Vec<(String, Option<String>)>, String> {
     let mut out = vec![];
     let mut rest = v;
     while let Some(a) = rest.find('{') {
+        if rest[a + 1..].trim().is_empty() {
+            break;
+        }
         let b = rest[a..].find('}').ok_or(format!("\"{v}\" has a {{ without its }}"))? + a;
         out.push((rest[..a].to_string(), Some(rest[a + 1..b].to_string())));
         rest = &rest[b + 1..];

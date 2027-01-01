@@ -2,13 +2,13 @@ const OWN: &str = "sun f6b52c e8901f|moon f1ecd6 d3ccb0|star f9c83a e39b1c|cloud
 
 const SYMBOLS: [&str; 6] = ["leaf", "flower", "star", "heart", "medal", "trophy"];
 
-fn rgb(hex: &str) -> Option<[f64; 3]> {
+pub fn rgb(hex: &str) -> Option<[f64; 3]> {
     let h = hex.trim_start_matches('#');
     let one = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| v as f64 / 255.0);
     Some([one(0)?, one(2)?, one(4)?])
 }
 
-fn lab([r, g, b]: [f64; 3]) -> [f64; 3] {
+pub fn lab([r, g, b]: [f64; 3]) -> [f64; 3] {
     let f = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
     let (r, g, b) = (f(r), f(g), f(b));
     let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
@@ -39,9 +39,46 @@ pub fn natural(name: &str, colors: &str, palette: &[&str]) -> String {
     format!("#{} #{} {}", a.trim_start_matches('#'), b.trim_start_matches('#'), rest.join(" "))
 }
 
+const SEEN: f64 = 0.075;
+
+fn stands_out(own: &str, grounds: &[String]) -> Option<String> {
+    let least = |c: &str| grounds.iter().map(|g| apart(c, g)).fold(f64::MAX, f64::min);
+    if least(own) >= SEEN {
+        return None;
+    }
+    let c = rgb(own)?;
+    let tints = (1..=14).flat_map(|k| [1.0, 0.0].map(|to: f64| (k as f64 * 0.05 * if to > 0.5 { 1.0 } else { 0.8 }, to)));
+    let all: Vec<String> = tints.map(|(part, to)| c.map(|v| ((v + (to - v) * part) * 255.0).round() as u8)).map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}")).collect();
+    all.iter().find(|c| least(c) >= SEEN).or(all.iter().max_by(|a, b| least(a).total_cmp(&least(b)))).filter(|c| least(c) > least(own)).cloned()
+}
+
+pub fn clear_of_ground(film: &str) -> String {
+    let Some(at) = film.find("id=\"grounds\"") else { return film.to_string() };
+    let svg = &film[at..film[at..].find("</svg>").map_or(film.len(), |e| at + e)];
+    let mut grounds: Vec<String> = svg.split("fill=\"").skip(1).filter_map(|f| f.split('"').next()).filter(|c| rgb(c).is_some()).map(str::to_string).collect();
+    grounds.extend(film.split("background: #").nth(1).and_then(|b| b.get(..6)).filter(|c| rgb(c).is_some()).map(|c| format!("#{c}")));
+    let mut out = film.to_string();
+    for tag in film.split("<thing ").skip(1).filter_map(|t| t.split('>').next()) {
+        let Some(colors) = crate::things::value(tag, "colors") else { continue };
+        let new: Vec<String> = colors.split_whitespace().enumerate().map(|(i, c)| if i < 2 { stands_out(c, &grounds).unwrap_or(c.to_string()) } else { c.to_string() }).collect();
+        out = out.replace(&format!("colors=\"{colors}\""), &format!("colors=\"{}\"", new.join(" ")));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thing_in_the_colour_of_its_ground_is_made_lighter_or_darker_until_it_shows() {
+        let film = |c: &str| format!("film {{ background: #f2a516 }}<svg id=\"grounds\"><circle fill=\"#f6c363\"/><circle fill=\"#f2a516\"/></svg><thing name=\"bee\" colors=\"{c} #1c1c24\"/>");
+        let new = clear_of_ground(&film("#f2a516 #6b4223 #fff8ee"));
+        let main = new.split("colors=\"").nth(1).unwrap().split(' ').next().unwrap().to_string();
+        assert!(["#f2a516", "#f6c363"].iter().all(|g| apart(&main, g) >= SEEN), "{main}");
+        assert!(new.contains(" #6b4223 #fff8ee #1c1c24"));
+        assert_eq!(clear_of_ground(&film("#2f8f5b #6b4223 #fff8ee")), film("#2f8f5b #6b4223 #fff8ee"));
+    }
 
     #[test]
     fn a_thing_takes_the_palette_colour_nearest_to_its_own() {

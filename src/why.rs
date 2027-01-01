@@ -1668,6 +1668,7 @@ fn decide(a: &Answer) -> &'static str {
         "small-open" | "small-close" => "how the film opens or closes: fewer words, on more lines, with the picture moved or made smaller to make room",
         "contrast" => "the ground under the words: no colour of the film reads on it all the time. Set the words on one calm colour, or move them off the picture",
         "edge" | "off-screen" | "cut-text" => "is it meant to leave the frame? If not, make the whole group smaller or lay it out again: there is no free place to move it to",
+        "split-ground" => "where the words have calm ground: a part of the frame where nothing stands or passes while they are read",
         "overlap" | "crowded" | "covered" => "which of the two matters at this moment: show one after the other, or lay the scene out again",
         "too-fast" => "what can go: fewer words, or a longer scene",
         "never-plays" | "never-seen" | "too-faint" => "is it still needed? If so, give it a time and a free place. If not, take it out",

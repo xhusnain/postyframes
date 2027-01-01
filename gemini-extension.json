@@ -1,6 +1,6 @@
 {
   "name": "postyframes",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Make videos from HTML and CSS: write a film as one file, check it in words and pictures, then render it to MP4. Needs the postyframes program, which install.sh puts in place.",
   "mcpServers": {
     "postyframes": {

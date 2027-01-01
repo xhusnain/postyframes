@@ -1,7 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "postyframes",
-  "version": "1.5.0",
+  "displayName": "PostyFrames",
+  "version": "1.6.0",
   "description": "Make videos from HTML and CSS: write a film as one file, check it in words and pictures, then render it to MP4. Needs the postyframes program, which install.sh puts in place.",
   "author": {
     "name": "xhusnain",
@@ -17,16 +18,5 @@
     "html-to-video",
     "3d",
     "mcp"
-  ],
-  "extensions": {
-    "com.openai": {
-      "interface": {
-        "displayName": "PostyFrames",
-        "shortDescription": "Make videos from HTML and CSS",
-        "developerName": "xhusnain",
-        "category": "Productivity",
-        "websiteURL": "https://postyframes.inposty.com"
-      }
-    }
-  }
+  ]
 }

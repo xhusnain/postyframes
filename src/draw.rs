@@ -15,7 +15,7 @@ use vello_cpu::{
     Image, ImageSource, Pixmap, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit,
     color::{AlphaColor, Srgb},
     filter_effects::{EdgeMode, Filter, FilterPrimitive},
-    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
+    kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, Line, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2},
     peniko::{ColorStop, Gradient, ImageQuality, ImageSampler},
 };
 
@@ -567,6 +567,34 @@ fn round(s: &Style, r: Rect, grow: f64) -> BezPath {
         if v > 0.0 { (v + grow).max(0.0) } else { 0.0 }
     });
     RoundedRect::from_rect(r, RoundedRectRadii::new(c[0], c[1], c[2], c[3])).to_path(0.1)
+}
+
+fn decoration(r: Rect, kind: u8) -> Shape2 {
+    let (t, mid) = (r.height(), r.center().y);
+    match kind {
+        1 | 2 => Shape2::Line(crate::vector::dashed(Line::new((r.x0, mid), (r.x1, mid)).to_path(0.1), 0.0, &broken(kind, t)), t, kind == 2),
+        3 => {
+            let mut both = r.to_path(0.1);
+            both.extend(Rect::new(r.x0, r.y0 + t * 2.0, r.x1, r.y1 + t * 2.0).to_path(0.1));
+            Shape2::Path(both)
+        }
+        4 => {
+            let (half, deep) = ((t * 3.0).max(2.0), (t * 1.4).max(1.0));
+            let mut wave = BezPath::new();
+            wave.move_to((r.x0, mid));
+            let steps = (r.width() / half).ceil().min(2000.0) as usize;
+            for i in 0..steps {
+                let (x, up) = (r.x0 + i as f64 * half, if i % 2 == 0 { -deep } else { deep });
+                wave.quad_to((x + half / 2.0, mid + up * 2.0), (x + half, mid));
+            }
+            Shape2::Line(wave, t, true)
+        }
+        _ => Shape2::Path(r.to_path(0.1)),
+    }
+}
+
+fn broken(kind: u8, w: f64) -> [f64; 2] {
+    if kind == 2 { [0.01, w * 2.0] } else { [w * 3.0, w * 2.0] }
 }
 
 fn framed(s: &Style, r: Rect, m: Affine, a: f32, ops: &mut Vec<Op>) {
@@ -1598,11 +1626,11 @@ impl Walk<'_> {
                         let p = if hollow { Paint::Solid(edge) } else { own_ink.clone() };
                         let ruled = look.rule.color.map_or(p.clone(), Paint::Solid);
                         if let Some(u) = g.underline {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled.clone(), m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
                         }
                         self.shot.ops.push(Op::Draw(Shape2::Glyphs(if hollow { crate::film::Glyphs { line: wide, ..g.clone() } } else { g.clone() }), p.clone(), m2, a * g.fade));
                         if let Some(u) = g.struck {
-                            self.shot.ops.push(Op::Draw(Shape2::Path(u.to_path(0.1)), ruled, m2, a * g.fade));
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled, m2, a * g.fade));
                         }
                         if o2 * g.fade as f64 > 0.3 {
                             let c = m2.as_coeffs();
@@ -1663,22 +1691,26 @@ impl Walk<'_> {
         }
         for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
-            self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+            if s.edge_dash[i] == 0 {
+                self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
+                continue;
+            }
+            let (from, to) = if r.width() >= r.height() { ((r.x0, r.center().y), (r.x1, r.center().y)) } else { ((r.center().x, r.y0), (r.center().x, r.y1)) };
+            let line = crate::vector::dashed(Line::new(from, to).to_path(0.1), 0.0, &broken(s.edge_dash[i], *w));
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, *w, s.edge_dash[i] == 2), Paint::Solid(*c), m, a));
         }
         if s.border.0 > 0.0 {
             let w = s.border.0;
             let line = round(s, own.inflate(-w / 2.0, -w / 2.0), -w / 2.0);
-            let line = match s.dashes {
-                1 => crate::vector::dashed(line, 0.0, &[w * 3.0, w * 2.0]),
-                2 => crate::vector::dashed(line, 0.0, &[0.01, w * 2.0]),
-                _ => line,
-            };
+            let line = if s.dashes == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.dashes, w)) };
             self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.dashes == 2), Paint::Solid(s.border.1), m, a));
         }
         if s.ring.0 > 0.0 {
             let (w, _, gap) = s.ring;
             let grow = gap + w / 2.0;
-            self.shot.ops.push(Op::Draw(Shape2::Line(round(s, own.inflate(grow, grow), grow), w, false), Paint::Solid(s.ring.1), m, a));
+            let line = round(s, own.inflate(grow, grow), grow);
+            let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
+            self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
         }
         if several {
             self.shot.ops.push(Op::Pop);
@@ -1829,7 +1861,24 @@ fn returning(film: &Film, t: f64, frame: f64) -> Shot {
 }
 
 fn shot_at(film: &Film, t: f64, frame: f64) -> Shot {
-    if film.back > 0.0 && t > film.end() + 1e-9 { returning(film, t, frame) } else { plain_at(film, t, frame) }
+    let mut out = if film.back > 0.0 && t > film.end() + 1e-9 { returning(film, t, frame) } else { plain_at(film, t, frame) };
+    if film.mag > 1 {
+        let k = film.mag as f64;
+        out.ops.iter_mut().for_each(|op| magnify(op, k));
+    }
+    out
+}
+
+fn magnify(op: &mut Op, k: f64) {
+    match op {
+        Op::Tilt(m) => {
+            [2, 5].iter().for_each(|i| m[*i] *= k);
+            [6, 7].iter().for_each(|i| m[*i] /= k);
+        }
+        Op::Fx(2, _, x, y) => (*x, *y) = (*x * k as f32, *y * k as f32),
+        Op::Frost(_, soft, t) => (*soft, *t) = (*soft * k as f32, Affine::scale(k) * *t),
+        _ => *op = crate::cast::moved(op, Affine::scale(k)),
+    }
 }
 
 pub fn alone(film: &Film, k: usize, t: f64) -> Shot {
@@ -2291,7 +2340,7 @@ pub struct Canvas {
 
 impl Canvas {
     pub fn new(film: &Film) -> Canvas {
-        Canvas::sized(film.w, film.h)
+        Canvas::sized(film.wide(), film.high())
     }
 
     pub fn window(w: u16, h: u16) -> Canvas {
@@ -2414,10 +2463,10 @@ impl Canvas {
     }
 
     fn settle(&mut self, film: &Film, ops: &[Op], next: &Shot) {
-        self.base = steady(ops, &next.ops, film.w, film.h).map(|(end, key)| {
+        self.base = steady(ops, &next.ops, film.wide(), film.high()).map(|(end, key)| {
             let map = base(key, || {
                 self.record(&ops[..end], 0, true, None);
-                let mut map = Pixmap::new(film.w, film.h);
+                let mut map = Pixmap::new(film.wide(), film.high());
                 self.cx.render(&mut map, &mut self.res);
                 map
             });
@@ -2873,7 +2922,7 @@ impl Canvas {
         let mut out = vec![];
         self.average_into(film, t, n, open, &mut out);
         if film.grain <= 0.0 {
-            crate::even::even(&mut out, film.w as usize);
+            crate::even::even(&mut out, film.wide() as usize);
         }
         out
     }
@@ -2918,10 +2967,10 @@ impl Canvas {
         self.blend(film, t, n, open, out);
         self.done();
         if film.grain > 0.0 {
-            crate::even::even(out, film.w as usize);
+            crate::even::even(out, film.wide() as usize);
             if self.grain.is_empty() {
                 let mut x = 0x2545_f491u32;
-                self.grain = (0..film.w as usize * film.h as usize)
+                self.grain = (0..film.wide() as usize * film.high() as usize)
                     .map(|_| {
                         x ^= x << 13;
                         x ^= x >> 17;
@@ -2964,7 +3013,7 @@ impl Canvas {
         if !clips(&shots[0].ops).is_empty() {
             self.rest();
         }
-        if let Some((marks, parts)) = changed(&shots, film.w, film.h) {
+        if let Some((marks, parts)) = changed(&shots, film.wide(), film.high()) {
             settled(&mut shots);
             let mut next = [shot(film, t + 1.0 / film.fps as f64)];
             if bare > 0 {
@@ -2974,7 +3023,7 @@ impl Canvas {
             let common = shots.iter().map(|s| level(&shots[0].ops, &s.ops)).min().unwrap_or(0);
             self.base = self.base.take().filter(|b| b.0 <= common);
             out.extend_from_slice(self.first(&shots[0].ops));
-            let line = film.w as usize * 4;
+            let line = film.wide() as usize * 4;
             let mut sum = std::mem::take(&mut self.sum);
             for part in parts {
                 let mut map = Pixmap::new(part.width() as u16, part.height() as u16);
@@ -2993,14 +3042,14 @@ impl Canvas {
             self.sum = sum;
             return;
         }
-        if let Some(plan) = Glide::plan(&shots, film.w, film.h) {
+        if let Some(plan) = Glide::plan(&shots, film.wide(), film.high()) {
             self.glide(&shots, plan, out);
             return;
         }
         settled(&mut shots);
         let mut sum = std::mem::take(&mut self.sum);
         sum.clear();
-        sum.resize(film.w as usize * film.h as usize * 4, 0);
+        sum.resize(film.wide() as usize * film.high() as usize * 4, 0);
         for s in &shots {
             sum.iter_mut().zip(self.draw(&s.ops, true)).for_each(|(a, b)| *a += *b as u16);
         }

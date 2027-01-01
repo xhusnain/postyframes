@@ -90,6 +90,7 @@ pub fn find(film: &Film, file: &str, src: Option<&str>, wishes: &str, sheet: boo
     let mut list = whole.list;
     list.extend(crate::clear::hanging(film));
     list.extend(crate::clear::clashing(film));
+    list.extend(crate::behind::find(film));
     list.extend(crate::clear::beaded(film));
     list.extend(crate::clear::sheets(film));
     list.extend(crate::clear::flips(film));

@@ -25,6 +25,34 @@ pub struct Set {
     pub part: Option<(usize, usize)>,
     pub only: Option<Vec<usize>>,
     pub plain: bool,
+    pub master: Option<Master>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Hash)]
+pub enum Master {
+    Prores422,
+    Prores444,
+}
+
+impl Master {
+    pub fn read(word: &str) -> Option<Master> {
+        match word {
+            "422" => Some(Master::Prores422),
+            "444" => Some(Master::Prores444),
+            _ => None,
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        if self == Master::Prores422 { "422" } else { "444" }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Feed {
+    Yuv,
+    Rgba,
+    Deep,
 }
 
 pub struct Done {
@@ -275,7 +303,7 @@ pub fn sheet(film: &Film) -> (usize, (u32, u32)) {
 }
 
 fn small(px: Vec<u8>, film: &Film, (w, h): (u32, u32)) -> Option<RgbaImage> {
-    let full = RgbaImage::from_raw(film.w as u32, film.h as u32, over_grey(px))?;
+    let full = RgbaImage::from_raw(film.wide() as u32, film.high() as u32, over_grey(px))?;
     Some(image::imageops::resize(&full, w, h, image::imageops::FilterType::Triangle))
 }
 
@@ -296,7 +324,7 @@ fn decoded(film: &Film, piece: &Path, frames: &[usize], size: (u32, u32)) -> Opt
     let made = frames
         .iter()
         .map(|_| {
-            let mut px = vec![0; film.w as usize * film.h as usize * 4];
+            let mut px = vec![0; film.wide() as usize * film.high() as usize * 4];
             pipe.read_exact(&mut px).ok()?;
             px.as_chunks_mut::<4>().0.iter_mut().filter(|p| p[3] < 255).for_each(|p| {
                 let a = p[3] as u32;
@@ -345,19 +373,39 @@ pub fn stills(film: &Film, looks: Vec<(f64, Look)>, size: (u32, u32)) -> Result<
         .collect()
 }
 
-fn fed(seen: &[u8], (w, h): (usize, usize), rgba: bool, image: &mut Vec<u8>) {
-    if rgba {
-        image.clear();
-        image.extend_from_slice(seen);
-        crate::even::even(image, w);
-        unmix(image);
-    } else {
-        yuv_into(seen, w, h, image);
+fn fed(seen: &[u8], (w, h): (usize, usize), feed: Feed, image: &mut Vec<u8>) {
+    match feed {
+        Feed::Yuv => yuv_into(seen, w, h, image),
+        Feed::Rgba => {
+            image.clear();
+            image.extend_from_slice(seen);
+            crate::even::even(image, w);
+            unmix(image);
+        }
+        Feed::Deep => {
+            crate::even::deep(seen, w, image);
+            unmix_deep(image);
+        }
     }
 }
 
-fn noted(image: &[u8], size: (usize, usize), rgba: bool) -> crate::proof::Note {
-    if rgba { crate::proof::of_rgba(image, size) } else { crate::proof::of_yuv(image, size) }
+fn unmix_deep(px: &mut [u8]) {
+    for p in px.as_chunks_mut::<8>().0 {
+        let a = u16::from_le_bytes([p[6], p[7]]) as u64;
+        if a > 0 && a < 65535 {
+            for c in p[..6].as_chunks_mut::<2>().0 {
+                *c = (((u16::from_le_bytes(*c) as u64 * 65535 + a / 2) / a).min(65535) as u16).to_le_bytes();
+            }
+        }
+    }
+}
+
+fn noted(seen: &[u8], image: &[u8], size: (usize, usize), feed: Feed) -> crate::proof::Note {
+    match feed {
+        Feed::Yuv => crate::proof::of_yuv(image, size),
+        Feed::Rgba => crate::proof::of_rgba(image, size),
+        Feed::Deep => crate::proof::of_rgba(&straight(seen.to_vec()), size),
+    }
 }
 
 fn ffmpeg(args: &[&str]) -> Command {
@@ -510,7 +558,7 @@ const LONG: f64 = 60.0 * 1920.0 * 1080.0;
 
 pub fn measure(film: &Film) {
     let everyday: Vec<_> = film.scenes.iter().flat_map(|s| s.nodes.iter().map(move |n| (s.dur, n))).filter_map(|(dur, n)| if let Kind::Clip(c) = &n.kind { c.spots.as_ref().map(|x| (dur, x)) } else { None }).filter(|x| x.1.world.everyday).collect();
-    let size = everyday.iter().map(|x| x.0).sum::<f64>() * film.fps as f64 * film.w as f64 * film.h as f64;
+    let size = everyday.iter().map(|x| x.0).sum::<f64>() * film.fps as f64 * film.wide() as f64 * film.high() as f64;
     let own = !everyday.is_empty() && std::env::var("PF_FIX").map_or(size >= LONG, |v| v == "1");
     everyday.iter().for_each(|x| x.1.world.own.store(own, Ordering::Relaxed));
     if own && !glass(film) {
@@ -615,6 +663,12 @@ pub fn plan(film: &Film, cache: &Path, set: &Set, saved: &str) -> Seconds {
             .map(|frames| {
                 let mut h = DefaultHasher::new();
                 (crate::memo::seal(), film.w, film.h, film.fps, set.blur, set.draft, film.grain.to_bits(), LOOK, saved, THREADS).hash(&mut h);
+                if let Some(master) = set.master {
+                    master.hash(&mut h);
+                }
+                if film.mag > 1 {
+                    film.mag.hash(&mut h);
+                }
                 if solid && std::env::var("PF_DRAW").is_ok_and(|v| v == "plain") {
                     "plain".hash(&mut h);
                 }
@@ -651,10 +705,11 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     crate::beat::now(format!("finding what has to be drawn for {title}"));
     let kind = out.extension().map_or(String::new(), |e| e.to_string_lossy().to_ascii_lowercase());
     let gif = kind == "gif";
+    let stream = kind == "m3u8";
     let kind = match kind.as_str() {
         "mp4" | "webm" | "mov" => kind.as_str(),
-        "gif" => "mp4",
-        _ => return Err(format!("{} must end in .mp4, .gif, or in .webm or .mov for a see-through video", out.display())),
+        "gif" | "m3u8" => "mp4",
+        _ => return Err(format!("{} must end in .mp4, .gif, .m3u8 for streaming, or in .webm or .mov for a see-through video", out.display())),
     };
     crate::film::free(out)?;
     if film.clear && gif {
@@ -666,7 +721,19 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     if gif && Command::new("ffmpeg").arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_err() {
         return Err("ffmpeg was not found. Making a .gif needs ffmpeg".into());
     }
+    if set.master.is_some() && kind != "mov" {
+        return Err("--master is a video for editing and is written as .mov: name it like -o film.mov".into());
+    }
+    if film.clear && set.master == Some(Master::Prores422) {
+        return Err("this film has a see-through background, and ProRes 422 has no place for it. Use --master 444".into());
+    }
     let (own, saved) = coder(kind)?;
+    if stream && film.clear {
+        return Err("this film has a see-through background, and a stream can't hold that".into());
+    }
+    if stream && (own.is_some() || Command::new("ffmpeg").arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_err()) {
+        return Err("ffmpeg was not found. Making a stream needs ffmpeg".into());
+    }
     if set.small && out.extension().is_none_or(|e| !e.eq_ignore_ascii_case("mp4")) {
         return Err("--small is for an .mp4: name the video like -o film.mp4".into());
     }
@@ -695,15 +762,15 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         let [held, lists] = chip::stored().map(|b| b as f64 / 1048576.0);
         format!("{frames:.2} s making frames (added over all threads; of it {ready:.2} handing over to the chip, {chip:.2} waiting for the chip, {read:.2} reading back), {colours:.2} s changing colours, {encoder:.2} s waiting for the encoder to take frames, {end:.2} s for it to finish; memory held on the chip {held:.0} MB, {lists:.0} of it for see-through things; the chip was started {} times", chip::starts())
     };
-    let sides = (film.w as usize, film.h as usize);
+    let sides = (film.wide() as usize, film.high() as usize);
     let spare: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(vec![]);
     let all = std::thread::available_parallelism().map_or(4, |n| n.get());
     let free = room::free();
     let limit = room::asked().unwrap_or(free.unwrap_or((4096 * MB as u64).min(usize::MAX as u64) as usize) / 10 * 7);
     let limit = if set.light { limit.min(300 * MB) } else { limit };
-    let px = film.w as usize * film.h as usize;
+    let px = film.wide() as usize * film.high() as usize;
     let chips = if able { chip::room(px, worlds(film).map(|w| w.aa).max().unwrap_or(2), worlds(film).map(|w| w.size).max().unwrap_or(0), limit / 4) } else { 0 };
-    let plan_room = fit(px, solid, set.light, all, room::used().saturating_sub(room::stored()) + chips, limit);
+    let plan_room = fit(px, solid, set.light, all, room::used().saturating_sub(room::stored()) + chips + if set.master.is_some() { px * 8 * BATCH * 2 } else { 0 }, limit);
     let Plan { cores, lanes, .. } = plan_room;
     let least = plan_room.rest + px * 30;
     let whole = room::asked().or(free).unwrap_or(usize::MAX);
@@ -739,13 +806,23 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let told = AtomicUsize::new(0);
     let row = Row::new(lanes.min(pieces.len()).max(1));
     let hands = rayon::ThreadPoolBuilder::new().num_threads(cores).build().map_err(|e| e.to_string())?;
-    let size = format!("{}x{}", film.w, film.h);
+    let size = format!("{}x{}", film.wide(), film.high());
     let rate = fps.to_string();
     let quality: &[&str] = if set.draft { &["-preset", "ultrafast", "-crf", "20"] } else { &["-preset", "veryfast", "-crf", "16"] };
     let (input, coding): (&str, Vec<&str>) = match kind {
+        "mov" if set.master.is_some() => ("rgba64le", [&["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "prores_ks", "-vendor", "apl0"][..], match set.master {
+            Some(Master::Prores422) => &["-profile:v", "hq", "-pix_fmt", "yuv422p10le"],
+            _ if film.clear => &["-profile:v", "4444", "-pix_fmt", "yuva444p10le"],
+            _ => &["-profile:v", "4444", "-pix_fmt", "yuv444p10le"],
+        }].concat()),
         "webm" => ("rgba", vec!["-vf", "scale=out_color_matrix=bt709:out_range=tv,setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-b:v", "0", "-crf", if set.draft { "34" } else { "20" }, "-deadline", "good", "-cpu-used", if set.draft { "8" } else { "4" }]),
         "mov" => ("rgba", vec!["-vf", "scale=out_color_matrix=bt709:out_range=tv,setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0"]),
         _ => ("yuv420p", [&["-vf", "setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "libx264"], quality, &["-x264-params", "rc-lookahead=3:sync-lookahead=0:sliced-threads=1:chroma-qp-offset=-4", "-video_track_timescale", "90000"]].concat()),
+    };
+    let feed = match input {
+        "rgba64le" => Feed::Deep,
+        "rgba" => Feed::Rgba,
+        _ => Feed::Yuv,
     };
     let size_of_look = sheet(film).1;
     let start = |i: usize, k: usize| plan[i].0[..k].iter().rposition(|x| *x != plan[i].0[k]).map_or(0, |j| j + 1);
@@ -772,7 +849,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                 crate::guard::file(&part);
                 let name = part.to_string_lossy().to_string();
                 let mut cisco = match &own {
-                    Some(lib) => Some(crate::h264::Part::new(lib, film.w as usize, film.h as usize, film.fps as f32, set.draft)?),
+                    Some(lib) => Some(crate::h264::Part::new(lib, film.wide() as usize, film.high() as usize, film.fps as f32, set.draft)?),
                     None => None,
                 };
                 let mut enc = match cisco {
@@ -814,10 +891,10 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                         }
                         let begun = Instant::now();
                         let mut image = spare.lock().map_or(vec![], |mut s| s.pop().unwrap_or_default());
-                        fed(seen, sides, input == "rgba", &mut image);
+                        fed(seen, sides, feed, &mut image);
                         add(1, begun);
                         if k == 0 && own.is_none() {
-                            let _ = note.set(noted(&image, sides, input == "rgba"));
+                            let _ = note.set(noted(seen, &image, sides, feed));
                         }
                         c.hold = rgba;
                         image
@@ -947,7 +1024,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let mut done = Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), tested: String::new(), bad: Default::default(), looks, moments, mids };
     let ending = if gif { "gif".into() } else { out.extension().map_or("mp4".into(), |e| e.to_string_lossy().to_string()) };
     let fresh = out.with_file_name(format!(".{}-{}.{ending}", out.file_stem().map_or("film".into(), |s| s.to_string_lossy().to_string()), std::process::id()));
-    let mp4 = gif.then(|| cache.join(format!("gif-{}.mp4", std::process::id())));
+    let mp4 = (gif || stream).then(|| cache.join(format!("whole-{}.mp4", std::process::id())));
     [Some(&fresh), mp4.as_ref()].into_iter().flatten().for_each(|p| crate::guard::file(p));
     let failed = |e: String| {
         let _ = fs::remove_file(&fresh);
@@ -983,7 +1060,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         }
         let target = mp4.as_deref().unwrap_or(&fresh);
         let mut file = std::io::BufWriter::new(fs::File::create(target).map_err(|e| failed(e.to_string()))?);
-        crate::h264::mp4(plan.len(), &|i| fs::read(&plan[i].1).map_err(|e| e.to_string()), (film.w as u32, film.h as u32, film.fps), &mut file).map_err(&failed)?;
+        crate::h264::mp4(plan.len(), &|i| fs::read(&plan[i].1).map_err(|e| e.to_string()), (film.wide() as u32, film.high() as u32, film.fps), &mut file).map_err(&failed)?;
         drop(file);
         if let Some(m) = &mp4 {
             finish_gif(m)?;
@@ -999,7 +1076,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     crate::guard::file(&list);
     let names: String = plan.iter().filter_map(|p| p.1.file_name()).map(|n| format!("file '{}'\n", n.to_string_lossy())).collect();
     fs::write(&list, names).map_err(|e| e.to_string())?;
-    let sound = if gif || film.cues.is_empty() { None } else { Some(crate::sound::track(&film.cues, film.loud, total as f64 / film.fps as f64, film.back > 0.0, cache)?) };
+    let sound = if gif || film.cues.is_empty() { None } else { Some(crate::sound::mix_into(if set.master.is_some() { "wav" } else { "m4a" }, &film.cues, film.loud, total as f64 / film.fps as f64, film.back > 0.0, cache)?) };
     used.extend(sound.clone());
     let (list_name, sound_name) = (list.to_string_lossy().to_string(), sound.as_ref().map(|s| s.to_string_lossy().to_string()));
     crate::beat::now(if set.small { format!("putting {title} together in a small file") } else { format!("putting {title} together") });
@@ -1033,29 +1110,45 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     if !ok {
         return Err(failed("is the disk full?".into()));
     }
-    if let Some(m) = &mp4 {
+    if let Some(m) = &mp4
+        && gif
+    {
         finish_gif(m)?;
     }
+    let (checked, named) = match &mp4 {
+        Some(m) if stream => (m.clone(), title.clone()),
+        _ => (fresh.clone(), title.clone()),
+    };
     crate::beat::now(format!("testing {title} against the film"));
     let begun = Instant::now();
     let told = if gif {
         crate::proof::gif(&fresh, &title, sides, total as f64 / fps as f64)
     } else {
         let notes: Vec<Option<crate::proof::Note>> = plan.iter().map(|p| crate::proof::known(&p.1)).collect();
-        let tested = crate::proof::Film { size: sides, fps, frames: total, sound: sound.as_deref(), same_sound: kind != "webm", pictures: !set.small };
+        let tested = crate::proof::Film { size: sides, fps, frames: total, sound: sound.as_deref(), same_sound: kind != "webm" && set.master.is_none(), pictures: !set.small };
         let key = |n: usize| plan[n / fps].0[n % fps].0;
         let mut canvas = None;
         let mut draw = |n: usize| {
             let (mut rgba, mut image) = (vec![], vec![]);
             let seen = canvas.get_or_insert_with(|| Canvas::new(film)).picture(film, n as f64 / fps as f64, plan[n / fps].0[n % fps].1, open, &mut rgba);
-            fed(seen, sides, input == "rgba", &mut image);
-            noted(&image, sides, input == "rgba")
+            fed(seen, sides, feed, &mut image);
+            noted(seen, &image, sides, feed)
         };
-        crate::proof::finished(&fresh, &title, &tested, &notes, &key, &mut draw)
+        crate::proof::finished(&checked, &named, &tested, &notes, &key, &mut draw)
     };
     done.times += &format!("; {:.2} s testing the finished video, farthest picture {} of 255", begun.elapsed().as_secs_f64(), told.farthest);
     done.bad.0 = told.fault.flatten().and_then(|t| plan.get((t as usize).min(plan.len().saturating_sub(1)))).map(|p| p.1.clone());
     done.tested = told.line;
+    if let Some(m) = &mp4
+        && stream
+    {
+        crate::beat::now(format!("cutting {title} into a stream"));
+        let folder = out.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let name = out.file_stem().map_or("film".into(), |s| s.to_string_lossy().to_string());
+        let made = crate::video::stream(m, folder, &name, &fresh, (film.wide() as u32, film.high() as u32), film.fps, sound.is_some());
+        let _ = fs::remove_file(m);
+        made.map_err(&failed)?;
+    }
     end(&used)?;
     Ok(done)
 }
@@ -1132,7 +1225,7 @@ mod tests {
         worlds(&film).for_each(|w| drop(w.get()));
         assert!(keys.iter().all(|k| room::holds(*k)));
         HELD.lock().unwrap().clear();
-        let set = Set { blur: false, draft: true, small: false, light: false, part: None, only: None, plain: false };
+        let set = Set { blur: false, draft: true, small: false, light: false, part: None, only: None, plain: false, master: None };
         render(&film, &dir.join("film.mp4"), &dir.join("cache"), &set).unwrap();
         room::shrink(144 * MB, 64 * MB);
         let seen = HELD.lock().unwrap().clone();
@@ -1148,7 +1241,7 @@ mod tests {
     fn a_long_still_hold_is_drawn_once_and_is_the_same_as_a_full_redraw() {
         use super::*;
         let film = crate::film::read(r##"<film width="320" height="568" fps="30"><scene duration="4s" style="padding: 0px; background: linear-gradient(160deg, #12263a, #ef8354)"><div style="position: absolute; left: 30px; top: 150px; width: 260px; height: 200px; border-radius: 16px; background: #fff; box-shadow: 0px 12px 30px rgba(0,0,0,0.4)"></div><h1 style="position: absolute; left: 50px; top: 190px; font-size: 32px; color: #12263a; animation: rise 0.5s both">A still hold</h1></scene></film>"##, Path::new("f.html")).unwrap().0;
-        let set = Set { blur: true, draft: false, small: false, light: false, part: None, only: None, plain: false };
+        let set = Set { blur: true, draft: false, small: false, light: false, part: None, only: None, plain: false, master: None };
         let (_, made, _) = plan(&film, Path::new(""), &set, "mp4");
         let open = film.widest() / film.fps as f64;
         let full = |f: usize, n: usize| Canvas::new(&film).picture(&film, f as f64 / 30.0, n, open, &mut vec![]).to_vec();
@@ -1179,7 +1272,7 @@ mod tests {
     fn a_piece_made_with_other_encoder_settings_has_another_name() {
         use super::*;
         let film = crate::film::read("<film width=\"64\" height=\"64\" fps=\"30\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>", Path::new("f.html")).unwrap().0;
-        let set = Set { blur: true, draft: false, small: false, light: false, part: None, only: None, plain: false };
+        let set = Set { blur: true, draft: false, small: false, light: false, part: None, only: None, plain: false, master: None };
         let (_, made, _) = plan(&film, Path::new(""), &set, "mp4");
         let name = |threads: Option<&str>| {
             let mut h = DefaultHasher::new();

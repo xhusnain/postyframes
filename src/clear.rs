@@ -47,7 +47,8 @@ pub fn finish(film: &mut Film, cache: &Path, raw: &str) {
 }
 
 pub fn dress(film: &mut Film, (i, j): (usize, usize), lent: Arc<Lend>, mark: u64, cache: &Path, quick: bool) {
-    let (w, h, fps) = (film.w as usize, film.h as usize, film.fps as f64);
+    let (w, h, fps) = (film.wide() as usize, film.high() as usize, film.fps as f64);
+    let small = (film.w as usize, film.h as usize);
     let Kind::Clip(c) = &mut film.scenes[i].nodes[j].kind else { return };
     let frames = c.frames;
     let held = lent.get();
@@ -73,7 +74,7 @@ pub fn dress(film: &mut Film, (i, j): (usize, usize), lent: Arc<Lend>, mark: u64
         eye: if quick { vec![[0.0; 7]; frames] } else { (0..frames).into_par_iter().map(|i| world.eye(i as f64 / fps)).collect() },
         lead: world.lead(),
         effort: if quick { vec![0.0; world.names().len()] } else { crate::alive::effort_of(world, frames as f64 / fps) },
-        stir: if quick { 0.0 } else { world.stir(0.3, w, h) },
+        stir: if quick { 0.0 } else { world.stir(0.3, small.0, small.1) },
         draw,
         steps: Arc::new(move || known.get().cloned().unwrap_or_else(|| {
             let held = walk.get();

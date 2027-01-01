@@ -265,7 +265,7 @@ pub fn list(all: &'static str) -> Vec<(&'static str, &'static str, &'static str)
 
 pub fn search(words: &str) -> Vec<&'static str> {
     let words: Vec<String> = words.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 1).map(str::to_string).collect();
-    all().into_iter().filter(|(n, also, _)| words.is_empty() || words.iter().any(|w| n.contains(w.as_str()) || also.split(' ').any(|a| a == w))).map(|t| t.0).collect()
+    all().into_iter().filter(|(n, also, _)| words.is_empty() || words.iter().any(|w| n.contains(w.as_str()) || also.split(' ').any(|a| a == w))).map(|t| t.0).chain(crate::drawn::search(&words.join(" ")).into_iter().take(12)).collect()
 }
 
 pub fn value<'a>(attrs: &'a str, key: &str) -> Option<&'a str> {
@@ -358,8 +358,11 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
         let size = value(attrs, "size").and_then(|v| v.trim_end_matches("px").parse::<f64>().ok()).unwrap_or(300.0);
         let (x, y) = (value(attrs, "x").unwrap_or("0"), value(attrs, "y").unwrap_or("0"));
         let kept = kept(attrs, ["id", "class", "style", "opacity", "transform"].into_iter().chain(crate::silent::FLAT.split(' ')));
-        match all().into_iter().find(|t| t.0 == name) {
+        match all().into_iter().find(|t| t.0 == name).or_else(|| crate::drawn::one(name)) {
             Some((_, _, body)) => {
+                let colors = value(attrs, "colors").unwrap_or("");
+                let painted = crate::drawn::one(name).map(|t| crate::drawn::painted(t.2, colors));
+                let body = painted.as_deref().unwrap_or(body);
                 let gait = value(attrs, "goes").map(|g| crate::goes::Gait::read(name, g, x, size, body)).transpose().unwrap_or_else(|m| {
                     bad.push(("<thing>".to_string(), m));
                     None

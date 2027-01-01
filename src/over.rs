@@ -188,7 +188,7 @@ pub fn owners(film: &Film, s: &Shot) -> Vec<Owner> {
     out
 }
 
-fn called(film: &Film, (k, n, piece): (usize, usize, Option<usize>)) -> String {
+pub fn called(film: &Film, (k, n, piece): (usize, usize, Option<usize>)) -> String {
     let node = &film.scenes[k].nodes[n];
     let (Some(p), Kind::Drawing(d)) = (piece, &node.kind) else { return node.label.clone() };
     d.ids.iter().find(|x| x.1 == p).map(|x| x.0.clone()).or_else(|| d.named.iter().filter(|x| x.1.contains(&p) && (x.1.len() < 3 || x.1.len() * 2 < d.pieces.len())).min_by_key(|x| x.1.len()).map(|x| x.0.clone())).unwrap_or_else(|| match (d.pieces[p].fill, d.pieces[p].stroke) {

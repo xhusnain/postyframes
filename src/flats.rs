@@ -348,8 +348,10 @@ impl Pen<'_> {
         self.rect(-w, floor - u * 2.6, w * 3.0, u * 2.6, 0.0, self.tone(0.3));
         self.fall("floor", mix(self.tone(0.2), self.hues[1], 0.22), mix(self.deep(0.3), self.hues[1], 0.16), floor, h - floor + 2.0);
         self.open(0.8);
-        self.ball(w * 0.5, floor + (h - floor) * 0.55, w.min(u * 120.0) * 0.4, (h - floor) * 0.32, mix(self.tone(0.3), self.hues[2], 0.4), "");
-        self.ball(w * 0.5, floor + (h - floor) * 0.55, w.min(u * 120.0) * 0.34, (h - floor) * 0.25, mix(self.tone(0.2), self.hues[2], 0.3), "");
+        if floor > h * 0.62 {
+            self.ball(w * 0.5, floor + (h - floor) * 0.55, w.min(u * 120.0) * 0.4, (h - floor) * 0.32, mix(self.tone(0.3), self.hues[2], 0.4), "");
+            self.ball(w * 0.5, floor + (h - floor) * 0.55, w.min(u * 120.0) * 0.34, (h - floor) * 0.25, mix(self.tone(0.2), self.hues[2], 0.3), "");
+        }
         self.plant(w - u * 11.0, floor + (h - floor) * 0.22, u * 1.35);
         let s = high / 100.0;
         let lx = u * 12.0;

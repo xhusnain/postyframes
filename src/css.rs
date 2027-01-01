@@ -197,7 +197,8 @@ pub fn parse(src: &str, first: usize, sheet: &mut Sheet) -> Result<(), (usize, S
         }
         let close = close.ok_or((at, format!("\"{head}\" is missing its closing brace")))?;
         let body = &rest[open + 1..close];
-        if let Some(name) = head.strip_prefix("@keyframes") {
+        let prefixed = ["@-webkit-keyframes", "@-moz-keyframes"].iter().find_map(|p| head.strip_prefix(p));
+        if let Some(name) = head.strip_prefix("@keyframes").or(prefixed) {
             let (mut frames, mut r, mut l) = (Vec::new(), body, body_line);
             let held = &plain[src.len() - rest.len() + open + 1..][..body.len()];
             while let Some(a) = held[body.len() - r.len()..].find('{') {
@@ -216,7 +217,10 @@ pub fn parse(src: &str, first: usize, sheet: &mut Sheet) -> Result<(), (usize, S
             }
             frames.sort_by(|a, b| a.0.total_cmp(&b.0));
             let name = name.trim();
-            sheet.keyframes.insert(if sheet.ready && BUILT_IN_NAMES.contains(&name) { own(name) } else { name.to_string() }, frames);
+            let key = if sheet.ready && BUILT_IN_NAMES.contains(&name) { own(name) } else { name.to_string() };
+            if prefixed.is_none() || !sheet.keyframes.contains_key(&key) {
+                sheet.keyframes.insert(key, frames);
+            }
         } else if head.starts_with('@') {
             return Err((at, unsupported_at(head)));
         } else {

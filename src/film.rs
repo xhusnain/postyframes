@@ -384,6 +384,7 @@ pub struct Scene {
 pub struct Film {
     pub w: u16,
     pub h: u16,
+    pub mag: u16,
     pub fps: u32,
     pub dur: f64,
     pub back: f64,
@@ -567,7 +568,7 @@ impl Text {
 type Kin = (String, [f64; 6], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -843,6 +844,12 @@ impl Loader<'_> {
             }
             all = wide;
         }
+        if all.iter().any(|(d, _)| d.name == "animation-name") {
+            let vars = s.vars.clone();
+            let mut solved: Vec<(String, String)> = all.iter().filter(|(d, _)| d.name.starts_with("animation-")).map(|(d, _)| (d.value.clone(), self.vars(&d.value, &vars, 0).unwrap_or_else(|_| d.value.clone()))).collect();
+            solved.dedup();
+            crate::short::moved(&mut all, |v| solved.iter().find(|x| x.0 == v).map_or_else(|| v.to_string(), |x| x.1.clone()));
+        }
         all.sort_by_key(|(d, _)| weight_key(d));
         let side = e.value().attr(crate::sides::MARK).is_some();
         for (d, from) in all.iter().filter(|(d, _)| !d.name.starts_with("--") && !(side && d.name == "content")) {
@@ -864,6 +871,9 @@ impl Loader<'_> {
         }
         if let Err(m) = style::frame(&mut s, &mut lay) {
             self.fail("style", place, m);
+        }
+        if s.border.0 > 0.0 && s.border.1 == style::Color::TRANSPARENT && s.frame.colors == [None; 4] && s.frame.lined != [false; 4] {
+            self.idle(place, "a border without a colour draws nothing here, where a browser takes the text colour. Write it like border: 4px solid currentColor".into());
         }
         self.backs(&mut s, place);
         self.cubes(&mut s.looks, place);
@@ -928,7 +938,10 @@ impl Loader<'_> {
 
     fn family(&mut self, list: &str, place: &str) {
         let first = list.split(',').next().unwrap_or("").trim().trim_matches(['"', '\'']).to_string();
-        if !self.has(&first) && !self.problems.iter().any(|p| p.code == "font" && p.text.contains(&format!("\"{first}\""))) {
+        let other = list.split(',').skip(1).map(|x| x.trim().trim_matches(['"', '\''])).find(|x| self.has(x));
+        if let Some(next) = other.filter(|_| !self.has(&first)) {
+            self.idle(place, format!("the font \"{first}\" was not found, so {next} is used. Put the .ttf or .otf file of {first} in a \"fonts\" folder beside the film, or take the name out"));
+        } else if !self.has(&first) && !self.problems.iter().any(|p| p.code == "font" && p.text.contains(&format!("\"{first}\""))) {
             self.fail("font", place, format!("the font \"{first}\" was not found. {}ut its .ttf or .otf file in a \"fonts\" folder beside the film", crate::fonts::named(&first).map_or("P".into(), |c| format!("{c}, or p"))));
         }
     }
@@ -2050,7 +2063,7 @@ impl Loader<'_> {
         if wrong {
             return None;
         }
-        let (w, h) = (self.w as usize, self.h as usize);
+        let (w, h) = (self.w as usize * mag() as usize, self.h as usize * mag() as usize);
         let fps = self.fps as f64;
         let frames = ((self.scene.1 * fps).round() as usize).max(1);
         let cache = self.dir.join(".postyframes");
@@ -2288,7 +2301,7 @@ impl Loader<'_> {
                     return None;
                 }
             }
-            let wish = Wish { skip: from.max(0.0), start: 0.0, length: p.long, speed: Ramp::plain(1.0), repeat: false, most: (self.w as u32, self.h as u32), fps: self.fps };
+            let wish = Wish { skip: from.max(0.0), start: 0.0, length: p.long, speed: Ramp::plain(1.0), repeat: false, most: (self.w as u32 * mag() as u32, self.h as u32 * mag() as u32), fps: self.fps };
             match clip::open(&self.dir.join(".postyframes"), &files[*cam], &wish) {
                 Ok(c) => {
                     self.lost(place, if *cam == 0 { &x.src } else { &x.cams.0[*cam - 1].src }, &c);
@@ -2395,7 +2408,7 @@ impl Loader<'_> {
         }
         let rate = speed.changes().then(|| clip::rate(&file)).flatten();
         let fine = rate.map_or(1, |r| ((r.min(self.fps as f64 / speed.slowest().max(0.1)) / self.fps as f64 - 0.01).ceil() as u32).clamp(1, 8));
-        let wish = Wish { skip, start, length, speed, repeat, most: clip::room((self.w, self.h), size, self.grows), fps: self.fps * fine };
+        let wish = Wish { skip, start, length, speed, repeat, most: clip::room((self.w * mag() as f64, self.h * mag() as f64), size.map(|(w, h)| (w * mag() as f64, h * mag() as f64)), self.grows), fps: self.fps * fine };
         match clip::open(&self.dir.join(".postyframes"), &file, &wish) {
             Ok(mut c) => {
                 self.lost(place, src, &c);
@@ -4329,7 +4342,7 @@ impl Fonts {
         };
         let whole = base.breaks.is_none() && base.balance && crate::lang::korean(text);
         let breaks = if whole { WordBreak::KeepAll } else { base.breaks.unwrap_or_default() };
-        let burst = if whole { OverflowWrap::BreakWord } else { OverflowWrap::Normal };
+        let burst = if base.anywhere { OverflowWrap::Anywhere } else if whole { OverflowWrap::BreakWord } else { OverflowWrap::Normal };
         let held = if base.nowrap { vec![] } else { crate::lang::counted(text, self.lang.is_some_and(|l| l.language() == "ja")) };
         let mut wider = vec![];
         for (i, x) in d.spans.iter().enumerate().filter(|x| x.1.style.room != (0.0, 0.0)) {
@@ -4445,11 +4458,12 @@ impl Fonts {
             Align::Start => parley::Alignment::Start,
             Align::Center => parley::Alignment::Center,
             Align::End => parley::Alignment::End,
+            Align::Justify => parley::Alignment::Justify,
         };
         l.set_alignment(align, AlignmentOptions { align_when_overflowing: true, ..Default::default() });
         let used = Self::wrap(&mut l, Some(full), base.balance);
         let shift = match base.align {
-            Align::Start if !l.is_rtl() && !rtl => 0.0,
+            Align::Start | Align::Justify if !l.is_rtl() && !rtl => 0.0,
             Align::Center => (full - used) / 2.0,
             _ => full - used,
         };
@@ -5040,6 +5054,19 @@ pub fn open_source(path: &Path, shape: Option<(u32, u32)>) -> Result<Option<Stri
     Ok(Some(format!("{}{first}{}", &text[..at], &text[at..])))
 }
 
+static MAG: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(1);
+
+fn mag() -> u16 {
+    MAG.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn magnified<T>(times: u16, made: impl FnOnce() -> T) -> T {
+    MAG.store(times, std::sync::atomic::Ordering::Relaxed);
+    let out = made();
+    MAG.store(1, std::sync::atomic::Ordering::Relaxed);
+    out
+}
+
 pub fn load(path: &Path, shape: Option<(u32, u32)>) -> Result<(Film, Vec<Problem>), String> {
     TAKEN.with_borrow_mut(|t| t.clear());
     READS.with_borrow_mut(|t| t.clear());
@@ -5322,6 +5349,14 @@ fn capitalize_next(prior: &str) -> bool {
 }
 
 impl Film {
+    pub fn wide(&self) -> u16 {
+        self.w * self.mag
+    }
+
+    pub fn high(&self) -> u16 {
+        self.h * self.mag
+    }
+
     pub fn end(&self) -> f64 {
         self.dur - self.back
     }
@@ -5343,7 +5378,7 @@ impl Film {
     }
 
     fn none() -> Film {
-        Film { loud: false, led: false, w: 1080, h: 1920, fps: 30, dur: 0.0, back: 0.0, scenes: vec![], cues: vec![], songs: vec![], said: vec![], captioned: vec![], grain: 0.0, shutter: None, clear: false, notes: vec![], moments: vec![], falls: vec![], causes: vec![], pledges: vec![], credits: vec![], retired: None, lang: String::new(), name: None, posts: vec![] }
+        Film { loud: false, led: false, w: 1080, h: 1920, mag: 1, fps: 30, dur: 0.0, back: 0.0, scenes: vec![], cues: vec![], songs: vec![], said: vec![], captioned: vec![], grain: 0.0, shutter: None, clear: false, notes: vec![], moments: vec![], falls: vec![], causes: vec![], pledges: vec![], credits: vec![], retired: None, lang: String::new(), name: None, posts: vec![] }
     }
 }
 
@@ -5466,6 +5501,10 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
     let (w, h, fps) = (size("width", 1080)?, size("height", 1920)?, size("fps", 30)?);
     if !(64..=4096).contains(&w) || !(64..=4096).contains(&h) || w % 2 + h % 2 > 0 || !(10..=120).contains(&fps) {
         return Err(format!("{w}×{h} at {fps} fps is not supported. Sizes must be even and up to 4096, fps from 10 to 120"));
+    }
+    let mag = mag();
+    if w * mag as u32 > 4096 || h * mag as u32 > 4096 {
+        return Err(format!("--scale {mag} would make {}×{}, and the longest side a video may have is 4096", w * mag as u32, h * mag as u32));
     }
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let grain = root.value().attr("grain").map_or(Ok(0.0), str::parse::<f64>).ok().filter(|g| (0.0..=20.0).contains(g)).ok_or("<film grain> must be a number from 0 to 20")?;
@@ -5849,7 +5888,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         }
         songs.extend(l.songs(e, opens, opens + scenes.get(i).map_or(0.0, |s| s.dur)));
     }
-    let mut film = Film { loud, led: root.value().attr("beat") == Some("auto"), songs, w: w as u16, h: h as u16, fps, dur: l.total, back: 0.0, scenes, cues: l.cues, said: spoken, captioned: std::mem::take(&mut l.captioned), grain, shutter, clear, notes: vec![], moments: crate::cause::moments(&l.falls), falls: std::mem::take(&mut l.falls), causes: vec![], pledges: vec![], credits: std::mem::take(&mut l.credits), retired: None, lang: root.value().attr("lang").unwrap_or("").to_string(), name: None, posts };
+    let mut film = Film { loud, led: root.value().attr("beat") == Some("auto"), songs, w: w as u16, h: h as u16, mag, fps, dur: l.total, back: 0.0, scenes, cues: l.cues, said: spoken, captioned: std::mem::take(&mut l.captioned), grain, shutter, clear, notes: vec![], moments: crate::cause::moments(&l.falls), falls: std::mem::take(&mut l.falls), causes: vec![], pledges: vec![], credits: std::mem::take(&mut l.credits), retired: None, lang: root.value().attr("lang").unwrap_or("").to_string(), name: None, posts };
     if !draft {
         let dir = path.parent().unwrap_or(Path::new(""));
         film.credits.extend(crate::objects::owed(dir, &src));
