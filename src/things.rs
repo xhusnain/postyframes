@@ -181,7 +181,7 @@ impl Solid {
     }
 }
 
-const FREE: [&str; 21] = ["arm", "elbow", "head", "hour", "minute", "wheel", "steer", "propeller", "spin", "face", "brush", "pan", "wag", "look", "nod", "drum", "bob", "day", "sweep", "stitch", "swing"];
+const FREE: [&str; 22] = ["arm", "elbow", "head", "hour", "minute", "wheel", "front", "steer", "propeller", "spin", "face", "brush", "pan", "wag", "look", "nod", "drum", "bob", "day", "sweep", "stitch", "swing"];
 
 pub fn zero_to_one(thing: &str, joint: &str) -> bool {
     match joint {

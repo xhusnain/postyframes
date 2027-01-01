@@ -187,6 +187,10 @@ pub fn known(w: &str, all: &[String], i: usize) -> Option<Option<&'static str>> 
     silent(w).then(|| find(w).and_then(whose).filter(|k| is(k)))
 }
 
+pub fn kept(id: &str) -> bool {
+    MAIN.with_borrow(|m| m.id == id)
+}
+
 pub fn alone(w: &str, all: &[String], i: usize) -> Option<&'static str> {
     if all.get(i + 1).is_some_and(|n| find(n).is_some()) {
         return None;
@@ -270,6 +274,20 @@ pub fn main(part: &str, seen: &str) -> Main {
     out
 }
 
+fn together(sentence: &str, text: &str) -> Option<Main> {
+    let all = split(sentence);
+    let low = text.to_lowercase();
+    let at = |k: &[&str]| all.iter().position(|w| k.contains(&w.as_str())).is_some_and(|i| i < 5);
+    let name = if at(&["lockers", "mailboxes"]) {
+        "lockers"
+    } else if at(&["gears", "cogs", "cogwheels"]) && ["each other", "one another", "mesh", "interlock", "clockwork"].iter().any(|k| low.contains(k)) {
+        "gears"
+    } else {
+        return None;
+    };
+    Some(Main { word: name.into(), id: name.into(), said: all.into_iter().take(5).collect(), ..Main::default() })
+}
+
 fn choose(part: &str, seen: &str) -> Main {
     let none = Main::default();
     if [".glb", ".gltf"].iter().any(|m| part.contains(m)) {
@@ -277,6 +295,9 @@ fn choose(part: &str, seen: &str) -> Main {
     }
     let text = seen.trim_start_matches(['-', ' ']);
     let text = text.split_once(":**").map_or(text, |b| b.1).trim();
+    if let Some(m) = text.split(". ").next().and_then(|s| together(s, text)) {
+        return m;
+    }
     let heading = part.lines().find(|l| l.starts_with("## ")).unwrap_or("");
     let purpose = part.lines().find(|l| l.to_lowercase().contains("purpose")).unwrap_or("");
     let purpose = purpose.split_once(":**").map_or("", |p| p.1).trim();
@@ -581,6 +602,15 @@ impl Main {
         let more = if out.is_empty() { String::new() } else { format!("  Also in the brief and not in the draft, because the library has no such object: {}\n", out.join(", ")) };
         let beside: String = crate::objects::told(seen).into_iter().filter(|(w, o)| film.contains(&format!("id=\"{}\"", w.replace(' ', "-"))) && self.own.is_none_or(|m| m.0.name != o.name) && film.contains(&format!("name=\"{}\"", o.name))).map(|(w, o)| format!("  #{} is {} {w} by {}, beside the main thing: move it where the brief wants it\n", w.replace(' ', "-"), o.sort().trim_end_matches(" one"), o.author())).collect();
         beside + &more + &rain(&all, film)
+    }
+}
+
+pub fn rained(film: String, seen: &str) -> String {
+    let said = rain(&split(seen), &film);
+    let open = ["street", "city", "terrace", "forest", "meadow", "lake", "beach"].iter().any(|n| film.contains(&format!("<set name=\"{n}\""))) || !film.contains("<set ");
+    match (said.find("<group id=\"rain\""), film.find("    <shot ")) {
+        (Some(i), Some(at)) if open => format!("{}    {}\n{}", &film[..at], said[i..].trim_end(), &film[at..]),
+        _ => film,
     }
 }
 

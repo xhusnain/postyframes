@@ -919,6 +919,8 @@ It plays normally, slows down from 0.8 to 1.2 s, stays slow until 2.4 s and is b
 
 **Out to an editing program:** `postyframes render film.html -o handover/film.fcpxml` (Final Cut), `film.xml` (Premiere, Resolve) or `film.otio` writes a timeline and beside it `film-media`. Each scene starts at its time with a marker. Its background and up to 8 top elements are layers of their own with a clear background (a wrapper with no paint of its own is opened), a layer that does not move is a .png. Voice, music and effects are separate sound files at their place and level. Words are pictures there, and what can't be split stays one flat clip: the answer names each.
 
+**A project of another tool:** `postyframes start project-folder -o film.html` brings in HyperFrames, Remotion (also one .tsx) and Figma (file API .json or .svg). What cannot come is named. It is a first draft: words, boxes, pictures and timing come over well; WebGL, canvas scripts, web fonts (.woff2) and other npm packages do not. `check` still names errors then: fix those first.
+
 **Cut talking footage by its words.** `postyframes hear talk.mp4` writes what is said with times, and lists pauses, filler words and sentences said twice. Then name the words, never the seconds:
 
 ```html
