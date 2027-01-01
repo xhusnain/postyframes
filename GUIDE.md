@@ -911,6 +911,8 @@ It plays normally, slows down from 0.8 to 1.2 s, stays slow until 2.4 s and is b
 
 **A cut made in another program:** `postyframes start tour.otio -o film/film.html` turns its timeline into a film: `.otio` (DaVinci Resolve, Kdenlive and others), `.fcpxml` (Final Cut), `.xml` (Premiere: Export, Final Cut Pro XML) or `.edl`. Clips, cuts, dissolves, speeds, titles, size and place, sound and its level come over, each scene is one stretch between clean cuts. Files are looked for where the timeline says, then by name beside it, and copied into `footage`. The answer lists what is missing or not taken over (effects, wipes, keyframes): look at those seconds. Then add your own words, 3D and movements to the scenes.
 
+**Out to an editing program:** `postyframes render film.html -o handover/film.fcpxml` (Final Cut), `film.xml` (Premiere, Resolve) or `film.otio` writes a timeline and beside it `film-media`. Each scene starts at its time with a marker. Its background and up to 8 top elements are layers of their own with a clear background (a wrapper with no paint of its own is opened), a layer that does not move is a .png. Voice, music and effects are separate sound files at their place and level. Words are pictures there, and what can't be split stays one flat clip: the answer names each.
+
 **Cut talking footage by its words.** `postyframes hear talk.mp4` writes what is said with times, and lists pauses, filler words and sentences said twice. Then name the words, never the seconds:
 
 ```html
