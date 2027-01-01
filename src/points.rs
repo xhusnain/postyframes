@@ -155,7 +155,7 @@ pub fn recolour(src: &Source, from: &str, to: &str) -> Vec<Patch> {
 pub fn markers(text: &str) -> Vec<(f64, String, std::ops::Range<usize>)> {
     let mut out: Vec<_> = crate::note::all(text).into_iter().filter_map(|n| {
         let name = n.text.strip_prefix("Marker:")?.trim().to_string();
-        let at = text[n.all.clone()].split_once("at=\"")?.1.split('"').next()?.trim_end_matches('s').parse().ok()?;
+        let at = text[n.all.clone()].split_once("at=\"")?.1.split('"').next()?.trim_end_matches('s').parse::<f64>().ok()?;
         Some((at, name, n.all))
     }).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));

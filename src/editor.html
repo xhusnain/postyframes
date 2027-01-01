@@ -254,7 +254,7 @@
   const tall = () => matchMedia('(max-width: 860px)').matches ? 36 : 30
   const lanes = () => {
     const out = new Map(), count = {}
-    map.items.forEach(i => { const rows = count[i.scene] ||= []; let k = i.loose ? rows.findIndex(e => e <= i.from + 0.01) : -1; if (k < 0) k = rows.length; rows[k] = i.to; out.set(i.tag ?? i.key, k) })
+    map.items.forEach(i => { const rows = count[i.scene] ||= [], stem = i.name.replace(/-\d+$/, ''); let k = rows.findIndex(e => e.to <= i.from + 0.01 && (i.loose || i.kind === 'video' && e.stem === stem)); if (k < 0) k = rows.length; rows[k] = { to: i.to, stem }; out.set(i.tag ?? i.key, k) })
     const base = Math.max(0, ...Object.values(count).map(c => c.length)), ends = []
     map.sounds.forEach(s => { let k = ends.findIndex(e => e <= s.from + 0.01); if (k < 0) k = ends.length; ends[k] = s.to; out.set(s.tag, base + k) })
     return [out, base + ends.length]

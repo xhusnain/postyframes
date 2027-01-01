@@ -5788,20 +5788,21 @@ fn an_agent_over_mcp_tidies_without_deleting_and_asks_for_skies() {
     let d = temp("mcp-tidy");
     std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"320\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>").unwrap();
     let folder = d.to_str().unwrap();
-    let got = mcp(&d, &[
+    let all = mcp(&d, &[
+        json!({}),
         json!({"name": "render", "arguments": {"film": "f.html", "out": "a.mp4", "light": true}}),
         json!({"name": "tidy", "arguments": {"folder": folder, "yes": true}}),
         json!({"name": "object", "arguments": {"kind": "sky", "name": "nowhere"}}),
         json!({"name": "object", "arguments": {"kind": "planet", "name": "nowhere"}}),
         json!({"name": "object", "arguments": {"kind": "moon", "name": "mars"}}),
-        json!({}),
     ]);
+    let got = &all[1..];
     assert!(got[0]["isError"] == false && got[1]["isError"] == false, "{}{}", got[0], got[1]);
     assert!(said(&got[1]).contains("Nothing was deleted") && d.join(".postyframes").is_dir(), "{}", said(&got[1]));
     assert!(said(&got[2]).contains("there is no sky called") && said(&got[2]).contains("dusk"), "{}", said(&got[2]));
     assert!(said(&got[3]).contains("there is no planet called") && said(&got[3]).contains("mars"), "{}", said(&got[3]));
     assert!(said(&got[4]).contains("There are: object, sky, planet"), "{}", said(&got[4]));
-    let render = got[5]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "render").unwrap();
+    let render = all[0]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "render").unwrap();
     assert!(render["inputSchema"]["properties"]["light"]["type"] == "boolean");
     let _ = std::fs::remove_dir_all(d);
 }
@@ -20912,14 +20913,17 @@ fn a_person_cuts_a_clip_sets_key_points_and_markers_and_changes_a_colour_everywh
     let m = p.json("/timeline");
     let two: Vec<_> = m["items"].as_array().unwrap().iter().filter(|i| i["kind"] == "video").map(|i| (i["from"].as_f64().unwrap(), i["to"].as_f64().unwrap())).collect();
     assert!(two.len() == 2 && (two[0].1 - 2.0).abs() < 0.05 && (two[1].0 - 2.0).abs() < 0.05, "{m}");
+    assert!(p.json("/at?t=1&x=440&y=240").as_array().unwrap().iter().any(|x| x["key"].as_str().unwrap().contains("box")), "a plain box can be clicked");
     fine(change("box", json!({"do": "point", "at": 0.0})));
     fine(change("#part-2", json!({"do": "point", "at": 1.5, "x": -200, "y": -100, "by": 2})));
     let t = text();
     assert!(t.contains("@keyframes way-part-2 { 0% { translate: 0px 0px; scale: 1 } 100% { translate: -200px -100px; scale: 2 } }") && t.contains("way-part-2 1.5s ease-in-out both"), "{t}");
     let m = p.json("/timeline");
     assert_eq!(m["items"].as_array().unwrap().iter().find(|i| i["name"] == "#part-2").unwrap()["points"], json!([0.0, 1.5]));
-    let (_, seen) = run(&["where", f.to_str().unwrap(), "#part-2", "--at", "2"]);
-    assert!(seen.contains("160") && seen.contains("200"), "it arrives: {seen}");
+    let tag = m["items"].as_array().unwrap().iter().find(|i| i["name"] == "#part-2").unwrap()["tag"].clone();
+    let seen = p.json("/at?t=2.5");
+    let arrived = seen.as_array().unwrap().iter().find(|x| x["tag"] == tag).unwrap()["box"].clone();
+    assert!(arrived.as_array().unwrap().iter().zip([160.0, 60.0, 160.0, 160.0]).all(|(a, b)| (a.as_f64().unwrap() - b).abs() < 1.5), "it arrives: {arrived}");
     fine(change("#part-2", json!({"do": "point", "at": 1.5, "gone": true})));
     assert!(!text().contains("-200px"), "{}", text());
     fine(change("", json!({"do": "marker", "at": 1.25, "to": "Drop <1>"})));

@@ -187,7 +187,7 @@ pub fn spots(film: &Film, t: f64) -> Vec<Spot> {
         let node = &film.scenes[f.scene].nodes[f.node];
         let own = label(f.scene, f.node);
         let held = out.iter().any(|o| o.which.scene() == f.scene && o.up.contains(&f.node));
-        if !held || !matches!(node.kind, Kind::Box) || !named(&own) && !f.solid || f.rect.intersect(frame).area() < 1.0 || !own.contains('#') && f.rect.area() > frame.area() * 0.97 || out.iter().any(|o| o.key == node.key) {
+        if !held && !f.solid || !matches!(node.kind, Kind::Box) || !named(&own) && !f.solid || f.rect.intersect(frame).area() < 1.0 || !own.contains('#') && f.rect.area() > frame.area() * 0.97 || out.iter().any(|o| o.key == node.key) {
             continue;
         }
         let human = if named(&own) { format!("the box “{}”", line(&words(own.split(' ').next().unwrap_or("")), 40)) } else { "a box".into() };
