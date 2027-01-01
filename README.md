@@ -1,5 +1,7 @@
 # PostyFrames
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-xhusnain-postyframes-ad67b22d/badge.svg)](https://www.tensorblock.co/mcp/servers/github-xhusnain-postyframes-ad67b22d)
+
 **Your AI agent writes one HTML file. You get a film.**
 
 [![A soup film beside the HTML file it is made from: one price in the file changes, and the film changes. Then a planet on the sea, a chart, a ferry and more, each made from one HTML file](examples/launch/launch.webp)](https://postyframes.inposty.com)

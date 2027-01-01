@@ -1,5 +1,7 @@
 # PostyFrames
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-xhusnain-postyframes-ad67b22d/badge.svg)](https://www.tensorblock.co/mcp/servers/github-xhusnain-postyframes-ad67b22d)
+
 HTML to video: PostyFrames makes an MP4 from one HTML and CSS file, on your own computer and without a browser. It is a command line program and an MCP server for coding agents such as Claude Code and Codex. It draws films written for it and does not record web pages. [Website](https://postyframes.inposty.com), [source and full README](https://github.com/xhusnain/postyframes).
 
 Save this as `film.html`:
