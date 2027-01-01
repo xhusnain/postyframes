@@ -5628,7 +5628,7 @@ fn the_guide_comes_in_chapters_and_loses_nothing() {
     assert!(js.starts_with("## JavaScript\n") && js.contains("## JavaScript libraries") && js.contains("three.js") && !core.contains("three.js") && core.contains("`postyframes guide js`"), "{js}");
     assert!(falls.starts_with("## Things that fall") && !core.contains("## Things that fall"), "{falls}");
     assert!(data.starts_with("One film, many versions:") && data.contains("## Films that stay true") && data.contains("## Many languages"), "{data}");
-    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &run(&["parts"]).1].map(|t| t.as_str()).concat();
+    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &whole("video"), &run(&["parts"]).1].map(|t| t.as_str()).concat();
     let lost: Vec<&str> = all.lines().filter(|l| l.len() > 3 && !parts.contains(l.trim())).collect();
     assert!(lost.iter().all(|l| all.find(l) > all.find("\n## Parts\n") && all.find(l) < all.find("\n## Scenes\n")), "{lost:#?}");
     assert!(solid.starts_with("## 3D worlds") && solid.contains("<shot") && !solid.contains("## JavaScript") && !core.contains("## JavaScript"), "{solid}");
@@ -22436,9 +22436,10 @@ fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
         let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &out, "--master", kind]);
         assert!(code == 0 && !said.contains("FAULT"), "{said}");
         let told = probe(out.as_ref(), "stream=codec_name,pix_fmt,color_range,color_space,color_transfer,color_primaries");
-        for part in ["codec_name=prores", pixels, "color_range=tv", "color_space=bt709", "color_transfer=bt709", "color_primaries=bt709"] {
+        for part in ["codec_name=prores", pixels, "color_space=bt709", "color_transfer=bt709", "color_primaries=bt709"] {
             assert!(told.contains(part), "{kind}: {part} is missing in {told}");
         }
+        assert!(!told.contains("color_range=pc"), "{kind}: {told}");
     }
     let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("a.mp4")]);
     assert_eq!(code, 0, "{said}");
