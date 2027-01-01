@@ -22270,3 +22270,28 @@ fn a_person_carries_what_is_written_inside_and_sits_down() {
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_flat_draft_lets_the_person_of_the_brief_act() {
+    let d = temp("startactor");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |shape: &str, seen: &str| {
+        let _ = std::fs::remove_file(&f);
+        std::fs::write(&b, format!("# One flat film\n\n## 1. Pemberline Night Bus (city bus)\n- **Shape:** {shape}. **Length:** 10 seconds.\n- **On-screen words, in order:** \"Missed the last one?\" / \"Ours runs all night\" / \"Pemberline\"\n- **Mood:** Warm\n- **Colours:** Night (#1B2440), amber (#FFB84D), paper (#F7F1E3), teal (#2A9D8F)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert!(code == 0 && text.contains(" 0 errors"), "{text}");
+        (said, std::fs::read_to_string(&f).unwrap())
+    };
+    let (said, film) = drafted("Wide (1920x1080)", "A man hurries along a street with a suitcase and stops under a street lamp, tired. He sits down on a bench. A bus rolls in from the left and halts in front of him, its door opens, and he waves.");
+    let who = film.lines().find(|l| l.contains("<person ")).unwrap();
+    assert!(who.contains("does=\"hurry ") && who.contains(", sit at ") && who.contains(", wave at ") && who.contains("<thing name=\"suitcase\""), "{who}");
+    assert!(film.contains("id=\"bench\"") && film.contains("id=\"bus\"") && !film.contains("name=\"door\"") && !film.contains("name=\"lamp\""), "{film}");
+    assert!(said.contains("It holds a drawn bus") && said.contains("The man is a <person>") && !said.contains("MISSING"), "{said}");
+    let (said, film) = drafted("Vertical (1080x1920)", "A girl walks along carrying a book, mopping her brow. She sits on a chair and nods.");
+    assert!(film.contains("<person id=\"girl\"") && said.contains("Left out: mop") && !said.contains("MISSING"), "{said}\n{film}");
+    let (_, film) = drafted("Square (1080x1080)", "A woman walks up to a rabbit, stops and waves.");
+    assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
+    let _ = std::fs::remove_dir_all(d);
+}
