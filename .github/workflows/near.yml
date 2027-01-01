@@ -39,6 +39,7 @@ jobs:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_INCREMENTAL: "0"
+      PYTHONUTF8: "1"
       TESTS: ${{ inputs.tests }}
       FILM: ${{ inputs.film }}
       WARM: ${{ (github.event_name == 'schedule' || inputs.warm == 'yes') && 'yes' || 'no' }}
