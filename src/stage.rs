@@ -1798,8 +1798,8 @@ pub fn build(ask: &Ask) -> Made {
         if let Some(k) = all.iter().enumerate().find_map(|(i, w)| known(&one(w), &all, i, chess)) {
             s.add(k, 0, false, "");
         } else {
-            let (id, raw) = crate::meant::nothing();
-            s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size: [1.4, 1.4, 1.2], at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
+            let (id, raw, size) = crate::meant::nothing();
+            s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size, at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
         }
     }
     if !chess {
@@ -2134,11 +2134,12 @@ pub fn build(ask: &Ask) -> Made {
         }
     }
     let clear = if left { 42.0 } else if tall { 28.0 } else if wide { 29.0 } else { 33.0 };
-    let foot = hearth || place == Place::Street || place == Place::Terrace && !left;
+    let city = ready.is_some_and(|r| r.0 == "city");
+    let foot = hearth || place == Place::Street || place == Place::Terrace && !left && !city;
     let mut cams = String::new();
     for (i, v) in shots.iter().enumerate() {
         let time = if i > 0 { format!(" at=\"{}s\" time=\"{}\"", num(v.at), num(v.time)) } else { String::new() };
-        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && tall && place == Place::Terrace && !s.on.is_empty() { v.height.max(if up { 23.0 } else { 30.0 }) } else if foot && !hearth { v.height.max(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
+        cams += &format!("    <shot{time} on=\"{}\" move=\"{}\" by=\"{}\"{} angle=\"{}\" height=\"{}\" clear=\"{}\" fill=\"{}\"/>\n", v.on, v.course, num(v.by), v.over.map_or(String::new(), |o| format!(" over=\"{}s\"", num(o))), num(v.angle), num(if foot && tall && place == Place::Terrace && !s.on.is_empty() { v.height.max(if up { 23.0 } else { 30.0 }) } else if foot && !hearth { v.height.max(9.0) } else if city { v.height.min(9.0) } else { v.height }), if left { format!("left {}%", if i + 1 == shots.len() { clear + 4.0 } else { clear }) } else if foot { format!("bottom {clear}%") } else { format!("top {clear}%") }, num(v.fill));
     }
     let by = |dark: bool| ask.hues.iter().map(|h| h.1.clone()).max_by(|a, b| if dark { bright(b).total_cmp(&bright(a)) } else { bright(a).total_cmp(&bright(b)) }).unwrap_or(if dark { "16161a".into() } else { "f7f4ee".into() });
     let (darkest, lightest) = (by(true), by(false));

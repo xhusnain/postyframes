@@ -21595,16 +21595,19 @@ fn every_place_stands_in_a_film_without_a_word_about_its_own_parts() {
 fn every_recipe_can_be_copied_into_a_world() {
     let d = temp("recipes");
     for (i, l) in include_str!("../assets/recipes.txt").lines().enumerate() {
-        let code = l.splitn(3, " | ").nth(2).unwrap();
+        let code = l.splitn(4, " | ").nth(3).unwrap();
         let f = d.join(format!("r{i}.html"));
         std::fs::write(&f, format!("<film width=\"540\" height=\"540\" fps=\"30\"><scene duration=\"4s\"><world light=\"soft\" finish=\"filmed\" gloss=\"soft\" camera=\"0 1.4 6\" look=\"0 0.8 0\" style=\"position: absolute; inset: 0px\"><mesh shape=\"plane\" size=\"60 1 60\" color=\"#dfe8e2\"/>{code}</world></scene></film>")).unwrap();
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
     }
-    let (text, _, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
-    assert!(text.contains("Ready in the engine for words of this brief") && text.contains("  amber: "), "{text}");
+    let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
+    assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
+    assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
-    assert!(film.contains("<set name=\"city\""), "{film}");
+    assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
+    let high = film.split("<shot ").skip(1).filter_map(|t| t.split("height=\"").nth(1)?.split('"').next()?.parse::<f64>().ok()).fold(0.0, f64::max);
+    assert!(high > 0.0 && high <= 10.0, "the towers stay in the picture: {high}\n{film}");
     std::fs::remove_dir_all(d).unwrap();
 }
 

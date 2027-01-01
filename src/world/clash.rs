@@ -235,8 +235,8 @@ impl World {
         let center = |b: &Bounds| mul(super::add(b.0, b.1), 0.5);
         let way = sub(center(&free), center(&deep));
         let gone = dot(way, way).sqrt();
-        let stays = |k: usize| bounds(large.iter().flat_map(|w| World::corners(self, *w, times[k], &self.at_all(times[k]))).collect::<Vec<_>>().iter()).map(|b| center(&b));
-        let shift = { let v = sub(stays(out)?, stays(held)?); dot(v, v).sqrt() };
+        let edges = |k: usize| { let at = self.at_all(times[k]); large.iter().flat_map(|w| World::corners(self, *w, times[k], &at)).collect::<Vec<_>>() };
+        let shift = edges(out).iter().zip(&edges(held)).map(|(a, b)| { let v = sub(*a, *b); dot(v, v).sqrt() }).fold(0.0, f32::max);
         let size = { let v = sub(free.1, free.0); dot(v, v).sqrt() };
         let grown = { let v = sub(deep.1, deep.0); (dot(v, v).sqrt() - size).abs() > size * 0.25 };
         if grown || shift > gone * 0.5 || gone < size * 0.25 || way[1].abs() > (way[0] * way[0] + way[2] * way[2]).sqrt() {

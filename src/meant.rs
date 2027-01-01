@@ -447,12 +447,21 @@ impl Main {
         self
     }
 
+    fn made(&self) -> Option<(String, crate::recipe::Recipe)> {
+        let word = crate::stage::one(self.word.split(' ').next_back()?);
+        let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![word] };
+        crate::recipe::thing(&said).filter(|_| self.own.is_none())
+    }
+
     pub fn stand(&self) -> Option<(String, String, [f64; 3])> {
         if !self.lacks() {
             return None;
         }
         if let Some((o, long)) = self.own {
             return Some((self.id.clone(), painted(o, &self.word, o.sized(long)), o.size.map(|v| (v * long / o.long()) as f64)));
+        }
+        if let Some((_, r)) = self.made() {
+            return Some((self.id.clone(), r.code.to_string(), r.size?));
         }
         let size = self.shape().1;
         let id = &self.id;
@@ -536,6 +545,9 @@ impl Main {
             let paint = if o.colors.is_empty() || o.colors == "none" { String::new() } else { format!(" Its own colours: {}.", o.colors.replace(' ', " and ")) };
             let whole = if o.whole() { " It is one piece: nothing in it opens or turns by itself." } else { "" };
             return (film, opened(&said, &format!("#{} is {}, {} {} by {} that is already on this computer.{paint}{whole}", now.id, o.name, o.sort().trim_end_matches(" one"), now.word, o.author())));
+        }
+        if let Some((word, r)) = now.made().filter(|_| !flat && now.lacks()) {
+            return (film, opened(&said, &format!("#{} is {word}, made from a recipe of the engine: {}. Make it yours: its shape, what is in it, its colour", now.id, r.what)));
         }
         let more = if flat { String::new() } else { now.offer() };
         let Some((line, note)) = now.told(&more, flat) else { return (film, said) };
@@ -794,10 +806,10 @@ pub fn kin() -> Option<(&'static str, String)> {
     MAIN.with_borrow(|m| m.ready.filter(|_| m.like.is_some()).map(|k| (k, m.id.clone())))
 }
 
-pub fn nothing() -> (String, String) {
+pub fn nothing() -> (String, String, [f64; 3]) {
     MAIN.with_borrow_mut(|m| {
         *m = Main { word: "main thing".into(), id: "main-thing".into(), ..Main::default() };
-        (m.id.clone(), m.stand().map_or(String::new(), |s| s.1))
+        m.stand().unwrap_or((m.id.clone(), String::new(), [1.4, 1.4, 1.2]))
     })
 }
 
