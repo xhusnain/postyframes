@@ -218,6 +218,8 @@ fn call(command: &str, args: &[String]) -> Option<String> {
         "cutout" => Some(rest(Call::new("cutout").with("clip", one(0)), &["out"])),
         "fetch" if one(0) == "voice" => Some(Call::new("voices").with("fetch", format!("[{}]", plain[1..].join(", "))).say()),
         "fetch" if one(0) == "fonts" => Some(Call::new("fonts").with("languages", format!("[{}]", plain[1..].join(", "))).say()),
+        "fetch" if one(0) == "sky" || one(0) == "planet" => Some(rest(Call::new("object").with("kind", one(0)).with("name", plain[1..].join(" ")), &["out"])),
+        "tidy" if flag("yes").is_none() => Some(Call::new("tidy").with("folder", one(0)).say()),
         "fetch" if one(0) == "object" => Some(rest(Call::new("object").with("name", plain[1..].join(" ")), &["out"])),
         _ => None,
     }
