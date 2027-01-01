@@ -4,8 +4,17 @@ pub const WHITE: f32 = 203.0;
 pub const PEAK: f32 = 1000.0;
 const STEPS: usize = 1 << 14;
 
-pub const FILTER: &str = "setsar=1,setparams=range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc=smpte2084:chroma_location=topleft";
+const FILTER: &str = "setsar=1,setparams=range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc=smpte2084";
+const CORNER: &str = ":chroma_location=topleft";
 pub const X265: &str = "log-level=error:hdr10=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:range=limited:chromaloc=2:master-display=G(8500,39850)B(6550,2300)R(35400,14600)WP(15635,16450)L(10000000,1):max-cll=1000,0:frame-threads=1:rc-lookahead=10";
+
+pub fn filter() -> &'static str {
+    static KNOWN: OnceLock<String> = OnceLock::new();
+    KNOWN.get_or_init(|| {
+        let known = Command::new("ffmpeg").args(["-hide_banner", "-h", "filter=setparams"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("chroma_location"));
+        format!("{FILTER}{}", if known { CORNER } else { "" })
+    })
+}
 
 pub fn able() -> bool {
     Command::new("ffmpeg").args(["-hide_banner", "-encoders"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("libx265"))

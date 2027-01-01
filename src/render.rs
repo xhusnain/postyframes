@@ -831,7 +831,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let rate = fps.to_string();
     let quality: &[&str] = if set.draft { &["-preset", "ultrafast", "-crf", "20"] } else { &["-preset", "veryfast", "-crf", "16"] };
     let (input, coding): (&str, Vec<&str>) = match kind {
-        _ if set.hdr => ("yuv420p10le", vec!["-vf", crate::hdr::FILTER, "-c:v", "libx265", "-preset", if set.draft { "ultrafast" } else { "veryfast" }, "-crf", if set.draft { "22" } else { "18" }, "-pix_fmt", "yuv420p10le", "-tag:v", "hvc1", "-x265-params", crate::hdr::X265, "-video_track_timescale", "90000"]),
+        _ if set.hdr => ("yuv420p10le", vec!["-vf", crate::hdr::filter(), "-c:v", "libx265", "-preset", if set.draft { "ultrafast" } else { "veryfast" }, "-crf", if set.draft { "22" } else { "18" }, "-pix_fmt", "yuv420p10le", "-tag:v", "hvc1", "-x265-params", crate::hdr::X265, "-video_track_timescale", "90000"]),
         "mov" if set.master.is_some() => ("rgba64le", [&["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "prores_ks", "-vendor", "apl0"][..], match set.master {
             Some(Master::Prores422) => &["-profile:v", "hq", "-pix_fmt", "yuv422p10le"],
             _ if film.clear => &["-profile:v", "4444", "-pix_fmt", "yuva444p10le"],
