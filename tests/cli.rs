@@ -1862,6 +1862,64 @@ fn a_live_player_carries_no_place_device_or_owner() {
 }
 
 #[test]
+fn a_film_becomes_a_talk_that_waits_at_each_stop_and_tells_the_speaker_what_to_say() {
+    let d = temp("slides");
+    let (f, to) = (d.join("f.html"), d.join("talk"));
+    let film = |note: &str| format!("<film width=\"320\" height=\"180\" fps=\"30\"><style>film {{ background: #fff }}</style><scene id=\"one\" duration=\"3s\">{note}<h1 style=\"animation: pop 0.5s\">Hello</h1></scene><scene id=\"two\" duration=\"2s\" enter=\"fade\"><h1 style=\"animation: pop 0.5s\">Bye</h1></scene></film>");
+    std::fs::write(&f, film("<note for=\"speaker\" stops=\"1.2s\">Ask who has <b>tried</b> it &amp; wait.</note>")).unwrap();
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--slides", "-o", to.to_str().unwrap()]);
+    if text.contains("postyframes.wasm was not found") {
+        let _ = std::fs::remove_dir_all(d);
+        return;
+    }
+    assert!(code == 0 && text.contains("a talk: 2 slides, one for each scene, 3 steps, 1 with a speaker's note"), "{text}");
+    assert!(!std::fs::read_to_string(to.join("film.html")).unwrap().contains("tried"), "the note is not in the film");
+    let page = std::fs::read_to_string(to.join("index.html")).unwrap();
+    let plan = page.split("const slides = ").nth(1).unwrap().split(";\n").next().unwrap().replace("<\\/", "</");
+    let plan: serde_json::Value = serde_json::from_str(&plan).unwrap();
+    assert!(plan[0]["note"].as_str().unwrap().contains("Ask who has") && plan[0]["stops"][0] == 1.2 && plan[1]["note"] == "", "{plan}");
+    let (hold, last) = (plan[0]["stops"][1].as_f64().unwrap(), plan[1]["stops"][0].as_f64().unwrap());
+    assert!(hold > 2.0 && hold < 3.0 && last > 4.5 && last < 5.0, "{plan}");
+    let (_, told) = run(&["check", f.to_str().unwrap()]);
+    assert!(!told.contains("Ask who has") && told.contains(" 0 errors"), "{told}");
+    let script = page.split("<script type=\"module\">").nth(1).unwrap().split("</script>").next().unwrap().replace("import \"./postyframes.js\";", "");
+    std::fs::write(d.join("try.mjs"), format!(r#"
+const el = () => new Proxy({{ hidden: false, addEventListener() {{}}, querySelector: () => film, textContent: "" }}, {{ set: (o, k, v) => (o[k] = v, true) }});
+const film = {{ currentTime: 0, ended: false, log: [], async play() {{ this.log.push("play " + this.currentTime.toFixed(1)); }}, pause() {{ this.log.push("pause"); }} }};
+const all = {{}}, frames = [], keys = [];
+globalThis.document = {{ getElementById: (n) => (all[n] ??= el()), title: "" }};
+globalThis.location = {{ search: "", hash: "", pathname: "/" }};
+globalThis.history = {{ replaceState() {{}} }};
+globalThis.BroadcastChannel = class {{ postMessage() {{}} }};
+globalThis.addEventListener = (n, f) => keys.push(f);
+globalThis.requestAnimationFrame = (f) => frames.push(f);
+globalThis.cancelAnimationFrame = () => {{ frames.length = 0; }};
+const press = async (key) => {{ keys[0]({{ key, target: {{ closest: () => null }}, preventDefault() {{}}, stopImmediatePropagation() {{}} }}); await new Promise((r) => setTimeout(r, 5)); }};
+const pass = (t) => {{ film.currentTime = t; const f = frames.shift(); if (f) f(); }};
+{script}
+const talk = globalThis.postyframesSlides, out = [];
+const now = () => out.push(talk.state().at + (talk.state().playing ? "+" : "") + "@" + film.currentTime.toFixed(1));
+now(); await press(" "); now(); pass(0.9); now(); pass(1.3); now();
+await press("ArrowRight"); now(); await press("ArrowRight"); now();
+await press("b"); out.push(talk.state().black); await press("ArrowRight"); out.push(talk.state().black); now();
+await press("ArrowRight"); now(); pass(4.99); now(); await press("ArrowRight"); now(); await press("ArrowLeft"); now(); await press("Home"); now();
+console.log(out.join(" "));
+"#)).unwrap();
+    if let Ok(o) = Command::new("node").arg(d.join("try.mjs")).output() {
+        let said = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        let (hold, last) = (format!("{hold:.1}"), format!("{last:.1}"));
+        assert_eq!(said.trim(), format!("-1@0.0 0+@0.0 0+@0.9 0@1.2 1+@1.2 1@{hold} true false 1@{hold} 2+@3.0 2@{last} 2@{last} 1@{hold} 0@1.2").replace("2+@3.0", &format!("2+@{hold}")), "{said}");
+    }
+    std::fs::write(&f, film("<note for=\"speaker\" stops=\"9s\">Late</note>")).unwrap();
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--slides", "-o", to.to_str().unwrap()]);
+    assert!(code != 0 && text.contains("stops=\"9s\" in the note of scene one lies after its end"), "{text}");
+    std::fs::write(&f, film("<note for=\"speaker\" stops=\"soon\">Late</note>")).unwrap();
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--slides", "-o", to.to_str().unwrap()]);
+    assert!(code != 0 && text.contains("give seconds of the scene"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_pack_carries_no_place_device_or_owner_and_draws_the_same() {
     let d = temp("bare-pack");
     marked(&d);
@@ -22136,7 +22194,7 @@ fn a_ready_place_fills_a_drawing_of_any_shape() {
     };
     let (code, list) = run(&["sets", "flat"]);
     let names: Vec<&str> = list.lines().filter_map(|l| l.strip_prefix("<set name=\"")?.split('"').next()).collect();
-    assert!(code == 0 && names.len() == 9, "{list}");
+    assert!(code == 0 && names.len() == 10, "{list}");
     for name in &names {
         for (w, h) in [(270, 480), (480, 270)] {
             film(w, h, &format!(r##"<set name="{name}" colors="#0e1530 #ffb347 #d6353b #5b7fb8"/>"##));
@@ -22452,10 +22510,12 @@ fn a_flat_draft_shows_nothing_that_the_brief_does_not_mean() {
     assert!(garden.contains(" goes=\"") && garden.contains("name=\"fence\"") && !garden.contains("colors=\"#6e8b3d"), "{garden}");
     let room = drafted("Brown (#3B2A24), amber (#D98E2B), white (#FAF4E8), coral (#F0655B)", "A violin lies in a dim attic. Ribbons of colour pour from the strings and fill the frame.");
     assert!(room.contains("<set name=\"room\"") && room.contains("name=\"violin\"") && !room.contains("name=\"ribbon\""), "{room}");
-    let way = drafted("Sea blue (#1F5F8B), sand (#F3E3C3), red (#D9483B), ink (#16232E)", "A van rolls along a beach. It drives across a mountain meadow, then down a city street. A flower pot drops.");
+    let way = drafted("Sea blue (#1F5F8B), sand (#F3E3C3), red (#D9483B), ink (#16232E)", "A van rolls along a beach. It drives across a mountain meadow, then down a city street.");
     let places: Vec<&str> = way.split("<scene id=\"close\"").next().unwrap().split("<set name=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
     assert_eq!(places, ["beach", "hills", "street"], "{way}");
-    assert!(way.contains(" pass1=\"ramp(") && way.contains(" pass2=\"ramp(") && way.contains("name=\"plant\"") && !way.contains("name=\"mountain\"") && !way.contains("name=\"pot\""), "{way}");
+    assert!(way.contains(" pass1=\"ramp(") && way.contains(" pass2=\"ramp(") && !way.contains("name=\"mountain\""), "{way}");
+    let pot = drafted("Sky (#CFE8F3), honey (#F2A81D), leaf (#3F8F4F), night (#1D2B3A)", "A bee flies over a grey street. A flower pot drops onto a rail.");
+    assert!(pot.contains("name=\"plant\"") && !pot.contains("name=\"pot\"") && pot.contains("<set name=\"street\""), "{pot}");
     let _ = std::fs::remove_dir_all(d);
 }
 
