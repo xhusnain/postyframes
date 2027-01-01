@@ -103,7 +103,7 @@ globalThis.__canvas = ({ HTMLElement, call, no, short, quoted, mark, wide, inked
     drawFocusIfNeeded() {}
     _zoom() { return Math.sqrt(Math.abs(this._m[0] * this._m[3] - this._m[1] * this._m[2])); }
     _add(svg, box) {
-      if (this.shadowColor && (this.shadowBlur || this.shadowOffsetX || this.shadowOffsetY) && !/^transparent$|,\s*0(\.0*)?\s*\)$/.test(this.shadowColor)) no("a canvas shadow", "Draw a second, darker shape behind the first");
+      if (this.shadowColor && (this.shadowBlur || this.shadowOffsetX || this.shadowOffsetY) && !/^transparent$|,\s*0(\.0*)?\s*\)$/.test(this.shadowColor)) svg = `<g shadow="${short(this.shadowOffsetX)} ${short(this.shadowOffsetY)} ${short(Math.max(0, this.shadowBlur))} ${quoted(this.shadowColor)}">${svg}</g>`;
       if (this.filter !== "none" && this.filter) no("ctx.filter", "Put css filter: blur(4px) on the <canvas>");
       const over = this.globalCompositeOperation;
       if (over !== "source-over" && over !== "destination-over") no(`globalCompositeOperation "${over}"`, "Use clip(), or draw the shapes in another order");

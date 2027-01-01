@@ -5713,7 +5713,7 @@ fn the_guide_comes_in_chapters_and_loses_nothing() {
     assert!(js.starts_with("## JavaScript\n") && js.contains("## JavaScript libraries") && js.contains("three.js") && !core.contains("three.js") && core.contains("`postyframes guide js`"), "{js}");
     assert!(falls.starts_with("## Things that fall") && !core.contains("## Things that fall"), "{falls}");
     assert!(data.starts_with("One film, many versions:") && data.contains("## Films that stay true") && data.contains("## Many languages"), "{data}");
-    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &run(&["parts"]).1].map(|t| t.as_str()).concat();
+    let parts = [&core, &whole("changes"), &whole("work"), &whole("effects"), &person, &solid, &falls, &causes, &js, &marks, &far, &sound, &whole("sounds"), &data, &whole("css"), &run(&["parts"]).1].map(|t| t.as_str()).concat();
     let lost: Vec<&str> = all.lines().filter(|l| l.len() > 3 && !parts.contains(l.trim())).collect();
     assert!(lost.iter().all(|l| all.find(l) > all.find("\n## Parts\n") && all.find(l) < all.find("\n## Scenes\n")), "{lost:#?}");
     assert!(solid.starts_with("## 3D worlds") && solid.contains("<shot") && !solid.contains("## JavaScript") && !core.contains("## JavaScript"), "{solid}");
@@ -14929,7 +14929,7 @@ fn shadows_outlines_masks_polygons_and_conic_gradients_look_like_css_on_any_numb
         (".b { clip-path: polygon(0% 0%, 100% 100%) }", "at least three corners"),
         (".b { clip-path: polygon(0% 0%, 100%, 0% 100%) }", "is not a corner"),
         (".b { text-shadow: 4px #000 }", "needs right, down and blur"),
-        (".b { outline: 2px dashed #000 }", "Use solid"),
+        (".b { outline: 2px double #000 }", "Use solid, dashed or dotted"),
     ] {
         film(css, "<div class=\"b\">Hi</div>");
         let text = run(&["check", f.to_str().unwrap()]).1;
@@ -15788,7 +15788,7 @@ fn backgrounds_shadows_corners_and_lines_are_painted_as_in_a_browser() {
         ("background-position: left right", "how far across"),
         ("background: linear-gradient(#000, 30%, #fff)", "places"),
         ("background: color-mix(in paint, #000, #fff)", "color-mix(in srgb, #ff6a3d 30%, white)"),
-        ("text-decoration: underline wavy", "only a solid one"),
+        ("text-decoration: underline; text-decoration-style: ribbed", "dashed, dotted, double or wavy"),
         ("border-radius: 50% /", "50% / 60%"),
         ("background: url(p.png); background-clip: text", "Use a gradient"),
         ("background: linear-gradient(#000, #fff) 0 0 / 40px 40px; background-clip: text", "covers the words"),
@@ -15897,8 +15897,8 @@ fn sums_order_grids_and_boxes_before_and_after_are_laid_out_as_in_a_browser() {
         ("<div style=\"width: 200px; background: #cccccc\"><div style=\"height: 40px\"></div><div style=\"height: calc(50% + 10px); background: #cc3333\"></div></div>".into(), "Give the parent a fixed width or height"),
         (grid(two, "width: calc(100% - 10px)", ""), "Put a <div> into the cell"),
         (grid("grid-template-areas: 'a b' 'b a'", "", ""), "is not one rectangle"),
-        (format!("<style>.k::before {{ content: counter(n) }}</style>{words}"), "Write the text itself"),
-        (format!("<style>.k::before {{ content: attr(title) }}</style>{words}"), "Write the text itself"),
+        (format!("<style>.k::before {{ content: counter(n) }}</style>{words}"), "only after counter-reset"),
+        (format!("<style>.k::before {{ content: attr(title) }}</style>{words}"), "does not have"),
         (format!("<style>.k::after {{ content: \"\"; position: absolute }}</style>{}", words.replace("class", "split=\"words\" class")), "Put the split on"),
     ] {
         let (code, text) = said(&body);
@@ -22567,5 +22567,116 @@ fn a_film_goes_out_as_a_timeline_with_layers_and_sounds() {
     }
     let (code, said) = run(&["render", f.to_str().unwrap(), "-o", d.join("x.otio").to_str().unwrap(), "--small"]);
     assert!(code != 0 && said.contains("is a timeline"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn css_written_in_other_ways_draws_the_same_picture() {
+    let d = temp("css-ways");
+    let (f, g) = (d.join("f.html"), d.join("g.html"));
+    let film = |to: &std::path::Path, body: &str| std::fs::write(to, format!("<film width=\"400\" height=\"400\" fps=\"30\"><style>@keyframes grow {{ from {{ width: 40px }} to {{ width: 240px }} }}</style><scene duration=\"1s\" style=\"padding: 0px; display: block\">{body}</scene></film>")).unwrap();
+    let shot = |from: &std::path::Path| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", from.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read(&o).unwrap()
+    };
+    let inner = |css: &str| format!("<div style=\"width: 300px; height: 200px; background: #dddddd; font-size: 20px; {css}\">Harbor opens at nine, every day of the week</div>");
+    for (a, b) in [
+        ("font-size: large", "font-size: 18px"),
+        ("font-size: 24pt", "font-size: 32px"),
+        ("width: 2in; height: 1in", "width: 192px; height: 96px"),
+        ("font-weight: bolder", "font-weight: 700"),
+        ("transform: matrix(0, 1, -1, 0, 20, 10)", "transform: translate(20px, 10px) rotate(90deg)"),
+        ("transform: translate3d(30px, 10px, 0) translateZ(0)", "transform: translate(30px, 10px)"),
+        ("border: thick solid #c00", "border: 5px solid #c00"),
+        ("border: 8px solid; border-color: #c00 #0c0 #00c #000", "border-style: solid; border-width: 8px; border-color: #c00 #0c0 #00c #000"),
+        ("border-bottom: thin solid #000", "border-bottom: 1px solid #000"),
+        ("clip-path: path('M0 0 L200 0 L100 120 Z')", "clip-path: polygon(0px 0px, 200px 0px, 100px 120px)"),
+        ("animation-name: grow; animation-duration: 2s; animation-timing-function: linear", "animation: grow 2s linear"),
+        ("overflow-x: hidden; white-space: nowrap", "overflow: hidden; white-space: nowrap"),
+        ("-webkit-animation: grow 2s linear; -webkit-box-shadow: 0 0 20px #000", "animation: grow 2s linear; box-shadow: 0 0 20px #000"),
+        ("font-family: 'Nowhere Sans', 'Instrument Serif'", "font-family: 'Instrument Serif'"),
+    ] {
+        film(&f, &inner(a));
+        film(&g, &inner(b));
+        assert!(shot(&f) == shot(&g), "{a}\n{b}");
+    }
+    let row = |a: &str, b: &str| format!("<div style=\"display: flex; width: 300px; height: 60px; {a}\"><div style=\"background: #c33; {b}\">a</div><div style=\"background: #33c; width: 50px\">b</div></div>");
+    for ((a, k), (b, l)) in [(("grid-gap: 20px", ""), ("gap: 20px", "")), (("", "flex: auto"), ("", "flex: 1 1 auto")), (("", "flex: 120px"), ("", "flex: 1 1 120px"))] {
+        film(&f, &row(a, k));
+        film(&g, &row(b, l));
+        assert!(shot(&f) == shot(&g), "{a}{k}\n{b}{l}");
+    }
+    let long = |css: &str| format!("<div style=\"width: 100px; font-size: 30px; {css}\">supercalifragilistic</div>");
+    film(&f, "<style>@-webkit-keyframes blink { from { opacity: 0 } } @keyframes blink { from { opacity: 1 } }</style><p style=\"animation: blink 2s both\">Hi</p>");
+    film(&g, "<p>Hi</p>");
+    assert!(shot(&f) == shot(&g));
+    film(&f, "<style>@-webkit-keyframes wide { from { width: 100px } to { width: 100px } }</style><div style=\"height: 40px; background: #c33; animation: wide 2s both\"></div>");
+    film(&g, "<div style=\"height: 40px; width: 100px; background: #c33\"></div>");
+    assert!(shot(&f) == shot(&g));
+    film(&f, &long("overflow-wrap: break-word"));
+    film(&g, &long("word-break: break-word"));
+    assert!(shot(&f) == shot(&g));
+    film(&g, &long(""));
+    assert!(shot(&f) != shot(&g));
+    let just = |css: &str| format!("<div style=\"width: 300px; font-size: 24px; {css}\">Harbor opens at nine, every day of the week, all year</div>");
+    film(&f, &inner("border: 4px solid"));
+    assert!(run(&["check", f.to_str().unwrap()]).1.contains("border without a colour"));
+    film(&f, &inner("border: 4px solid currentColor"));
+    assert!(!run(&["check", f.to_str().unwrap()]).1.contains("border without a colour"));
+    film(&f, &just("text-align: justify"));
+    film(&g, &just(""));
+    assert!(shot(&f) != shot(&g));
+    for (css, drawn) in [("border-bottom: 4px dashed #000", "border-bottom: 4px solid #000"), ("outline: 4px dotted #000", "outline: 4px solid #000")] {
+        film(&f, &inner(css));
+        film(&g, &inner(drawn));
+        assert!(shot(&f) != shot(&g), "{css}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn counted_and_named_content_and_other_lines_under_words_are_drawn() {
+    let d = temp("css-counted");
+    let (f, g) = (d.join("f.html"), d.join("g.html"));
+    let film = |to: &std::path::Path, body: &str| std::fs::write(to, format!("<film width=\"400\" height=\"400\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0px; display: block; font-size: 24px\">{body}</scene></film>")).unwrap();
+    let shot = |from: &std::path::Path| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", from.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read(&o).unwrap()
+    };
+    film(&f, "<style>.l { counter-reset: n } .l p { counter-increment: n } .l p::before { content: counter(n) \". \" } .r p::before { content: counter(n, upper-roman) \" \" attr(data-of) \" \" }</style><div class=\"l\"><p>Milk</p><p>Bread</p></div><div class=\"l r\"><p data-of=\"of\">Eggs</p><div class=\"l\"><p data-of=\"x\">Tea</p></div><p data-of=\"or\">Rice</p></div>");
+    film(&g, "<div><p><span>1. </span>Milk</p><p><span>2. </span>Bread</p></div><div><p><span>I of </span>Eggs</p><div><p><span>I x </span>Tea</p></div><p><span>II or </span>Rice</p></div>");
+    assert!(shot(&f) == shot(&g));
+    let lined = |kind: &str| format!("<div style=\"width: 300px; text-decoration: underline {kind} 4px #c00\">Harbor opens</div>");
+    let mut seen: Vec<Vec<u8>> = vec![];
+    for kind in ["solid", "dashed", "dotted", "double", "wavy"] {
+        film(&f, &lined(kind));
+        let now = shot(&f);
+        assert!(!seen.contains(&now), "{kind}");
+        seen.push(now);
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_canvas_takes_gradients_and_shadows_as_chart_libraries_draw_them() {
+    let (d, f) = page_film("canvas-charts", r##"<scene duration="1s" style="padding: 0px"><canvas id="k" width="320" height="240" style="position: absolute; left: 0px; top: 0px"></canvas><script>
+const c = document.querySelector("#k").getContext("2d");
+const g = c.createLinearGradient(0, 0, 320, 0);
+g.addColorStop(0, "#ff0000"); g.addColorStop(1, "#0000ff");
+c.fillStyle = g; c.fillRect(0, 0, 320, 60);
+c.shadowColor = "#000000"; c.shadowOffsetY = 80; c.fillStyle = "#00ff00"; c.fillRect(100, 80, 60, 40);
+</script></scene>"##);
+    let o = d.join("a.png");
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let p = image::open(&o).unwrap().to_rgba8();
+    let (left, right) = (p.get_pixel(5, 30).0, p.get_pixel(314, 30).0);
+    assert!(left[0] > 220 && left[2] < 30 && right[2] > 220 && right[0] < 30, "{left:?} {right:?}");
+    assert_eq!(p.get_pixel(130, 100).0, [0, 255, 0, 255]);
+    assert_eq!(p.get_pixel(130, 180).0, [0, 0, 0, 255]);
     let _ = std::fs::remove_dir_all(d);
 }
