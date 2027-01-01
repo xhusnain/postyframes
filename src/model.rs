@@ -428,7 +428,7 @@ fn texture(img: &gltf::image::Data, kept: &mut Raw, tint: [f32; 4], holes: bool)
     Some(Arc::new(Tex { w: img.width, h: img.height, px, a }))
 }
 
-pub fn load(dir: &Path, src: &str, play: Option<&str>, own: bool, alive: bool, rich: bool, says: Option<&str>) -> Result<(Mesh, Option<Rig>, f32), String> {
+pub fn load(dir: &Path, src: &str, play: Option<&str>, own: bool, alive: bool, rich: bool, says: Option<&str>, paint: Option<[f32; 3]>) -> Result<(Mesh, Option<Rig>, f32), String> {
     let read = |e: gltf::Error| format!("the model \"{src}\" can't be read: {}", crate::unpack::why(&e.to_string()).unwrap_or(e.to_string()));
     let bytes = match src.strip_prefix("object:") {
         Some(name) => crate::objects::read(dir, name)?,
@@ -437,7 +437,8 @@ pub fn load(dir: &Path, src: &str, play: Option<&str>, own: bool, alive: bool, r
     let broken = |m: String| format!("the model \"{src}\" can't be read: {m}");
     let bytes = if bytes.starts_with(b"glTF") { crate::unpack::opened(bytes).map_err(broken)? } else { crate::unpack::gathered(&bytes, src, &|u| crate::film::fetch(dir, u)).map_err(broken)? };
     let text = text_of(&bytes);
-    let (doc, buffers, images) = gltf::import_slice(bytes).map_err(read)?;
+    let (doc, buffers, mut images) = gltf::import_slice(bytes).map_err(read)?;
+    let painted = paint.map(|to| crate::paint::paint(&doc, &buffers, &mut images, to)).transpose().map_err(|m| format!("paint on \"{src}\": {m}"))?.unwrap_or_default();
     let text = text.unwrap_or_default();
     let said = |m: &gltf::Material| m.index().map_or(&serde_json::Value::Null, |i| &text["materials"][i]);
     let ours = doc.as_json().asset.generator.as_deref() == Some(MAKER);
@@ -447,6 +448,7 @@ pub fn load(dir: &Path, src: &str, play: Option<&str>, own: bool, alive: bool, r
         .map(|m| {
             let p = m.pbr_metallic_roughness();
             let f = p.base_color_factor();
+            let f = m.index().and_then(|i| painted.get(&i)).map_or(f, |c| [c[0], c[1], c[2], f[3]]);
             let tint = if ours { f } else { [lin(f[0]), lin(f[1]), lin(f[2]), f[3]] };
             let said = said(&m);
             let dense = || p.metallic_factor() * p.metallic_roughness_texture().and_then(|t| dots(images.get(t.texture().source().index())?)).map_or(1.0, |d| d.0.iter().map(|c| c[2] as f32).sum::<f32>() / (d.0.len().max(1) as f32 * 255.0));

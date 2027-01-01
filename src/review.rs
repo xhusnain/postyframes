@@ -187,7 +187,7 @@ pub fn spots(film: &Film, t: f64) -> Vec<Spot> {
         let node = &film.scenes[f.scene].nodes[f.node];
         let own = label(f.scene, f.node);
         let held = out.iter().any(|o| o.which.scene() == f.scene && o.up.contains(&f.node));
-        if !held || !matches!(node.kind, Kind::Box) || !named(&own) && !f.solid || f.rect.intersect(frame).area() < 1.0 || !own.contains('#') && f.rect.area() > frame.area() * 0.97 || out.iter().any(|o| o.key == node.key) {
+        if !held && !f.solid || !matches!(node.kind, Kind::Box) || !named(&own) && !f.solid || f.rect.intersect(frame).area() < 1.0 || !own.contains('#') && f.rect.area() > frame.area() * 0.97 || out.iter().any(|o| o.key == node.key) {
             continue;
         }
         let human = if named(&own) { format!("the box “{}”", line(&words(own.split(' ').next().unwrap_or("")), 40)) } else { "a box".into() };
@@ -367,6 +367,11 @@ pub fn add(path: &Path, film: Option<&Film>, ask: &Value) -> Result<u64, Fail> {
     let t = film.map_or(t, |f| t.min(f.dur));
     let round = |v: f64| (v * 1000.0).round() / 1000.0;
     let mut note = json!({"state": "open", "text": text, "made": crate::stale::today(), "version": version(path), "at": round(t)});
+    for k in ["by", "sent"] {
+        if ask["sent"].is_number() && ask[k] != "" {
+            note[k] = ask[k].clone();
+        }
+    }
     if let Some(f) = film {
         let s = &f.scenes[scene_at(f, t)];
         note["scene"] = json!(s.id);
@@ -484,6 +489,9 @@ fn tell(film: Option<&Film>, n: &Value) -> String {
     out += &format!("{:.2} s", t.or(n["at"].as_f64()).unwrap_or(0.0));
     if let Some(s) = n["scene"].as_str() {
         out += &format!(", scene {}", line(s, 40));
+    }
+    if let Some(s) = n["by"].as_str() {
+        out += &format!(", from {}", quoted(s));
     }
     if n["thing"]["who"].is_string() {
         out += &format!(", {}", called(&n["thing"]));

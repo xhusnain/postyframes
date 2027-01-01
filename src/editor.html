@@ -66,6 +66,10 @@
   .bar i { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize }
   .bar i:first-of-type { left: 0 } .bar i:last-of-type { right: 0 }
   .bar.scene i { left: auto; right: 0 }
+  .bar b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -5px 0 0 -5px; transform: rotate(45deg); border-radius: 2px; background: var(--pick); box-shadow: 0 0 0 1.5px var(--panel); cursor: pointer }
+  .flag { position: absolute; top: 0; height: 22px; padding: 0 6px; border: 0; border-left: 2px solid var(--pick); background: color-mix(in srgb, var(--pick) 14%, var(--panel)); color: inherit; font-size: 11px; line-height: 22px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; z-index: 3 }
+  .told { position: absolute; top: 17px; width: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#b3541e, #f0a36b); cursor: pointer; z-index: 3 }
+  .hues { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px } .hues button, .hues input { width: 32px; height: 32px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; cursor: pointer } .hues input::-webkit-color-swatch-wrapper { padding: 0 } .hues input::-webkit-color-swatch { border: 0; border-radius: 7px }
   #head { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--pick); z-index: 5; pointer-events: none }
   #head::before { content: ""; position: sticky; display: block; top: 0; width: 11px; height: 11px; margin-left: -5px; border-radius: 3px 3px 6px 6px; background: var(--pick) }
   dialog { margin: auto; width: min(440px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; background: var(--panel); color: inherit; box-shadow: 0 24px 80px #0005 }
@@ -89,7 +93,7 @@
 <main><img id="picture" alt="The film at the chosen time. Click a thing to choose it, drag it to move it" draggable="false"><div id="ghost" hidden></div><div id="ring" hidden><button id="grip" aria-label="Drag to change the size"></button></div></main>
 <aside id="side"></aside>
 <section id="time" aria-label="Timeline">
-  <div id="bar"><button class="do strong" id="play">Play</button><output id="clock"></output><label class="hint" for="zoom">Zoom</label><input type="range" id="zoom" min="0" max="100" value="0"></div>
+  <div id="bar"><button class="do strong" id="play">Play</button><output id="clock"></output><button class="do" id="split" title="S">Split</button><button class="do" id="point" title="K">Key point</button><button class="do" id="mark" title="M">Marker</button><label class="hint" for="zoom">Zoom</label><input type="range" id="zoom" min="0" max="100" value="0"></div>
   <div id="roll"><div id="film"><div id="ruler"></div><div id="bars"></div><div id="head"></div></div></div>
 </section>
 <dialog id="new"><form method="dialog"><label for="fresh">New words, from this second on</label><textarea id="fresh" maxlength="400"></textarea><div class="row"><button class="do strong" value="yes">Add</button><button class="do" value="no" formnovalidate>Cancel</button></div></form></dialog>
@@ -158,6 +162,14 @@
     box = own.length ? own.map(s => s.box).reduce((a, b) => { const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y] }) : null
     ring()
   }
+  const since = i => Math.max(0, Math.round((t - i.from) * 100) / 100)
+  const on = i => i?.points?.find(p => Math.abs(p - since(i)) < 0.02)
+  const cuts = i => i && i.tag != null && !i.loose && !['scene', 'sound', 'voice', '3D'].includes(i.kind)
+  const ways = i => cuts(i) && i.kind !== 'music'
+  const split = () => cuts(pick) ? send({ do: 'split', tag: pick.tag, at: t - (pick.scene != null ? map.scenes[pick.scene].from : 0) }) : say('Choose a clip, music, words or a picture first, then put the line where the cut should be')
+  const point = gone => ways(pick) ? t < pick.from - 0.01 || t > pick.to + 0.01 ? say('Put the line where this thing is seen first') : send({ do: 'point', tag: pick.tag, at: since(pick), gone: gone === true }) : say('Choose words, a picture, a clip or a box first')
+  const marker = async (name, when) => { const s = when ?? Math.round(t * 100) / 100; await send({ do: 'marker', at: s, to: name ?? `Marker ${(map.markers || []).length + 1}` }) }
+  const hues = done => { const h = el('div', 'hues'); (map.colors || []).forEach(c => { const b = press('', () => done(c.color), ''); b.className = ''; b.style.background = c.color; b.title = c.color; b.setAttribute('aria-label', `Colour ${c.color}`); h.append(b) }); return h }
   const same = (a, b) => !!a && !!b && a.kind === b.kind && a.tag === b.tag && (a.tag != null || a.key === b.key)
   const all = () => [...map.scenes.map(s => ({ ...s, kind: 'scene', name: s.id })), ...map.items, ...map.sounds]
   const choose = (item, seek) => {
@@ -223,7 +235,7 @@
     const h = hold; hold = null
     if (!h) return
     if (!h.moved) { if (h.again) await under(h.again.x, h.again.y); return }
-    await send({ do: 'move', tag: pick.tag, x: h.d[0], y: h.d[1] })
+    await send(pick.points ? { do: 'point', tag: pick.tag, at: since(pick), x: h.d[0], y: h.d[1] } : { do: 'move', tag: pick.tag, x: h.d[0], y: h.d[1] })
     $('ghost').hidden = true
   }
   $('picture').onpointercancel = () => { hold = null; $('ghost').hidden = true; find() }
@@ -234,7 +246,7 @@
     const w = Math.max(hold.box[2], 8), h = Math.max(hold.box[3], 8), dx = (e.clientX - hold.x) * hold.k, dy = (e.clientY - hold.y) * hold.k
     hold.by = Math.max(0.1, 1 + (w > h ? dx / w : dy / h)); dragged(0, 0, hold.by)
   }
-  $('grip').onpointerup = async () => { const h = hold; hold = null; if (h && Math.abs(h.by - 1) > 0.01) await send({ do: 'size', tag: pick.tag, by: h.by }); $('ghost').hidden = true; find() }
+  $('grip').onpointerup = async () => { const h = hold; hold = null; if (h && Math.abs(h.by - 1) > 0.01) await send(pick.points ? { do: 'point', tag: pick.tag, at: since(pick), by: h.by } : { do: 'size', tag: pick.tag, by: h.by }); $('ghost').hidden = true; find() }
   $('grip').onkeydown = e => { const by = { ArrowUp: 1.05, ArrowRight: 1.05, ArrowDown: 1 / 1.05, ArrowLeft: 1 / 1.05 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); send({ do: 'size', tag: pick.tag, by }) } }
 
   const wide = () => Math.max(200, $('roll').clientWidth - 32)
@@ -242,12 +254,12 @@
   const tall = () => matchMedia('(max-width: 860px)').matches ? 36 : 30
   const lanes = () => {
     const out = new Map(), count = {}
-    map.items.forEach(i => { const rows = count[i.scene] ||= []; let k = i.loose ? rows.findIndex(e => e <= i.from + 0.01) : -1; if (k < 0) k = rows.length; rows[k] = i.to; out.set(i.tag ?? i.key, k) })
+    map.items.forEach(i => { const rows = count[i.scene] ||= [], stem = i.name.replace(/-\d+$/, ''); let k = rows.findIndex(e => e.to <= i.from + 0.01 && (i.loose || i.kind === 'video' && e.stem === stem)); if (k < 0) k = rows.length; rows[k] = { to: i.to, stem }; out.set(i.tag ?? i.key, k) })
     const base = Math.max(0, ...Object.values(count).map(c => c.length)), ends = []
     map.sounds.forEach(s => { let k = ends.findIndex(e => e <= s.from + 0.01); if (k < 0) k = ends.length; ends[k] = s.to; out.set(s.tag, base + k) })
     return [out, base + ends.length]
   }
-  const edges = skip => [0, info.duration, t, ...map.scenes.flatMap(s => [s.from, s.to]), ...[...map.items, ...map.sounds].filter(i => i.tag !== skip).flatMap(i => [i.from, i.to])]
+  const edges = skip => [0, info.duration, t, ...(map.markers || []).map(m => m.at), ...map.scenes.flatMap(s => [s.from, s.to]), ...[...map.items, ...map.sounds].filter(i => i.tag !== skip).flatMap(i => [i.from, i.to])]
   const snap = (v, skip) => { const near = edges(skip).filter(e => Math.abs(e - v) * scale() < 7).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; return near ?? frame(v) }
   const marks = () => {
     const k = scale(), [row, many] = lanes(), h = tall()
@@ -255,6 +267,8 @@
     $('film').style.height = `${24 + 36 + many * h + 16}px`
     const gap = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(g => g * k >= 56) || 600
     $('ruler').replaceChildren(...Array.from({ length: Math.min(2000, Math.floor(((info.duration || 0) - gap * 0.4) / gap) + 1) }, (_, i) => { const s = el('span', '', neat(i * gap)); s.style.left = `${i * gap * k}px`; return s }))
+    ;(map.markers || []).forEach(m => { const f = el('button', 'flag', m.name); f.style.left = `${m.at * k}px`; f.title = `${m.name}, ${neat(m.at)} s`; f.onpointerdown = e => e.stopPropagation(); f.onclick = () => go(m.at); $('ruler').append(f) })
+    notes.filter(n => n.state === 'open').forEach(n => { const f = el('button', 'told'); f.style.left = `${n.at * k}px`; f.title = n.text; f.setAttribute('aria-label', `Note at ${neat(n.at)} s: ${n.text}`); f.onpointerdown = e => e.stopPropagation(); f.onclick = () => go(n.at); $('ruler').append(f) })
     const kept = document.activeElement?.dataset?.tag
     $('bars').replaceChildren(...all().map(i => {
       const b = el('button', `bar ${i.kind}${same(pick, i) ? ' on' : ''}${i.loose ? ' loose' : ''}`, i.name)
@@ -264,6 +278,7 @@
       b.style.left = `${i.from * k}px`; b.style.width = `${Math.max(6, (i.to - i.from) * k - 2)}px`
       b.style.top = `${i.kind === 'scene' ? 28 : 62 + row.get(i.tag ?? i.key) * h}px`
       if (!i.loose && i.kind !== 'voice' && i.kind !== 'sound') { if (i.kind !== 'scene') b.append(el('i')); b.append(el('i')) }
+      ;(i.points || []).forEach(p => { const d = el('b'); d.style.left = `${p * k}px`; d.title = `Key point, ${neat(i.from + p)} s`; d.onpointerdown = e => e.stopPropagation(); d.onclick = e => { e.stopPropagation(); choose(i); go(i.from + p) }; b.append(d) })
       grab(b, i)
       return b
     }))
@@ -339,13 +354,15 @@
   const press = (name, done, kind) => { const b = el('button', `do ${kind || ''}`, name); b.type = 'button'; b.onclick = done; return b }
   let drawn = ''
   const side = force => {
-    const now = JSON.stringify([pick, map.of, info.version, lastNotes])
+    const now = JSON.stringify([pick, map.of, info.version, lastNotes, on(pick) ?? null])
     if (!force && (now === drawn || $('side').contains(document.activeElement) && document.activeElement.matches('input:not([type=range]):not([type=color]), textarea') && document.activeElement.value !== document.activeElement.defaultValue)) return
     drawn = now
     const out = [], top = el('section')
     if (!pick) {
       top.append(el('h2', '', 'Nothing chosen'), el('p', 'hint', 'Click a thing in the picture or a bar below. Drag it to move it. Every change is written into the film file.'))
       out.push(top)
+      if (map.colors?.length) { const s = el('section'), h = el('div', 'hues'); map.colors.forEach(c => { const x = typed('color', c.color, to => send({ do: 'recolor', from: c.color, to })); x.title = `${c.color}, in ${c.times} place${c.times > 1 ? 's' : ''}`; x.setAttribute('aria-label', `Change ${c.color} everywhere`); h.append(x) }); s.append(el('h2', '', 'Colours of this film'), el('p', 'hint', 'Change one and it changes everywhere.'), h); out.push(s) }
+      if (map.markers?.length) { const s = el('section'); s.append(el('h2', '', 'Markers')); map.markers.forEach((m, n) => s.append(field(`${neat(m.at)} s`, typed('text', m.name, to => marker(to, m.at), { id: `marker-${n}`, maxLength: 80 })))); s.append(el('p', 'hint', 'Empty the name to take a marker out.')); out.push(s) }
       if (map.values.length) { const s = el('section'); s.append(el('h2', '', 'What this film says')); map.values.forEach((v, n) => s.append(field(v.name.replace(/_/g, ' '), /^#[0-9a-f]{6}$/i.test(v.value) ? typed('color', v.value, to => send({ do: 'value', name: v.name, to })) : typed('text', v.value, to => send({ do: 'value', name: v.name, to }), { id: `v-${n}` })))); out.push(s) }
     } else {
       const i = pick, zero = i.scene != null ? map.scenes[i.scene]?.from ?? 0 : 0
@@ -354,7 +371,7 @@
       if (i.tag != null && !i.loose) {
         if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'))
         if (i.size) top.append(field('Letters, px', typed('number', i.size, to => send({ do: 'size', tag: i.tag, by: to / i.size }), { min: 4, step: 1 })))
-        if (i.color) top.append(field('Colour', typed('color', i.color, to => send({ do: 'color', tag: i.tag, to }))))
+        if (i.color) top.append(field('Colour', typed('color', i.color, to => send({ do: 'color', tag: i.tag, to }))), hues(to => send({ do: 'color', tag: i.tag, to })))
         if (i.kind === 'scene') {
           top.append(field('Seconds', typed('number', neat(i.to - i.from), to => send({ do: 'long', tag: i.tag, to: +to, force: true }), { min: 0.2, step: 0.1 })))
           if (i.tied) top.append(el('p', 'hint', `The length follows “${i.tied}”. A number here fixes it.`))
@@ -366,7 +383,9 @@
           if (i.tied) top.append(el('p', 'hint', `Its time follows “${i.tied}”. A number here fixes it.`))
         }
         if (i.volume != null) top.append(field('Volume', typed('range', i.volume, to => send({ do: 'volume', tag: i.tag, to: +to }), { min: 0, max: 1, step: 0.05 })))
+        if (ways(i)) top.append(el('p', 'hint', i.points ? `${i.points.length} key point${i.points.length > 1 ? 's' : ''}. Go to another second and drag it there: it travels between them.` : 'To let it travel, set a key point, go to another second and drag it.'))
         const row = el('div', 'row')
+        if (ways(i)) row.append(on(i) == null ? press('Key point here', () => point()) : press('Take key point out', () => point(true)))
         row.append(press('Remove', () => { const tag = i.tag; pick = null; box = null; send({ do: 'remove', tag }) }))
         top.append(row)
       }
@@ -428,6 +447,9 @@
     await post('/here', body).catch(() => {})
   }
   $('play').onclick = () => playing ? stop() : play()
+  $('split').onclick = split
+  $('point').onclick = () => point()
+  $('mark').onclick = () => marker()
   $('undo').onclick = () => send({ do: 'undo' })
   $('redo').onclick = () => send({ do: 'redo' })
   $('add').onclick = () => { if (playing) stop(); $('fresh').value = ''; $('new').returnValue = 'no'; $('new').showModal() }
@@ -443,6 +465,7 @@
     if (cmd && k === 'z' && !typing) { e.preventDefault(); return void send({ do: e.shiftKey ? 'redo' : 'undo' }) }
     if (typing || cmd) return
     if (e.key === 'Escape') return choose(null)
+    if (!e.altKey && { s: split, k: point, m: marker }[k]) { e.preventDefault(); return void { s: split, k: () => point(), m: () => marker() }[k]() }
     if (k === ' ' && (e.target.tagName !== 'BUTTON' || e.target.classList.contains('bar'))) { e.preventDefault(); return $('play').click() }
     if ((e.key === 'Delete' || e.key === 'Backspace') && pick?.tag != null && !pick.loose) { e.preventDefault(); const tag = pick.tag; pick = null; box = null; return void send({ do: 'remove', tag }) }
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]

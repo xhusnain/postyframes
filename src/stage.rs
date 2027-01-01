@@ -875,6 +875,14 @@ impl Stage<'_> {
                 ("frame", _) => self.cast[i].at = [0.0, 0.0, -big[2] / 2.0 - d / 2.0 - 1.5],
                 ("pizza-box", _) => (self.cast[i].at, self.cast[i].face) = ([0.0, 0.0, 0.0], if tall { -6.0 } else { 78.0 }),
                 ("crumbs", _) => {}
+                ("found", _) => {
+                    let n = i - self.row(i)[0];
+                    let s = if n == 0 { 1.0 } else { -1.0 };
+                    let x = if tall { big[0] * 0.27 } else { big[0] * 0.44 + w / 2.0 };
+                    let z = big[2] / 2.0 + d / 2.0 + 0.35;
+                    let z = room.map_or(z, |deep| z.min((deep - d) / 2.0).max(0.0));
+                    (self.cast[i].at, self.cast[i].face) = ([s * x, 0.0, z], -s * 18.0);
+                }
                 _ if hops && !self.cast[i].extra && self.cast[i].said == 1 => {
                     let [x, z] = [[1.25, 0.75], [-1.3, 0.8], [1.35, -0.75], [-1.35, -0.7], [0.0, 1.5]][i % 5];
                     self.cast[i].at = [x, 0.0, z];
@@ -1695,11 +1703,17 @@ pub fn build(ask: &Ask) -> Made {
         Place::Beach => "beach",
         _ => "stage",
     })).map(|n| (n, if n == "cafe-table" { 1.7 } else if n == "stage" && (sees(&["roll", "slide", "hop", "drive", "stool", "floor"])) { 3.0 } else { 1.0 }));
+    let title = words(&ask.head.lines().next().unwrap_or("").split(" - ").next().unwrap_or("").to_lowercase());
+    let outdoors = matches!(place, Place::Hill | Place::Forest | Place::Terrace | Place::Street | Place::Beach);
+    let titled = outdoors && !lit::insists(&low) && (title.iter().any(|w| w == "night") || ask.body.iter().any(|b| words(&b.to_lowercase()).iter().any(|w| matches!(w.as_str(), "goodnight" | "tonight"))));
+    let dawns = outdoors && (told(&low, &["turns to dawn", "dark to dawn", "night to dawn", "night to day", "night to morning", "night turns to morning", "night turns to day"]) || (titled || sees(&["night", "midnight"])) && told(&low, &["sun rises", "dawn breaks", "day breaks", "morning comes"]));
     let hour = if ready.is_some_and(|r| LIT.contains(&r.0)) {
         Hour::Bright
+    } else if dawns {
+        Hour::Night
     } else if told(&low, &["day to evening", "day to night", "evening falls", "gets dark", "sun sets"]) {
         Hour::Turning
-    } else if sees(&["night", "star", "midnight"]) && (!ask.fresh || place == Place::Terrace) {
+    } else if titled || sees(&["night", "star", "midnight"]) && (!ask.fresh || place == Place::Terrace) {
         Hour::Night
     } else if sees(&["dusk", "evening", "twilight"]) {
         Hour::Dusk
@@ -1742,6 +1756,14 @@ pub fn build(ask: &Ask) -> Made {
         } else {
             let (id, raw) = crate::meant::nothing();
             s.cast.push(Actor { id, kind: "hero".into(), raw: Some(raw), colors: vec![], size: [1.4, 1.4, 1.2], at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: false, near: String::new() });
+        }
+    }
+    if !chess {
+        let big = s.cast[s.hero].size;
+        for b in crate::meant::beside(text, big) {
+            if s.cast.iter().all(|a| a.id != b.id) {
+                s.cast.push(Actor { id: b.id, kind: "found".into(), raw: Some(b.raw), colors: vec![], size: b.size, at: [0.0; 3], face: 0.0, k: 1.0, go: Default::default(), grow: None, joints: vec![], from: None, fall: None, said: 0, extra: true, near: "front".into() });
+            }
         }
     }
     let named = words(ask.head);
@@ -1832,6 +1854,10 @@ pub fn build(ask: &Ask) -> Made {
         for (n, c) in acts.iter().enumerate() {
             let t = a + step * n as f64;
             if c.contains("evening") && c.contains("day") || c.contains("gets dark") || c.contains("sun sets") {
+                s.dusk = Some(t);
+                continue;
+            }
+            if dawns && s.dusk.is_none() && told(c, &["dawn", "night to day", "night to morning", "night turns to morning", "night turns to day", "sun rises", "day breaks", "morning comes"]) {
                 s.dusk = Some(t);
                 continue;
             }
@@ -2094,6 +2120,10 @@ pub fn build(ask: &Ask) -> Made {
         None if flame => attrs.replace("sunlight=\"#c4c8ff\" sky=\"#6468a8\" ground=\"#4c4a84\"", "sunlight=\"#4a5290\" sky=\"#2c3058\" ground=\"#15152a\""),
         None => attrs,
     };
+    if dawns && hour == Hour::Night {
+        let t = s.dusk.unwrap_or(ask.main * 0.5);
+        s.moods = format!("    <mood at=\"{}s\" over=\"2s\" light=\"golden\" sun=\"-2 0.6 1\" sunlight=\"#ffc2a0\" sky=\"#a9a4d4\" ground=\"#8a7480\" background=\"sky #5b6aa8 #f4b49a\" stars=\"0\"/>\n", num(t));
+    }
     let own = s.ready.and_then(|r| crate::sets::all().into_iter().find(|p| p.name == r.0)).filter(|p| LIT.contains(&p.name));
     let (light, attrs) = own.as_ref().map_or((light, attrs), |p| (p.light, if p.air.is_empty() { String::new() } else { format!(" {}", p.air) }));
     let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]) || own.as_ref().is_some_and(|p| ["cave", "underwater"].contains(&p.name));

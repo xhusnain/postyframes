@@ -487,6 +487,16 @@ export class Engine {
     for (const r of this.reels.values()) r.close();
   }
 
+  times(n, blur) {
+    this.x.pf_times(n, blur);
+    return JSON.parse(this.said());
+  }
+
+  video(n, blur) {
+    const { width, height } = this.about, p = this.x.pf_video(n, blur);
+    return new Uint8Array(this.x.memory.buffer, p, (width * height * 3) / 2);
+  }
+
   frame(t) {
     const { width, height } = this.about, p = this.x.pf_frame(t);
     return new Uint8ClampedArray(this.x.memory.buffer, p, width * height * 4);
@@ -525,12 +535,13 @@ const BODY = `
     <time id="clock">0:00 / 0:00</time>
     <button id="loop" aria-label="Repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
     <button id="sound" aria-label="Sound" hidden><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+    <button id="save" aria-label="Save as MP4" title="Save as MP4" hidden><svg viewBox="0 0 24 24"><path d="M11 4h2v9l3.5-3.5 1.4 1.4L12 17l-5.9-6.1 1.4-1.4L11 13zM5 18h14v2H5z"/></svg></button>
     <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg></button>
   </div>
 `;
 
 class Player extends (globalThis.HTMLElement || Object) {
-  static observedAttributes = ["src", "loop", "muted", "values"];
+  static observedAttributes = ["src", "loop", "muted", "values", "save"];
 
   #at = 0;
   #paused = true;
@@ -553,6 +564,8 @@ class Player extends (globalThis.HTMLElement || Object) {
   #moved = 0;
   #alone = false;
   #wanted = {};
+  #film = null;
+  #saving = false;
   #q;
 
   constructor() {
@@ -566,6 +579,7 @@ class Player extends (globalThis.HTMLElement || Object) {
     q("seek").addEventListener("input", () => { this.currentTime = (q("seek").value / 1000) * this.duration; });
     q("loop").addEventListener("click", () => { this.loop = !this.loop; });
     q("sound").addEventListener("click", () => { this.muted = !this.muted; });
+    q("save").addEventListener("click", () => this.#download());
     q("full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : this.requestFullscreen && this.requestFullscreen()));
     this.addEventListener("keydown", (e) => {
       if (!this.controls) return;
@@ -587,6 +601,7 @@ class Player extends (globalThis.HTMLElement || Object) {
   attributeChangedCallback(name, old, now) {
     if (name === "src" && old !== now && this.isConnected) this.#start();
     if (name === "loop") this.#q("loop").setAttribute("aria-pressed", this.loop);
+    if (name === "save") this.#q("save").hidden = now === null;
     if (name === "muted" && now !== null) this.muted = true;
     if (name === "values" && old !== now && this.#ready) this.#asked().then((v) => this.set(v)).catch((e) => this.#fail(e));
   }
@@ -687,6 +702,7 @@ class Player extends (globalThis.HTMLElement || Object) {
   async load(film) {
     await this.ready;
     this.#take((await this.#open()).load(film));
+    this.#film = film;
     this.#say("change");
     return this.values;
   }
@@ -718,7 +734,7 @@ class Player extends (globalThis.HTMLElement || Object) {
     this.pause();
     if (this.#tune) this.#tune.pause();
     if (this.#engine) this.#engine.close();
-    this.#engine = this.#opening = this.#tune = this.#info = null;
+    this.#engine = this.#opening = this.#tune = this.#info = this.#film = null;
     this.#busy = null;
     this.#held = false;
     this.#at = 0;
@@ -751,13 +767,17 @@ class Player extends (globalThis.HTMLElement || Object) {
     mine.catch((e) => this.#ready === mine && this.#fail(e));
   }
 
-  #open() {
-    if (this.#opening) return this.#opening;
+  async #make(text = null) {
     const { home, files, facts } = this.#info;
     const get = (f) => fetch(new URL(f.split("/").map(encodeURIComponent).join("/"), home)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f + " is missing"))));
+    const [engine, film, known, ...rest] = await Promise.all([engineAt(new URL("postyframes.wasm", home).href), text ?? get("film.html").then((b) => new TextDecoder().decode(b)), facts ? get("sound.json") : null, ...files.map(get)]);
+    return Engine.open({ engine, film, files: Object.fromEntries(files.map((n, i) => [n, rest[i]])), facts: known, clips: this.#info.clips || {}, load: get });
+  }
+
+  #open() {
+    if (this.#opening) return this.#opening;
     const mine = (this.#opening = (async () => {
-      const [engine, film, known, ...rest] = await Promise.all([engineAt(new URL("postyframes.wasm", home).href), get("film.html"), facts ? get("sound.json") : null, ...files.map(get)]);
-      const e = await Engine.open({ engine, film: new TextDecoder().decode(film), files: Object.fromEntries(files.map((n, i) => [n, rest[i]])), facts: known, clips: this.#info.clips || {}, load: get });
+      const e = await this.#make();
       if (this.#opening !== mine) throw new Error("another film was opened");
       this.#engine = e;
       e.chip();
@@ -766,6 +786,49 @@ class Player extends (globalThis.HTMLElement || Object) {
     })());
     mine.catch((e) => { if (this.#opening === mine) { this.#opening = null; this.#fail(e); } });
     return mine;
+  }
+
+  async save(options = {}) {
+    await this.ready;
+    if (this.#saving) throw new Error("this film is being saved already");
+    this.#saving = true;
+    let own = null;
+    try {
+      const { save } = await import("./save.js");
+      await this.#open();
+      this.pause();
+      const { home, sound } = this.#info, values = this.values;
+      own = await this.#make(this.#film);
+      if (Object.keys(values).length) own.change(values);
+      await own.chip();
+      let tune = null;
+      if (sound) {
+        const r = await fetch(new URL("sound.m4a", home));
+        if (!r.ok) throw new Error("sound.m4a is missing");
+        tune = await r.arrayBuffer();
+      }
+      const told = (p) => { this.#say("saveprogress", p); options.onProgress?.(p); };
+      return await save(own, { ...options, sound: tune, onProgress: told });
+    } finally {
+      if (own) own.close();
+      this.#saving = false;
+    }
+  }
+
+  async #download() {
+    if (this.#saving) return;
+    const note = this.#q("note");
+    try {
+      const blob = await this.save({ onProgress: ({ frame, frames }) => { note.textContent = `Saving the video: ${Math.floor((frame * 100) / frames)}%`; } });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (this.#info.title || "film") + ".mp4";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      note.textContent = "";
+    } catch (e) {
+      note.textContent = "The video was not saved: " + e.message;
+    }
   }
 
   #take(about) {

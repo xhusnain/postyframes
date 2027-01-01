@@ -8,10 +8,6 @@ pub type Line = Vec<(f64, f64, f64, f64)>;
 
 const STEP: f64 = 1.0 / 60.0;
 
-pub fn line(path: &BezPath) -> (Line, f64) {
-    walked(path, false)
-}
-
 pub fn walked(path: &BezPath, lifts: bool) -> (Line, f64) {
     let (mut line, mut far): (Line, f64) = (vec![], 0.0);
     for s in path.segments() {
@@ -172,7 +168,7 @@ mod tests {
     use super::*;
 
     fn road() -> (Line, f64) {
-        line(&BezPath::from_svg("M 0 0 H 100 V 100").unwrap())
+        walked(&BezPath::from_svg("M 0 0 H 100 V 100").unwrap(), false)
     }
 
     #[test]

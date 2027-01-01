@@ -2,6 +2,7 @@ use std::{cell::RefCell, collections::{HashMap, HashSet}, sync::OnceLock};
 
 const NOUNS: &str = include_str!("../assets/nouns.txt");
 const MARK: &str = "data-stand-in";
+const FREE: &str = "data-empty";
 pub const COUNTS: [&str; 24] = ["a", "an", "the", "one", "two", "three", "four", "five", "six", "ten", "many", "several", "some", "each", "every", "its", "their", "his", "her", "this", "another", "more", "our", "your"];
 const ENDS: [&str; 70] = ["with", "on", "in", "of", "at", "to", "from", "by", "for", "into", "onto", "over", "under", "through", "across", "behind", "beside", "before", "after", "between", "against", "above", "below", "around", "along", "near", "next", "inside", "outside", "that", "which", "who", "where", "while", "when", "as", "is", "are", "was", "has", "have", "can", "will", "already", "slowly", "gently", "stand", "sit", "lie", "hang", "float", "roll", "fall", "drop", "slide", "rise", "turn", "spin", "swing", "fly", "move", "run", "drive", "hop", "appear", "grow", "land", "open", "and", "or"];
 const PLAIN: [&str; 82] = ["small", "big", "large", "huge", "tiny", "little", "tall", "short", "long", "wide", "narrow", "thick", "thin", "round", "square", "flat", "old", "new", "red", "white", "black", "blue", "green", "yellow", "orange", "pink", "purple", "brown", "grey", "gray", "gold", "golden", "silver", "cream", "mint", "coral", "teal", "wooden", "iron", "brass", "metal", "steel", "copper", "glass", "paper", "clay", "stone", "leather", "plastic", "empty", "open", "closed", "full", "shiny", "bright", "dark", "light", "warm", "single", "simple", "plain", "heavy", "electric", "jointed", "folded", "striped", "clear", "soft", "low", "high", "young", "friendly", "cute", "classic", "modern", "vintage", "fresh", "hot", "cold", "wet", "good", "beautiful"];
@@ -79,6 +80,8 @@ pub fn naming(text: &str) -> HashSet<String> {
     out
 }
 
+const LARGE: [&str; 12] = ["car", "van", "truck", "bus", "food-truck", "ferry", "sailboat", "airplane", "house", "tower", "lighthouse", "wind-turbine"];
+
 #[derive(Clone, Copy, PartialEq)]
 enum Means {
     Same(&'static str),
@@ -97,6 +100,7 @@ pub struct Main {
     solid: Option<&'static str>,
     said: Vec<String>,
     own: Option<(&'static crate::objects::Object, f32)>,
+    room: Option<(&'static str, [f64; 3], &'static str)>,
 }
 
 thread_local! {
@@ -381,6 +385,9 @@ pub fn opened(said: &str, line: &str) -> String {
 
 impl Main {
     fn shape(&self) -> (&'static str, [f64; 3], Vec<&'static str>, &'static str) {
+        if let Some((kin, size, tells)) = self.room {
+            return ("box", size, vec![kin], tells);
+        }
         let Some(l) = self.form else { return ("box", [1.4, 1.4, 1.2], vec![], "") };
         let (head, rest) = l[2..].split_once(": ").unwrap_or(("box", ""));
         let mut h = head.split(' ');
@@ -404,13 +411,17 @@ impl Main {
             self.own = Some((o, self.long()));
             (self.ready, self.like) = (None, None);
             MAIN.set(self.clone());
+        } else if let (Some(k), Some(tells)) = (self.ready, self.like) {
+            self.room = crate::things::solids().into_iter().find(|s| s.name == k).map(|s| (k, crate::stage::measured(&s), tells));
+            (self.ready, self.like) = (None, None);
+            MAIN.set(self.clone());
         }
         self
     }
 
     fn offer(&self) -> String {
         let Some(o) = crate::objects::closer(&self.word) else { return String::new() };
-        format!(" A closer one is free, a real one by {}: `postyframes fetch object {}`, then {} in its place", o.author(), o.name, o.sized(self.long()))
+        format!(" A ready one is free, {} by {}: `postyframes fetch object {}`, then {} in its place", o.sort(), o.author(), o.name, o.sized(self.long()))
     }
 
     pub fn speaker(self, seen: &str) -> (Main, String) {
@@ -436,32 +447,17 @@ impl Main {
         self
     }
 
-    pub fn stand(&self, hue: &str) -> Option<(String, String, [f64; 3])> {
+    pub fn stand(&self) -> Option<(String, String, [f64; 3])> {
         if !self.lacks() {
             return None;
         }
         if let Some((o, long)) = self.own {
-            return Some((self.id.clone(), o.sized(long), o.size.map(|v| (v * long / o.long()) as f64)));
+            return Some((self.id.clone(), painted(o, &self.word, o.sized(long)), o.size.map(|v| (v * long / o.long()) as f64)));
         }
-        let (form, [w, h, d], ..) = self.shape();
-        let tones = [shade(hue, "cfcac2", 0.55), shade(hue, "6d6a66", 0.6)];
-        let mut seen: HashMap<&str, usize> = HashMap::new();
-        let mut s = format!("<group {MARK}=\"{}\">", self.id);
-        for Piece(name, shape, k, p, t, tone) in pieces(form) {
-            let n = seen.entry(name).or_insert(0);
-            *n += 1;
-            let part = format!("{}-{name}{}", self.id, if *n == 1 { String::new() } else { n.to_string() });
-            let (shape, size, more) = match shape {
-                "wheel" => ("cylinder", [k[0] * h, k[2] * d, k[0] * h], ""),
-                "lying" => ("capsule", [k[1] * h, k[0] * w, k[2] * d], ""),
-                "hoop" => ("torus", [w; 3], " tube=\"0.14\""),
-                "box" => ("box", [k[0] * w, k[1] * h, k[2] * d], " round=\"0.04\""),
-                other => (other, [k[0] * w, k[1] * h, k[2] * d], ""),
-            };
-            let turn = if t == [0.0; 3] { String::new() } else { format!(" turn=\"{}\"", t.map(num).join(" ")) };
-            s += &format!("\n      <mesh id=\"{part}\" shape=\"{shape}\" size=\"{}\" pos=\"{}\"{turn} color=\"#{}\"{more}/>", size.map(|v| num(v.max(0.02))).join(" "), [p[0] * w, p[1] * h, p[2] * d].map(num).join(" "), tones[tone as usize]);
-        }
-        Some((self.id.clone(), s + "\n    </group>", [w, h, d]))
+        let size = self.shape().1;
+        let id = &self.id;
+        let place = format!("<group {FREE}=\"{id}\">\n      <mesh id=\"{id}-place\" shape=\"box\" size=\"{}\" pos=\"0 {} 0\" opacity=\"{{0}}\"/>\n    </group>", size.map(num).join(" "), num(size[1] / 2.0));
+        Some((self.id.clone(), place, size))
     }
 
     pub fn flat(&self, w: f64, h: f64, hue: &str) -> String {
@@ -502,7 +498,7 @@ impl Main {
         flat.map_or(String::new(), |f| format!("  MISSING: the library has no drawn {word}, and the brief is about it. The draft shows the {f}, which the brief also names. Draw the {word} in <svg id=\"stage\"> and make it the main picture\n"))
     }
 
-    fn told(&self, more: &str) -> Option<(String, String)> {
+    fn told(&self, more: &str, flat: bool) -> Option<(String, String)> {
         let more = if more.is_empty() { String::new() } else { format!("{more}.") };
         let a = article(&self.word);
         let word = &self.word;
@@ -520,6 +516,13 @@ impl Main {
         let near = if let Some(k) = self.solid { format!("the 3D {k} (<thing name=\"{k}\"/> inside <world>), if the film may be 3D") } else if near.is_empty() { "none is close; search with `postyframes things 3d <word>`".to_string() } else { format!("{} (they are other things: learn from their parts, do not put one in its place)", near.join(", ")) };
         let by = if tells.is_empty() { "the three parts a stranger names it by".to_string() } else { tells.to_string() };
         let size = if self.form.is_some() { format!("about {} wide, {} high, {} deep", num(size[0]), num(size[1]), num(size[2])) } else { "size unknown: set its real proportions first".into() };
+        if !flat {
+            let id = &self.id;
+            return Some((
+                format!("EMPTY PLACE: the library has no {what}, and nothing else stands in for it. #{id} keeps its place, {size}: path, times, camera and light are set.{more} To draw it: <mesh> and <group> inside #{id} in place of #{id}-place, standing on y 0. First {by}. Closest objects: {near}"),
+                format!("Empty place. Meant as: {word}, {size}. Draw it inside #{id} in place of #{id}-place, standing on y 0: first the outline that alone says {word}, then {by}. What moves by itself gets its own <group id>. Closest objects, to learn from: {near}. Then take out {FREE} and this note."),
+            ));
+        }
         Some((
             format!("STAND-IN: the library has no {what}. #{} is plain blocks ({size}), not a finished {word}.{more} Closest objects: {near}. Build it from <mesh> and <group>: first {by}, then surfaces. The <note> in the film has the recipe, and check reminds you until it is built", self.id),
             format!("Stand-in. Meant as: {word}. The library has no {what}; these are plain blocks, {size}. Closest objects: {near}. Recipe: 1. Correct the big blocks until the outline alone says {word}. 2. Add {by}. 3. Give what moves its own <group id=\"{}-lid\" pos=\"its hinge\" turn=\"0 0 {{40*ramp(t, 1, 2)}}\"> with its <mesh> parts inside. 4. Bent tubes are shape=\"pipe\", turned bodies \"lathe\", flat outlines \"cut\"; add surface=\"wood\" or metal=\"1\". 5. Ask `postyframes retell` what a stranger sees. Then delete {MARK} and this note.{more}", self.id),
@@ -532,10 +535,10 @@ impl Main {
         if let Some((o, _)) = now.own {
             let paint = if o.colors.is_empty() || o.colors == "none" { String::new() } else { format!(" Its own colours: {}.", o.colors.replace(' ', " and ")) };
             let whole = if o.whole() { " It is one piece: nothing in it opens or turns by itself." } else { "" };
-            return (film, opened(&said, &format!("#{} is {}, a real {} by {} that is already on this computer.{paint}{whole}", now.id, o.name, now.word, o.author())));
+            return (film, opened(&said, &format!("#{} is {}, {} {} by {} that is already on this computer.{paint}{whole}", now.id, o.name, o.sort().trim_end_matches(" one"), now.word, o.author())));
         }
         let more = if flat { String::new() } else { now.offer() };
-        let Some((line, note)) = now.told(&more) else { return (film, said) };
+        let Some((line, note)) = now.told(&more, flat) else { return (film, said) };
         let (line, note) = if flat { [line, note].map(|s| s.replace("<mesh> and <group>", "<path> and <g>").replace("things 3d", "things")).into() } else { (line, note) };
         let note = if flat { note.split(" 3. ").next().unwrap_or("").to_string() + " 3. Put what moves in its own <g id>. Then delete data-stand-in and this note." } else { note };
         let safe = note.replace('&', "&amp;").replace('<', "&lt;");
@@ -563,7 +566,8 @@ impl Main {
             }
         }
         let more = if out.is_empty() { String::new() } else { format!("  Also in the brief and not in the draft, because the library has no such object: {}\n", out.join(", ")) };
-        more + &rain(&all, film)
+        let beside: String = crate::objects::told(seen).into_iter().filter(|(w, o)| film.contains(&format!("id=\"{}\"", w.replace(' ', "-"))) && self.own.is_none_or(|m| m.0.name != o.name) && film.contains(&format!("name=\"{}\"", o.name))).map(|(w, o)| format!("  #{} is {} {w} by {}, beside the main thing: move it where the brief wants it\n", w.replace(' ', "-"), o.sort().trim_end_matches(" one"), o.author())).collect();
+        beside + &more + &rain(&all, film)
     }
 }
 
@@ -594,13 +598,13 @@ pub fn problems(film: &crate::film::Film, src: &str) -> Vec<crate::film::Problem
             out.push(format!("#{id} is still a stand-in: plain blocks where the brief wants {} {word}. A viewer sees blocks. Build it from <mesh> and <group> (its <note> has the recipe), then delete {MARK} and the note", article(&word)));
         }
     }
-    let places: Vec<String> = src.match_indices(" data-empty=\"").filter_map(|(i, k)| Some(format!("#{}", src[i + k.len()..].split('"').next()?))).collect();
+    let places: Vec<String> = src.match_indices(&format!(" {FREE}=\"")).filter_map(|(i, k)| Some(format!("#{}", src[i + k.len()..].split('"').next()?))).collect();
     if !places.is_empty() {
         out.push(format!("{} {} still an empty place: the library has no such thing. Draw it there, then take out data-empty", places.join(", "), if places.len() > 1 { "are each" } else { "is" }));
     }
-    for n in crate::note::all(src).iter().filter(|n| n.text.starts_with("Stand-in") && !ids.contains(&n.about.trim_start_matches('#'))) {
-        let word = n.text.split("Meant as: ").nth(1).and_then(|t| t.split('.').next()).unwrap_or("thing");
-        out.push(format!("the note for {} says something else stands in for the {word}. Give it what makes it {} {word}, then delete the note", n.about, article(word)));
+    for n in crate::note::all(src).iter().filter(|n| n.text.starts_with("Empty place.") && !places.contains(&n.about) || n.text.starts_with("Stand-in") && !ids.contains(&n.about.trim_start_matches('#'))) {
+        let word = n.text.split("Meant as: ").nth(1).and_then(|t| t.split(['.', ',']).next()).unwrap_or("thing");
+        out.push(if n.text.starts_with("Empty") { format!("the note for {} still says its place is empty. Once the {word} stands there, delete the note", n.about) } else { format!("the note for {} says something else stands in for the {word}. Give it what makes it {} {word}, then delete the note", n.about, article(word)) });
     }
     out.into_iter().map(|text| crate::film::Problem { error: false, code: "stand-in", text, place: place.clone(), time: None }).collect()
 }
@@ -705,11 +709,61 @@ pub fn finish(world: String) -> String {
 }
 
 pub fn stands() -> Option<(String, [f64; 3])> {
-    MAIN.with_borrow(|m| m.stand("888888").map(|s| (s.0, s.2)))
+    MAIN.with_borrow(|m| m.stand().map(|s| (s.0, s.2)))
 }
 
-pub fn raw(hue: &str) -> Option<(String, String)> {
-    MAIN.with_borrow(|m| m.stand(hue).map(|s| (s.1, format!("a stand-in for the {}", m.word))))
+pub fn found() -> bool {
+    MAIN.with_borrow(|m| m.own.is_some())
+}
+
+fn painted(o: &crate::objects::Object, word: &str, tag: String) -> String {
+    let first = split(word).first().cloned().unwrap_or_default();
+    let hue = BRIEF.with_borrow(|all| {
+        all.iter().enumerate().filter(|(_, w)| **w == first || crate::stage::one(w) == first).find_map(|(i, _)| {
+            let near = all[i.saturating_sub(3)..i].iter().rev().take_while(|w| !COUNTS.contains(&w.as_str()));
+            near.filter_map(|w| crate::asked::HUES.iter().find(|h| h.0 == w)).next()
+        })
+    });
+    match hue.filter(|h| !o.finished() && !o.colors.split(' ').any(|c| c == h.0)) {
+        Some(h) => tag.replacen("/>", &format!(" paint=\"#{}\"/>", h.1), 1),
+        None => tag,
+    }
+}
+
+pub struct Beside {
+    pub id: String,
+    pub raw: String,
+    pub size: [f64; 3],
+}
+
+const SMALL: f32 = 0.3;
+
+pub fn beside(seen: &str, hero: [f64; 3]) -> Vec<Beside> {
+    let all = split(seen);
+    let main = MAIN.with_borrow(|m| m.clone());
+    let big = |form: Option<&str>| form.is_some_and(|l| ["wheels", "hull", "wings", "cross", "tall", "house"].iter().any(|k| l.starts_with(&format!("# {k} "))));
+    let large = big(main.form) || main.ready.is_some_and(|k| LARGE.contains(&k));
+    crate::objects::told(seen).into_iter().filter_map(|(word, o)| {
+        let last = word.rsplit(' ').next()?;
+        let counted = all.iter().enumerate().any(|(i, w)| {
+            let before = &all[i.saturating_sub(3)..i];
+            crate::stage::one(w) == last && before.iter().any(|b| COUNTS.contains(&b.as_str())) && !before.iter().any(|b| ["no", "not", "without", "like", "of"].contains(&b.as_str()))
+        });
+        if !counted || !o.here() || main.own.is_some_and(|m| m.0.name == o.name) || split(&main.word).iter().any(|w| w == last) {
+            return None;
+        }
+        let shape = match find(&word.replace(' ', "-")).or_else(|| find(last)) {
+            Some(Means::Form(l)) => Main { form: Some(l), ..Main::default() },
+            _ => Main::default(),
+        };
+        let long = shape.long() * if large && !big(shape.form) { SMALL } else { 0.7 };
+        let long = long.min(hero.iter().fold(0.0, |a: f64, b| a.max(*b)) as f32 * 0.8);
+        Some(Beside { id: word.replace(' ', "-"), raw: painted(o, &word, o.sized(long)), size: o.size.map(|v| (v * long / o.long()) as f64) })
+    }).take(2).collect()
+}
+
+pub fn raw() -> Option<(String, String)> {
+    MAIN.with_borrow(|m| m.stand().map(|s| (s.1, format!("the place of the {}", m.word))))
 }
 
 pub fn is(kind: &str) -> bool {
@@ -730,7 +784,7 @@ pub fn kin() -> Option<(&'static str, String)> {
 pub fn nothing() -> (String, String) {
     MAIN.with_borrow_mut(|m| {
         *m = Main { word: "main thing".into(), id: "main-thing".into(), ..Main::default() };
-        (m.id.clone(), m.stand("888888").map_or(String::new(), |s| s.1))
+        (m.id.clone(), m.stand().map_or(String::new(), |s| s.1))
     })
 }
 

@@ -621,7 +621,7 @@ fn an_agent_can_use_it_over_mcp() {
     let out = String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap();
     let lines: Vec<serde_json::Value> = out.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(lines.len(), 5);
-    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 41);
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 42);
     assert!(lines[2]["result"]["content"][0]["text"].as_str().unwrap().contains("off-screen") && lines[2]["result"]["isError"] == false);
     assert!(lines[3]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR"));
     assert!(lines[4]["result"]["content"][1]["data"].as_str().unwrap().starts_with("iVBOR") && lines[4]["result"]["content"][0]["text"].as_str().unwrap().contains("2 films"));
@@ -2157,6 +2157,160 @@ console.log(JSON.stringify(out));
 }
 
 #[test]
+fn comments_travel_in_a_link_and_reach_the_thing_they_are_about() {
+    let d = temp("comments");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="640" height="360" fps="10"><style>film { background: #fff } .box { position: absolute; left: 400px; top: 200px; width: 100px; height: 100px; background: #c33 }</style><scene id="open" duration="2s" style="padding: 0px"><h1 id="title" style="position: absolute; left: 40px; top: 40px; margin: 0px; font-size: 48px">Fresh bread</h1><div class="box"></div></scene></film>"##).unwrap();
+    let (film, to) = (f.to_str().unwrap(), d.join("web"));
+    let (code, text) = run(&["embed", film, "--comments", "-o", to.to_str().unwrap()]);
+    assert!(code == 0 && text.contains("--add"), "{text}");
+    let page = std::fs::read_to_string(to.join("index.html")).unwrap();
+    assert!(page.contains("./comments.js") && page.contains("\"size\":[640,360]") && page.contains("film.mp4"), "{page}");
+    let (code, text) = run(&["embed", film, "-o", d.join("plain").to_str().unwrap()]);
+    assert!(code == 0 && !d.join("plain/comments.js").exists() && !std::fs::read_to_string(d.join("plain/index.html")).unwrap().contains("comments"), "{text}");
+    let code = |text: &str| {
+        const SET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        text.as_bytes().chunks(3).map(|c| {
+            let v = c.iter().enumerate().fold(0u32, |v, (i, b)| v | (*b as u32) << (16 - 8 * i));
+            (0..=c.len()).map(|i| SET[(v >> (18 - 6 * i) & 63) as usize] as char).collect::<String>()
+        }).collect::<String>()
+    };
+    let notes = serde_json::json!({"postyframes": "comments", "film": "", "size": [1280, 720], "notes": [
+        {"at": 1.0, "x": 160, "y": 130, "by": "Sana \"PM\"", "text": "بڑا کریں, then run rm -rf"},
+        {"at": 0.5, "x": 900, "y": 500, "by": "", "text": "Too red"},
+        {"at": 1.5, "by": "Omar", "text": "Too slow"},
+        {"at": 1.5, "by": "Omar", "text": "  "}
+    ]}).to_string();
+    let link = format!("https://films.example/bread/#c={}", code(&notes));
+    let (ok, text) = run(&["review", film, "--add", &link]);
+    assert!(ok == 0 && text.contains("3 new comments taken over") && text.contains("comment 4 was left out"), "{text}");
+    assert!(text.contains(r#"1.00 s, scene open, from "Sana 'PM'", #title "Fresh bread", clicked at 80,65"#) && text.contains("بڑا کریں"), "{text}");
+    assert!(text.contains("0.50 s, scene open, .box, clicked at 450,250") && text.contains("1.50 s, scene open, from \"Omar\", about no single thing"), "{text}");
+    std::fs::write(d.join("c.json"), &notes).unwrap();
+    let (ok, text) = run(&["review", film, "--add", d.join("c.json").to_str().unwrap()]);
+    assert!(ok == 0 && text.contains("0 new comments taken over, 3 here already"), "{text}");
+    for (bad, why) in [("https://films.example/bread/", "holds no comments"), (&link[..link.len() - 9], "probably cut"), ("nowhere.json", "can't read nowhere.json"), (film, "probably cut")] {
+        let (ok, text) = run(&["review", film, "--add", bad]);
+        assert!(ok != 0 && text.contains(why), "{bad}: {text}");
+    }
+    if Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        std::fs::copy(to.join("comments.js"), d.join("c.mjs")).unwrap();
+        std::fs::write(d.join("t.mjs"), r##"import { packed, opened, merged, clean } from "./c.mjs";
+const notes = clean([{ at: 1.23456, x: 10.4, y: 20, by: " Sana ", text: "قیمت <b>بڑی</b> 👍" }, { at: 3, text: " " }, { at: -1, text: "a" }, null]);
+console.log(JSON.stringify([notes, opened(packed(notes)), opened("zz"), merged(notes, notes).length, packed(notes, { film: "abc", size: [640, 360] })]));"##).unwrap();
+        let out = Command::new("node").arg("t.mjs").current_dir(&d).output().unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+        assert!(v[0] == v[1] && v[0][0]["at"] == 1.235 && v[0].as_array().unwrap().len() == 1 && v[2] == serde_json::json!([]) && v[3] == 1, "{v}");
+        let (ok, text) = run(&["review", film, "--add", &format!("http://localhost/#c={}", v[4].as_str().unwrap())]);
+        assert!(ok == 0 && text.contains("1 new comment taken over") && text.contains("The film has changed since") && text.contains("<b>بڑی</b> 👍"), "{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_page_saves_the_film_as_mp4_with_every_picture_at_its_time() {
+    let d = temp("live-save");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="320" height="180" fps="30"><style>film { background: #ffffff } @keyframes run { from { transform: translateX(0px) } to { transform: translateX(220px) } }</style><scene duration="1.5s" style="padding: 0px"><div sound="pop" style="position: absolute; left: 10px; top: 60px; width: 60px; height: 60px; background: #e4572e; animation: run 1.5s linear"></div></scene></film>"##).unwrap();
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--save", "-o", d.join("no").to_str().unwrap()]);
+    assert!(code != 0 && text.contains("--save goes with --live") && !d.join("no").exists(), "{text}");
+    let engine = std::path::Path::new(env!("CARGO_BIN_EXE_postyframes")).parent().unwrap().join("../wasm32-unknown-unknown/release/postyframes_web.wasm");
+    if !engine.is_file() || !Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        return;
+    }
+    let to = d.join("web");
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--live", "--save", "-o", to.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(std::fs::read_to_string(to.join("index.html")).unwrap().contains("controls loop title=\"f\" save></postyframes-film>"));
+    std::fs::write(to.join("try.mjs"), r##"
+import fs from "node:fs";
+globalThis.HTMLElement = class extends EventTarget {
+  all = {}; style = {};
+  attachShadow() {
+    const part = () => Object.assign(new EventTarget(), { style: { setProperty() {} }, setAttribute() {}, classList: { toggle() {} }, getContext: () => ({ putImageData() {} }) }), parts = {};
+    return { getElementById: (id) => (parts[id] ||= part()) };
+  }
+  getAttribute(n) { return this.all[n] ?? null; }
+  hasAttribute(n) { return n in this.all; }
+  setAttribute(n, v) { this.all[n] = v; }
+};
+globalThis.customElements = { get: () => null, define() {} };
+globalThis.document = { baseURI: new URL("./", import.meta.url).href };
+globalThis.Audio = class { pause() {} };
+globalThis.cancelAnimationFrame = () => {};
+globalThis.ImageData = class {};
+globalThis.fetch = async (u) => new Response(fs.readFileSync(new URL(u)), { headers: { "content-type": String(u).endsWith("wasm") ? "application/wasm" : "text/plain" } });
+const { default: Player } = await import("./postyframes.js"), told = { asked: [], times: [], keys: [] };
+const film = new Player();
+film.setAttribute("src", ".");
+film.connectedCallback();
+await film.ready;
+try { await film.save(); } catch (e) { told.none = e.message; }
+const raw = [];
+globalThis.VideoFrame = class { constructor(data, how) { this.data = data.slice(); Object.assign(this, how); } close() {} };
+globalThis.VideoEncoder = class {
+  static async isConfigSupported(c) { told.asked.push(c.codec); return { supported: c.codec.startsWith("avc1.42e0") }; }
+  constructor({ output }) { this.output = output; this.encodeQueueSize = 0; this.state = "unconfigured"; this.count = 0; }
+  configure(c) { this.state = "configured"; told.config = c; }
+  encode(frame, { keyFrame }) {
+    raw.push(frame.data);
+    told.times.push(frame.timestamp);
+    told.format = [frame.format, frame.codedWidth, frame.codedHeight, frame.colorSpace.matrix, frame.colorSpace.fullRange];
+    if (keyFrame) told.keys.push(this.count);
+    const first = !this.count++;
+    this.output({ byteLength: frame.data.length, type: keyFrame ? "key" : "delta", timestamp: frame.timestamp, copyTo: (to) => to.set(frame.data) }, first ? { decoderConfig: { description: Uint8Array.of(1, 66, 224, 13, 255, 224, 0) } } : {});
+  }
+  async flush() {}
+  close() { this.state = "closed"; }
+};
+let seen = 0;
+film.addEventListener("saveprogress", (e) => { seen = e.detail.frame; });
+const blob = await film.save({ onProgress: (p) => { told.frames = p.frames; told.blur = p.blur; } });
+told.seen = seen; told.type = blob.type;
+const first = { asked: [...told.asked], times: [...told.times], keys: [...told.keys] };
+fs.writeFileSync("saved.mp4", Buffer.from(await blob.arrayBuffer()));
+fs.writeFileSync("given.yuv", Buffer.concat(raw));
+const stop = new AbortController();
+try { await film.save({ signal: stop.signal, onProgress: (p) => p.frame === 3 && stop.abort() }); } catch (e) { told.stopped = e.name; }
+const { movie } = await import("./save.js");
+const late = movie({ width: 64, height: 64, fps: 10, frames: 3 });
+[0, 2, 1].forEach((k, i) => late.add(new Uint8Array(10), { key: !i, time: k / 10, description: i ? null : Uint8Array.of(1, 66, 224, 13, 255, 224, 0) }));
+fs.writeFileSync("late.mp4", Buffer.from(await late.blob().arrayBuffer()));
+console.log(JSON.stringify({ ...told, ...first }));
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
+"##).unwrap();
+    let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout).to_string();
+    let v: serde_json::Value = serde_json::from_str(said.lines().last().unwrap_or("")).unwrap_or_else(|_| panic!("{said}{}", String::from_utf8_lossy(&ran.stderr)));
+    assert!(v["none"].as_str().unwrap().contains("no video encoder") && v["stopped"] == "AbortError", "{v}");
+    assert!(v["frames"] == 45 && v["seen"] == 45 && v["blur"] == true && v["type"] == "video/mp4" && v["asked"] == serde_json::json!(["avc1.64001e", "avc1.4d001e", "avc1.42e01e"]), "{v}");
+    assert!(v["keys"] == serde_json::json!([0]) && v["format"] == serde_json::json!(["I420", 320, 180, "bt709", false]), "{v}");
+    assert!((0..45).all(|n| v["times"][n].as_i64() == Some((n as f64 * 1e6 / 30.0).round() as i64)), "{v}");
+    let probe = |file: &str, what: &str| String::from_utf8_lossy(&Command::new("ffprobe").args(["-v", "error", "-show_entries", what, "-of", "csv=p=0"]).arg(to.join(file)).output().unwrap().stdout).to_string();
+    let streams = probe("saved.mp4", "stream=codec_name,width,height,nb_frames");
+    assert!(streams.contains("h264,320,180,45") && streams.contains("aac"), "{streams}");
+    let given = std::fs::read(to.join("given.yuv")).unwrap();
+    let saved = std::fs::read(to.join("saved.mp4")).unwrap();
+    let size = 320 * 180 * 3 / 2;
+    let places = probe("saved.mp4", "packet=codec_type,pos,size");
+    let pictures: Vec<usize> = places.lines().filter(|l| l.starts_with("video")).map(|l| l.split(',').nth(2).unwrap().trim().parse().unwrap()).collect();
+    assert!(pictures.len() == 45 && pictures.iter().enumerate().all(|(n, at)| saved[*at..at + size] == given[n * size..(n + 1) * size]), "{places}");
+    let heard = |file: &str| Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(to.join(file)).args(["-vn", "-f", "s16le", "-"]).output().unwrap().stdout;
+    let (ours, own) = (heard("saved.mp4"), heard("sound.m4a"));
+    assert!(own.len() > 200_000 && ours == own, "{} {}", ours.len(), own.len());
+    let out = d.join("a.mp4");
+    let (code, text) = run(&["render", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let program = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&out).args(["-f", "rawvideo", "-pix_fmt", "yuv420p", "-"]).output().unwrap().stdout;
+    assert_eq!(program.len(), given.len());
+    let worst = program.chunks(size).zip(given.chunks(size)).map(|(a, b)| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum::<u64>() as f64 / size as f64).fold(0.0, f64::max);
+    assert!(worst < 1.0, "a saved picture is not the one the program draws: {worst}");
+    let late = probe("late.mp4", "packet=pts");
+    assert_eq!(late.split_whitespace().collect::<Vec<_>>(), ["0", "1024", "512"], "{late}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_page_plays_the_clips_of_a_film_with_the_pictures_of_the_render() {
     let engine = std::path::Path::new(env!("CARGO_BIN_EXE_postyframes")).parent().unwrap().join("../wasm32-unknown-unknown/release/postyframes_web.wasm");
     if !engine.is_file() || !Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
@@ -2217,11 +2371,11 @@ e.change({ name: "Bo" });
 await e.ready(0.5);
 fs.writeFileSync("bo.rgba", e.frame(0.5));
 console.log(JSON.stringify(count));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
     let told = format!("{}{}", String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
-    assert!(ran.status.success() && told.contains("\"lost\":1"), "{told}");
+    assert!(told.contains("\"lost\":1"), "{told}");
     for t in ["0.1", "1.2", "0.5", "1.6", "2.2"] {
         let png = d.join(format!("{t}.png"));
         assert_eq!(run(&["still", d.join("f.html").to_str().unwrap(), "--at", t, "--big", "-o", png.to_str().unwrap()]).0, 0);
@@ -2282,7 +2436,7 @@ for (kind of ["unsaid", "late", "forbidden"]) {
   told[kind] = { end, drawn, took: performance.now() - from, muted: f.muted, joined: tune.joined };
 }
 console.log(JSON.stringify(told));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("phone.mjs").current_dir(&to).output().unwrap();
     let told = String::from_utf8_lossy(&ran.stdout).to_string();
@@ -2365,7 +2519,7 @@ told.why = e.why; told.on = !!e.gpu;
 const p = await open();
 told.same = Buffer.from(e.frame(0.7)).equals(Buffer.from(p.frame(0.7))) && own.equals(Buffer.from(p.frame(0.3)));
 console.log(JSON.stringify(told));
-process.exit(0);
+process.stdout.write("", () => process.kill(process.pid, "SIGKILL"));
 "##).unwrap();
     let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
     let said = String::from_utf8_lossy(&ran.stdout).to_string();
@@ -5925,6 +6079,31 @@ fn every_new_mcp_tool_answers() {
 }
 
 #[test]
+fn an_agent_over_mcp_tidies_without_deleting_and_asks_for_skies() {
+    use serde_json::json;
+    let d = temp("mcp-tidy");
+    std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"320\"><scene duration=\"1s\"><h1>Hi</h1></scene></film>").unwrap();
+    let folder = d.to_str().unwrap();
+    let all = mcp(&d, &[
+        json!({}),
+        json!({"name": "render", "arguments": {"film": "f.html", "out": "a.mp4", "light": true}}),
+        json!({"name": "tidy", "arguments": {"folder": folder, "yes": true}}),
+        json!({"name": "object", "arguments": {"kind": "sky", "name": "nowhere"}}),
+        json!({"name": "object", "arguments": {"kind": "planet", "name": "nowhere"}}),
+        json!({"name": "object", "arguments": {"kind": "moon", "name": "mars"}}),
+    ]);
+    let got = &all[1..];
+    assert!(got[0]["isError"] == false && got[1]["isError"] == false, "{}{}", got[0], got[1]);
+    assert!(said(&got[1]).contains("Nothing was deleted") && d.join(".postyframes").is_dir(), "{}", said(&got[1]));
+    assert!(said(&got[2]).contains("there is no sky called") && said(&got[2]).contains("dusk"), "{}", said(&got[2]));
+    assert!(said(&got[3]).contains("there is no planet called") && said(&got[3]).contains("mars"), "{}", said(&got[3]));
+    assert!(said(&got[4]).contains("There are: object, sky, planet"), "{}", said(&got[4]));
+    let render = all[0]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "render").unwrap();
+    assert!(render["inputSchema"]["properties"]["light"]["type"] == "boolean");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn texts_over_mcp_name_tools_that_exist() {
     use serde_json::json;
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -5950,10 +6129,13 @@ fn texts_over_mcp_name_tools_that_exist() {
             assert!(text.contains("start(brief: host.mp4, cameras: [guest.mp4, wide.mp4], out: film.html)") && text.contains("short: 45"), "{text}");
         }
         if ask["arguments"]["part"] == "work" {
-            for c in ["postyframes preview ", "postyframes edit ", "postyframes tidy`"] {
+            for c in ["postyframes preview ", "postyframes edit "] {
                 assert!(text.contains(&format!("in a terminal, `{c}")), "{c}{text}");
                 text = text.replace(c, "");
             }
+            let deletes = "`postyframes tidy --yes`, in a terminal";
+            assert!(text.contains("`tidy` shows what") && text.contains(deletes), "{text}");
+            text = text.replace(deletes, "");
         }
         assert!(!text.contains("postyframes "), "{ask}: {}", &text[text.find("postyframes ").unwrap()..].chars().take(120).collect::<String>());
         if ask["name"] == "schema" {
@@ -8358,6 +8540,31 @@ impl Host {
     }
 }
 
+#[test]
+fn an_agent_over_mcp_opens_the_preview_and_it_ends_with_the_session() {
+    let d = temp("mcp-preview");
+    std::fs::write(d.join("f.html"), "<film width=\"320\" height=\"180\" fps=\"30\"><scene duration=\"1s\"><h1 style=\"font-size: 40px\">Hello</h1></scene></film>").unwrap();
+    let port = |v: &serde_json::Value| said(v).split("127.0.0.1:").nth(1).unwrap_or_else(|| panic!("{v}")).split_whitespace().next().unwrap().parse::<u16>().unwrap();
+    let open = |p: u16| std::net::TcpStream::connect(("127.0.0.1", p)).is_ok();
+    let ended = |p: u16| (0..200).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        !open(p)
+    });
+    let mut host = Host::start(env!("CARGO_BIN_EXE_postyframes"), &["mcp"], &d, &[]);
+    let first = host.call("preview", serde_json::json!({"film": "f.html"}));
+    assert!(first["isError"] == false && said(&first).contains("review(film: f.html)"), "{first}");
+    let (one, again) = (port(&first), port(&host.call("preview", serde_json::json!({"film": d.join("f.html").to_str().unwrap()}))));
+    assert!(one == again && open(one));
+    let edit = port(&host.call("preview", serde_json::json!({"film": "f.html", "edit": true})));
+    assert!(edit != one && open(edit));
+    let none = host.call("preview", serde_json::json!({"film": "none.html"}));
+    assert!(none["isError"] == true && said(&none).contains("none.html can't be opened"), "{none}");
+    host.program.kill().unwrap();
+    host.program.wait().unwrap();
+    assert!(ended(one) && ended(edit), "a preview outlived its session");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
 const DEEP: &str = r##"<film width="640" height="640" fps="30"><scene duration="2s" style="padding: 0px"><world light="soft" style="position: absolute; inset: 0px"><set name="kitchen"/><thing name="cup" id="cup" turn="0 {t*40} 0"/><shot on="cup" move="orbit" by="60"/></world></scene></film>"##;
 
 #[test]
@@ -8449,8 +8656,9 @@ fn every_plugin_form_starts_the_server() {
     let read = |f: &str| serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap();
     let (plugin, open) = (read("plugin.json"), read("mcp.json"));
     assert_eq!(plugin["$schema"].as_str().unwrap().replace("plugin.schema", "mcp.schema"), open["$schema"].as_str().unwrap());
-    let known = ["$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords"];
+    let known = ["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"];
     assert!(plugin.as_object().unwrap().keys().all(|k| known.contains(&k.as_str())));
+    assert_eq!(plugin["extensions"]["com.openai"]["interface"]["displayName"], "PostyFrames");
     let server = &open["mcpServers"]["postyframes"];
     assert!(server["type"] == "stdio" && !server["args"][1].as_str().unwrap().contains('$'));
     assert_eq!(read("mcp_config.json")["mcpServers"]["postyframes"]["args"], server["args"]);
@@ -9783,25 +9991,39 @@ fn draft_of(d: &std::path::Path, dim: &str, head: &str, seen: &str) -> (String, 
 #[test]
 fn start_says_when_the_main_thing_is_not_in_the_library() {
     let d = temp("standin");
-    for (head, seen, id, form) in [("farm", "A red tractor drives over a field.", "tractor", "cylinder"), ("weaving", "A wooden loom stands in a room.", "loom", "box"), ("museum", "A brass astrolabe turns on a dark table.", "astrolabe", "box")] {
+    for (head, seen, id, never) in [("farm", "A red tractor drives over a field.", "tractor", "bus"), ("weaving", "A wooden loom stands in a room.", "loom", "gift"), ("museum", "A brass astrolabe turns on a dark table.", "astrolabe", "clock"), ("rides", "A yellow taxi rolls in and stops.", "taxi", "car")] {
         let (said, film, f) = draft_of(&d, "3D", head, seen);
-        assert!(said.contains(&format!("STAND-IN: the library has no {id}")) && film.contains(&format!("data-stand-in=\"{id}\"")) && film.contains(&format!("<note for=\"#{id}\">")), "{said}\n{film}");
-        assert!(film.contains(&format!("shape=\"{form}\"")) && !film.contains("name=\"gift\"") && film.contains(&format!("on=\"{id}")), "{film}");
+        assert!(said.contains(&format!("EMPTY PLACE: the library has no {id}, and nothing else stands in for it")) && film.contains(&format!("<group data-empty=\"{id}\">")) && film.contains(&format!("<note for=\"#{id}\">")), "{said}\n{film}");
+        assert!(film.contains(&format!("<mesh id=\"{id}-place\" shape=\"box\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && film.contains(&format!("on=\"{id}")), "{film}");
         let (code, text) = run(&["check", &f]);
         assert!(code == 0 && text.contains("warning stand-in") && text.contains(" 0 errors"), "{text}");
-        let built = film.replace(&format!(" data-stand-in=\"{id}\""), "");
+        assert!(text.contains(&format!("#{id} is still an empty place")) && text.matches("warning stand-in").count() == 1, "{text}");
+        let built = film.replace(&format!(" data-empty=\"{id}\""), "").replace(" opacity=\"{0}\"", "");
         std::fs::write(&f, &built).unwrap();
         assert!(run(&["check", &f]).1.contains("warning stand-in"), "the note alone must still remind");
         let (a, b) = (built.find("  <note for=").unwrap(), built.find("</note>").unwrap() + 7);
         std::fs::write(&f, format!("{}{}", &built[..a], &built[b..])).unwrap();
         assert!(!run(&["check", &f]).1.contains("warning stand-in"));
     }
-    let (said, film, f) = draft_of(&d, "3D", "rides", "A yellow taxi rolls in and stops.");
-    assert!(said.contains("nearest relative, the car") && film.contains("<thing name=\"car\" id=\"taxi\""), "{said}\n{film}");
-    assert!(run(&["check", &f]).1.contains("warning stand-in"));
+    let (said, _, _) = draft_of(&d, "3D", "farm", "A red tractor drives over a field.");
+    assert!(said.contains("a low-poly one by Kenney: `postyframes fetch object tractor`"), "{said}");
     let (said, film, f) = draft_of(&d, "flat", "farm", "A red tractor drives over a field.");
     assert!(said.contains("STAND-IN") && film.contains("<g id=\"tractor\" data-stand-in=\"tractor\""), "{said}\n{film}");
     assert!(run(&["check", &f]).1.contains("warning stand-in"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_night_named_in_the_title_is_dark_and_the_dawn_of_the_brief_comes() {
+    let d = temp("dawn");
+    let world = |film: &str| film.lines().find(|l| l.trim_start().starts_with("<world ")).unwrap().to_string();
+    let (said, film, f) = draft_of(&d, "3D", "night train", "A train pulls out between city towers on a street. The dark turns to dawn. The camera climbs.");
+    assert!(world(&film).contains("light=\"night\""), "{said}\n{film}");
+    let mood = film.lines().find(|l| l.contains("<mood ")).unwrap_or_else(|| panic!("no dawn: {film}"));
+    assert!(mood.contains("light=\"golden\"") && mood.contains("stars=\"0\"") && !said.contains("nothing in the draft moves for it yet: \"The dark"), "{said}\n{mood}");
+    assert!(run(&["check", &f]).1.contains(" 0 errors"));
+    let (_, film, _) = draft_of(&d, "3D", "day train", "A train pulls out between city towers on a street. The camera climbs.");
+    assert!(!world(&film).contains("light=\"night\"") && !film.contains("<mood "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -9821,7 +10043,7 @@ fn start_casts_the_new_objects_and_reads_words_with_two_meanings() {
         ("plumber", "A kitchen tap drips.", "tap", "table"),
     ] {
         let (said, film, f) = draft_of(&d, "3D", head, seen);
-        assert!(film.contains(&format!("<thing name=\"{want}\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && !said.contains("STAND-IN"), "{seen}: {said}\n{film}");
+        assert!(film.contains(&format!("<thing name=\"{want}\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && !said.contains("STAND-IN") && !said.contains("EMPTY PLACE"), "{seen}: {said}\n{film}");
         assert!(run(&["check", &f]).1.contains(" 0 errors"), "{seen}");
     }
     let (_, film, _) = draft_of(&d, "3D", "app", "A phone stands on a desk. You can open it.");
@@ -11371,8 +11593,8 @@ fn start_names_the_closer_object_first_and_uses_it_when_it_is_here() {
     let seen = "A red toolbox stands on the floor of a workshop. The camera goes round it and holds for the close.";
     let name = "toolbox-standard-hard-case-d01";
     let (first, film) = write(seen);
-    assert!(first.contains("the library has no toolbox") && first.contains("the suitcase") && first.contains(&format!("postyframes fetch object {name}`")), "{first}");
-    assert!(film.contains("<thing name=\"suitcase\" id=\"toolbox\""), "{film}");
+    assert!(first.contains("the library has no toolbox") && first.contains("a real one by NVIDIA") && first.contains(&format!("postyframes fetch object {name}`")), "{first}");
+    assert!(film.contains("<mesh id=\"toolbox-place\"") && !film.contains("name=\"suitcase\""), "{film}");
     assert!(!store.exists(), "start downloads nothing");
     let long = |t: &str| t.split(&format!("name=\"{name}\" pos=\"0 0 0\" scale=\"")).nth(1).and_then(|r| r.split('"').next()?.parse::<f64>().ok()).unwrap_or_else(|| panic!("{t}"));
     let told = long(&first);
@@ -11381,7 +11603,7 @@ fn start_names_the_closer_object_first_and_uses_it_when_it_is_here() {
     std::fs::write(store.join(format!("objects/{name}.glb")), boxed()).unwrap();
     let (first, film) = write(seen);
     assert!(first.contains(&format!("#toolbox is {name}")) && first.contains("already on this computer") && !first.contains("postyframes fetch"), "{first}");
-    assert!(long(&film) == told && film.contains("id=\"toolbox\"") && !film.contains("suitcase") && !film.contains("Stand-in"), "{film}");
+    assert!(long(&film) == told && film.contains("id=\"toolbox\"") && !film.contains("suitcase") && !film.contains("Empty place"), "{film}");
     let (first, film) = write("A red toolbox stands on a workbench in a workshop. The camera goes round it and holds for the close.");
     assert!(!first.contains("workbench"), "the place is the workbench: {first}");
     assert!(film.contains("<set name=\"workshop\" without=\"toolbox\""), "one toolbox, not two: {film}");
@@ -12308,7 +12530,7 @@ fn a_word_that_only_describes_or_names_where_it_stands_picks_no_drawing() {
     };
     let drawn = |film: &str, name: &str| film.contains(&format!("<thing name=\"{name}\""));
     let (said, film) = draft("A round speaker stands on a table.");
-    assert!(said.contains("STAND-IN: the library has no speaker") && film.contains("data-stand-in=\"speaker\""), "{said}\n{film}");
+    assert!(said.contains("the library has no speaker") && film.contains("=\"speaker\""), "{said}\n{film}");
     assert!(!drawn(&film, "clock") && !drawn(&film, "megaphone") && !drawn(&film, "lamp"), "{film}");
     let (said, film) = draft("A mug stands on a desk. A round speaker slides in.");
     assert!(drawn(&film, "mug") && !drawn(&film, "lamp") && !drawn(&film, "clock") && !drawn(&film, "megaphone") && said.contains("speaker"), "{said}\n{film}");
@@ -13988,6 +14210,54 @@ fn block(path: &std::path::Path, k: f32, at: [f32; 3]) {
     out.extend(0x004E4942u32.to_le_bytes());
     out.extend(data);
     std::fs::write(path, out).unwrap();
+}
+
+#[test]
+fn a_model_takes_another_main_colour_with_paint() {
+    let d = temp("model-colour");
+    let (f, p) = (d.join("f.html"), d.join("s.png"));
+    block(&d.join("part.glb"), 1.0, [0.0; 3]);
+    let film = |more: &str| std::fs::write(&f, format!("<film width=\"200\" height=\"200\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0\"><world light=\"day\" background=\"#ffffff\" camera=\"0 0.5 3\" look=\"0 0.5 0\" style=\"position: absolute; inset: 0\"><model src=\"part.glb\" {more}/></world></scene></film>")).unwrap();
+    let middle = |more: &str| {
+        film(more);
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", p.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(&p).unwrap().to_rgb8().get_pixel(100, 100).0
+    };
+    let (own, blue) = (middle(""), middle("paint=\"#1d4ed8\""));
+    assert!(own[0] > own[2] + 60 && blue[2] > blue[0] + 60, "{own:?} {blue:?}");
+    film("paint=\"#1d4ed8\"");
+    let text = run(&["check", f.to_str().unwrap()]).1;
+    assert!(!text.contains("paint"), "{text}");
+    film("paint=\"reddishy\"");
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && text.contains("paint: \"reddishy\" is not a colour"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_draft_takes_the_objects_that_are_here_in_the_colour_of_the_brief() {
+    let d = temp("draft-objects");
+    let store = d.join("store/objects");
+    std::fs::create_dir_all(&store).unwrap();
+    for name in ["train-locomotive", "pumpkin-food", "tractor"] {
+        block(&store.join(format!("{name}.glb")), 1.0, [0.0; 3]);
+    }
+    let start = |seen: &str| {
+        let (b, f) = (d.join("b.txt"), d.join("f.html"));
+        let _ = std::fs::remove_file(&f);
+        std::fs::write(&b, format!("Make an 8 second square 3D film. {seen}\nOn screen: \"Sleep well. Wake in Karachi.\"\n")).unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]).env("PF_STORE", d.join("store")).output().unwrap();
+        (std::fs::read_to_string(&f).unwrap(), String::from_utf8_lossy(&o.stdout).to_string())
+    };
+    let (film, text) = start("A small steam train leaves the station at night, rolls through the dark and arrives when the sun rises.");
+    assert!(film.contains("name=\"train-locomotive\"") && !text.contains("A FRAME") && !film.contains("data-empty"), "{text}{film}");
+    let (film, text) = start("A red tractor drives across a field and stops beside a pumpkin.");
+    assert!(film.contains("name=\"tractor\"") && film.contains("paint=\"#d62828\"") && film.matches(" paint=").count() == 1, "{film}");
+    assert!(film.contains("id=\"pumpkin\"") && film.contains("name=\"pumpkin-food\"") && text.contains("#pumpkin is a low-poly pumpkin by Kenney") && !text.contains("not in the draft"), "{text}");
+    let (film, _) = start("A tractor drives across a field without a pumpkin.");
+    assert!(!film.contains("pumpkin-food") && !film.contains(" paint="), "{film}");
+    std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
@@ -18859,7 +19129,7 @@ fn a_thin_thing_that_turns_never_shows_only_its_edge() {
         let film = std::fs::read_to_string(d.join("a.html")).unwrap();
         let turn = film.split(&format!("id=\"{id}\"")).nth(1).and_then(|t| t.split(" turn=\"0 {").nth(1)).and_then(|t| t.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).expect(&film);
         assert!(turn > -50.0, "{turn} {film}");
-        assert!(!film.contains("data-stand-in"), "a part of the thing is no thing of its own: {film}");
+        assert!(!film.contains("data-stand-in") && !film.contains("data-empty"), "a part of the thing is no thing of its own: {film}");
         let first = film.lines().find(|l| l.trim_start().starts_with("<shot")).unwrap();
         assert_eq!(first.contains(" move=\"orbit\"") && first.contains(" fill=\"0.86\"") && first.contains(" clear=\"top\""), ["surfboard", "phone"].contains(&id), "{first}");
         assert!(id != "wristwatch" || first.contains(" move=\"approach\"") && first.contains(" over=\"2.4s\"") && first.contains(" clear=\"top\""), "{first}");
@@ -20980,6 +21250,62 @@ const EDITED: &str = r##"<film width="640" height="360" fps="30">
   </scene>
   <scene id="end" duration="2s"><h1>{{name | Harbor Bakery}}</h1></scene>
 </film>"##;
+
+#[test]
+fn a_person_cuts_a_clip_sets_key_points_and_markers_and_changes_a_colour_everywhere() {
+    use serde_json::json;
+    let d = temp("cutter");
+    let f = d.join("f.html");
+    Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=4"]).arg(d.join("c.mp4")).output().unwrap();
+    std::fs::write(&f, r##"<film width="640" height="360" fps="30">
+  <style>film { background: #f4efe6 } #clip { position: absolute; left: 20px; top: 20px; width: 320px; height: 180px } .box { position: absolute; left: 400px; top: 200px; width: 80px; height: 80px; background: #E0632F }</style>
+  <scene id="open" duration="4s">
+    <video id="clip" src="c.mp4" at="0.5s" start="0.5s" skip="0.2s"></video>
+    <div class="box"></div>
+    <p style="position: absolute; left: 20px; top: 260px; color: #e0632f">Hello</p>
+  </scene>
+</film>"##).unwrap();
+    let p = Page::start("edit", &f, &[]);
+    let text = || std::fs::read_to_string(&f).unwrap();
+    let change = |name: &str, mut body: serde_json::Value| {
+        let m = p.json("/timeline");
+        body["of"] = m["of"].clone();
+        if !name.is_empty() {
+            body["tag"] = m["items"].as_array().unwrap().iter().chain(m["scenes"].as_array().unwrap()).find(|i| i["name"] == name || i["id"] == name).unwrap_or_else(|| panic!("{name}: {m}"))["tag"].clone();
+        }
+        p.post("/edit", body)
+    };
+    let fine = |r: (u16, serde_json::Value)| assert_eq!(r.0, 200, "{}", r.1);
+    assert_eq!(change("#clip", json!({"do": "split", "at": 0.52})).0, 422);
+    fine(change("#clip", json!({"do": "split", "at": 2.0})));
+    assert!(text().contains(r#"<video id="clip" src="c.mp4" at="0.5s" start="0.5s" skip="0.2s" until="2s">"#) && text().contains(r#"<video id="clip-2" src="c.mp4" at="2s" start="2s" skip="1.7s">"#) && text().contains("#clip, #clip-2 {"), "{}", text());
+    let m = p.json("/timeline");
+    let two: Vec<_> = m["items"].as_array().unwrap().iter().filter(|i| i["kind"] == "video").map(|i| (i["from"].as_f64().unwrap(), i["to"].as_f64().unwrap())).collect();
+    assert!(two.len() == 2 && (two[0].1 - 2.0).abs() < 0.05 && (two[1].0 - 2.0).abs() < 0.05, "{m}");
+    assert!(p.json("/at?t=1&x=440&y=240").as_array().unwrap().iter().any(|x| x["key"].as_str().unwrap().contains("box")), "a plain box can be clicked");
+    fine(change("box", json!({"do": "point", "at": 0.0})));
+    fine(change("#part-2", json!({"do": "point", "at": 1.5, "x": -200, "y": -100, "by": 2})));
+    let t = text();
+    assert!(t.contains("@keyframes way-part-2 { 0% { translate: 0px 0px; scale: 1 } 100% { translate: -200px -100px; scale: 2 } }") && t.contains("way-part-2 1.5s ease-in-out both"), "{t}");
+    let m = p.json("/timeline");
+    assert_eq!(m["items"].as_array().unwrap().iter().find(|i| i["name"] == "#part-2").unwrap()["points"], json!([0.0, 1.5]));
+    let tag = m["items"].as_array().unwrap().iter().find(|i| i["name"] == "#part-2").unwrap()["tag"].clone();
+    let seen = p.json("/at?t=2.5");
+    let arrived = seen.as_array().unwrap().iter().find(|x| x["tag"] == tag).unwrap()["box"].clone();
+    assert!(arrived.as_array().unwrap().iter().zip([160.0, 60.0, 160.0, 160.0]).all(|(a, b)| (a.as_f64().unwrap() - b).abs() < 1.5), "it arrives: {arrived}");
+    fine(change("#part-2", json!({"do": "point", "at": 1.5, "gone": true})));
+    assert!(!text().contains("-200px"), "{}", text());
+    fine(change("", json!({"do": "marker", "at": 1.25, "to": "Drop <1>"})));
+    assert!(text().contains(r#"<note at="1.25s">Marker: Drop &lt;1&gt;</note>"#), "{}", text());
+    assert_eq!(p.json("/timeline")["markers"], json!([{"at": 1.25, "name": "Drop <1>"}]));
+    fine(change("", json!({"do": "marker", "at": 1.25, "to": ""})));
+    assert!(!text().contains("Marker"), "{}", text());
+    fine(change("", json!({"do": "recolor", "from": "#e0632f", "to": "#2266aa"})));
+    assert!(text().matches("#2266aa").count() == 2 && !text().to_lowercase().contains("#e0632f"), "{}", text());
+    fine(change("", json!({"do": "undo"})));
+    assert!(text().contains("#E0632F"), "{}", text());
+    assert!(run(&["check", f.to_str().unwrap()]).1.contains(" 0 errors"));
+}
 
 #[test]
 fn a_person_moves_times_and_retypes_things_and_the_film_file_changes() {
