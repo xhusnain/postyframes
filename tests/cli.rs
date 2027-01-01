@@ -14558,6 +14558,8 @@ fn the_physics_of_a_scene_is_worked_out_once_and_kept_beside_the_film() {
         std::fs::read(o).unwrap()
     };
     write("#ff0000", "1");
+    look("warm.png");
+    std::fs::remove_dir_all(d.join(".postyframes")).unwrap();
     let (first, picture) = (said(), look("a.png"));
     assert!(first.contains("reaches its goal: stops at") && all().len() == 1, "{first}");
     let file = all().remove(0);
