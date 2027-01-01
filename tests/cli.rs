@@ -467,7 +467,7 @@ fn a_second_library_draws_what_ours_lacks_in_its_own_colours_or_in_those_of_the_
 
 #[test]
 fn a_headline_that_lies_half_on_a_thing_is_told_and_a_calm_ground_is_fine() {
-    let d = temp("split-ground");
+    let d = temp("half-on-a-thing");
     let f = d.join("film.html");
     let check = |shape: &str| {
         std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><style>film {{ background: #fff4e0; color: #2a1c14 }}</style><scene duration=\"3s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\" style=\"position: absolute; inset: 0px\">{shape}</svg><h1 style=\"position: absolute; left: 30px; top: 60px; font-size: 48px\">Let it play</h1></scene></film>")).unwrap();
@@ -488,6 +488,7 @@ fn a_flat_draft_keeps_what_others_land_on_and_takes_no_part_of_a_thing_for_a_thi
     let (b, f) = (d.join("brief.md"), d.join("f.html"));
     let drafted = |seen: &str| {
         std::fs::write(&b, format!("# Brief\n\n## 1. Honeyrow\n- **Shape:** Square (1080x1080). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Meet the workers\" / \"Every jar counts\" / \"Honeyrow\"\n- **Mood:** Friendly\n- **Colours:** #F2A516, #4A2C17, #FFF6E3, #6FA04A\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
         let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
         assert_eq!(code, 0, "{said}");
         std::fs::read_to_string(&f).unwrap()
@@ -12598,8 +12599,8 @@ fn a_drawing_the_library_lacks_is_said_so() {
     let near = run(&["things", "wallet"]);
     assert!(near.0 == 0 && near.1.starts_with("There is no drawn wallet. Nearest: card."), "{}", near.1);
     assert!(!run(&["things", "pot"]).1.contains("There is no drawn") && !run(&["things"]).1.contains("There is no drawn") && !run(&["things", "bags"]).1.contains("There is no drawn bag."));
-    let none = run(&["things", "fox"]);
-    assert!(none.0 == 2 && none.1.contains("no drawn object matches \"fox\": draw it yourself"), "{}", none.1);
+    let none = run(&["things", "walrus"]);
+    assert!(none.0 == 2 && none.1.contains("no drawn object matches \"walrus\": draw it yourself"), "{}", none.1);
 }
 
 #[test]
@@ -23005,7 +23006,7 @@ const SLOPE: &str = r#"<film width="320" height="568" fps="10"><scene duration="
 
 fn probe(file: &std::path::Path, entries: &str) -> String {
     let out = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "default=nw=1"]).arg(file).output().unwrap();
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    String::from_utf8_lossy(&out.stdout).replace('\r', "")
 }
 
 fn row_of_light(file: &std::path::Path, wide: usize) -> Vec<u16> {
@@ -23297,4 +23298,54 @@ document.querySelector("#p").textContent = kinds.length + " " + stop.signal.abor
     let facts = page_facts(&f, "0.5");
     assert!(facts.contains("5 true en"), "{facts}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn an_hdr_video_has_white_at_203_nits_and_only_light_above_it() {
+    let dir = temp("hdr");
+    let film = dir.join("a.html");
+    let page = |filter: &str, over: &str| format!(r##"<film width="320" height="568" fps="10"><style>film {{ background: #000 }} div {{ position: absolute; background: #fff }}</style><scene duration="1s"><div style="left: 20px; top: 20px; width: 80px; height: 80px"></div><div style="left: 120px; top: 240px; width: 80px; height: 80px; {filter}"></div>{over}</scene></film>"##);
+    let out = dir.join("a.mp4");
+    let frame = |page: String| {
+        std::fs::write(&film, page).unwrap();
+        let (code, said) = run(&["render", film.to_str().unwrap(), "-o", out.to_str().unwrap(), "--hdr"]);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+        let raw = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&out).args(["-frames:v", "1", "-pix_fmt", "yuv420p10le", "-f", "rawvideo", "-"]).output().unwrap().stdout;
+        let luma: Vec<u16> = raw.as_chunks::<2>().0.iter().take(320 * 568).map(|b| u16::from_le_bytes(*b)).collect();
+        move |x: usize, y: usize| luma[y * 320 + x]
+    };
+    let plain = frame(page("", ""));
+    for (x, y, want) in [(60, 60, 573), (160, 280, 573), (300, 500, 64)] {
+        assert!(plain(x, y).abs_diff(want) <= 6, "{x},{y}: {} not {want}", plain(x, y));
+    }
+    let lit = frame(page("border-radius: 40px; filter: glow(1 40px 0.5)", ""));
+    assert!(lit(60, 60).abs_diff(573) <= 6, "{}", lit(60, 60));
+    assert!(lit(160, 280) > 650, "{}", lit(160, 280));
+    assert!(lit(160, 335) > 80, "{}", lit(160, 335));
+    let covered = frame(page("border-radius: 40px; filter: glow(1 40px 0.5)", r#"<div style="left: 110px; top: 230px; width: 100px; height: 100px; background: #000"></div>"#));
+    assert!(covered(160, 280).abs_diff(64) <= 6, "{}", covered(160, 280));
+    let told = probe(&out, "stream=codec_name,codec_tag_string,pix_fmt,color_space,color_transfer,color_primaries");
+    for part in ["codec_name=hevc", "codec_tag_string=hvc1", "pix_fmt=yuv420p10le", "color_space=bt2020nc", "color_transfer=smpte2084", "color_primaries=bt2020"] {
+        assert!(told.contains(part), "{part} is missing in {told}");
+    }
+    let side = Command::new("ffprobe").args(["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_frames"]).arg(&out).output().unwrap();
+    let side = String::from_utf8_lossy(&side.stdout);
+    for part in ["Mastering display metadata", "max_luminance=10000000/10000", "Content light level metadata", "max_content=1000"] {
+        assert!(side.contains(part), "{part} is missing");
+    }
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", dir.join("a.mov").to_str().unwrap(), "--hdr"]);
+    assert!(code != 0 && said.contains(".mp4"), "{said}");
+}
+
+#[cfg(unix)]
+#[test]
+fn hdr_without_the_x265_encoder_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp("hdr-none");
+    let (film, fake) = (dir.join("a.html"), dir.join("ffmpeg"));
+    std::fs::write(&film, SLOPE).unwrap();
+    std::fs::write(&fake, "#!/bin/sh\necho ' V....D libx264'\n").unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PATH", &dir).args(["render", film.to_str().unwrap(), "-o", dir.join("a.mp4").to_str().unwrap(), "--hdr"]).output().unwrap();
+    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("libx265"), "{}", String::from_utf8_lossy(&out.stderr));
 }

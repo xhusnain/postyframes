@@ -59,6 +59,7 @@ fn master(variants: &[Variant], fps: u32, sound: bool) -> String {
 }
 
 pub fn stream(source: &Path, beside: &Path, name: &str, playlist: &Path, size: (u32, u32), fps: u32, sound: bool) -> Result<(), String> {
+    let source = std::path::absolute(source).map_err(|e| e.to_string())?;
     let mut variants = vec![];
     for (w, h, most) in sizes(size) {
         let folder = format!("{name}-{}p", w.min(h));
@@ -66,14 +67,14 @@ pub fn stream(source: &Path, beside: &Path, name: &str, playlist: &Path, size: (
         fs::create_dir_all(&to).map_err(|e| format!("can't make {}: {e}", to.display()))?;
         let (scale, cap, room, keys) = (format!("scale={w}:{h}:flags=bicubic,setsar=1"), format!("{most}k"), format!("{}k", most * 2), (fps * KEY).to_string());
         let mut run = Command::new("ffmpeg");
-        run.args(["-hide_banner", "-loglevel", "error", "-y", "-i"]).arg(source);
+        run.current_dir(&to).args(["-hide_banner", "-loglevel", "error", "-y", "-i"]).arg(&source);
         run.args(["-map", "0:v", "-vf", &scale, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", &cap, "-bufsize", &room, "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", &keys, "-keyint_min", &keys, "-sc_threshold", "0"]);
         run.args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv"]);
         if sound {
             run.args(["-map", "0:a", "-c:a", "aac", "-ac", "2", "-b:a", "128k"]);
         }
         run.args(["-f", "hls", "-hls_time", &SEGMENT.to_string(), "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4", "-hls_flags", "independent_segments", "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename"]);
-        run.arg(to.join("part%04d.m4s")).arg(to.join("index.m3u8"));
+        run.args(["part%04d.m4s", "index.m3u8"]);
         if !run.status().map_err(|e| e.to_string())?.success() {
             return Err("ffmpeg could not cut the film into segments. Is the disk full?".into());
         }

@@ -175,6 +175,7 @@ mod scenery;
 mod script;
 mod vector;
 mod video;
+mod hdr;
 mod voice;
 mod model;
 mod unpack;

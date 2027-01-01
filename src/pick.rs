@@ -14,7 +14,7 @@ pub fn greets(text: &str) -> String {
 }
 
 pub fn joined(text: &str) -> String {
-    let text = greets(text).replace("late of ", "late with ");
+    let text = greets(text).replace("late of ", "late with ").replace("zebra crossing", "crossing").replace("Zebra crossing", "Crossing");
     let text = text.replace("A plate with ", "").replace("a plate with ", "").replace("the plate with ", "the ").replace("The plate with ", "The ");
     swapped(TWO.iter().fold(text, |t, (two, one)| {
         let first = two[..1].to_uppercase() + &two[1..];
@@ -78,6 +78,10 @@ fn clear(words: &[&str], text: &str, doing: bool) -> bool {
                 return false;
             }
             let counted = all[i.saturating_sub(3)..i].iter().any(|b| crate::meant::COUNTS.contains(b));
+            let looks = doing && i > 0 && ["glows", "turns", "shines", "is", "gets", "becomes", "looks"].contains(&all[i - 1]);
+            if looks {
+                return false;
+            }
             let after = all.get(i + 1);
             let many = !words.contains(w) && w.ends_with('s');
             let head = many || after.is_none_or(|n| NEXT.contains(n) || crate::plot::deed(n) || n.ends_with('s') || n.ends_with("ing") || n.ends_with("ly"));
@@ -121,7 +125,7 @@ mod tests {
     #[test]
     fn a_word_our_library_lacks_takes_the_second_one() {
         let has = |text: &str, name: &str| for_brief(&joined(text)).iter().any(|t| t.0 == name);
-        for (text, name) in [("A giraffe bends down.", "giraffe"), ("Two bees land on it.", "honeybee"), ("A birthday cake slides in.", "birthday-cake"), ("Two dice roll.", "game-die"), ("A microscope lights up.", "microscope"), ("A goose runs by.", "goose")] {
+        for (text, name) in [("A giraffe bends down.", "giraffe"), ("Two bees land on it.", "bee"), ("A birthday cake slides in.", "birthday-cake"), ("Two dice roll.", "game-die"), ("A microscope lights up.", "microscope"), ("A goose runs by.", "goose")] {
             assert!(has(text, name), "{text} {}", joined(text));
         }
         for (text, name) in [("The bus leaves the station.", "station"), ("A ring of light grows.", "ring"), ("They ring the door.", "ring"), ("The flag waves.", "water-wave"), ("Scroll down the list.", "scroll"), ("Fire up the engine.", "fire"), ("She picks a card.", "pick")] {
