@@ -187,6 +187,8 @@ pub struct SScene {
     pub fill: [f32; 4],
     pub more: [u32; 8],
     pub panes: [[f32; 4]; 6],
+    pub rings: [[f32; 4]; 8],
+    pub ringed: [u32; 8],
 }
 
 impl SAir {
@@ -473,7 +475,8 @@ pub fn laid<'a>(world: &World, job: &'a Job, p: Parts, mats_at: u32, room: usize
         (ends[1], ends[2]) = (SAir::new(&s.0), SAir::new(&s.1));
     }
     let v = job.view;
-    let flags = [floor.is_some(), nook.is_some(), shadow.is_some(), job.air.haze.is_some(), job.air.spot.is_some(), job.sides.is_some(), job.glowing, job.beams, job.lenses, world.shadows, nook.is_some_and(|n| n.floor.is_some()), p.clears > 0, job.soil.is_some(), job.deep, job.pane.is_some(), job.rig.filmed, job.rig.faithful];
+    let flags = [floor.is_some(), nook.is_some(), shadow.is_some(), job.air.haze.is_some(), job.air.spot.is_some(), job.sides.is_some(), job.glowing, job.beams, job.lenses, world.shadows, nook.is_some_and(|n| n.floor.is_some()), p.clears > 0, job.soil.is_some(), job.deep, job.pane.is_some(), job.rig.filmed, job.rig.faithful, job.rig.gentle];
+    let rings = world.rings(job.t);
     let mut scene = SScene {
         places: [
             (v.eye, v.f),
@@ -498,11 +501,13 @@ pub fn laid<'a>(world: &World, job: &'a Job, p: Parts, mats_at: u32, room: usize
         floor: floor.map_or([1.0, 1.0, 0.0, 0.0], |f| [f.half[0], f.half[1], f.mid[0], f.mid[1]]),
         sizes: [w, h, ss, bw, bh, 0, strips.tall, bits(&flags) as usize, shadow.map_or(16, |s| s.size), many, hw].map(|x| x as u32),
         blend: job.sides.map_or(0.0, |s| s.2),
-        at: [least_at, near_at, cones_at, rough_at, mid_at, far_at, mats_at as usize, kept_at, halo_at, nodes_at, 0, kinds_at, sides_at, boxes_at, glass.is_some_and(|g| g.busy) as usize, 0].map(|x| x as u32),
+        at: [least_at, near_at, cones_at, rough_at, mid_at, far_at, mats_at as usize, kept_at, halo_at, nodes_at, 0, kinds_at, sides_at, boxes_at, glass.is_some_and(|g| g.busy) as usize, rings.len()].map(|x| x as u32),
         sizes_of_glass: glass.map_or([0.0; 4], |g| [g.tiny, g.small, 0.0, 0.0]),
         fill: four((job.fill, 0.0)),
         more: [pond_at, job.pond.map_or(1, |p| p.w), job.pond.map_or(1, |p| p.h), 0, 0, strips.span, deep_at, live_at].map(|x| x as u32),
         panes: job.pane.map_or([[0.0; 4]; 6], |p| p.packed()),
+        rings: std::array::from_fn(|i| rings.get(i).map_or([0.0; 4], |r| r.1)),
+        ringed: std::array::from_fn(|i| rings.get(i).map_or(0, |r| r.0)),
     };
     scene.at[10] = room as u32;
     let scenes: Vec<SScene> = strips.each.iter().map(|&(top, from)| {

@@ -1610,6 +1610,8 @@ fn low_falls(seen: &str) -> bool {
     told(&seen.to_lowercase(), &["wobbles and falls", "falls over", "tips over", "topples"])
 }
 
+const LIT: [&str; 4] = ["cave", "gallery", "snow", "underwater"];
+
 const HILL: [f64; 5] = [26.0, 7.0, 15.0, -5.4, -7.0];
 
 fn hill(x: f64, z: f64) -> f64 {
@@ -1693,7 +1695,9 @@ pub fn build(ask: &Ask) -> Made {
         Place::Beach => "beach",
         _ => "stage",
     })).map(|n| (n, if n == "cafe-table" { 1.7 } else if n == "stage" && (sees(&["roll", "slide", "hop", "drive", "stool", "floor"])) { 3.0 } else { 1.0 }));
-    let hour = if told(&low, &["day to evening", "day to night", "evening falls", "gets dark", "sun sets"]) {
+    let hour = if ready.is_some_and(|r| LIT.contains(&r.0)) {
+        Hour::Bright
+    } else if told(&low, &["day to evening", "day to night", "evening falls", "gets dark", "sun sets"]) {
         Hour::Turning
     } else if sees(&["night", "star", "midnight"]) && (!ask.fresh || place == Place::Terrace) {
         Hour::Night
@@ -2090,7 +2094,9 @@ pub fn build(ask: &Ask) -> Made {
         None if flame => attrs.replace("sunlight=\"#c4c8ff\" sky=\"#6468a8\" ground=\"#4c4a84\"", "sunlight=\"#4a5290\" sky=\"#2c3058\" ground=\"#15152a\""),
         None => attrs,
     };
-    let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]);
+    let own = s.ready.and_then(|r| crate::sets::all().into_iter().find(|p| p.name == r.0)).filter(|p| LIT.contains(&p.name));
+    let (light, attrs) = own.as_ref().map_or((light, attrs), |p| (p.light, if p.air.is_empty() { String::new() } else { format!(" {}", p.air) }));
+    let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]) || own.as_ref().is_some_and(|p| ["cave", "underwater"].contains(&p.name));
     let ink = if dim { lightest } else { darkest };
     let ink = if dim && bright(&ink) < 0.4 { "fbf6ea".into() } else if !dim && bright(&ink) > 0.12 { "16181f".into() } else { ink };
     if flame {
@@ -2105,7 +2111,7 @@ pub fn build(ask: &Ask) -> Made {
     let set = s.set();
     s.cast.iter_mut().filter(|a| a.kind == "surfboard").for_each(|a| a.face *= 0.6);
     let rained = if sees(&["rain", "rainy", "wet", "puddle"]) && outside { " wet=\"0.7\"" } else { "" };
-    let world = format!("  <world light=\"{light}\" finish=\"filmed\"{attrs}{rained} focus=\"soft\" fov=\"34\" style=\"position: absolute; inset: 0px\">\n{}{set}{}{cams}  </world>\n", s.moods, s.write());
+    let world = format!("  <world light=\"{light}\" finish=\"filmed\" gloss=\"soft\"{attrs}{rained} focus=\"soft\" fov=\"34\" style=\"position: absolute; inset: 0px\">\n{}{set}{}{cams}  </world>\n", s.moods, s.write());
     let [_, _, third] = s.brand();
     let world = crate::meant::finish(world);
     let twins: String = world.lines().filter(|l| l.contains(" -21\"") && l.trim_start().starts_with("<thing ")).map(|l| {

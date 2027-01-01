@@ -8552,6 +8552,8 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
         ("around-turning", r#"background="sky:pano.png" haze="20""#, format!(r##"{ground}<mesh shape="sphere" size="1.4" pos="0 0.7 0" color="#d0d4da" metal="1" shine="0.9"/><mood at="0s" over="1s" sky-turn="120"/>"##)),
         ("around-changing", r#"background="sky:pano.png""#, r##"<mesh shape="sphere" size="1.4" pos="0 0.7 0" color="#d0d4da" metal="1" shine="0.9"/><mood at="0s" over="1.2s" background="#20304a"/>"##.to_string()),
         ("sea", r#"light="golden""#, r##"<mesh shape="sea" size="60 1 60" color="#1f6f8f" wave="0.35" length="4"/>"##.to_string()),
+        ("rings", r#"light="day""#, r##"<mesh shape="plane" size="30 1 30" color="#1f6f8f" surface="water" rings="0 1 0s 2; 1 0 0.1s"/><mesh shape="box" size="0.8" pos="-1 0.5 -1" color="#e4572e"/>"##.to_string()),
+        ("gloss", r#"light="soft" finish="filmed" gloss="soft""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d6d0"/><mesh shape="cylinder" size="0.9 1.6 0.9" pos="-0.8 0.8 0" color="#1f7a5a" shine="0.95" opacity="0.9"/><mesh shape="sphere" size="1.2" pos="0.8 0.6 0" color="#20242c" shine="0.95"/>"##.to_string()),
         ("clear", r#"background="none""#, r##"<mesh shape="torus" size="1.4" pos="0 0.6 0" color="#d8b040" metal="1" shine="0.8"/>"##.to_string()),
         ("falls", r#"light="soft""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="box" size="0.7" pos="0 1.6 0" turn="20 30 0" color="#e4572e" falls="0.1s"/><mesh shape="box" size="0.7" pos="0.2 0.35 0" color="#2f6fed" falls/>"##.to_string()),
         ("avoid", r#"light="day""#, r##"<mesh shape="plane" size="30 1 30" color="#c9b79c"/><mesh shape="sphere" size="0.7" pos="{t*0.4 - 0.4} 1.5 0" color="#e4572e" avoid="words"/><mesh shape="box" size="0.8" pos="0 0.4 0" color="#2f6fed"/>"##.to_string()),
@@ -22157,5 +22159,90 @@ fn a_value_may_have_the_name_of_a_function_inside_a_repeat_too() {
     for name in ["high", "mid", "line", "min", "max", "mix"] {
         assert!(drawn_whole(&d, &film(name), "0.8") == usual, "{name}");
     }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_cave_is_closed_round_the_camera_and_its_crystals_light_up_by_a_formula() {
+    let d = temp("cave");
+    let film = |inside: &str| format!("<film width=\"320\" height=\"320\" fps=\"30\"><scene duration=\"3s\" style=\"padding: 0px\"><world light=\"night\" background=\"#ff00ff\" haze=\"900\" camera=\"0 2 7\" look=\"0 2.4 0\" fov=\"70\" style=\"position: absolute; left: 0px; top: 0px; width: 320px; height: 320px\">{inside}</world></scene></film>");
+    let drawn = |film: &str, at: &str| image::load_from_memory(&drawn_whole(&d, film, at)).unwrap().to_rgb8().into_raw();
+    let pink = |px: &[u8]| px.chunks(3).filter(|p| p[0] > 150 && p[1] < 90 && p[2] > 150).count();
+    let hall = "<mesh shape=\"cave\" size=\"18 8 30\" pos=\"0 0 -4\" color=\"#57506a\" surface=\"rock\"/>";
+    assert!(pink(&drawn(&film("<mesh shape=\"box\"/>"), "1")) > 50_000);
+    for seed in 1..6 {
+        let px = drawn(&film(&hall.replace("color", &format!("seed=\"{seed}\" color"))), "1");
+        assert_eq!(pink(&px), 0, "seed {seed}: the sky shows through the cave");
+    }
+    let set = film("<set name=\"cave\" crystals=\"{ramp(t, 1, 2)}\"/>");
+    let light = |at: &str| drawn(&set, at).iter().map(|v| *v as u64).sum::<u64>();
+    assert!(light("2.5") as f64 > light("0.5") as f64 * 1.1, "{} {}", light("0.5"), light("2.5"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_draft_in_a_cave_a_museum_the_snow_or_the_sea_gets_that_place_with_its_light() {
+    let d = temp("newplaces");
+    for (seen, name, light) in [
+        ("A lantern stands in a cave and its light turns on.", "cave", "light=\"night\""),
+        ("A vase stands in a museum.", "gallery", "light=\"soft\""),
+        ("A suitcase stands in the snow.", "snow", "light=\"day\""),
+        ("A suitcase lies on the seabed.", "underwater", "haze=\"11\""),
+    ] {
+        let brief = d.join(format!("{name}.md"));
+        std::fs::write(&brief, format!("A 6 second vertical film in 3D for Norvik.\nColours: #1f6f8b and #f4efe4.\n{seen}\nIt says \"Made to last\" and ends with \"Norvik\".\n")).unwrap();
+        let out = d.join(format!("{name}.html"));
+        let (code, said) = run(&["start", brief.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let film = std::fs::read_to_string(&out).unwrap();
+        assert!(film.contains(&format!("<set name=\"{name}\"")) && film.contains(light), "{name}: {film}");
+        let check = run(&["check", out.to_str().unwrap()]).1;
+        assert!(check.contains(" 0 errors") && !check.contains("contrast"), "{name}: {check}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn rings_run_outwards_on_water_and_only_on_water() {
+    let d = temp("rings");
+    let film = |water: &str| format!("<film width=\"480\" height=\"480\" fps=\"30\"><scene duration=\"6s\" style=\"padding: 0px\"><world light=\"day\" camera=\"0 5 5\" look=\"0 0 0\" style=\"position: absolute; left: 0px; top: 0px; width: 480px; height: 480px\">{water}</world></scene></film>");
+    let drawn = |film: &str, at: &str| image::load_from_memory(&drawn_whole(&d, film, at)).unwrap().to_rgb8();
+    for water in ["<mesh shape=\"plane\" size=\"30 1 30\" color=\"#1f6f8f\" surface=\"water\"/>", "<mesh shape=\"sea\" size=\"30 0.2 30\" pos=\"0 0 -3\" color=\"#1f6f8f\"/>"] {
+        let (still, rung) = (film(water), film(&water.replace("/>", " rings=\"0 0 1s 2\"/>")));
+        assert_eq!(drawn(&still, "0.9"), drawn(&rung, "0.9"), "{water}");
+        let wide = |at: &str| {
+            let (a, b) = (drawn(&still, at), drawn(&rung, at));
+            let hit: Vec<u32> = a.enumerate_pixels().filter(|(x, y, p)| (0..3).any(|c| p[c].abs_diff(b.get_pixel(*x, *y)[c]) > 5)).map(|(x, ..)| x).collect();
+            assert!(hit.len() > 200, "{water} at {at}: {}", hit.len());
+            hit.iter().max().unwrap() - hit.iter().min().unwrap()
+        };
+        let (soon, later) = (wide("1.4"), wide("2.2"));
+        assert!(later > soon * 3 / 2, "{water}: {soon} {later}");
+    }
+    let f = d.join("f.html");
+    for (wrong, says) in [("<mesh shape=\"plane\" size=\"9 1 9\" rings=\"0 0 1s\"/>", "are for water"), ("<mesh shape=\"plane\" size=\"9 1 9\" surface=\"water\" rings=\"here\"/>", "list of places and times")] {
+        std::fs::write(&f, film(wrong)).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code != 0 && said.contains(says), "{said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn soft_gloss_has_no_hard_white_line_on_a_bottle_and_leaves_metal_alone() {
+    let d = temp("gloss");
+    let film = |gloss: &str, more: &str| format!("<film width=\"400\" height=\"400\" fps=\"30\"><scene duration=\"1s\" style=\"padding: 0px\"><world light=\"soft\" finish=\"filmed\"{gloss} camera=\"0 1 5\" look=\"0 1 0\" fov=\"34\" style=\"position: absolute; left: 0px; top: 0px; width: 400px; height: 400px\"><mesh shape=\"cylinder\" size=\"1.6 2 1.6\" pos=\"0 1 0\" {more}/></world></scene></film>");
+    let drawn = |film: &str| image::load_from_memory(&drawn_whole(&d, film, "0.5")).unwrap().to_rgb8();
+    let steepest = |img: &image::RgbImage| (110..290u32).map(|x| img.get_pixel(x + 1, 200)[0].abs_diff(img.get_pixel(x, 200)[0])).max().unwrap();
+    for body in ["color=\"#1f7a5a\" shine=\"0.95\" opacity=\"0.92\"", "color=\"#20242c\" shine=\"0.95\""] {
+        let (hard, soft) = (steepest(&drawn(&film("", body))), steepest(&drawn(&film(" gloss=\"soft\"", body))));
+        assert!((soft as f32) < hard as f32 * 0.7, "{body}: {hard} {soft}");
+    }
+    let metal = "color=\"#d0d4da\" metal=\"1\" shine=\"0.9\"";
+    assert_eq!(drawn(&film("", metal)), drawn(&film(" gloss=\"soft\"", metal)));
+    let f = d.join("f.html");
+    std::fs::write(&f, film(" gloss=\"hard\"", metal)).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("gloss=\"hard\" is soft"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }

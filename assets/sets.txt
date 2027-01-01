@@ -295,6 +295,8 @@ light: night
 <mesh shape="crystals" size="1.4 1.3 1.2" n="9" pos="-3.1 0 -0.4" seed="2" tones="$b $c" glow="{0.5*@crystals}" shine="0.8"/>
 <mesh shape="crystals" size="2 1.9 1.6" n="11" pos="4.2 0.1 -3.4" seed="3" tones="$c" glow="{0.5*@crystals}" shine="0.8"/>
 <mesh shape="crystals" size="1.1 0.9 1" n="7" pos="3.5 0 -0.6" seed="4" tones="$c $b" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="1.1 1.5 0.9" n="9" pos="-1.45 0 -2.5" seed="7" tones="$b $c" glow="{0.5*@crystals}" shine="0.8"/>
+<mesh shape="crystals" size="0.9 1.1 0.8" n="8" pos="1.6 0 -2.1" seed="8" tones="$c" glow="{0.5*@crystals}" shine="0.8"/>
 <mesh shape="crystals" size="3 3.2 2" n="15" pos="1.6 0.3 -11" seed="5" tones="$b" glow="{0.4*@crystals}" shine="0.8"/>
 <mesh shape="crystals" size="2.4 2 2" n="11" pos="-3.2 0.3 -9" seed="6" tones="$c" glow="{0.4*@crystals}" shine="0.8"/>
 <light pos="-3.4 1.5 -0.9" color="$b" power="{2.4*@crystals}" reach="8"/><light pos="3.4 1.3 -1.9" color="$c" power="{2*@crystals}" reach="8"/><light pos="0.4 2.4 -9.4" color="$b" power="{3*@crystals}" reach="12"/>
