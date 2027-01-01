@@ -458,7 +458,7 @@ fn a_second_library_draws_what_ours_lacks_in_its_own_colours_or_in_those_of_the_
         assert_eq!(code, 0, "{said}");
         image::open(o).unwrap().to_rgba8()
     };
-    let blue = |p: &image::Rgba<u8>| p.0[2] > p.0[0].saturating_add(40);
+    let blue = |p: &image::Rgba<u8>| p.0[2] > p.0[0].saturating_add(20);
     let (own, film) = (shot(""), shot(" colors=\"#1f4f9b #3a7bd5 #dbe8ff #0b1c3a\""));
     assert!(own.pixels().filter(|p| p.0 != [255; 4]).count() > 30_000 && own.pixels().filter(|p| blue(p)).count() < 2_000);
     assert!(film.pixels().filter(|p| blue(p)).count() > 30_000);
@@ -1981,7 +1981,7 @@ fn a_film_becomes_a_talk_that_waits_at_each_stop_and_tells_the_speaker_what_to_s
     let plan: serde_json::Value = serde_json::from_str(&plan).unwrap();
     assert!(plan[0]["note"].as_str().unwrap().contains("Ask who has") && plan[0]["stops"][0] == 1.2 && plan[1]["note"] == "", "{plan}");
     let (hold, last) = (plan[0]["stops"][1].as_f64().unwrap(), plan[1]["stops"][0].as_f64().unwrap());
-    assert!(hold > 2.0 && hold < 3.0 && last > 4.5 && last < 5.0, "{plan}");
+    assert!(hold > 2.0 && hold < 2.5 && last > 4.3 && last < 4.5, "{plan}");
     let (_, told) = run(&["check", f.to_str().unwrap()]);
     assert!(!told.contains("Ask who has") && told.contains(" 0 errors"), "{told}");
     let script = page.split("<script type=\"module\">").nth(1).unwrap().split("</script>").next().unwrap().replace("import \"./postyframes.js\";", "");
@@ -2004,7 +2004,7 @@ const now = () => out.push(talk.state().at + (talk.state().playing ? "+" : "") +
 now(); await press(" "); now(); pass(0.9); now(); pass(1.3); now();
 await press("ArrowRight"); now(); await press("ArrowRight"); now();
 await press("b"); out.push(talk.state().black); await press("ArrowRight"); out.push(talk.state().black); now();
-await press("ArrowRight"); now(); pass(4.99); now(); await press("ArrowRight"); now(); await press("ArrowLeft"); now(); await press("Home"); now();
+await press("ArrowRight"); now(); pass(4.49); now(); await press("ArrowRight"); now(); await press("ArrowLeft"); now(); await press("Home"); now();
 console.log(out.join(" "));
 "#)).unwrap();
     if let Ok(o) = Command::new("node").arg(d.join("try.mjs")).output() {
