@@ -17,7 +17,7 @@ Measured when the blocks below are done, with the newest version of all three to
 | Blind test, average of two AI judges | PostyFrames 7.5, Remotion 7.2, HyperFrames 7.2 (one round of 6 films) | At least 0.5 ahead of both, with both judges, over 12 new briefs and two makers for each tool |
 | First places in that test | 6 of 12 | 16 of 24 |
 | 3D films alone | Behind or level: folded headphones, shoe | First with both judges |
-| Speed and memory, flat and 3D | Our last race ran on a busy computer, so we show no numbers of others | Faster than both on a quiet computer, 3D too, with less than 1 GB |
+| Speed and memory, flat and 3D | Reached for speed on 1 January 2027: twelve films that agents made in each tool, ten seconds each, on an M1 Max. PostyFrames 38 s, HyperFrames 86 s, Remotion 93 s, first in all twelve, 3D too. Memory 2.0 GB, the others 4.6 and 3.8 | The same with less than 1 GB |
 | What an agent reads and writes for a film | More than with Remotion (last measured 21 December) | Less than with both |
 | Ready-made scenes, parts, templates and effects | About 100 | Over 450, each checked in tall, square and wide |
 | Real people prefer our films | Not tested yet | Ten people, ten pairs, we win more than half |
@@ -29,7 +29,7 @@ First what the judges marked down in our own films.
 | | Task | Done when |
 |---|---|---|
 | ✅ | Release 1.1: words behind a person | On GitHub, npm and the website |
-| 🙋 | Measure all three tools again on a quiet Mac: flat, 3D, memory, tokens | Table in the repository, script anybody can run |
+| 🔨 | Measure all three tools again on a quiet Mac: flat, 3D, memory. Measured, the script is not public yet | Table in the repository, script anybody can run |
 | 🔨 | The first second moves: `check` names an opening that stands still | No still opening in ten new drafts |
 | ✅ | No dead middle: `check` says how much of the picture changes and names the calmest two seconds | It names the two seconds both judges named in the savings film of round 40 |
 | ✅ | Things that travel never cross words or each other by accident | The to-do film of round 40, its list made again with `<transfer>`, is clean |
@@ -45,7 +45,7 @@ First what the judges marked down in our own films.
 
 | | Task | Done when |
 |---|---|---|
-| 🙋 | 3D faster than both others | The race on a quiet Mac |
+| ✅ | 3D faster than both others | The race on a quiet Mac: first in all six 3D films, in both rounds |
 | 🔨 | Finished models before built ones: a draft takes a good free model with its credit when one exists | Shoe, headphones, cup, bottle, car, phone, chair and plant look real. 92 finished products are in, with shoes, headphones, chairs and plants. Cup, bottle, car and phone are still missing |
 | 🔨 | Materials that look real: leather, fabric, brushed metal, wood, skin, rubber, liquid in glass | Side by side with photos |
 | ✅ | Light like in a studio: ready light sets for product, food, night, beauty | A draft picks one that fits |
@@ -97,7 +97,7 @@ First what the judges marked down in our own films.
 |---|---|
 | 🙋 | The big blind test: 12 new briefs, 6 flat and 6 3D, two makers for each tool, two judges |
 | 🙋 | Ten real people compare ten pairs ([#160](https://github.com/xhusnain/postyframes/issues/160)). ⏳ A person asks them |
-| 🙋 | Speed, memory and tokens on a quiet Mac, and the page "side by side" made new |
+| 🙋 | Speed and memory on a quiet Mac, and the page "side by side" made new |
 | ⏳ | Public launch ([#255](https://github.com/xhusnain/postyframes/issues/255)): only when the maintainer says go |
 | 🙋 | What we lost becomes the first row of the next roadmap |
 
