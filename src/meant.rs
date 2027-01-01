@@ -612,6 +612,10 @@ pub fn problems(film: &crate::film::Film, src: &str) -> Vec<crate::film::Problem
         }
     }
     let places: Vec<String> = src.match_indices(&format!(" {FREE}=\"")).filter_map(|(i, k)| Some(format!("#{}", src[i + k.len()..].split('"').next()?))).collect();
+    let (boards, places): (Vec<String>, Vec<String>) = places.into_iter().partition(|p| p.strip_prefix("#picture").is_some_and(|n| n.parse::<u8>().is_ok()));
+    if !boards.is_empty() {
+        out.push(format!("{} {} still empty: this is a storyboard, so the people and things of the brief have to be put in. Each scene has copy lines in a comment. Then take out data-empty", boards.join(", "), if boards.len() > 1 { "are" } else { "is" }));
+    }
     if !places.is_empty() {
         out.push(format!("{} {} still an empty place: the library has no such thing. Draw it there, then take out data-empty", places.join(", "), if places.len() > 1 { "are each" } else { "is" }));
     }

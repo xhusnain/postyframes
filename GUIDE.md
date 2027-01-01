@@ -2,7 +2,7 @@
 
 A film is one HTML file with normal HTML and CSS. There is no browser. Scripts that write, draw or move things: `postyframes guide js`.
 
-**A film wins by what happens in it.** For each line of the brief draw one thing that happens: the box folds shut, the shirt goes into the drum, the truck drives off. One object that stands there while the words change loses, however well it is drawn. If the brief does not say what is seen: `postyframes scene` lists 99 ready ones (`scene verb`: pack, drive, pour, open …; `scene shop`: price, date, reviews).
+**A film wins by what happens in it.** For each line of the brief draw one thing that happens: the box folds shut, the shirt goes into the drum, the truck drives off. One object that stands there while the words change loses. If the brief does not say what is seen: `postyframes scene` lists 99 ready ones (`scene verb`: pack, drive, pour, open …; `scene shop`: price, date, reviews).
 
 This part is enough for a good flat film. `postyframes guide part 2` has scenes, `<story>`, camera, movement, drawings, formulas. Chapters for one need each:
 
@@ -64,7 +64,7 @@ Notice: one price is far larger than the rest, the bowl is drawn for this film a
 
 ## The way to work
 
-1. `postyframes start brief.md` writes `film.html`, or `film1.html`, `film2.html` … for several (`--film 2 -o name.html` for one; several are made side by side, so ask for all at once). That is only the frame: size, colours, words and times. The story is missing: a draft with one still object is not a film. Read the first lines of its answer: what it read, assumed and did not use. A brief may be written the way people write; this form leaves nothing to guess, each heading is one film:
+1. `postyframes start brief.md` writes `film.html`, or `film1.html`, `film2.html` … for several (`--film 2 -o name.html` for one; several are made side by side, so ask for all at once). That is only the frame: size, colours, words and times. The story is missing: a draft with one still object is not a film. A longer story gives a storyboard: a scene for each place, with copy lines. Read the first lines of its answer: what it read, assumed and did not use. A brief may be written the way people write; this form leaves nothing to guess, each heading is one film:
    ```
    # Film 1: Harbor
    Square, 10 seconds. Colours: navy #102040, orange #ff6a3d
@@ -357,7 +357,7 @@ In an `<svg>` any number of a shape, `transform`, `opacity` and `stroke-width` c
 
 - `<let>` names a value for everything after it. `<repeat>` copies its content, in HTML too, with a counter: `style="animation: pop 0.4s {i*0.1}s both"`, `{i+1}`; `over=` spreads.
 - **Drawn objects.** `<thing name="pot" x="540" y="900" size="600" colors="#e4572e #f5b841 #fff4e0 #2a1c14"/>` inside an `<svg>` draws a flat object (colours: main, second, light, dark); x and y are its middle, size its width. It takes `id`, `style`, `at`, `until`, `opacity`, `transform` and `motion`. `goes="900 at 1s"` lets an animal or vehicle travel to x 900, with steps or turning wheels. `postyframes things dog` finds one of 126. Many have parts that move: give the thing an `id` and style `#id-part` (`#jar-lid { transform-origin: 0% 100%; animation: tip 0.6s 2s both }`); `postyframes things jar` names its parts.
-- **People.** `<person look="bun" x="300" y="900" size="600" does="walk 700 at 0.5s, wave, talk at 5s for 2s"/>` in an `<svg>` is a drawn person, feet at x, y. Never build one from shapes. `does="say at 0s"` moves the mouth to the `<voice>` of the scene. They also `sit`, `hurry`, `mop` the brow, `reach 560 420`, `hold`; shapes inside `<person>` lie in the hand. `postyframes things person`: looks, clothes, deeds.
+- **People.** `<person look="bun" x="300" y="900" size="600" does="walk 700 at 0.5s, wave, talk at 5s for 2s"/>` in an `<svg>` is a drawn person, feet at x, y. `does="say at 0s"` moves the mouth to the `<voice>` of the scene. They also `sit`, `reach 560 420`, `hold`; shapes inside lie in the hand. `wears="headphones until 5s"`, `face="calm, smile at 3s"`. More: `postyframes things person`.
 - **Hands.** `<hand does="tap #buy at 1.2s, leave at 2s" size="500"/>` over the scene: the fingertip touches `#buy` then. Also `swipe`, `thumb`, and `hold`, a phone with your shapes on it: `postyframes things hand`.
 - **A name written in one line** (thread, chalk), **cloth, wood, leather**: `<write>`, `filter: denim()` in `postyframes guide effects`.
 - `<curve>` draws a line through x and y while `u` runs (`close` makes it a shape). `thick="{10 + 80*sin(3.14*u)}"` gives it a changing thickness, filled with `fill`: a crescent, a flame, a leaf. `morph` changes a path into the next one, several split by `|`: `each` is how long one change takes, `hold="0.8s"` how long every shape rests before the next (clay, a bowl, a vase). Give each the same number of outlines. Never cross-fade.
@@ -828,7 +828,7 @@ function wave(t, frame) {
 |---|---|
 | d3, d3 maps with topojson, Observable Plot, GSAP (SplitText, DrawSVG, MotionPath), anime.js 3 to 5, Motion, SVG.js, Rough.js, Vivus, flubber, dagre, matter.js, simplex-noise, SplitType, Typed.js, jQuery, lottie-web, popmotion, CountUp.js, Zdog, React 18 (browser build, `React.createElement`) | works |
 | Chart.js 4 and ECharts 6 (canvas or SVG renderer; their own animation plays), with gradients and shadows | works |
-| p5 1.x in 2D (2.x stops with an error), Snap.svg | works partly: no blend modes, image pixels or pattern fills on a canvas, and no 3D |
+| p5 1.x and 2.x in 2D, Snap.svg | works partly: no blend modes, image pixels or pattern fills on a canvas, and no 3D |
 | three.js from r147 on, with its controls, geometries and GLTFLoader | works, see below |
 | Other WebGL (write a `<world>`), KaTeX, d3-cloud, textures.js, and code that waits for clicks or the network | does not |
 
@@ -1054,12 +1054,17 @@ Fonts inside: Inter (default), Bricolage Grotesque, Instrument Serif, JetBrains 
 
 Beside what "CSS that works" names:
 
-- Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in q`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
+- Text: `font-size` also takes `small` to `xxx-large`, `smaller`, `larger`; sizes also take `pt pc cm mm in`. `font-weight: bolder` and `lighter`. `text-align: justify`. `overflow-wrap: break-word`. A font list such as `'Helvetica Neue', Inter, sans-serif` takes the next one that is there, with a warning.
 - Lines: `thin`, `medium`, `thick`; `dashed` and `dotted` also on one side and on `outline`; up to four colours in `border-color`.
 - Also `content: attr()` and `counter()` with `counter-reset` and `counter-increment`, and dashed, dotted, double and wavy underlines.
 - Movement: `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`. `transform: matrix()`, and `translate3d`, `rotate3d` that stay flat.
 - Old `-webkit-` spellings of `animation`, `transform`, `box-shadow`, `border-radius` and `@keyframes` are read.
 - Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
+- `display: contents`; `position: fixed` on a direct child of the scene; `width`, `max-width`, `min-width: fit-content`; `object-fit: none` and `scale-down`; `background-position-x` and `-y`; `fill` and `stroke: url(#id)`.
+- `border` and `outline: double`, `border: groove` (square corners), `text-decoration: overline`, `font-variant: small-caps`, `text-overflow: ellipsis` (with `nowrap` and `overflow: hidden`), `-webkit-line-clamp`.
+- `list-style: disc`, `circle`, `square`, `decimal` on lists of plain items: the sign stands inside the item. Without `list-style` there is none.
+- `@keyframes` may move `left`, `top`, `right`, `bottom` of a positioned element and `margin` of an absolute one, in px, vw or vh.
+- `float` and `table` values of `display` are errors that say what to write instead.
 
 Not as in a browser: a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
 
@@ -1116,6 +1121,8 @@ Mark purely visual things with `decorative`, so `check` ignores them. Two films 
 **4K: `--scale 2`** draws the same layout with twice the pixels each way (1080×1920 becomes 2160×3840): words, drawings, shadows and 3D are drawn at that size; photos and videos give what their files hold; grain is as fine as one new pixel. `--size` is not this: it lays the film out again, and everything written in px gets smaller. It takes about four times the time.
 
 **For an editor: `-o film.mov --master 422`** writes ProRes 422 HQ, `--master 444` ProRes 4444 (with the clear background, if the film has one): 10 bit, BT.709 tags, uncompressed sound (PCM, 24 bit, 48 kHz). The picture is drawn in 8 bit. A master gains from its extra bits only in slow gradients, which are rebuilt between the 8-bit steps; flat colours, edges, photos, video and 3D carry 8-bit precision. It is about 20 to 50 times as large as the .mp4.
+
+`render film.html -o film.mp4 --hdr` makes an HDR10 video (HEVC 10 bit, BT.2020, PQ; needs ffmpeg with libx265). The picture is the normal one, with white at 203 nits. Only light is brighter, up to 1000 nits: `glow()`, `halation()`, `shine()`, `lights()`, `light-leak()`, `lightning()` and the `glow` of a box or line. 3D in a `<world>` is not brighter than white yet, also with `lights=` or a glowing mesh. The file says BT.2020 primaries, at most 1000 nits and MaxCLL 1000; MaxFALL is not measured and stays 0. Look at it on an HDR screen: on others it may look dull.
 
 ## Several machines
 

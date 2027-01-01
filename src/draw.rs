@@ -378,6 +378,33 @@ fn shaded(p: Option<Paint>, by: f32) -> Option<Paint> {
     })
 }
 
+fn inked(p: &Paint) -> Paint {
+    let black = |c: AlphaColor<Srgb>| AlphaColor::new([0.0, 0.0, 0.0, c.components[3]]);
+    match p {
+        Paint::Solid(c) => Paint::Solid(black(*c)),
+        Paint::Shade(g, at) => {
+            let mut g = g.clone();
+            g.stops.iter_mut().for_each(|s| s.color = black(s.color.to_alpha_color()).into());
+            Paint::Shade(g, *at)
+        }
+        Paint::Tiles(x) => Paint::Tiles(x.clone()),
+    }
+}
+
+fn dark(p: &Pixmap) -> Arc<Pixmap> {
+    let mut out = p.clone();
+    out.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().for_each(|c| c[..3].fill(0));
+    Arc::new(out)
+}
+
+const NIGHT: u64 = 0x9e37_79b9_7f4a_7c15;
+
+fn capped(mut out: Pixmap, from: &Pixmap) -> Pixmap {
+    let most = from.data_as_u8_slice().as_chunks::<4>().0.iter().fold([0u8; 3], |m, p| [m[0].max(p[0]), m[1].max(p[1]), m[2].max(p[2])]);
+    out.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().for_each(|p| (0..3).for_each(|c| p[c] = p[c].min(most[c])));
+    out
+}
+
 fn ground(s: &Style) -> Option<Tint> {
     s.fills.iter().find_map(|f| if let Fill::Solid(c) = f { Some(*c) } else { None })
 }
@@ -590,6 +617,24 @@ fn decoration(r: Rect, kind: u8) -> Shape2 {
             Shape2::Line(wave, t, true)
         }
         _ => Shape2::Path(r.to_path(0.1)),
+    }
+}
+
+fn grooved(out: Rect, within: Rect, side: usize, c: crate::style::Color, m: Affine, a: f32, ops: &mut Vec<Op>) {
+    let [r, g, b, o] = c.to_rgba8().to_u8_array();
+    let dark = crate::style::Color::from_rgba8((r as u16 * 2 / 3) as u8, (g as u16 * 2 / 3) as u8, (b as u16 * 2 / 3) as u8, o);
+    let mid = Rect::new((out.x0 + within.x0) / 2.0, (out.y0 + within.y0) / 2.0, (out.x1 + within.x1) / 2.0, (out.y1 + within.y1) / 2.0);
+    let ends = |r: Rect| [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
+    let lit = side == 0 || side == 3;
+    for (far, near, tint) in [(out, mid, if lit { dark } else { c }), (mid, within, if lit { c } else { dark })] {
+        let (far, near, next) = (ends(far), ends(near), (side + 1) % 4);
+        let mut part = BezPath::new();
+        part.move_to(far[side]);
+        part.line_to(far[next]);
+        part.line_to(near[next]);
+        part.line_to(near[side]);
+        part.close_path();
+        ops.push(Op::Draw(Shape2::Path(part), Paint::Solid(tint), m, a));
     }
 }
 
@@ -932,7 +977,7 @@ struct Flat {
     ink: Option<Rect>,
 }
 
-fn inked(map: &Pixmap) -> Option<Rect> {
+fn reached(map: &Pixmap) -> Option<Rect> {
     let mut ink: Option<Rect> = None;
     for (y, row) in map.data_as_u8_slice().chunks_exact(map.width() as usize * 4).enumerate() {
         if let Some(a) = row.as_chunks::<4>().0.iter().position(|p| p[3] > 0) {
@@ -1625,6 +1670,9 @@ impl Walk<'_> {
                         }
                         let p = if hollow { Paint::Solid(edge) } else { own_ink.clone() };
                         let ruled = look.rule.color.map_or(p.clone(), Paint::Solid);
+                        if let Some(u) = g.over {
+                            self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
+                        }
                         if let Some(u) = g.underline {
                             self.shot.ops.push(Op::Draw(decoration(u, look.rule.kind), ruled.clone(), m2, a * g.fade));
                         }
@@ -1691,6 +1739,18 @@ impl Walk<'_> {
         }
         for (i, (w, c)) in s.edges.iter().enumerate().filter(|e| e.1.0 > 0.0 && !s.frame.ring) {
             let r = [Rect::new(b.x0, b.y0, b.x1, b.y0 + w), Rect::new(b.x1 - w, b.y0, b.x1, b.y1), Rect::new(b.x0, b.y1 - w, b.x1, b.y1), Rect::new(b.x0, b.y0, b.x0 + w, b.y1)][i];
+            if s.edge_dash[i] == 3 {
+                let third = w / 3.0;
+                for gap in [0.0, third * 2.0] {
+                    let line = [Rect::new(r.x0, r.y0 + gap, r.x1, r.y0 + gap + third), Rect::new(r.x0 + gap, r.y0, r.x0 + gap + third, r.y1)][i % 2];
+                    self.shot.ops.push(Op::Draw(Shape2::Path(line.to_path(0.1)), Paint::Solid(*c), m, a));
+                }
+                continue;
+            }
+            if s.edge_dash[i] == 4 {
+                grooved(b, b.inflate(-w, -w), i, *c, m, a, &mut self.shot.ops);
+                continue;
+            }
             if s.edge_dash[i] == 0 {
                 self.shot.ops.push(Op::Draw(Shape2::Path(r.to_path(0.1)), Paint::Solid(*c), m, a));
                 continue;
@@ -1699,7 +1759,16 @@ impl Walk<'_> {
             let line = crate::vector::dashed(Line::new(from, to).to_path(0.1), 0.0, &broken(s.edge_dash[i], *w));
             self.shot.ops.push(Op::Draw(Shape2::Line(line, *w, s.edge_dash[i] == 2), Paint::Solid(*c), m, a));
         }
-        if s.border.0 > 0.0 {
+        if s.border.0 > 0.0 && s.dashes == 4 {
+            let within = own.inflate(-s.border.0, -s.border.0);
+            (0..4).for_each(|i| grooved(own, within, i, s.border.1, m, a, &mut self.shot.ops));
+        } else if s.border.0 > 0.0 && s.dashes == 3 {
+            let w = s.border.0 / 3.0;
+            for gap in [w / 2.0, w * 2.5] {
+                let line = round(s, own.inflate(-gap, -gap), -gap);
+                self.shot.ops.push(Op::Draw(Shape2::Line(line, w, false), Paint::Solid(s.border.1), m, a));
+            }
+        } else if s.border.0 > 0.0 {
             let w = s.border.0;
             let line = round(s, own.inflate(-w / 2.0, -w / 2.0), -w / 2.0);
             let line = if s.dashes == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.dashes, w)) };
@@ -1709,8 +1778,15 @@ impl Walk<'_> {
             let (w, _, gap) = s.ring;
             let grow = gap + w / 2.0;
             let line = round(s, own.inflate(grow, grow), grow);
-            let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
-            self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
+            if s.ring_dash == 3 {
+                for part in [-w / 3.0, w / 3.0] {
+                    let line = round(s, own.inflate(grow + part, grow + part), grow + part);
+                    self.shot.ops.push(Op::Draw(Shape2::Line(line, w / 3.0, false), Paint::Solid(s.ring.1), m, a));
+                }
+            } else {
+                let line = if s.ring_dash == 0 { line } else { crate::vector::dashed(line, 0.0, &broken(s.ring_dash, w)) };
+                self.shot.ops.push(Op::Draw(Shape2::Line(line, w, s.ring_dash == 2), Paint::Solid(s.ring.1), m, a));
+            }
         }
         if several {
             self.shot.ops.push(Op::Pop);
@@ -2335,6 +2411,7 @@ pub struct Canvas {
     base: Option<(usize, Arc<Pixmap>)>,
     under: Vec<Under>,
     fresh: bool,
+    night: bool,
     pub hold: Vec<u8>,
 }
 
@@ -2357,7 +2434,7 @@ impl Canvas {
 
     fn sized(w: u16, h: u16) -> Canvas {
         let set = RenderSettings { num_threads: 0, ..Default::default() };
-        Canvas { cx: RenderContext::new_with(w, h, set), res: Resources::new(), size: (w, h), map: Pixmap::new(w, h), sum: vec![], grain: vec![], side: None, lead: Vec2::ZERO, base: None, under: vec![], fresh: false, hold: vec![] }
+        Canvas { cx: RenderContext::new_with(w, h, set), res: Resources::new(), size: (w, h), map: Pixmap::new(w, h), sum: vec![], grain: vec![], side: None, lead: Vec2::ZERO, base: None, under: vec![], fresh: false, night: false, hold: vec![] }
     }
 
     fn sheet(&mut self) {
@@ -2372,13 +2449,14 @@ impl Canvas {
 
     fn flat(&mut self, ops: &[Op], text: bool) -> Flat {
         let (w, h) = self.size;
-        let key = same_picture(ops, text, (w, h));
+        let key = same_picture(ops, text, (w, h)) ^ if self.night { NIGHT } else { 0 };
         if let Some(f) = flat_of(key) {
             return f;
         }
         let side = self.side.get_or_insert_with(|| Box::new(Canvas::sized(w, h)));
+        side.night = self.night;
         side.draw(ops, text);
-        let ink = inked(&side.map);
+        let ink = reached(&side.map);
         let room = (crate::reuse::room() / (w as usize * h as usize * 4)).max(1);
         let old = FLATS.lock().ok().and_then(|mut kept| if kept.len() >= room { kept.pop_back() } else { None });
         let spare = old.and_then(|f| Arc::into_inner(f.map)).filter(|m| (m.width(), m.height()) == (w, h)).unwrap_or_else(|| Pixmap::new(w, h));
@@ -2568,7 +2646,7 @@ impl Canvas {
                 }).map_or(ops.len(), |n| i + n);
                 let key = (!self.fresh && matches!(op, Op::Look(..))).then(|| {
                     let mut h = std::hash::DefaultHasher::new();
-                    (same_picture(&ops[i..(end + 1).min(ops.len())], text, self.size), self.lead.x.to_bits(), self.lead.y.to_bits()).hash(&mut h);
+                    (same_picture(&ops[i..(end + 1).min(ops.len())], text, self.size), self.lead.x.to_bits(), self.lead.y.to_bits(), self.night).hash(&mut h);
                     h.finish()
                 });
                 let p = match key.and_then(flat_of) {
@@ -2576,8 +2654,17 @@ impl Canvas {
                     None => {
                         let mut inner = self.behind(&ops[i + 1..end], text);
                         let p = Arc::new(match op {
+                            Op::Fx(kind, k, x, y) if self.night => capped(fx(&inner, *kind, *k, *x, *y), &inner),
+                            Op::Turn(s) if self.night => capped(crate::turns::draw(&inner, s), &inner),
                             Op::Fx(kind, k, x, y) => fx(&inner, *kind, *k, *x, *y),
                             Op::Turn(s) => crate::turns::draw(&inner, s),
+                            Op::Look(list, own, at, t) if self.night => {
+                                self.night = false;
+                                let mut colours = self.behind(&ops[i + 1..end], text);
+                                self.night = true;
+                                crate::effects::emit(&mut inner, &mut colours, list, &crate::effects::Place { own: *own, at: lead * *at, t: *t });
+                                inner
+                            }
                             Op::Look(list, own, at, t) => {
                                 crate::effects::run(&mut inner, list, &crate::effects::Place { own: *own, at: lead * *at, t: *t });
                                 inner
@@ -2660,7 +2747,8 @@ impl Canvas {
                 }
                 Op::Glow(n, c, t) => {
                     self.cx.set_transform(lead * *t);
-                    self.cx.push_filter_layer(Filter::from_primitive(FilterPrimitive::DropShadow { dx: n[0] as f32, dy: n[1] as f32, std_deviation: n[2] as f32, color: *c, edge_mode: EdgeMode::None }));
+                    let c = if self.night && (n[0] != 0.0 || n[1] != 0.0) { AlphaColor::new([0.0, 0.0, 0.0, c.components[3]]) } else { *c };
+                    self.cx.push_filter_layer(Filter::from_primitive(FilterPrimitive::DropShadow { dx: n[0] as f32, dy: n[1] as f32, std_deviation: n[2] as f32, color: c, edge_mode: EdgeMode::None }));
                 }
                 Op::Clip(p, t) => {
                     self.cx.set_transform(lead * *t);
@@ -2674,6 +2762,8 @@ impl Canvas {
                 Op::Pop => self.cx.pop_layer(),
                 Op::Draw(_, Paint::Tiles(x), t, a) => self.tiles(x, lead * *t, *a),
                 Op::Draw(s, p, t, a) => {
+                    let black = self.night.then(|| inked(p));
+                    let p = black.as_ref().unwrap_or(p);
                     self.cx.set_transform(lead * *t);
                     match p {
                         Paint::Tiles(_) => {}
@@ -2733,12 +2823,14 @@ impl Canvas {
                                 Shape2::Clip(d, tag, i, path, m) => (crate::clip::frame(d, *tag, *i), path, m),
                                 _ => continue,
                             };
+                            let p = if self.night { dark(&p) } else { p };
                             let c = (lead * *t * *m).as_coeffs();
                             let look = match s {
                                 Shape2::Image(_, tag, ..) => (*tag, usize::MAX),
                                 Shape2::Clip(_, tag, i, ..) => (*tag ^ (crate::clip::rough() as u64) << 48, *i),
                                 _ => (0, 0),
                             };
+                            let look = (look.0 ^ if self.night { NIGHT } else { 0 }, look.1);
                             let exact = [c[0] - 1.0, c[1], c[2], c[3] - 1.0, c[4] - c[4].round(), c[5] - c[5].round()].iter().all(|v| v.abs() < 1e-6);
                             let smooth = !(exact && matches!(s, Shape2::Clip(..)));
                             let seen = (lead * *t).transform_rect_bbox(path.bounding_box()).inflate(1.0, 1.0).intersect(only.filter(|_| !filters.contains(&true)).map_or(full, |o| o.1));
@@ -2781,6 +2873,8 @@ impl Canvas {
     fn tiles(&mut self, x: &crate::sheet::Tiles, t: Affine, a: f32) {
         self.cx.set_transform(t);
         for (r, p) in x.each() {
+            let black = self.night.then(|| inked(&p));
+            let p = black.unwrap_or(p);
             if let Paint::Shade(g, m) = p {
                 self.cx.set_paint(g.multiply_alpha(a));
                 self.cx.set_paint_transform(m);
@@ -2813,7 +2907,7 @@ impl Canvas {
         let list = ops.as_ptr() as usize;
         let start = self.under.iter().filter(|u| u.list == list && u.level && !u.mixed && u.end < end).max_by_key(|u| u.end).map(|u| (u.end, u.map.clone()));
         let mut side = self.side.take().unwrap_or_else(|| Box::new(Canvas::sized(w, h)));
-        side.fresh = self.fresh;
+        (side.fresh, side.night) = (self.fresh, self.night);
         std::mem::swap(&mut side.under, &mut self.under);
         match start {
             Some((from, map)) => {
@@ -2858,7 +2952,7 @@ impl Canvas {
     fn behind(&mut self, ops: &[Op], text: bool) -> Pixmap {
         let (w, h) = self.size;
         let mut side = self.side.take().unwrap_or_else(|| Box::new(Canvas::sized(w, h)));
-        side.fresh = self.fresh;
+        (side.fresh, side.night) = (self.fresh, self.night);
         side.draw(ops, text);
         let out = side.map.clone();
         self.side = Some(side);
@@ -2960,6 +3054,30 @@ impl Canvas {
         self.first(&now[0].ops);
         let next = clips(&next.ops);
         used.into_iter().filter(|k| !next.contains(k)).collect()
+    }
+
+    pub fn glows(film: &Film, t: f64, n: usize, open: f64) -> Vec<Shot> {
+        let t = film.turned(t);
+        let shots: Vec<Shot> = (0..n.max(1)).map(|k| shot_at(film, t + open * k as f64 / n.max(1) as f64, t)).collect();
+        let lit = |op: &Op| match op {
+            Op::Glow(n, ..) => n[0] == 0.0 && n[1] == 0.0,
+            Op::Look(list, ..) => list.iter().any(|e| !e.idle() && crate::effects::SOURCES.contains(&e.spec().name)),
+            _ => false,
+        };
+        if shots.iter().any(|s| s.ops.iter().any(lit)) { shots } else { vec![] }
+    }
+
+    pub fn light(&mut self, shots: &[Shot]) -> Vec<u8> {
+        let mut sum: Vec<u16> = vec![0; self.size.0 as usize * self.size.1 as usize * 4];
+        self.night = true;
+        for shot in shots {
+            self.draw(&shot.ops, true);
+            sum.iter_mut().zip(self.map.data_as_u8_slice()).for_each(|(s, v)| *s += *v as u16);
+        }
+        self.night = false;
+        self.done();
+        let n = shots.len() as u16;
+        sum.into_iter().map(|s| ((s + n / 2) / n) as u8).collect()
     }
 
     pub fn average_into(&mut self, film: &Film, t: f64, n: usize, open: f64, out: &mut Vec<u8>) {

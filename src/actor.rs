@@ -50,7 +50,15 @@ fn words(clause: &str) -> Vec<&str> {
     clause.split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).collect()
 }
 
-fn act(clause: &str) -> Option<&'static str> {
+pub fn human(w: &str) -> bool {
+    WOMEN.contains(&w) || MEN.contains(&w) || ANY.contains(&w)
+}
+
+pub fn woman(w: &str) -> bool {
+    WOMEN.contains(&w)
+}
+
+pub fn act(clause: &str) -> Option<&'static str> {
     let all = words(clause);
     let here = |v: &str| all.windows(v.split(' ').count()).position(|w| w.join(" ") == v);
     DOES.iter().filter_map(|d| d.1.iter().filter_map(|v| here(v)).min().map(|i| (i, d.0))).min_by_key(|x| x.0).map(|x| x.1)

@@ -50,6 +50,7 @@ pub struct Frame {
     pub cut: Option<Cut>,
     pub draw: Option<f64>,
     pub size: [Option<style::Side>; 2],
+    pub places: [Option<f64>; 8],
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +98,7 @@ pub struct Glyphs {
     pub span: usize,
     pub part: usize,
     pub underline: Option<Rect>,
+    pub over: Option<Rect>,
     pub struck: Option<Rect>,
     pub row: usize,
     pub at: Arc<[(u32, u32)]>,
@@ -104,6 +106,7 @@ pub struct Glyphs {
     pub said: u32,
 }
 
+#[derive(Clone)]
 pub struct Span {
     pub style: Style,
     pub moves: Vec<Move>,
@@ -487,6 +490,7 @@ pub struct Loader<'a> {
     ids: Vec<taffy::NodeId>,
     seats: HashMap<ego_tree::NodeId, table::Seat>,
     seated: Vec<(usize, table::Seat)>,
+    promoted: Vec<usize>,
     texts: HashMap<usize, Draft>,
     images: HashMap<PathBuf, Option<(Arc<clip::Pic>, u64)>>,
     total: f64,
@@ -542,6 +546,50 @@ struct Draft {
 }
 
 impl Draft {
+    fn small_caps(&mut self) {
+        if !self.spans.iter().any(|s| s.style.small) {
+            return;
+        }
+        let (mut text, mut runs) = (String::new(), vec![]);
+        let mut less: HashMap<usize, usize> = HashMap::new();
+        for (range, span, part) in std::mem::take(&mut self.runs) {
+            let mut held = (String::new(), false);
+            let small = self.spans[span].style.small;
+            let words: Vec<char> = self.text[range].chars().collect();
+            for (i, c) in words.iter().copied().chain(['\0']).enumerate() {
+                let low = small && c.is_lowercase();
+                if (low != held.1 || i == words.len()) && !held.0.is_empty() {
+                    let at = text.len();
+                    let span = if held.1 {
+                        *less.entry(span).or_insert_with(|| {
+                            let mut made = self.spans[span].clone();
+                            made.style.size *= 0.75;
+                            self.spans.push(made);
+                            self.spans.len() - 1
+                        })
+                    } else {
+                        span
+                    };
+                    text += &if held.1 { held.0.to_uppercase() } else { held.0.clone() };
+                    runs.push((at..text.len(), span, part));
+                    held.0.clear();
+                }
+                if i < words.len() {
+                    held.0.push(c);
+                }
+                held.1 = low;
+            }
+        }
+        (self.text, self.runs) = (text, runs);
+    }
+
+    fn signed(&mut self, sign: &str) {
+        let by = sign.len();
+        self.text.insert_str(0, sign);
+        self.runs.iter_mut().for_each(|r| r.0 = r.0.start + by..r.0.end + by);
+        self.runs.insert(0, (0..by, 0, 0));
+    }
+
     fn sign(&mut self, sign: char, span: usize) {
         let at = self.text.len();
         self.text.push(sign);
@@ -565,10 +613,10 @@ impl Text {
     }
 }
 
-type Kin = (String, [f64; 6], [bool; 6], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
+type Kin = (String, [f64; 6], [bool; 7], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck, s.rule.over], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -1526,6 +1574,18 @@ impl Loader<'_> {
                         n if crate::short::quiet(n) => Ok(()),
                         n @ ("width" | "height") if boxed => style::Side::read(&v, &u).map(|x| f.size[usize::from(n == "height")] = Some(x)),
                         n @ ("width" | "height") => Err(format!("\"{n}\" can't be animated by @keyframes here, only on an element with a box of its own. In a drawing write a formula: {n}=\"{{200*ramp(t, 1, 2)}}\"; or use scaleX or scaleY with transform-origin")),
+                        n @ ("left" | "top" | "right" | "bottom" | "margin-left" | "margin-top" | "margin-right" | "margin-bottom" | "margin") if boxed => {
+                            let px = |x: &str| match u.len(x) {
+                                Ok(style::Len::Px(p)) => Ok(p),
+                                _ => Err(format!("\"{x}\" can't be animated for {n}. Write px, vw or vh, or move it with translate, which takes %")),
+                            };
+                            let keys = ["left", "top", "right", "bottom", "margin-left", "margin-top", "margin-right", "margin-bottom"];
+                            if n == "margin" {
+                                style::sides(&v, px).map(|[t, r, b, l]| [f.places[4], f.places[5], f.places[6], f.places[7]] = [l, t, r, b].map(Some))
+                            } else {
+                                px(&v).map(|p| f.places[keys.iter().position(|k| *k == n).unwrap_or(0)] = Some(p))
+                            }
+                        }
                         "color" => style::color(&v).map(|x| f.color = Some(x)),
                         "background-color" | "background" => style::color(&v).map(|x| f.ground = Some(x)),
                         "filter" => style::filter(&v, &u).map(|x| {
@@ -1556,6 +1616,68 @@ impl Loader<'_> {
             out.push(Move { anim: Anim { before: a.before || hidden && !a.reverse, ..a.clone() }, frames: Arc::new(Frames(frames)) });
         }
         out
+    }
+
+    fn shifted(&mut self, moves: &mut [Move], s: &Style, lay: &mut taffy::Style, place: &str) {
+        if !moves.iter().any(|m| m.frames.0.iter().any(|f| f.places != [None; 8])) {
+            return;
+        }
+        let used: [bool; 8] = std::array::from_fn(|i| moves.iter().any(|m| m.frames.0.iter().any(|f| f.places[i].is_some())));
+        let free = lay.position == taffy::Position::Absolute;
+        if s.still || lay.position == taffy::Position::Static {
+            return self.fail("animation", place, "@keyframes move it with left, top, right or bottom, and that does nothing without a position. Write position: absolute or relative");
+        }
+        if !free && used[4..].iter().any(|x| *x) {
+            return self.fail("animation", place, "a margin can be animated on an element with position: absolute. Elsewhere move it with translate");
+        }
+        if s.own[0].is_some() || moves.iter().any(|m| m.frames.0.iter().any(|f| f.own[0].is_some())) {
+            return self.fail("animation", place, "it has translate and an animated left, top or margin: use one of the two");
+        }
+        let px = |x: taffy::LengthPercentageAuto| {
+            let raw = x.into_raw();
+            if x.is_auto() { Some(0.0) } else { (raw.tag() == taffy::CompactLength::LENGTH_TAG).then(|| raw.value() as f64) }
+        };
+        let mut base = [0.0; 8];
+        for (i, (x, y)) in [(lay.inset.left, lay.inset.right), (lay.inset.top, lay.inset.bottom), (lay.inset.right, lay.inset.left), (lay.inset.bottom, lay.inset.top)].into_iter().enumerate() {
+            if !used[i] {
+                continue;
+            }
+            let (name, other, wide) = [("left", "right", true), ("top", "bottom", false), ("right", "left", true), ("bottom", "top", false)][i];
+            let sized = if wide { lay.size.width } else { lay.size.height };
+            if !y.is_auto() && (x.is_auto() || sized.is_auto()) {
+                return self.fail("animation", place, format!("it stands by {other}: and @keyframes move {name}. Animate {other}, or give it a size"));
+            }
+            let Some(v) = px(x) else {
+                return self.fail("animation", place, format!("{name} is a share of the box around it, and @keyframes move it. Write {name} in px"));
+            };
+            base[i] = v;
+        }
+        for (i, x) in [lay.margin.left, lay.margin.top, lay.margin.right, lay.margin.bottom].into_iter().enumerate() {
+            base[4 + i] = px(x).unwrap_or(0.0);
+        }
+        let zero = taffy::prelude::length(0.0);
+        if free && used[0] && lay.inset.left.is_auto() && lay.inset.right.is_auto() {
+            lay.inset.left = zero;
+        }
+        if free && used[1] && lay.inset.top.is_auto() && lay.inset.bottom.is_auto() {
+            lay.inset.top = zero;
+        }
+        if free && used[2] && lay.inset.right.is_auto() && lay.inset.left.is_auto() {
+            lay.inset.right = zero;
+        }
+        if free && used[3] && lay.inset.bottom.is_auto() && lay.inset.top.is_auto() {
+            lay.inset.bottom = zero;
+        }
+        let from_end = [lay.inset.left.is_auto() && !lay.inset.right.is_auto(), lay.inset.top.is_auto() && !lay.inset.bottom.is_auto()];
+        for m in moves.iter_mut() {
+            let mut frames = m.frames.0.clone();
+            for f in frames.iter_mut().filter(|f| f.places != [None; 8]) {
+                let by = |i: usize| f.places[i].map_or(0.0, |v| v - base[i]);
+                let along = |k: usize| by(k) - by(2 + k) + if from_end[k] { -by(6 + k) } else { by(4 + k) };
+                f.own[0] = Some(Tf::Move(style::Len::Px(along(0)), style::Len::Px(along(1))));
+            }
+            m.frames = Arc::new(Frames(frames));
+        }
     }
 
     fn sizes_over(&mut self, me: usize, moves: &[Move], full: &taffy::Style, life: (f64, f64), place: &str) -> Option<taffy::Size<taffy::Dimension>> {
@@ -1787,7 +1909,9 @@ impl Loader<'_> {
                         AvailableSpace::MaxContent => None,
                     };
                     t.break_all_lines(width.map(|w| w + 0.5));
-                    taffy::Size { width: known.width.unwrap_or(t.width().ceil()), height: known.height.unwrap_or(t.height()) }
+                    let most = nodes[i].style.clamp as usize;
+                    let tall = if most > 0 && t.len() > most { t.lines().take(most).map(|l| l.metrics().line_height).sum() } else { t.height() };
+                    taffy::Size { width: known.width.unwrap_or(t.width().ceil()), height: known.height.unwrap_or(tall) }
                 })
             })
             .map_err(|e| e.to_string())
@@ -1810,9 +1934,40 @@ impl Loader<'_> {
         }
     }
 
+    fn shortened(&mut self, d: Draft, style: &Style, wide: f64, k: f32) -> Draft {
+        let most = if style.clamp > 0 { style.clamp as usize } else if style.ellipsis && style.nowrap && style.clip { 1 } else { return d };
+        if d.split || d.count.is_some() || !d.stagger.is_empty() {
+            return d;
+        }
+        let full = wide as f32 + 0.5;
+        let fits = |fonts: &mut Fonts, d: &Draft| {
+            let mut l = fonts.shape(&d.text, d, style, k);
+            Fonts::wrap(&mut l, Some(full), style.balance);
+            l.len() <= most && l.width() <= full
+        };
+        if fits(&mut self.fonts, &d) {
+            return d;
+        }
+        let ends: Vec<usize> = d.text.char_indices().map(|c| c.0).collect();
+        let cut = |n: usize| {
+            let kept = d.text[..n].trim_end().len();
+            let mut runs: Vec<_> = d.runs.iter().filter(|r| r.0.start < kept).map(|r| (r.0.start..r.0.end.min(kept), r.1, r.2)).collect();
+            let (span, part) = runs.last().map_or((0, 0), |r| (r.1, r.2));
+            runs.push((kept..kept + '\u{2026}'.len_utf8(), span, part));
+            Draft { text: format!("{}\u{2026}", &d.text[..kept]), runs, spans: d.spans.clone(), stagger: vec![], split: false, count: None, fit: d.fit }
+        };
+        let (mut low, mut high) = (0, ends.len());
+        while high - low > 1 {
+            let mid = (low + high) / 2;
+            if fits(&mut self.fonts, &cut(ends[mid])) { low = mid } else { high = mid }
+        }
+        cut(ends.get(low).copied().unwrap_or(0))
+    }
+
     fn set(&mut self, i: usize, d: Draft, inner: Rect, held: Option<&bool>, less: f32) -> Text {
         let style = self.nodes[i].style.clone();
         let k = self.fonts.fit(&d, &style, (inner.width(), held.map(|whole| if *whole { inner.height() } else { inner.height() / less as f64 })), (self.w, self.h)) * if d.fit > 0 { less } else { 1.0 };
+        let d = self.shortened(d, &style, inner.width(), k);
         let glyphs = self.fonts.bake(&d.text, &d, &style, inner, k);
         let lines = std::mem::take(&mut self.fonts.rows);
         let count = d.count.clone().map(|(from, to, dur, delay, pre, post, dec, group, pace)| {
@@ -2655,6 +2810,12 @@ impl Loader<'_> {
             if leans(&style.tf) || moves.iter().any(|m| m.frames.0.iter().any(|f| f.tf.as_ref().is_some_and(|t| leans(t)))) {
                 self.fail("svg", &name, "rotateX and rotateY work on the whole <svg>. To turn a part inside it in depth write flip on it, in degrees: <g flip=\"{180*ramp(t, 1, 1.6)}\">, with <g side=\"back\"> inside for what is on its back");
             }
+            for (i, k) in ["fill", "stroke"].into_iter().enumerate() {
+                if let Some(url) = style.inks[i].clone().filter(|_| style.inks[i] != up.inks[i] || !own.contains_key(k)) {
+                    a.insert(k.into(), url);
+                    if i == 0 { style.pen.fill = None } else { style.pen.stroke = None }
+                }
+            }
             let live = Live::read(&own, &["transform", "opacity", "flip", "shadow", "glow"], &self.names).unwrap_or_else(|m| {
                 self.fail("formula", &name, m);
                 None
@@ -3056,7 +3217,7 @@ impl Loader<'_> {
 
     fn alive(&mut self, e: ElementRef, tag: &str, own: &Attrs, place: &str) -> Result<Option<vector::Alive>, String> {
         const SHAPE: [&str; 16] = ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "d", "points", "morph"];
-        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
+        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "shadow" | "glow" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
             if k == "color" {
                 return Err(format!("{k} can't hold a formula. To change a colour over time, write {k}=\"currentColor\" and style=\"color: #first; animation: turn 1s 2s both\" with @keyframes turn {{ to {{ color: #next }} }}"));
             }
@@ -3785,17 +3946,7 @@ impl Loader<'_> {
             self.strange = before;
             return made;
         }
-        if tag == "ol" && !self.ghost {
-            let line = self.ol_line();
-            let missing = e.child_elements().filter(|c| c.value().name() == "li").any(|li| !li.text().collect::<String>().trim_start().starts_with(|c: char| c.is_ascii_digit()));
-            if missing {
-                let place = line.map_or_else(|| label.clone(), |n| format!("line {n}"));
-                let p = Problem { error: false, code: "element", text: "<ol> does not add numbers automatically. Write them in the items, like <li>1. Open the box</li>".into(), place, time: None };
-                if !self.problems.iter().any(|q| q.text == p.text && q.place == p.place) {
-                    self.problems.push(p);
-                }
-            }
-        }
+        let line = (tag == "ol" && !self.ghost).then(|| self.ol_line());
         if !BLOCK.contains(&tag) && !INLINE.contains(&tag) {
             let why = match tag {
                 "script" | "canvas" => "is not supported. Use elements, CSS and @keyframes",
@@ -3807,10 +3958,21 @@ impl Loader<'_> {
             return None;
         }
         let (mut style, mut lay) = self.style(e, parent, &label);
+        if tag == "ol" && !self.ghost && style.marker == 0 {
+            let line = line.flatten();
+            let missing = e.child_elements().filter(|c| c.value().name() == "li").any(|li| !li.text().collect::<String>().trim_start().starts_with(|c: char| c.is_ascii_digit()));
+            if missing {
+                let place = line.map_or_else(|| label.clone(), |n| format!("line {n}"));
+                let p = Problem { error: false, code: "element", text: "<ol> does not add numbers automatically. Write them in the items, like <li>1. Open the box</li>".into(), place, time: None };
+                if !self.problems.iter().any(|q| q.text == p.text && q.place == p.place) {
+                    self.problems.push(p);
+                }
+            }
+        }
         if style.sits.is_some_and(|v| v != style::Sit::Line) && !matches!(tag, "img" | "svg" | "video" | "lottie" | "world") {
             self.idle(&label, "vertical-align does nothing on a box of its own: it raises words inside a line, like <span style=\"vertical-align: super\">. To centre this beside others write align-items: center on the row around it, or align-self: center here".into());
         }
-        if matches!(tag, "button" | "table") {
+        if matches!(tag, "button" | "table") || style.snug {
             self.snug(up, &mut lay);
         }
         let at = self.timing(e, &mut style, &label);
@@ -3818,7 +3980,23 @@ impl Loader<'_> {
         if lay.display == taffy::Display::None {
             return None;
         }
-        let moves = self.moved(&style, &label, tag != "scene");
+        let mut moves = self.moved(&style, &label, tag != "scene");
+        self.shifted(&mut moves, &style, &mut lay, &label);
+        if style.fixed && !e.parent().and_then(ElementRef::wrap).is_some_and(|p| p.value().name() == "scene") {
+            self.fail("style", &label, "position: fixed stands in the frame, and here it is inside another element: write it as a direct child of the <scene>. Use position: absolute here");
+        }
+        if style.contents {
+            if e.children().any(|c| c.value().as_text().is_some_and(|t| !t.trim().is_empty())) {
+                self.fail("style", &label, "display: contents leaves out the box, so words right inside it have no place. Put them in a <span> or a <div>");
+            }
+            for c in e.children().filter_map(ElementRef::wrap).filter(|c| !SILENT.contains(&c.value().name())) {
+                let k = format!("{key} > {}#{}", bare(c), self.nodes.len());
+                if let Some(kid) = self.add(c, &style, up, k) {
+                    self.promoted.push(kid);
+                }
+            }
+            return None;
+        }
         style.tints = tints(&moves, self.nodes.len());
         let card = up.is_some_and(|u| self.nodes[u].style.solid);
         if !card && !style.solid && steep(&style, &moves) > 80.0 {
@@ -4062,7 +4240,18 @@ impl Loader<'_> {
             let _ = self.tree.set_children(id, &[leaf]);
         } else if matches!(tag, "svg" | "video" | "lottie" | "world") {
         } else if is_text {
-            let d = self.draft(e, &style, moves.clone(), &label, at);
+            let mut d = self.draft(e, &style, moves.clone(), &label, at);
+            if tag == "li" && style.marker > 0 {
+                let number = 1 + e.prev_siblings().filter_map(ElementRef::wrap).filter(|x| x.value().name() == "li").count();
+                let sign = match style.marker {
+                    1 => "\u{2022}  ".to_string(),
+                    2 => "\u{25e6}  ".to_string(),
+                    3 => "\u{25aa}  ".to_string(),
+                    _ => format!("{number}. "),
+                };
+                d.signed(&sign);
+            }
+            d.small_caps();
             self.wrapped.iter_mut().filter(|w| w.3 == usize::MAX).for_each(|w| w.3 = me);
             self.nodes[me].label = format!("{} \"{}\"", crate::tree::bare(&label), short(&d.text));
             self.texts.insert(me, d);
@@ -4085,7 +4274,9 @@ impl Loader<'_> {
                 let n = bare(c);
                 let i = seen.entry(n.clone()).and_modify(|x| *x += 1).or_insert(0);
                 let k = format!("{key} > {n}{}", if *i > 0 { format!("[{i}]") } else { String::new() });
-                if let Some(kid) = self.add(c, &style, Some(me), k) {
+                let before = std::mem::take(&mut self.promoted);
+                let made = self.add(c, &style, Some(me), k);
+                for kid in std::mem::replace(&mut self.promoted, before).into_iter().chain(made) {
                     ids.push(self.ids[kid]);
                     self.nodes[me].kids.push(kid);
                 }
@@ -4529,13 +4720,18 @@ impl Fonts {
                         let mid = base_y - run.font_metrics().ascent as f64 / 3.0;
                         Rect::new(x, mid - most / 2.0, x + wide, mid + most / 2.0)
                     }),
+                    over: d.spans[span as usize].style.rule.over.then(|| {
+                        let thick = d.spans[span as usize].style.rule.thick.map_or(size * 0.06, |l| l.of(size));
+                        let top = base_y - run.font_metrics().ascent as f64;
+                        Rect::new(x, top, x + wide, top + thick)
+                    }),
                     underline: d.spans[span as usize].style.underline.then(|| {
                         let rule = d.spans[span as usize].style.rule;
                         let top = base_y + rule.off.map_or(size * 0.1, |l| l.of(size));
                         Rect::new(x, top, x + wide, top + rule.thick.map_or(size * 0.06, |l| l.of(size)))
                     }),
                 };
-                if made.underline.is_some() || made.struck.is_some() || !blank(&made) {
+                if made.underline.is_some() || made.struck.is_some() || made.over.is_some() || !blank(&made) {
                     made.ink = crate::spot::run_box(&made).unwrap_or(made.rect);
                     out.push(made);
                 }
@@ -5536,6 +5732,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         ids: vec![],
         seats: HashMap::new(),
         seated: vec![],
+        promoted: vec![],
         texts: HashMap::new(),
         images: HashMap::new(),
         total: 0.0,

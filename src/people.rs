@@ -8,7 +8,7 @@ use vello_cpu::kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Line, Point, Round
 
 pub const LOOKS: [&str; 6] = ["short", "long", "bun", "curly", "beard", "hijab"];
 pub const DEEDS: [&str; 16] = ["stand", "walk", "hurry", "run", "sit", "wave", "point", "reach", "hold", "mop", "phone", "talk", "say", "cheer", "nod", "think"];
-pub const OWN: &str = "x y size does look skin hair top legs shoes apron sleeves faces";
+pub const OWN: &str = "x y size does look skin hair top legs shoes apron sleeves faces wears face";
 const TALL: f64 = 6.86;
 const THIGH: f64 = 1.56;
 const SHIN: f64 = 1.5;
@@ -61,6 +61,20 @@ struct Pose {
     sat: f64,
     hot: f64,
     drip: f64,
+    curl: f64,
+    wow: f64,
+    t: f64,
+}
+
+pub const WORN: [(&str, &str); 7] = [("headphones", "#2b2f3a"), ("glasses", "#2b1a14"), ("cap", "#c8421f"), ("beanie", "#3f6f8f"), ("helmet", "#f2b632"), ("chefhat", "#fffaf0"), ("strawhat", "#e8c47a")];
+pub const FACES: [(&str, f64, f64); 4] = [("calm", 0.3, 0.0), ("smile", 1.9, 0.0), ("sad", -1.3, 0.0), ("wow", 0.6, 1.0)];
+
+#[derive(Debug)]
+struct Worn {
+    kind: usize,
+    color: Color,
+    from: f64,
+    to: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -118,6 +132,8 @@ pub struct Person {
     seats: Vec<Seat>,
     pub deeds: Vec<(String, f64)>,
     speech: Option<Speech>,
+    worn: Vec<Worn>,
+    moods: Vec<(usize, f64)>,
 }
 
 pub struct Part {
@@ -149,7 +165,8 @@ fn turned(p: Point, a: f64) -> Vec2 {
 pub fn darker(c: Color, k: f64) -> Color {
     let [r, g, b, a] = c.components;
     let k = 1.0 - k as f32;
-    Color::new([r * k, g * k, b * k, a])
+    let [r, g, b] = [r, g, b].map(|v| (v * k).min(1.0));
+    Color::new([r, g, b, a])
 }
 
 fn area(p: &[Point]) -> f64 {
@@ -508,7 +525,69 @@ impl Person {
         let gap = if self.speech.is_some() { 2.4 } else { 3.1 } + (self.id % 7) as f64 * 0.13;
         let wink = (t + gap * 0.4) % gap;
         let lid = 1.0 - (1.0 - (wink - 0.09).abs() / 0.09).max(0.0);
-        Pose { hip, lean, view, head, legs, arms, phone, talk, says, stress, lid, breath: breath * still, sat, hot, drip: t * 1.3 }
+        let (curl, wow) = self.mood(t);
+        Pose { hip, lean, view, head, legs, arms, phone, talk, says, stress, lid, breath: breath * still, sat, hot, drip: t * 1.3, curl, wow, t }
+    }
+
+    fn mood(&self, t: f64) -> (f64, f64) {
+        self.moods.iter().fold((1.0, 0.0), |was, (k, from)| {
+            let much = if *from <= 0.0 { 1.0 } else { soft((t - from) / 0.35) };
+            (mix(was.0, FACES[*k].1, much), mix(was.1, FACES[*k].2, much))
+        })
+    }
+
+    fn worn(&self, out: &mut Vec<Part>, t: f64, x: f64) {
+        for w in &self.worn {
+            let first = out.len();
+            let c = w.color;
+            let eyes = [(x + 0.06, -0.03), (x + 0.28, -0.03)];
+            match WORN[w.kind].0 {
+                "headphones" => {
+                    line(out, svg("M-.27 .02C-.5 -.5 -.26 -.77 .03 -.76C.24 -.75 .38 -.62 .39 -.4"), c, 0.085);
+                    fill(out, Ellipse::new((-0.27, 0.03), (0.13, 0.18), 0.0).to_path(0.002), c);
+                    fill(out, Ellipse::new((-0.285, 0.03), (0.075, 0.12), 0.0).to_path(0.002), darker(c, -0.22));
+                }
+                "glasses" => {
+                    let mut lens = BezPath::new();
+                    eyes.iter().for_each(|e| lens.extend(Circle::new(*e, 0.1).to_path(0.002)));
+                    fill(out, lens.clone(), Color::WHITE);
+                    out.last_mut().unwrap().opacity = 0.28;
+                    lens.extend(Line::new((eyes[0].0 - 0.1, -0.04), (-0.24, -0.02)).path_elements(0.01));
+                    line(out, lens, c, 0.032);
+                }
+                "cap" => {
+                    fill(out, svg("M-.45 -.16C-.5 -.58 -.22 -.79 .04 -.78C.32 -.77 .45 -.54 .43 -.27C.2 -.33 -.2 -.3 -.45 -.16Z"), c);
+                    fill(out, svg("M.14 -.3C.36 -.38 .64 -.32 .78 -.17C.6 -.17 .36 -.2 .14 -.22Z"), darker(c, 0.2));
+                    fill(out, Circle::new((0.02, -0.78), 0.035).to_path(0.002), darker(c, 0.2));
+                }
+                "beanie" => {
+                    fill(out, svg("M-.45 -.2C-.52 -.66 -.22 -.88 .02 -.87C.3 -.86 .47 -.6 .43 -.24Z"), c);
+                    fill(out, svg("M-.49 -.3C-.2 -.42 .2 -.44 .45 -.36C.48 -.34 .48 -.2 .45 -.18C.2 -.27 -.2 -.25 -.46 -.11C-.5 -.12 -.52 -.28 -.49 -.3Z"), darker(c, 0.16));
+                }
+                "helmet" => {
+                    fill(out, svg("M-.48 -.2C-.5 -.64 -.22 -.86 .03 -.85C.3 -.84 .48 -.6 .46 -.26Z"), c);
+                    fill(out, svg("M-.08 -.84C-.02 -.9 .1 -.9 .15 -.83L.13 -.3L-.06 -.28Z"), darker(c, -0.2));
+                    fill(out, svg("M-.54 -.24C-.2 -.32 .3 -.36 .66 -.26C.68 -.22 .66 -.18 .62 -.18C.3 -.24 -.2 -.22 -.5 -.13C-.55 -.14 -.57 -.2 -.54 -.24Z"), darker(c, 0.14));
+                }
+                "chefhat" => {
+                    fill(out, svg("M-.4 -.5C-.66 -.56 -.66 -.92 -.4 -.94C-.34 -1.16 -.1 -1.2 .04 -1.1C.2 -1.22 .46 -1.1 .46 -.94C.66 -.9 .64 -.56 .4 -.52Z"), c);
+                    fill(out, svg("M-.41 -.58C-.14 -.66 .16 -.66 .41 -.6L.42 -.3C.16 -.37 -.16 -.35 -.42 -.24Z"), darker(c, 0.08));
+                }
+                _ => {
+                    fill(out, svg("M-.36 -.34C-.38 -.72 -.24 -.84 .02 -.84C.28 -.84 .4 -.74 .38 -.38Z"), c);
+                    fill(out, svg("M-.37 -.44C-.14 -.52 .18 -.52 .39 -.46L.39 -.34C.18 -.41 -.14 -.4 -.37 -.31Z"), Color::new([0.78, 0.26, 0.12, 1.0]));
+                    fill(out, svg("M-.84 -.17C-.6 -.4 .56 -.5 .86 -.28C.9 -.24 .86 -.2 .8 -.21C.4 -.3 -.3 -.28 -.74 -.1C-.82 -.08 -.88 -.12 -.84 -.17Z"), darker(c, 0.1));
+                }
+            }
+            let come = if w.from <= 0.0 { 1.0 } else { soft((t - w.from) / 0.4) };
+            let here = come * (1.0 - soft((t - w.to) / 0.4));
+            if here < 1.0 {
+                let to = Affine::translate((0.3 * (1.0 - here), -0.9 * (1.0 - here))) * Affine::scale(here.max(0.001));
+                for q in &mut out[first..] {
+                    q.path.apply_affine(to);
+                }
+            }
+        }
     }
 
     pub fn parts(&self, t: f64) -> Vec<Part> {
@@ -699,7 +778,7 @@ impl Person {
             fill(out, round(&[(-0.21, -0.06), (-0.29, -0.1), (-0.34, -0.02), (-0.31, 0.1), (-0.23, 0.14), (-0.18, 0.06)].map(Point::from)), skin);
             line(out, svg("M-.28 -.02Q-.23 .0 -.25 .07"), darker(skin, 0.14), 0.03);
         }
-        let lift = 0.03 * p.talk + 0.035 * p.stress;
+        let lift = 0.03 * p.talk + 0.035 * p.stress + 0.07 * p.wow;
         let shift = |b: BezPath, dy: f64| Affine::translate((x, dy)) * b;
         line(out, shift(svg("M-.01 -.15Q.06 -.19 .13 -.155M.23 -.155Q.29 -.185 .335 -.145"), -lift), if matches!(look, "beard" | "hijab") { ink } else { hair }, 0.04);
         let mut eyes = Ellipse::new((x + 0.06, -0.03), (0.033, 0.046 * (p.lid * (1.0 - 0.45 * p.hot)).max(0.18)), 0.0).to_path(0.002);
@@ -709,22 +788,24 @@ impl Person {
         let light = look == "beard" && hair.components[..3].iter().sum::<f32>() < 1.2;
         let lip = if light { Color::new([0.93, 0.8, 0.75, 1.0]) } else { ink };
         let (y, m) = (0.21 + if look == "beard" { 0.04 } else { 0.0 }, p.talk);
+        let m = m.max(p.wow * 0.85);
+        let grin = 0.055 * (p.curl - 1.0).max(0.0);
         if let Some(m) = p.says {
             speaking(out, m, Point::new(x + 0.16, y), skin, lip);
         }
         let hidden = if p.says.is_some() { 0.0 } else { 1.0 };
-        let curl = 1.0 - 1.4 * p.hot;
+        let curl = p.curl - 1.4 * p.hot;
         let mut open = BezPath::new();
-        open.move_to((x + 0.06, y));
-        open.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.26, y - 0.005));
+        open.move_to((x + 0.06 - grin, y));
+        open.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.26 + grin, y - 0.005));
         open.quad_to((x + 0.24, y + mix(0.05 * curl, 0.21, m)), (x + 0.15, y + mix(0.052 * curl, 0.22, m)));
-        open.quad_to((x + 0.07, y + mix(0.05 * curl, 0.19, m)), (x + 0.06, y));
+        open.quad_to((x + 0.07, y + mix(0.05 * curl, 0.19, m)), (x + 0.06 - grin, y));
         open.close_path();
         fill(out, open, ink);
         out.last_mut().unwrap().opacity = hidden;
         let mut smile = BezPath::new();
-        smile.move_to((x + 0.05, y + 0.01));
-        smile.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.27, y));
+        smile.move_to((x + 0.05 - grin, y + 0.01));
+        smile.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.27 + grin, y));
         line(out, smile, lip, 0.035);
         out.last_mut().unwrap().opacity = hidden;
         let mut drops = BezPath::new();
@@ -742,6 +823,7 @@ impl Person {
             "hijab" => fill(out, svg("M.0 -.64C-.4 -.6 -.5 -.2 -.44 .2C-.42 .5 -.3 .66 .04 .66C.24 .66 .36 .52 .38 .3C.3 .44 .2 .47 .1 .47C-.1 .47 -.2 .26 -.22 .0C-.22 -.26 -.08 -.42 .12 -.42C.26 -.42 .36 -.34 .39 -.2C.44 -.44 .28 -.66 .0 -.64Z"), darker(hair, 0.08)),
             _ => {}
         }
+        self.worn(out, p.t, x);
         out[first..].iter_mut().for_each(|q| {
             q.path.apply_affine(at);
             q.width *= 1.08;
@@ -813,9 +895,12 @@ pub fn told() -> String {
         Shapes inside lie in the hand that is nearer to you and go with it, 0 0 is the palm: <person does=\"walk 900\"><thing name=\"bag\" x=\"0\" y=\"60\" size=\"150\"/></person>. With `hold` they are carried in both hands.\n\
         walk 700, hurry 700, run 700: the x where they stop; hurry leans forward with quick steps. The steps, the time and the side they face follow from the way. point 800 420: the x and y they point at. phone, talk, think, point, reach, hold and mop go on until the next one, stand ends them.\n\
         look: {}. skin: 1, light, to 6, dark, or a colour. hair (the scarf of hijab too), top, legs, shoes, apron: colours. sleeves=\"short\". faces=\"left\".\n\
+        wears=\"headphones until 5s, glasses\": {}, each with a colour if you like; it goes with the head. face=\"calm, smile at 3s\": {}.\n\
         They breathe and blink while they stand. They can't turn their back yet: that is an error, not a guess.",
         DEEDS.join(", "),
-        LOOKS.join(", ")
+        LOOKS.join(", "),
+        WORN.map(|k| k.0).join(", "),
+        FACES.map(|k| k.0).join(", ")
     )
 }
 
@@ -1030,8 +1115,28 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
         turns.insert(0, (f64::NEG_INFINITY, f));
     }
     turns.dedup_by(|b, a| a.1 == b.1);
+    let mut worn = vec![];
+    for w in get("wears").unwrap_or_default().split(',').map(str::trim).filter(|w| !w.is_empty()) {
+        let (head, to) = w.split_once(" until ").map_or((w, None), |(a, b)| (a, Some(b.trim())));
+        let (head, from) = head.split_once(" at ").map_or((head, None), |(a, b)| (a, Some(b.trim())));
+        let mut all = head.split_whitespace();
+        let name = all.next().unwrap_or("");
+        let kind = WORN.iter().position(|k| k.0 == name).ok_or(format!("wears=\"{w}\": there is no {name}. There are: {}. With a colour and times: wears=\"headphones #2b2f3a until 5s\"", WORN.map(|k| k.0).join(", ")))?;
+        let color = crate::style::color(all.next().unwrap_or(WORN[kind].1)).map_err(|m| format!("wears: {m}"))?;
+        worn.push(Worn { kind, color, from: from.map(&mut *when).transpose()?.unwrap_or(f64::NEG_INFINITY), to: to.map(&mut *when).transpose()?.unwrap_or(f64::INFINITY) });
+    }
+    let mut moods: Vec<(usize, f64)> = vec![];
+    for f in get("face").unwrap_or_default().split(',').map(str::trim).filter(|f| !f.is_empty()) {
+        let (name, at) = f.split_once(" at ").map_or((f, None), |(a, b)| (a.trim(), Some(b.trim())));
+        let kind = FACES.iter().position(|k| k.0 == name).ok_or(format!("face=\"{f}\": there is no {name}. There are: {}. In turn: face=\"calm, smile at 3s\"", FACES.map(|k| k.0).join(", ")))?;
+        let at = at.map(&mut *when).transpose()?.unwrap_or(f64::NEG_INFINITY);
+        if moods.last().is_some_and(|m| at <= m.1) {
+            return Err(format!("face=\"{f}\" has to come after the face before it: face=\"calm, smile at 3s\""));
+        }
+        moods.push((kind, at));
+    }
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    Ok(Person { id, foot, unit, look, short, apron: get("apron").is_some(), colors, speech: acts.iter().any(|a| a.deed == Deed::Say).then(|| words.clone()), trips, acts, turns, seats, deeds })
+    Ok(Person { id, foot, unit, look, short, apron: get("apron").is_some(), colors, speech: acts.iter().any(|a| a.deed == Deed::Say).then(|| words.clone()), trips, acts, turns, seats, deeds, worn, moods })
 }
 
 #[cfg(test)]

@@ -54,6 +54,7 @@ pub struct Rule {
     pub thick: Option<Len>,
     pub off: Option<Len>,
     pub kind: u8,
+    pub over: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,6 +160,8 @@ fn styled(v: &str) -> Option<(u8, bool)> {
         "none" | "hidden" => Some((0, false)),
         "dashed" => Some((1, true)),
         "dotted" => Some((2, true)),
+        "double" => Some((3, true)),
+        "groove" => Some((4, true)),
         _ => None,
     }
 }
@@ -240,6 +243,15 @@ pub struct Style {
     pub cover: bool,
     pub spot: (Len, Len),
     pub stretch: bool,
+    pub natural: u8,
+    pub fixed: bool,
+    pub contents: bool,
+    pub marker: u8,
+    pub ellipsis: bool,
+    pub clamp: u16,
+    pub snug: bool,
+    pub small: bool,
+    pub inks: [Option<String>; 2],
     pub tf: Vec<Tf>,
     pub own: [Option<Tf>; 3],
     pub hidden: bool,
@@ -322,6 +334,15 @@ impl Style {
             cover: true,
             spot: (Len::Pct(0.5), Len::Pct(0.5)),
             stretch: false,
+            natural: 0,
+            inks: [None, None],
+            fixed: false,
+            small: false,
+            marker: 0,
+            contents: false,
+            ellipsis: false,
+            clamp: 0,
+            snug: false,
             tf: vec![],
             own: [None; 3],
             order: 0,
@@ -380,6 +401,13 @@ impl Style {
             cover: true,
             spot: (Len::Pct(0.5), Len::Pct(0.5)),
             stretch: false,
+            natural: 0,
+            inks: [None, None],
+            fixed: false,
+            contents: false,
+            ellipsis: false,
+            clamp: 0,
+            snug: false,
             tf: vec![],
             own: [None; 3],
             order: 0,
@@ -691,7 +719,12 @@ pub fn seated(own: vello_cpu::kurbo::Rect, (w, h): (f64, f64), s: &Style, spot: 
     if s.stretch {
         return Affine::translate((own.x0, own.y0)) * Affine::scale_non_uniform(x, y);
     }
-    let k = if s.cover { x.max(y) } else { x.min(y) };
+    let k = match s.natural {
+        1 => 1.0,
+        2 => x.min(y).min(1.0),
+        _ if s.cover => x.max(y),
+        _ => x.min(y),
+    };
     let (x, y) = (own.width() - w * k, own.height() - h * k);
     Affine::translate((own.x0 + spot.map_or_else(|| s.spot.0.of(x), |p| p.0 * x), own.y0 + spot.map_or_else(|| s.spot.1.of(y), |p| p.1 * y))) * Affine::scale(k)
 }
@@ -1027,7 +1060,7 @@ fn animation(v: &str) -> Result<Vec<Anim>, String> {
         .collect()
 }
 
-fn sides<T: Clone>(v: &str, f: impl Fn(&str) -> Result<T, String>) -> Result<[T; 4], String> {
+pub fn sides<T: Clone>(v: &str, f: impl Fn(&str) -> Result<T, String>) -> Result<[T; 4], String> {
     let p = split_top(v, ' ').iter().map(|s| f(s)).collect::<Result<Vec<_>, _>>()?;
     let g = |i: usize| p[i].clone();
     Ok(match p.len() {
@@ -1202,19 +1235,25 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "display" => match v {
             "inline" | "inline-block" => {}
             "inline-flex" => l.display = Display::Flex,
-            "flow-root" | "list-item" => l.display = Display::Block,
+            "flow-root" | "list-item" | "-webkit-box" => l.display = Display::Block,
+            "contents" => (l.display, s.contents) = (Display::Block, true),
+            "table" | "inline-table" | "table-row" | "table-cell" | "table-row-group" => return Err(format!("display: {v} is not supported on other elements. Write <table>, <tr> and <td>: they size their columns as a browser does")),
             _ => l.display = layout(v, u)?,
         },
         "position" => match v {
             "static" | "relative" => (l.position, s.still) = (Position::Relative, v == "static"),
             "absolute" => (l.position, s.still) = (Position::Absolute, false),
-            "fixed" => return Err("position: fixed is not supported: a film does not scroll. Use position: absolute".into()),
+            "fixed" => (l.position, s.still, s.fixed) = (Position::Absolute, false, true),
             _ => return Err(format!("position: {v} is not supported. Use relative or absolute")),
         },
         "box-sizing" => l.box_sizing = layout(v, u)?,
-        "width" => l.size.width = sized(v, u)?,
         "height" => l.size.height = sized(v, u)?,
+        "width" | "max-width" if matches!(v, "fit-content" | "max-content") => s.snug = true,
+        "min-width" if matches!(v, "fit-content" | "max-content") => (s.snug, l.flex_shrink) = (true, 0.0),
+        "min-width" if v == "min-content" => {}
+        "width" | "max-width" | "min-width" if matches!(v, "fit-content" | "min-content" | "max-content") => return Err(format!("{name}: {v} is not supported. Use fit-content, or a size")),
         "min-width" => l.min_size.width = sized(v, u)?,
+        "width" => l.size.width = sized(v, u)?,
         "min-height" => l.min_size.height = sized(v, u)?,
         "max-width" => l.max_size.width = if v == "none" { taffy::prelude::auto() } else { sized(v, u)? },
         "max-height" => l.max_size.height = if v == "none" { taffy::prelude::auto() } else { sized(v, u)? },
@@ -1340,7 +1379,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             s.color = color(v)?;
             s.hues.clear();
         }
-        "background" | "background-color" | "background-image" | "background-size" | "background-position" | "background-repeat" => crate::sheet::apply(s, name, v, u)?,
+        "background" | "background-color" | "background-image" | "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => crate::sheet::apply(s, name, v, u)?,
         "background-clip" | "-webkit-background-clip" => s.clip_text = v == "text",
         "border-radius" => {
             let p = split_top(v, '/');
@@ -1386,7 +1425,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             }
         }
         "border-style" => {
-            let wrong = || format!("border-style: {v} is not supported. Use solid, dashed or dotted");
+            let wrong = || format!("border-style: {v} is not supported. Use solid, dashed, dotted, double or groove");
             let each = sides(v, |x| styled(x).ok_or_else(wrong))?;
             let mut drawn = each.iter().filter(|x| x.1).map(|x| x.0);
             s.dashes = drawn.next().unwrap_or(0);
@@ -1414,7 +1453,8 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
                     "none" => (s.dashes, s.frame.lined) = (0, [false; 4]),
                     "dashed" => s.dashes = 1,
                     "dotted" => s.dashes = 2,
-                    "double" => return Err("border style double is not supported. Use solid, dashed or dotted".into()),
+                    "double" => s.dashes = 3,
+                    "groove" => s.dashes = 4,
                     p => match width(p, u).map_or_else(|| u.px(p), Ok) {
                         Ok(w) => s.border.0 = w,
                         Err(_) if p.eq_ignore_ascii_case("currentcolor") => (s.border.1, s.frame.colors) = (s.color, [Some(s.color); 4]),
@@ -1436,7 +1476,8 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
                     "none" => seen = false,
                     "dashed" => dash = 1,
                     "dotted" => dash = 2,
-                    "double" => return Err("border style double is not supported. Use solid, dashed or dotted".into()),
+                    "double" => dash = 3,
+                    "groove" => dash = 4,
                     p => match width(p, u).map_or_else(|| u.px(p), Ok) {
                         Ok(x) => w = x,
                         Err(_) => {
@@ -1541,8 +1582,10 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "text-decoration" | "text-decoration-line" => {
             s.underline = v.contains("underline");
             s.struck = v.contains("line-through");
+            s.rule.over = v.contains("overline");
             if name == "text-decoration" {
                 (s.rule.color, s.rule.thick, s.rule.kind) = (None, None, 0);
+                s.rule.over = v.contains("overline");
                 for p in split_top(v, ' ') {
                     match p.as_str() {
                         "underline" | "line-through" | "overline" | "blink" | "none" | "solid" => {}
@@ -1569,6 +1612,21 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "counter-reset" | "counter-increment" => {}
         "text-decoration-skip-ink" | "background-attachment" if matches!(v, "none" | "auto" | "scroll" | "local") => {}
         "white-space" => s.nowrap = v == "nowrap",
+        "text-overflow" => s.ellipsis = match v {
+            "ellipsis" => true,
+            "clip" => false,
+            _ => return Err(format!("text-overflow: {v} is not supported. Use ellipsis or clip")),
+        },
+        "-webkit-line-clamp" | "line-clamp" => s.clamp = match v {
+            "none" => 0,
+            _ => v.parse().ok().filter(|n| *n > 0).ok_or_else(|| format!("{name}: {v} is not a number of lines. Write {name}: 2"))?,
+        },
+        "-webkit-box-orient" if v == "vertical" => {}
+        "font-variant" | "font-variant-caps" => s.small = match v {
+            "small-caps" => true,
+            "normal" => false,
+            _ => return Err(format!("{name}: {v} is not supported. Use small-caps or normal")),
+        },
         "word-break" if v == "break-word" => s.anywhere = true,
         "word-break" => {
             s.breaks = Some(match v {
@@ -1583,11 +1641,17 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             s.nowrap = v == "nowrap";
         }
         "object-fit" => {
+            s.natural = match v {
+                "none" => 1,
+                "scale-down" => 2,
+                _ => 0,
+            };
             (s.cover, s.stretch) = match v {
+                "none" | "scale-down" => (false, false),
                 "cover" => (true, false),
                 "contain" => (false, false),
                 "fill" => (true, true),
-                _ => return Err(format!("{v} is not supported. Use cover, contain or fill")),
+                _ => return Err(format!("{v} is not supported. Use cover, contain, fill, none or scale-down")),
             }
         }
         "object-position" => {
@@ -1758,12 +1822,12 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             s.ring = (0.0, s.color, s.ring.2);
             s.ring_dash = 0;
             for p in split_top(v, ' ').iter().filter(|p| !matches!(p.as_str(), "none" | "0" | "solid")) {
-                if let Some((d, _)) = styled(p).filter(|x| x.0 > 0) {
+                if let Some((d, _)) = styled(p).filter(|x| x.0 > 0 && x.0 < 4) {
                     s.ring_dash = d;
                     continue;
                 }
-                if matches!(p.as_str(), "double" | "auto") {
-                    return Err(format!("outline: {p} is not supported. Use solid, dashed or dotted"));
+                if matches!(p.as_str(), "groove" | "ridge" | "inset" | "outset" | "auto") {
+                    return Err(format!("outline: {p} is not supported. Use solid, dashed, dotted or double"));
                 }
                 match width(p, u).map_or_else(|| u.px(p), Ok) {
                     Ok(x) => s.ring.0 = x.max(0.0),
@@ -1772,7 +1836,11 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             }
         }
         "outline-offset" => s.ring.2 = u.px(v)?,
+        "fill" | "stroke" if v.starts_with("url(#") && v.ends_with(')') => {
+            s.inks[usize::from(name == "stroke")] = Some(v.replace(['"', '\''], ""));
+        }
         "fill" | "stroke" => {
+            s.inks[usize::from(name == "stroke")] = None;
             let ink = match v {
                 "none" => Ink::None,
                 "currentcolor" | "currentColor" => Ink::Current,
@@ -1783,8 +1851,21 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         "stroke-width" => s.pen.width = Some(number(v.trim_end_matches("px"))?),
         "stroke-linecap" | "stroke-linejoin" => s.pen.round = Some(v == "round"),
         "draw" => s.draw = number(v)?.clamp(0.0, 1.0),
-        "list-style" | "list-style-type" if v == "none" => {}
-        "list-style" | "list-style-type" => return Err(format!("{v} is not supported. Lists have no signs of their own. Write the sign into the item, like <li>• Bread</li>")),
+        "float" | "clear" if v == "none" => {}
+        "float" | "clear" => return Err(format!("{name}: {v} is not supported. Put the two side by side in a row: display: flex on the box around them, with a gap")),
+        "list-style" | "list-style-type" => {
+            let wrong = || format!("{name}: {v} is not supported. Use disc, circle, square, decimal or none, or write the sign into the item, like <li>• Bread</li>");
+            for w in v.split_whitespace().filter(|w| !matches!(*w, "inside" | "outside")) {
+                s.marker = match w {
+                    "none" => 0,
+                    "disc" => 1,
+                    "circle" => 2,
+                    "square" => 3,
+                    "decimal" => 4,
+                    _ => return Err(wrong()),
+                };
+            }
+        }
         n if crate::short::quiet(n) => {}
         _ => return Err(format!("\"{name}\" is not supported")),
     }

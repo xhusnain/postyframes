@@ -290,6 +290,10 @@ fn spot(w: &str) -> Option<(&'static str, String)> {
     [Some(w.as_str()), w.strip_suffix('s')].into_iter().flatten().find_map(|w| SPOTS.iter().find(|s| s.1.split(' ').any(|k| k == w)).map(|s| (s.0, w.to_string())))
 }
 
+pub fn named(w: &str) -> Option<&'static str> {
+    spot(w).map(|s| s.0)
+}
+
 fn spots(all: &[&str]) -> Vec<(usize, usize, &'static str, String)> {
     let mut out = vec![];
     for i in (0..all.len()).filter(|i| LEADS.contains(&plain(all[*i]).as_str())) {

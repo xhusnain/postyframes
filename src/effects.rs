@@ -1123,6 +1123,28 @@ fn islands(mut near: Vec<f32>, w: usize, h: usize) -> Vec<f32> {
     near
 }
 
+pub const SOURCES: [&str; 6] = ["glow", "halation", "shine", "lights", "light-leak", "lightning"];
+
+pub fn emit(lit: &mut Pixmap, seen: &mut Pixmap, list: &[Effect], p: &Place) {
+    for e in list.iter().filter(|e| !e.idle()) {
+        let name = e.spec().name;
+        if SOURCES.contains(&name) {
+            let mut own = seen.clone();
+            if !["glow", "halation"].contains(&name) {
+                own.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().for_each(|c| c[..3].fill(0));
+            }
+            one(&mut own, e, p, true);
+            for (o, v) in lit.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().zip(own.data_as_u8_slice().as_chunks::<4>().0) {
+                let add = [0, 1, 2].map(|c| (v[c] as f32 * e.mix.min(1.0) as f32 + 0.5) as u8);
+                (0..3).for_each(|c| o[c] = o[c].saturating_add(add[c]));
+                o[3] = o[3].max(o[0]).max(o[1]).max(o[2]);
+            }
+        }
+        run(seen, std::slice::from_ref(e), p);
+    }
+    lit.recompute_may_have_transparency();
+}
+
 pub fn run(map: &mut Pixmap, list: &[Effect], p: &Place) {
     let mut i = 0;
     while i < list.len() {
@@ -1135,7 +1157,7 @@ pub fn run(map: &mut Pixmap, list: &[Effect], p: &Place) {
         let e = &list[i];
         if !e.idle() {
             let before = (e.mix < 0.998).then(|| map.clone());
-            one(map, e, p);
+            one(map, e, p, false);
             if let Some(b) = before {
                 let k = (e.mix * 256.0) as u32;
                 map.data_as_u8_slice_mut().iter_mut().zip(b.data_as_u8_slice()).for_each(|(o, b)| *o = ((*o as u32 * k + *b as u32 * (256 - k)) >> 8) as u8);
@@ -1214,7 +1236,7 @@ fn corner(s: &Shape, x: usize, y: usize) -> f32 {
     ((a * a + b * b) / 2.0).sqrt()
 }
 
-fn one(map: &mut Pixmap, e: &Effect, p: &Place) {
+fn one(map: &mut Pixmap, e: &Effect, p: &Place, bare: bool) {
     let name = e.spec().name;
     let farthest = || (e.n[1].max(1.0 - e.n[1]) * p.own.width()).hypot(e.n[2].max(1.0 - e.n[2]) * p.own.height());
     let more = match name {
@@ -1515,6 +1537,11 @@ fn one(map: &mut Pixmap, e: &Effect, p: &Place) {
                     let b = wide.as_ref().map_or([0.0; 4], |w| w.at(at.0, at.1));
                     std::array::from_fn(|n| a[n] * 0.6 + b[n] * 0.8)
                 };
+                if bare {
+                    let x = [0, 1, 2].map(|n| (add[n] * gain).min(1.0));
+                    *o = shown([x[0], x[1], x[2], x[0].max(x[1]).max(x[2])], x0 + i, y);
+                    continue;
+                }
                 if add[0].max(add[1]).max(add[2]) * gain < 0.0004 {
                     continue;
                 }

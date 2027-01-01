@@ -250,7 +250,7 @@ fn flow(a: &[Glyphs], b: &[Glyphs], p: f64) -> Vec<Glyphs> {
                 let ends = (if from == 0 { was.x0 } else { run.glyphs[from].x as f64 }, if to == n { was.x1 } else { run.glyphs[to].x as f64 });
                 (was.x0, was.x1) = (ends.0.min(ends.1), ends.0.max(ends.1));
                 let cut = |r: Rect| Rect::new(if from == 0 { r.x0 } else { was.x0 }, r.y0, if to == n { r.x1 } else { was.x1 }, r.y1);
-                (part.underline, part.struck) = (run.underline.map(cut), run.struck.map(cut));
+                (part.underline, part.struck, part.over) = (run.underline.map(cut), run.struck.map(cut), run.over.map(cut));
             }
             let (mut dx, mut dy, mut size) = (0.0, 0.0, run.size as f64);
             let still = plan.as_ref().filter(|_| fades).map(|s| (p < (s.out + s.back) / 2.0, s));
@@ -286,6 +286,7 @@ fn flow(a: &[Glyphs], b: &[Glyphs], p: f64) -> Vec<Glyphs> {
             part.rect = Rect::from_center_size(was.center() + Vec2::new(dx / many, dy / many), (was.width() * k, was.height() * k));
             let home = part.rect.origin();
             let place = |r: Rect| Rect::new(home.x + (r.x0 - was.x0) * k, home.y + (r.y0 - was.y0) * k, home.x + (r.x1 - was.x0) * k, home.y + (r.y1 - was.y0) * k);
+            part.over = part.over.map(place);
             (part.underline, part.struck, part.ink) = (part.underline.map(place), part.struck.map(place), crate::spot::run_box(&part).unwrap_or(place(part.ink)));
             out.push(part);
             from = to;
