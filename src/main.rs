@@ -84,6 +84,7 @@ mod note;
 mod page;
 mod shelf;
 mod edit;
+mod points;
 mod cutlist;
 mod reach;
 mod cloud;

@@ -887,7 +887,7 @@ fn world_start(part: &str, brand: &str, (w, h): (f64, f64), dur: f64, close: f64
     let ready = crate::meant::first(ready);
     let (hero, what) = if let Some(m) = &model {
         (format!("    <model src=\"{m}\" pos=\"0 0 0\" scale=\"2\" turn=\"0 {{-20 + t*6}} 0\"/>\n"), format!("the model {m}"))
-    } else if let Some((raw, what)) = crate::meant::raw(&accent) {
+    } else if let Some((raw, what)) = crate::meant::raw() {
         (raw, what)
     } else if crate::meant::a_can(seen) {
         (format!("    <mesh shape=\"cylinder\" size=\"0.9 1.7 0.9\" pos=\"0 0.85 0\" color=\"#c9ccd1\" metal=\"0.3\" shine=\"0.85\" turn=\"0 {{18*sin(t*0.6)}} 0\">{}</mesh>\n", skin_label(&accent, &safe(brand))), "a labelled can".into())

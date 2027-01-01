@@ -9641,25 +9641,39 @@ fn draft_of(d: &std::path::Path, dim: &str, head: &str, seen: &str) -> (String, 
 #[test]
 fn start_says_when_the_main_thing_is_not_in_the_library() {
     let d = temp("standin");
-    for (head, seen, id, form) in [("farm", "A red tractor drives over a field.", "tractor", "cylinder"), ("weaving", "A wooden loom stands in a room.", "loom", "box"), ("museum", "A brass astrolabe turns on a dark table.", "astrolabe", "box")] {
+    for (head, seen, id, never) in [("farm", "A red tractor drives over a field.", "tractor", "bus"), ("weaving", "A wooden loom stands in a room.", "loom", "gift"), ("museum", "A brass astrolabe turns on a dark table.", "astrolabe", "clock"), ("rides", "A yellow taxi rolls in and stops.", "taxi", "car")] {
         let (said, film, f) = draft_of(&d, "3D", head, seen);
-        assert!(said.contains(&format!("STAND-IN: the library has no {id}")) && film.contains(&format!("data-stand-in=\"{id}\"")) && film.contains(&format!("<note for=\"#{id}\">")), "{said}\n{film}");
-        assert!(film.contains(&format!("shape=\"{form}\"")) && !film.contains("name=\"gift\"") && film.contains(&format!("on=\"{id}")), "{film}");
+        assert!(said.contains(&format!("EMPTY PLACE: the library has no {id}, and nothing else stands in for it")) && film.contains(&format!("<group data-empty=\"{id}\">")) && film.contains(&format!("<note for=\"#{id}\">")), "{said}\n{film}");
+        assert!(film.contains(&format!("<mesh id=\"{id}-place\" shape=\"box\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && film.contains(&format!("on=\"{id}")), "{film}");
         let (code, text) = run(&["check", &f]);
         assert!(code == 0 && text.contains("warning stand-in") && text.contains(" 0 errors"), "{text}");
-        let built = film.replace(&format!(" data-stand-in=\"{id}\""), "");
+        assert!(text.contains(&format!("#{id} is still an empty place")) && text.matches("warning stand-in").count() == 1, "{text}");
+        let built = film.replace(&format!(" data-empty=\"{id}\""), "").replace(" opacity=\"{0}\"", "");
         std::fs::write(&f, &built).unwrap();
         assert!(run(&["check", &f]).1.contains("warning stand-in"), "the note alone must still remind");
         let (a, b) = (built.find("  <note for=").unwrap(), built.find("</note>").unwrap() + 7);
         std::fs::write(&f, format!("{}{}", &built[..a], &built[b..])).unwrap();
         assert!(!run(&["check", &f]).1.contains("warning stand-in"));
     }
-    let (said, film, f) = draft_of(&d, "3D", "rides", "A yellow taxi rolls in and stops.");
-    assert!(said.contains("nearest relative, the car") && film.contains("<thing name=\"car\" id=\"taxi\""), "{said}\n{film}");
-    assert!(run(&["check", &f]).1.contains("warning stand-in"));
+    let (said, _, _) = draft_of(&d, "3D", "farm", "A red tractor drives over a field.");
+    assert!(said.contains("a low-poly one by Kenney: `postyframes fetch object tractor`"), "{said}");
     let (said, film, f) = draft_of(&d, "flat", "farm", "A red tractor drives over a field.");
     assert!(said.contains("STAND-IN") && film.contains("<g id=\"tractor\" data-stand-in=\"tractor\""), "{said}\n{film}");
     assert!(run(&["check", &f]).1.contains("warning stand-in"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_night_named_in_the_title_is_dark_and_the_dawn_of_the_brief_comes() {
+    let d = temp("dawn");
+    let world = |film: &str| film.lines().find(|l| l.trim_start().starts_with("<world ")).unwrap().to_string();
+    let (said, film, f) = draft_of(&d, "3D", "night train", "A train pulls out between city towers on a street. The dark turns to dawn. The camera climbs.");
+    assert!(world(&film).contains("light=\"night\""), "{said}\n{film}");
+    let mood = film.lines().find(|l| l.contains("<mood ")).unwrap_or_else(|| panic!("no dawn: {film}"));
+    assert!(mood.contains("light=\"golden\"") && mood.contains("stars=\"0\"") && !said.contains("nothing in the draft moves for it yet: \"The dark"), "{said}\n{mood}");
+    assert!(run(&["check", &f]).1.contains(" 0 errors"));
+    let (_, film, _) = draft_of(&d, "3D", "day train", "A train pulls out between city towers on a street. The camera climbs.");
+    assert!(!world(&film).contains("light=\"night\"") && !film.contains("<mood "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -9679,7 +9693,7 @@ fn start_casts_the_new_objects_and_reads_words_with_two_meanings() {
         ("plumber", "A kitchen tap drips.", "tap", "table"),
     ] {
         let (said, film, f) = draft_of(&d, "3D", head, seen);
-        assert!(film.contains(&format!("<thing name=\"{want}\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && !said.contains("STAND-IN"), "{seen}: {said}\n{film}");
+        assert!(film.contains(&format!("<thing name=\"{want}\"")) && !film.contains(&format!("<thing name=\"{never}\"")) && !said.contains("STAND-IN") && !said.contains("EMPTY PLACE"), "{seen}: {said}\n{film}");
         assert!(run(&["check", &f]).1.contains(" 0 errors"), "{seen}");
     }
     let (_, film, _) = draft_of(&d, "3D", "app", "A phone stands on a desk. You can open it.");
@@ -11229,8 +11243,8 @@ fn start_names_the_closer_object_first_and_uses_it_when_it_is_here() {
     let seen = "A red toolbox stands on the floor of a workshop. The camera goes round it and holds for the close.";
     let name = "toolbox-standard-hard-case-d01";
     let (first, film) = write(seen);
-    assert!(first.contains("the library has no toolbox") && first.contains("the suitcase") && first.contains(&format!("postyframes fetch object {name}`")), "{first}");
-    assert!(film.contains("<thing name=\"suitcase\" id=\"toolbox\""), "{film}");
+    assert!(first.contains("the library has no toolbox") && first.contains("a real one by NVIDIA") && first.contains(&format!("postyframes fetch object {name}`")), "{first}");
+    assert!(film.contains("<mesh id=\"toolbox-place\"") && !film.contains("name=\"suitcase\""), "{film}");
     assert!(!store.exists(), "start downloads nothing");
     let long = |t: &str| t.split(&format!("name=\"{name}\" pos=\"0 0 0\" scale=\"")).nth(1).and_then(|r| r.split('"').next()?.parse::<f64>().ok()).unwrap_or_else(|| panic!("{t}"));
     let told = long(&first);
@@ -11239,7 +11253,7 @@ fn start_names_the_closer_object_first_and_uses_it_when_it_is_here() {
     std::fs::write(store.join(format!("objects/{name}.glb")), boxed()).unwrap();
     let (first, film) = write(seen);
     assert!(first.contains(&format!("#toolbox is {name}")) && first.contains("already on this computer") && !first.contains("postyframes fetch"), "{first}");
-    assert!(long(&film) == told && film.contains("id=\"toolbox\"") && !film.contains("suitcase") && !film.contains("Stand-in"), "{film}");
+    assert!(long(&film) == told && film.contains("id=\"toolbox\"") && !film.contains("suitcase") && !film.contains("Empty place"), "{film}");
     let (first, film) = write("A red toolbox stands on a workbench in a workshop. The camera goes round it and holds for the close.");
     assert!(!first.contains("workbench"), "the place is the workbench: {first}");
     assert!(film.contains("<set name=\"workshop\" without=\"toolbox\""), "one toolbox, not two: {film}");
@@ -12166,7 +12180,7 @@ fn a_word_that_only_describes_or_names_where_it_stands_picks_no_drawing() {
     };
     let drawn = |film: &str, name: &str| film.contains(&format!("<thing name=\"{name}\""));
     let (said, film) = draft("A round speaker stands on a table.");
-    assert!(said.contains("STAND-IN: the library has no speaker") && film.contains("data-stand-in=\"speaker\""), "{said}\n{film}");
+    assert!(said.contains("the library has no speaker") && film.contains("=\"speaker\""), "{said}\n{film}");
     assert!(!drawn(&film, "clock") && !drawn(&film, "megaphone") && !drawn(&film, "lamp"), "{film}");
     let (said, film) = draft("A mug stands on a desk. A round speaker slides in.");
     assert!(drawn(&film, "mug") && !drawn(&film, "lamp") && !drawn(&film, "clock") && !drawn(&film, "megaphone") && said.contains("speaker"), "{said}\n{film}");
@@ -18717,7 +18731,7 @@ fn a_thin_thing_that_turns_never_shows_only_its_edge() {
         let film = std::fs::read_to_string(d.join("a.html")).unwrap();
         let turn = film.split(&format!("id=\"{id}\"")).nth(1).and_then(|t| t.split(" turn=\"0 {").nth(1)).and_then(|t| t.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).expect(&film);
         assert!(turn > -50.0, "{turn} {film}");
-        assert!(!film.contains("data-stand-in"), "a part of the thing is no thing of its own: {film}");
+        assert!(!film.contains("data-stand-in") && !film.contains("data-empty"), "a part of the thing is no thing of its own: {film}");
         let first = film.lines().find(|l| l.trim_start().starts_with("<shot")).unwrap();
         assert_eq!(first.contains(" move=\"orbit\"") && first.contains(" fill=\"0.86\"") && first.contains(" clear=\"top\""), ["surfboard", "phone"].contains(&id), "{first}");
         assert!(id != "wristwatch" || first.contains(" move=\"approach\"") && first.contains(" over=\"2.4s\"") && first.contains(" clear=\"top\""), "{first}");
@@ -20838,6 +20852,59 @@ const EDITED: &str = r##"<film width="640" height="360" fps="30">
   </scene>
   <scene id="end" duration="2s"><h1>{{name | Harbor Bakery}}</h1></scene>
 </film>"##;
+
+#[test]
+fn a_person_cuts_a_clip_sets_key_points_and_markers_and_changes_a_colour_everywhere() {
+    use serde_json::json;
+    let d = temp("cutter");
+    let f = d.join("f.html");
+    Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=4"]).arg(d.join("c.mp4")).output().unwrap();
+    std::fs::write(&f, r##"<film width="640" height="360" fps="30">
+  <style>film { background: #f4efe6 } #clip { position: absolute; left: 20px; top: 20px; width: 320px; height: 180px } .box { position: absolute; left: 400px; top: 200px; width: 80px; height: 80px; background: #E0632F }</style>
+  <scene id="open" duration="4s">
+    <video id="clip" src="c.mp4" at="0.5s" start="0.5s" skip="0.2s"></video>
+    <div class="box"></div>
+    <p style="position: absolute; left: 20px; top: 260px; color: #e0632f">Hello</p>
+  </scene>
+</film>"##).unwrap();
+    let p = Page::start("edit", &f, &[]);
+    let text = || std::fs::read_to_string(&f).unwrap();
+    let change = |name: &str, mut body: serde_json::Value| {
+        let m = p.json("/timeline");
+        body["of"] = m["of"].clone();
+        if !name.is_empty() {
+            body["tag"] = m["items"].as_array().unwrap().iter().chain(m["scenes"].as_array().unwrap()).find(|i| i["name"] == name || i["id"] == name).unwrap_or_else(|| panic!("{name}: {m}"))["tag"].clone();
+        }
+        p.post("/edit", body)
+    };
+    let fine = |r: (u16, serde_json::Value)| assert_eq!(r.0, 200, "{}", r.1);
+    assert_eq!(change("#clip", json!({"do": "split", "at": 0.52})).0, 422);
+    fine(change("#clip", json!({"do": "split", "at": 2.0})));
+    assert!(text().contains(r#"<video id="clip" src="c.mp4" at="0.5s" start="0.5s" skip="0.2s" until="2s">"#) && text().contains(r#"<video id="clip-2" src="c.mp4" at="2s" start="2s" skip="1.7s">"#) && text().contains("#clip, #clip-2 {"), "{}", text());
+    let m = p.json("/timeline");
+    let two: Vec<_> = m["items"].as_array().unwrap().iter().filter(|i| i["kind"] == "video").map(|i| (i["from"].as_f64().unwrap(), i["to"].as_f64().unwrap())).collect();
+    assert!(two.len() == 2 && (two[0].1 - 2.0).abs() < 0.05 && (two[1].0 - 2.0).abs() < 0.05, "{m}");
+    fine(change("box", json!({"do": "point", "at": 0.0})));
+    fine(change("#part-2", json!({"do": "point", "at": 1.5, "x": -200, "y": -100, "by": 2})));
+    let t = text();
+    assert!(t.contains("@keyframes way-part-2 { 0% { translate: 0px 0px; scale: 1 } 100% { translate: -200px -100px; scale: 2 } }") && t.contains("way-part-2 1.5s ease-in-out both"), "{t}");
+    let m = p.json("/timeline");
+    assert_eq!(m["items"].as_array().unwrap().iter().find(|i| i["name"] == "#part-2").unwrap()["points"], json!([0.0, 1.5]));
+    let (_, seen) = run(&["where", f.to_str().unwrap(), "#part-2", "--at", "2"]);
+    assert!(seen.contains("160") && seen.contains("200"), "it arrives: {seen}");
+    fine(change("#part-2", json!({"do": "point", "at": 1.5, "gone": true})));
+    assert!(!text().contains("-200px"), "{}", text());
+    fine(change("", json!({"do": "marker", "at": 1.25, "to": "Drop <1>"})));
+    assert!(text().contains(r#"<note at="1.25s">Marker: Drop &lt;1&gt;</note>"#), "{}", text());
+    assert_eq!(p.json("/timeline")["markers"], json!([{"at": 1.25, "name": "Drop <1>"}]));
+    fine(change("", json!({"do": "marker", "at": 1.25, "to": ""})));
+    assert!(!text().contains("Marker"), "{}", text());
+    fine(change("", json!({"do": "recolor", "from": "#e0632f", "to": "#2266aa"})));
+    assert!(text().matches("#2266aa").count() == 2 && !text().to_lowercase().contains("#e0632f"), "{}", text());
+    fine(change("", json!({"do": "undo"})));
+    assert!(text().contains("#E0632F"), "{}", text());
+    assert!(run(&["check", f.to_str().unwrap()]).1.contains(" 0 errors"));
+}
 
 #[test]
 fn a_person_moves_times_and_retypes_things_and_the_film_file_changes() {

@@ -2,7 +2,7 @@ use crate::{
     attempt::{self, Base, Size},
     film::{Film, Kind},
     past::{self, Log},
-    review, see,
+    points, review, see,
     source::{self, Files, Patch, Source, Trace},
     style::timed,
 };
@@ -172,6 +172,10 @@ pub fn table(path: &Path, size: Size) -> Result<(Value, Trace), String> {
         } else if kind == "words" {
             v["color"] = json!(src.origin(i, "fill").map(|o| src.value(&o).to_string()).filter(|c| c.starts_with('#') && c.len() == 7).unwrap_or("#000000".into()));
         }
+        let list = points::read(src, i);
+        if !list.is_empty() {
+            v["points"] = json!(list.iter().map(|p| p.at).collect::<Vec<_>>());
+        }
         if t.name == "video" {
             v["volume"] = json!(src.attr(i, "volume").and_then(|x| crate::desk::volume(x).ok()).map(|v| v.0).unwrap_or(0.0));
         }
@@ -216,7 +220,7 @@ pub fn table(path: &Path, size: Size) -> Result<(Value, Trace), String> {
         sounds.push(json!({"tag": i, "scene": s, "kind": if speech { "voice" } else if t.name == "audio" { "music" } else { "sound" }, "name": crate::tree::short(&name, 60), "from": c.start, "to": c.end.min(film.dur).max(c.start + 0.05), "tied": tied, "volume": (!speech).then_some(src.attr(i, "volume").and_then(|x| crate::desk::volume(x).ok()).map(|v| v.0).unwrap_or(if t.name == "audio" { 0.35 } else { 0.5 })), "words": if speech { simple(src, i) } else { None }, "line": src.spot(i)}));
     }
     let known: Vec<Value> = known.into_iter().map(|(k, v)| json!({"name": k, "value": v})).collect();
-    Ok((json!({"of": attempt::sum(&src.files), "scenes": scenes, "items": items, "sounds": sounds, "values": known}), trace))
+    Ok((json!({"of": attempt::sum(&src.files), "scenes": scenes, "items": items, "sounds": sounds, "values": known, "colors": points::colours(src).iter().map(|c| json!({"color": c.0, "times": c.1})).collect::<Vec<_>>(), "markers": points::markers(&src.files[0].1).iter().map(|m| json!({"at": m.0, "name": m.1})).collect::<Vec<_>>()}), trace))
 }
 
 struct Now {
@@ -349,6 +353,30 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
         }
         return if done { Ok(format!("{name} is now {to}")) } else { no(format!("there is no value called {name}")) };
     }
+    if what == "recolor" {
+        let (from, to) = (v["from"].as_str().unwrap_or(""), v["to"].as_str().unwrap_or(""));
+        if !colour(from) || !colour(to) {
+            return Err((400, "a colour is written like #ff8800".into()));
+        }
+        let all = points::recolour(&base.src, from, to);
+        let many = all.len();
+        now.put(all);
+        return if many > 0 { Ok(format!("{from} is {to} now, in {many} place{}", if many > 1 { "s" } else { "" })) } else { no(format!("{from} is not in the film")) };
+    }
+    if what == "marker" {
+        let text = &base.src.files[0].1;
+        let at = finite(v, "at")?.clamp(0.0, film.dur);
+        let old = points::markers(text).into_iter().find(|m| (m.0 - at).abs() < 0.006);
+        let name = v["to"].as_str().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+        let span = match &old {
+            Some(m) => m.2.clone(),
+            None => text.rfind("</film>").map(|e| e..e).ok_or((422, "the film has no end".to_string()))?,
+        };
+        let note = format!("<note at=\"{}\">Marker: {}</note>", sec(at), escaped(&crate::tree::short(&name, 80)));
+        let text = if name.is_empty() { String::new() } else if old.is_some() { note } else { format!("  {note}\n") };
+        now.put(vec![Patch { file: 0, at: span, text }]);
+        return Ok(if name.is_empty() { format!("the marker at {} s is gone", short(at, 2)) } else { format!("marker at {} s: {name}", short(at, 2)) });
+    }
     let i = v["tag"].as_u64().map(|t| t as usize).filter(|t| *t < base.src.tags.len()).ok_or((400, "this thing is not in the film any more".to_string()))?;
     let who = base.src.title(i);
     let tag = base.src.tags[i].clone();
@@ -477,6 +505,84 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             let from = if text[..from].ends_with('\n') { from - 1 } else { tag.open.start };
             now.put(vec![Patch { file: tag.file, at: from..tag.end.max(tag.open.end), text: String::new() }]);
             Ok(format!("{who} is gone"))
+        }
+        "point" => {
+            if scene.is_none() || tag.name == "scene" || base.src.within(i, "svg") || base.src.solid(i) {
+                return no("key points work on words, pictures, clips and boxes. For this one, write a note for your agent");
+            }
+            let t = finite(v, "at")?.max(0.0);
+            let id = match base.src.attr(i, "id") {
+                Some(id) => id.to_string(),
+                None => {
+                    let id = points::free(&base.src, "part");
+                    now.attr(i, "id", Some(&id));
+                    id
+                }
+            };
+            let mut list = points::read(&now.src, i);
+            let near = list.iter().position(|p| (p.at - t).abs() < 0.02);
+            if v["gone"] == true {
+                let Some(k) = near else { return no("there is no key point at this second") };
+                list.remove(k);
+                let patches = points::write(&now.src, i, &id, &list);
+                now.put(patches);
+                return Ok(format!("{who}: the key point at {} s is gone", short(t, 2)));
+            }
+            let size = base.src.origin(i, "scale").and_then(|o| base.src.value(&o).parse::<f64>().ok()).unwrap_or(1.0);
+            let was = points::at(&list, t).unwrap_or(points::Point { at: t, x: 0.0, y: 0.0, size });
+            let add = |k: &str| v[k].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0);
+            let by = v["by"].as_f64().filter(|x| x.is_finite()).unwrap_or(1.0).clamp(0.05, 20.0);
+            let p = points::Point { at: (near.map_or(t, |k| list[k].at) * 100.0).round() / 100.0, x: was.x + add("x"), y: was.y + add("y"), size: (was.size * by).clamp(0.01, 50.0) };
+            match near {
+                Some(k) => list[k] = p,
+                None => list.push(p),
+            }
+            list.sort_by(|a, b| a.at.total_cmp(&b.at));
+            let patches = points::write(&now.src, i, &id, &list);
+            now.put(patches);
+            Ok(format!("{who}: key point at {} s, {} px right, {} px down, {} times its size", short(p.at, 2), short(p.x, 0), short(p.y, 0), short(p.size, 2)))
+        }
+        "split" => {
+            if matches!(tag.name.as_str(), "scene" | "film" | "sound" | "voice") || base.src.within(i, "svg") || base.src.within(i, "world") {
+                return no(if tag.name == "scene" { "a scene is cut by its length: drag its end, then add what comes next" } else { "this can't be cut here. Cut clips, music, words, pictures and boxes" });
+            }
+            if !points::read(&base.src, i).is_empty() {
+                return no(format!("{who} has key points, and a cut would start its way again. Take the key points out first"));
+            }
+            let t = finite(v, "at")?;
+            let heard = tag.name == "audio";
+            let key = if heard { "start" } else { "at" };
+            let from = number(&base.src, i, key).map_err(|v| tied(&who, &v))?.unwrap_or(0.0);
+            let end = number(&base.src, i, "until").map_err(|v| tied(&who, &v))?.unwrap_or(if heard { film.dur } else { long });
+            if t < from + 0.1 || t > end - 0.1 {
+                return no(format!("put the line inside {who} first, at least a tenth of a second from its ends"));
+            }
+            let text = &base.src.files[tag.file].1;
+            let stop = tag.end.max(tag.open.end);
+            let lead: String = text[..tag.open.start].chars().rev().take_while(|c| matches!(c, ' ' | '\t')).collect::<Vec<_>>().into_iter().rev().collect();
+            let (mut twin, mut more) = (text[tag.open.start..stop].to_string(), vec![]);
+            for k in (i..base.src.tags.len()).take_while(|k| base.src.tags[*k].file == tag.file && base.src.tags[*k].open.start < stop) {
+                if let Some(id) = base.src.attr(k, "id") {
+                    let next = points::free(&base.src, id);
+                    twin = twin.replacen(&format!("id=\"{id}\""), &format!("id=\"{next}\""), 1);
+                    more.extend(points::shared(&base.src, id, &next));
+                }
+            }
+            more.push(Patch { file: tag.file, at: stop..stop, text: format!("\n{lead}{twin}") });
+            now.put(more);
+            let all: Vec<usize> = (0..now.src.tags.len()).filter(|k| now.src.tags[*k].file == tag.file).collect();
+            let mine = now.src.tags[i].end.max(now.src.tags[i].open.end);
+            let j = all.into_iter().find(|k| now.src.tags[*k].open.start >= mine).ok_or((500, "the second piece is lost".to_string()))?;
+            trim(now, j, t - from, if heard { film.dur } else { long })?;
+            for gone in ["motion", "split", "stagger", "count-from"] {
+                now.attr(j, gone, None);
+            }
+            if now.src.origin(j, "animation").is_some() {
+                let still = now.src.put_inline(j, "animation", "none");
+                now.put(vec![still]);
+            }
+            now.attr(i, "until", Some(&sec(t)));
+            Ok(format!("{who} is cut at {} s. Both pieces can be moved, trimmed and removed", short(t, 2)))
         }
         "add" if tag.name == "scene" => {
             let text = v["to"].as_str().unwrap_or("").trim();

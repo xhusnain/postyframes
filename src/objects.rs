@@ -38,7 +38,15 @@ const NEAR: &[(&str, &str)] = &[("barn", "house"), ("stable", "house"), ("chicke
 
 const COARSE: &[&str] = &["animal-horse", "animal-dog-prototype", "animal-bison"];
 const LABELLED: &[&str] = &["terminal-pos-c01", "chips-d01", "ketchup-a01", "ketchup-a02", "ketchup-a03", "tequila-bottle-a01", "can-g01", "abrasive-powder-a01", "cutting-tool-d01", "threadlocker-blue-small-a01", "threadlocker-blue-stick-a01", "chips-o01", "chips-n01", "can-k01", "canned-food-i01", "dish-soap-a01", "gloves-cloth-a01", "needle-surgical-a01", "robot-surgical-c01", "grease-tub", "lubricant-oil-multi-purpose-a01", "lubricant-silicone-spray", "transmission-fluid-a01"];
-const SEEN: &[(&str, &str)] = &[("ketchup-c01", "ketchup")];
+const SEEN: &[(&str, &str)] = &[
+    ("ketchup-c01", "ketchup"), ("train-locomotive", "train,locomotive,steam train,steam engine,night train"), ("train-tram-modern", "tram,tram car"), ("tractor", "tractor"), ("canoe", "canoe"), ("snowman", "snowman"), ("animal-penguin", "penguin"),
+    ("wheelbarrow-metal-a01", "wheelbarrow"), ("wheel-chair-c01", "wheelchair"), ("bucket-iron-a01", "bucket,metal bucket"), ("vacuum-cleaner-a01", "vacuum cleaner"), ("pliers-combination-a01", "pliers"),
+    ("screwdriver-phillips-ph1-a01", "screwdriver"), ("gloves-leather-a01", "glove,leather glove,work glove"), ("champagne-bottle-a01", "champagne bottle"), ("fire-extinguisher-abc-a03", "fire extinguisher"),
+    ("golf-ball-a01", "golf ball"), ("vending-machine", "vending machine"), ("kitchen-stove", "stove,cooker"), ("kitchen-microwave", "microwave"), ("bathtub", "bathtub"), ("tool-axe", "axe"), ("radio-furniture", "radio"), ("pancakes", "pancake"), ("taco", "taco"),
+    ("muffin", "muffin"), ("pumpkin-food", "pumpkin"), ("television-modern", "television,tv"), ("beer-bottle-n01", "beer bottle"), ("gin-bottle-a01", "gin bottle"),
+];
+const BEST: &[(&str, &str)] = &[("mug", "dishware-mug-coffee-b01")];
+const NOSED: &[&str] = &["train-locomotive"];
 const BEASTS: &[&str] = &["horse", "pony", "bison", "buffalo", "sheep", "goat", "shark", "whale", "dolphin", "snake", "spider", "frog", "dinosaur", "dragon", "duck", "wolf", "camel", "donkey", "mouse", "rat", "zebra", "llama", "octopus", "turtle"];
 const FOLK: &[&str] = &["farmer", "chef", "doctor", "nurse", "teacher", "waiter", "dancer", "runner", "child", "baby", "wizard", "warrior"];
 const UNLIKE: &[&str] = &["tree-holiday", "tunnel-marble", "flag-pirate", "bar-a01", "fish-food", "fish-survival", "supports-minigolf"];
@@ -147,8 +155,8 @@ fn open() -> Option<Shelf> {
                 grade: grade.parse().ok()?,
                 colors,
                 clips,
-                turn: turn.parse().ok(),
-                nose: false,
+                turn: turn.parse().ok().or(SEEN.iter().any(|s| s.0 == name).then_some(0.0)),
+                nose: NOSED.contains(&name),
                 seen: SEEN.iter().find(|s| s.0 == name).map_or(seen, |s| s.1),
                 kilos: b.next().flatten(),
                 mass: b.next().flatten(),
@@ -206,6 +214,10 @@ impl Object {
 
     pub fn real(&self) -> bool {
         !matches!(self.from, 'k' | 'q')
+    }
+
+    pub fn sort(&self) -> &'static str {
+        if self.real() || !self.files.is_empty() { "a real one" } else { "a low-poly one" }
     }
 
     pub fn author(&self) -> &'static str {
@@ -468,8 +480,8 @@ pub fn named(brief: &str, film: &str) -> Vec<String> {
             let id = w.replace(' ', "-");
             let now = if film.contains(&format!("id=\"{id}\"")) { format!("in place of #{id}") } else { "set where it belongs: the draft leaves it out".to_string() };
             match o.here() {
-                true => format!("\"{w}\" is not built in. A real one by {} is on this computer: {} {now}", o.author(), o.tag()),
-                false => format!("\"{w}\" is not built in. There is a real one by {}: `postyframes fetch object {}`, then {} {now}", o.author(), o.name, o.tag()),
+                true => format!("\"{w}\" is not built in. {} by {} is on this computer: {} {now}", o.sort().replacen('a', "A", 1), o.author(), o.tag()),
+                false => format!("\"{w}\" is not built in. There is {} by {}: `postyframes fetch object {}`, then {} {now}", o.sort(), o.author(), o.name, o.tag()),
             }
         })
         .chain(nearer(brief, film))
@@ -531,7 +543,8 @@ fn special(word: &str) -> Option<(&'static str, &'static Object)> {
     let solids = crate::things::solids();
     let mut ours = solids.iter().filter(|s| s.also.split_whitespace().any(|a| a == word) || s.name.split('-').any(|n| n == word));
     let own = ours.next().filter(|s| ours.next().is_none() && !s.name.split('-').any(|n| n == word))?;
-    let real = offered().find(|o| o.real() && o.name.split('-').any(|n| n == word))?;
+    let best = BEST.iter().find(|b| b.0 == word).map(|b| b.1);
+    let real = offered().find(|o| best.map_or(o.real() && o.name.split('-').any(|n| n == word), |b| o.name == b))?;
     Some((own.name, real))
 }
 
@@ -910,6 +923,18 @@ mod tests {
             assert!(exact(n.1).is_some_and(|o| o.offered()) || crate::things::solids().iter().any(|s| s.name == n.1), "{}", n.1);
         }
         assert!(other("horse", "chess-knight") && !other("chess horse", "chess-knight") && !other("knight", "chess-knight"));
+    }
+
+    #[test]
+    fn every_hand_picked_object_exists_and_answers_to_its_words() {
+        for (name, words) in SEEN {
+            let o = SHELF.all.iter().find(|o| o.name == *name).unwrap_or_else(|| panic!("{name}"));
+            assert!(o.offered(), "{name}");
+            assert!(words.split(',').all(|w| o.seen.split(',').any(|s| s == w)), "{name}");
+        }
+        assert!(BEST.iter().all(|b| offered().any(|o| o.name == b.1)));
+        assert_eq!(special("mug").map(|m| m.1.name), Some("dishware-mug-coffee-b01"));
+        assert_eq!(closer("train").map(|o| (o.name, o.nose)), Some(("train-locomotive", true)));
     }
 
     #[test]
