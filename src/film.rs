@@ -5348,6 +5348,7 @@ impl Film {
 
 pub fn read(src: &str, path: &Path) -> Result<(Film, Vec<Problem>), String> {
     let raw = src;
+    let _reading = crate::world::Reading;
     FACES.with_borrow_mut(|f| f.clear());
     let src = &pieced(src, path, &crate::tags::lined)?;
     let name = called(src, path);

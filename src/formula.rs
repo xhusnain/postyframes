@@ -63,10 +63,32 @@ pub struct Now<'a> {
     pub slots: &'a [f64],
 }
 
-const CALLS: [(&str, usize, usize); 25] = [
+const CALLS: [(&str, usize, usize); 26] = [
     ("sin", 1, 1), ("cos", 1, 1), ("tan", 1, 1), ("atan2", 2, 2), ("sqrt", 1, 1), ("abs", 1, 1), ("exp", 1, 1), ("floor", 1, 1), ("ceil", 1, 1), ("round", 1, 1),
-    ("sign", 1, 1), ("min", 2, 9), ("max", 2, 9), ("pow", 2, 2), ("clamp", 3, 3), ("mix", 3, 3), ("ramp", 3, 3), ("line", 3, 3), ("hit", 3, 3), ("random", 1, 1), ("noise", 1, 2), ("loud", 1, 1), ("bass", 1, 1), ("mid", 1, 1), ("high", 1, 1),
+    ("sign", 1, 1), ("min", 2, 9), ("max", 2, 9), ("pow", 2, 2), ("clamp", 3, 3), ("mix", 3, 3), ("ramp", 3, 3), ("line", 3, 3), ("hit", 3, 3), ("keys", 5, 81), ("random", 1, 1), ("noise", 1, 2), ("loud", 1, 1), ("bass", 1, 1), ("mid", 1, 1), ("high", 1, 1),
 ];
+
+const KEYS: &str = "keys(t, 0, 5, 2, 8, 3.5, 8) is the time, then a second and its value, again and again: 5 at second 0, 8 at second 2, still 8 at second 3.5";
+
+fn through(x: f64, n: usize, when: &dyn Fn(usize) -> f64, what: &dyn Fn(usize) -> f64) -> f64 {
+    let k = (0..n).take_while(|k| when(*k) <= x).count();
+    if k == 0 || k == n {
+        return what(if k == 0 { 0 } else { n - 1 });
+    }
+    let wide = |k: usize| (when(k + 1) - when(k)).max(1e-6);
+    let rise = |k: usize| (what(k + 1) - what(k)) / wide(k);
+    let lean = |k: usize| {
+        if k == 0 || k == n - 1 {
+            return 0.0;
+        }
+        let (a, b, d, e) = (wide(k - 1), wide(k), rise(k - 1), rise(k));
+        if d * e <= 0.0 { 0.0 } else { 3.0 * (a + b) / ((2.0 * b + a) / d + (b + 2.0 * a) / e) }
+    };
+    let (from, h) = (k - 1, wide(k - 1));
+    let p = ((x - when(from)) / h).clamp(0.0, 1.0);
+    let back = 1.0 - p;
+    what(from) + (what(k) - what(from)) * soft(p) + h * p * back * (lean(from) * back - lean(k) * p)
+}
 
 fn soft(p: f64) -> f64 {
     p * p * (3.0 - 2.0 * p)
@@ -126,6 +148,7 @@ impl Expr {
                     "mix" => v(0) + (v(1) - v(0)) * v(2),
                     "ramp" => soft(part()),
                     "line" => part(),
+                    "keys" => through(v(0), (a.len() - 1) / 2, &|k| v(2 * k + 1), &|k| v(2 * k + 2)),
                     "noise" => {
                         let x = v(0) + v(1) * 57.31;
                         let at = |i: f64| {
@@ -307,6 +330,15 @@ impl Reader<'_> {
             if let Some(band) = BANDS.iter().position(|b| b == f) {
                 let (start, all) = HEARD.with_borrow(|h| h.clone()).ok_or(format!("{w}() follows the sound of a film, and there is no film here"))?;
                 return Ok(Expr::Heard(band, Box::new(a.remove(0)), start, all));
+            }
+            if *f == "keys" {
+                if a.len() % 2 == 0 {
+                    return Err(format!("keys() has a second without a value. {KEYS}"));
+                }
+                let when: Vec<f64> = a[1..].iter().step_by(2).filter_map(|e| if let Expr::Num(x) = e { Some(*x) } else { None }).collect();
+                if let Some(w) = when.windows(2).find(|w| w[1] <= w[0]) {
+                    return Err(format!("keys(): second {} comes after second {}, but the seconds have to rise. {KEYS}", w[1], w[0]));
+                }
             }
             return Ok(Expr::Call(f, a));
         }
@@ -639,6 +671,28 @@ mod tests {
     fn sum(s: &str) -> f64 {
         let names = Names::from([("i".into(), Name::Fixed(3.0))]);
         read(s, &names, false).unwrap().at(&Now { t: 2.0, u: 0.0, slots: &[] })
+    }
+
+    #[test]
+    fn keys_run_through_their_values_without_a_stop_and_never_past_one() {
+        let names = Names::new();
+        let at = |s: &str, t: f64| read(s, &names, false).unwrap().at(&Now { t, u: 0.0, slots: &[] });
+        let camera = "keys(t, 0, 9.6, 3, 8.8, 5, 4, 6.5, 4, 8, 9)";
+        for (t, v) in [(-1.0, 9.6), (0.0, 9.6), (3.0, 8.8), (5.0, 4.0), (5.7, 4.0), (6.5, 4.0), (8.0, 9.0), (20.0, 9.0)] {
+            assert!((at(camera, t) - v).abs() < 1e-9, "{t}: {}", at(camera, t));
+        }
+        let way: Vec<f64> = (0..=800).map(|i| at(camera, i as f64 / 100.0)).collect();
+        assert!(way[..500].windows(2).all(|w| w[1] <= w[0] + 1e-9) && way[650..].windows(2).all(|w| w[1] >= w[0] - 1e-9));
+        assert!(way.iter().all(|v| (4.0 - 1e-9..=9.6 + 1e-9).contains(v)));
+        assert!(way[299] - way[301] > 0.005, "it stops at 3 s: {} {}", way[299], way[301]);
+        assert!(way.windows(3).all(|w| (w[2] - 2.0 * w[1] + w[0]).abs() < 0.002), "it jerks");
+        for t in [1.2, 2.0, 2.9] {
+            assert!((at("keys(t, 1, 0, 3, 1)", t) - at("ramp(t, 1, 3)", t)).abs() < 1e-9);
+        }
+        for (bad, says) in [("keys(t, 0, 1, 2)", "needs 5"), ("keys(t, 0, 1, 2, 3, 4)", "a second without a value"), ("keys(t, 0, 1, 2, 3, 2, 4)", "have to rise")] {
+            let said = read(bad, &names, false).unwrap_err();
+            assert!(said.contains(says), "{said}");
+        }
     }
 
     #[test]

@@ -1654,8 +1654,8 @@ fn pile_on(had: Pile, id: u32, at: vec2u) -> Pile {
     }
     if (has(m.flags, GLOW)) {
         let full = alpha * fade;
-        let cover = select(1.0 - sq(1.0 - ease(0.95, 0.99, full)), 0.0, has(bits, EMIT | FLAME));
-        var a = full * power(v.facing, 0.8);
+        let cover = select(1.0 - sq(1.0 - ease(0.95, 0.99, full)), 0.0, has(bits, EMIT | FLAME) || things[who].air < 0.0);
+        var a = full * power(v.facing, select(0.8, -things[who].air, things[who].air < 0.0));
         a += (full - a) * cover;
         let under = d.w * (1.0 - cover);
         let na = min(under + a, 1.0);

@@ -343,7 +343,46 @@ fn whole(m: &Mesh, s: &Seat) -> Option<Part> {
     hull(&pts).map(Part::from)
 }
 
-fn shell(m: &Mesh, s: &Seat, out: &mut Vec<Part>) {
+type Shells = Vec<((u64, u64), Vec<Part>)>;
+const PLATES: usize = 60_000;
+static KEPT: std::sync::Mutex<Shells> = std::sync::Mutex::new(Vec::new());
+
+pub fn forget() {
+    let old = KEPT.lock().map(|mut l| std::mem::take(&mut *l));
+    drop(old);
+}
+
+fn shell(kept: &std::sync::Mutex<Shells>, m: &Mesh, s: &Seat) -> Vec<Part> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mark = |start: u8| {
+        let mut h = DefaultHasher::new();
+        h.write_u8(start);
+        m.pos.iter().for_each(|p| p.map(f32::to_bits).hash(&mut h));
+        m.tri.hash(&mut h);
+        s.0.iter().chain([&s.1]).for_each(|v| v.map(f64::to_bits).hash(&mut h));
+        h.finish()
+    };
+    let key = (mark(0), mark(7));
+    if let Ok(mut all) = kept.lock()
+        && let Some(k) = all.iter().position(|x| x.0 == key)
+    {
+        let known = all.remove(k);
+        let parts = known.1.clone();
+        all.push(known);
+        return parts;
+    }
+    let parts = plates(m, s);
+    if let Ok(mut all) = kept.lock().map(|mut l| { l.retain(|x| x.0 != key); l }) {
+        all.push((key, parts.clone()));
+        while all.iter().map(|x| x.1.len()).sum::<usize>() > PLATES {
+            all.remove(0);
+        }
+    }
+    parts
+}
+
+fn plates(m: &Mesh, s: &Seat) -> Vec<Part> {
+    let mut out = vec![];
     let pts: Vec<V> = m.pos.iter().map(|p| set(s, *p)).collect();
     let (lo, hi) = pts.iter().fold(([f64::MAX; 3], [f64::MIN; 3]), |(lo, hi), p| ([0, 1, 2].map(|i| lo[i].min(p[i])), [0, 1, 2].map(|i| hi[i].max(p[i]))));
     let thick = len(less(hi, lo)) * 0.008;
@@ -356,6 +395,7 @@ fn shell(m: &Mesh, s: &Seat, out: &mut Vec<Part>) {
         let d = by(unit(n), -thick);
         out.extend(Hull::new(&[p[0], p[1], p[2], plus(p[0], d), plus(p[1], d), plus(p[2], d)]).map(Part::from));
     }
+    out
 }
 
 fn quat(m: [V; 3]) -> [f64; 4] {
@@ -527,12 +567,7 @@ pub fn settle(w: &mut World, gravity: Option<&str>, long: f64, kinds: &[Kind]) -
         }
         let one = whole(&th.mesh, &low);
         let hollow = th.rig.is_none() && th.mesh.tri.len() <= 9000 && matches!(&one, Some(Part::Hull(h)) if volume(&th.mesh, &low) < full(h) * 0.86);
-        let mut parts = vec![];
-        if hollow {
-            shell(&th.mesh, &low, &mut parts);
-        } else {
-            parts.extend(one);
-        }
+        let parts = if hollow { shell(&KEPT, &th.mesh, &low) } else { one.into_iter().collect() };
         if !parts.is_empty() {
             add_wall(&mut stage, &mut owners, parts, said, name, w, i, long);
         }
@@ -758,4 +793,25 @@ pub fn wear(w: &mut World, i: usize, scale: f64, spun: Arc<Spun>) {
     th.mesh = Mesh { mats: std::mem::take(&mut th.mesh.mats), ..done.mesh(&done.at(0.0)) };
     th.weave = Some(done);
     w.bulk[i] = w.things[i].mesh.pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| ([0, 1, 2].map(|i| lo[i].min(p[i])), [0, 1, 2].map(|i| hi[i].max(p[i]))));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shell_of_a_hollow_thing_is_worked_out_once_for_each_place() {
+        let m = super::super::tube(&[[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 0.5, 12, false);
+        let at = |x: f64| ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], [x, 0.0, 0.0]);
+        let same = |a: &[Part], b: &[Part]| a.iter().zip(b).all(|p| matches!(p, (Part::Hull(a), Part::Hull(b)) if Arc::ptr_eq(a, b)));
+        let kept = std::sync::Mutex::new(vec![]);
+        let (first, again, aside) = (shell(&kept, &m, &at(0.0)), shell(&kept, &m, &at(0.0)), shell(&kept, &m, &at(2.0)));
+        assert!(first.len() > 20 && first.len() == again.len() && same(&first, &again));
+        assert!(!same(&first, &aside));
+        assert_eq!(format!("{first:?}"), format!("{:?}", plates(&m, &at(0.0))));
+        assert_eq!(format!("{aside:?}"), format!("{:?}", plates(&m, &at(2.0))));
+        (0..PLATES / first.len() + 9).for_each(|k| drop(shell(&kept, &m, &at(3.0 + k as f64))));
+        let held: usize = kept.lock().unwrap().iter().map(|x| x.1.len()).sum();
+        assert!(held <= PLATES && held > PLATES - 2 * first.len(), "{held}");
+    }
 }

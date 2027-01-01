@@ -528,13 +528,22 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
         let Ok((film, bad)) = film::read(&text, out) else { break };
         let wrong = expect::answers(&film).1;
         last = Some(film);
-        let Some(p) = wrong.iter().find(|_| bad.iter().all(|b| !b.error)) else { break };
-        let Some(n) = p.text.rsplit("(line ").next().and_then(|n| n.split(')').next()).and_then(|n| n.parse::<usize>().ok()) else { break };
-        let line = text.lines().nth(n - 1).unwrap_or("").to_string();
-        text = match lower(&line, &p.text) {
-            Some(l) if l != line => text.replacen(&line, &l, 1),
-            _ => drop_line(&text, n),
-        };
+        if bad.iter().any(|b| b.error) {
+            break;
+        }
+        let mut wrong: Vec<_> = wrong.iter().filter_map(|p| Some((p.text.rsplit("(line ").next()?.split(')').next()?.parse::<usize>().ok()?, &p.text))).collect();
+        wrong.sort_by_key(|w| std::cmp::Reverse(w.0));
+        wrong.dedup_by_key(|w| w.0);
+        if wrong.is_empty() {
+            break;
+        }
+        for (n, told) in wrong {
+            let line = text.lines().nth(n.wrapping_sub(1)).unwrap_or("").to_string();
+            text = match lower(&line, told) {
+                Some(l) if l != line => text.split_inclusive('\n').enumerate().map(|(k, old)| if k + 1 == n { old.replacen(&line, &l, 1) } else { old.to_string() }).collect(),
+                _ => drop_line(&text, n),
+            };
+        }
     }
     let Some(film) = last else { return (text, String::new()) };
     let mut said = String::new();
@@ -546,4 +555,22 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
         said += &format!("{} promises (<expect>) say what must stay true. `check` answers each. Change one only when the film should change.\n", film.pledges.len());
     }
     (text, said)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_broken_promise_is_mended_however_many_there_are() {
+        let broken: String = (0..20).map(|k| format!("<expect what=\"#box\" at=\"1s\" fills=\"{}%\"/>\n", 60 + k)).collect();
+        let text = format!("<film width=\"400\" height=\"400\">\n<scene duration=\"2s\">\n<div id=\"box\" style=\"position:absolute; left:0px; top:0px; width:200px; height:200px; background:#f00\"></div>\n{broken}</scene>\n</film>\n");
+        let (film, bad) = film::read(&text, Path::new("")).unwrap();
+        assert!(bad.iter().all(|b| !b.error), "{:?}", bad.iter().map(|b| &b.text).collect::<Vec<_>>());
+        assert_eq!(expect::answers(&film).1.len(), 20);
+        let (mended, _) = renew(text.clone(), Path::new(""));
+        let (film, _) = film::read(&mended, Path::new("")).unwrap();
+        assert!(expect::answers(&film).1.is_empty(), "{mended}");
+        assert_eq!(mended.matches("fills=\"22%\"").count(), 20, "{mended}");
+    }
 }

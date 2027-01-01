@@ -1746,7 +1746,7 @@ fn run() -> Result<bool, String> {
             "animations": css::BUILT_IN_NAMES,
             "easings": ["linear", "ease", "ease-in", "ease-out", "ease-in-out", "soft", "snap", "spring", "bounce", "elastic", "overshoot", "anticipate", "cubic-bezier(a, b, c, d)", "steps(4)"],
             "animated": style::ANIMATED,
-            "svg": {"shapes": "path circle ellipse rect line polyline polygon curve text g use", "defs": "linearGradient radialGradient clipPath", "formulas": "of t, seconds: r=\"{40 + 9*sin(t*3)}\"", "morph": "d=\"…\" morph=\"… | …\" each=\"1.5s\""},
+            "svg": {"shapes": "path circle ellipse rect line polyline polygon curve text g use", "defs": "linearGradient radialGradient clipPath", "formulas": "of t, seconds: r=\"{keys(t,0,4,2,9)}\"", "morph": "d=\"…\" morph=\"… | …\" each=\"1.5s\""},
             "mark": "point at words: schema mark",
             "world": "3D: <world light=\"day\"><set name=\"meadow\"/><thing name=\"tent\" id=\"tent\"/><shot on=\"tent\"/></world>. Read postyframes schema 3d first (tool: part 3d)", "script": "<script>emit(html)</script>; <draw js=\"f\"/> in <svg> draws f(t, frame); d3, gsap: guide js", "parts": parts::NAMES, "things": {"use": "<thing name=\"pot\" x y size=\"600\" colors=\"main second light dark\"/> in <svg>; x, y: middle", "count": things::all().len(), "find": "postyframes things <word>"},
             "person": "<person>, <hand> in <svg>: things person", "more commands": {"parts": "parts", "scenes": "scene", "examples": "style", "sound": "hear film.html", "rules": "guide", "source, languages": "guide data"}
@@ -2595,6 +2595,9 @@ fn main() -> ExitCode {
     }
     if let Some(why) = guard::fell() {
         world::chip::fell(why);
+    }
+    if std::env::args().nth(1).is_some_and(|c| matches!(c.as_str(), "guide" | "things" | "sets" | "set" | "schema" | "parts" | "scenes" | "recipes" | "help" | "--help" | "-h")) {
+        fit::page();
     }
     let done = run();
     using::rest();

@@ -22,7 +22,69 @@ struct Page {
 
 static PAGE: Mutex<Page> = Mutex::new(Page { text: String::new(), left: 0, parts: 0, whole: true });
 
+const SHOWN: usize = 30_000;
+const SPARE: usize = 1_500;
+const LEAST: usize = 1_500;
+
+#[cfg(unix)]
+fn place(fd: i32) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let mut name = [0u8; libc::PATH_MAX as usize];
+        let good = unsafe { libc::fcntl(fd, libc::F_GETPATH, name.as_mut_ptr()) } == 0;
+        let n = name.iter().position(|b| *b == 0)?;
+        good.then(|| std::ffi::OsStr::from_bytes(&name[..n]).into())
+    }
+    #[cfg(not(target_os = "macos"))]
+    std::fs::read_link(format!("/proc/self/fd/{fd}")).ok()
+}
+
+#[cfg(unix)]
+fn answered() -> Option<usize> {
+    use std::os::fd::{AsFd, AsRawFd};
+    std::env::var_os("CLAUDECODE")?;
+    let out = std::io::stdout();
+    let file = place(out.as_raw_fd())?;
+    let host = file.extension().is_some_and(|e| e == "output") && file.parent().and_then(Path::file_name).is_some_and(|d| d == "tasks");
+    let about = std::fs::File::from(out.as_fd().try_clone_to_owned().ok()?).metadata().ok()?;
+    (host && about.is_file()).then_some(about.len() as usize)
+}
+
+#[cfg(not(unix))]
+fn answered() -> Option<usize> {
+    None
+}
+
+fn shown() -> usize {
+    std::env::var("BASH_MAX_OUTPUT_LENGTH").ok().and_then(|v| v.parse().ok()).unwrap_or(SHOWN)
+}
+
+fn room() -> Option<(usize, usize)> {
+    answered().map(|had| (had, shown().saturating_sub(SPARE + had)))
+}
+
+static READ: AtomicBool = AtomicBool::new(false);
+
+pub fn page() {
+    if let Ok(mut p) = PAGE.lock() {
+        *p = Page { text: String::new(), left: usize::MAX - TAIL, parts: 1, whole: false };
+    }
+    READ.store(true, Ordering::Relaxed);
+}
+
+fn stepped_back(text: String) -> String {
+    match room() {
+        Some((had, room)) if READ.load(Ordering::Relaxed) && had > 0 && text.len() > room => {
+            let asked: Vec<String> = std::env::args().skip(1).collect();
+            format!("Left out, {} characters: this shell call has answered {had} already, and over {} its host hides all of them. Run it alone: postyframes {}\n", text.len(), shown(), asked.join(" "))
+        }
+        _ => text,
+    }
+}
+
 pub fn begin(most: usize, parts: usize) {
+    let most = room().filter(|r| r.0 > 0).map_or(most, |r| most.min(r.1.max(LEAST)));
     if let Ok(mut p) = PAGE.lock() {
         *p = Page { text: String::new(), left: most, parts: parts.max(1), whole: false };
     }
@@ -63,7 +125,7 @@ pub fn end(keep: &Path) {
     let shown = if text.len() <= most { text } else { cut(&text, most, &kept(&text, keep)) };
     p.left = p.left.saturating_sub(shown.len());
     drop(p);
-    put(&shown);
+    put(&stepped_back(shown));
 }
 
 fn kept(text: &str, keep: &Path) -> Result<PathBuf, String> {

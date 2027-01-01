@@ -336,7 +336,7 @@ It needs no download and no network. The model is Stepout 0.1, our own (Apache 2
 
 ## Things that move together
 
-Inside `<svg>`, any number of a shape, its `transform`, `opacity` and `stroke-width` can be a formula in `{ }`, a colour too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? '#d9c27e' : '#ffb000'}"`. `t` is the time in the scene in seconds.
+In an `<svg>` any number of a shape, `transform`, `opacity` and `stroke-width` can be a `{ }` formula, colours too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? '#d9c27e' : '#ffb000'}"`.
 
 ```html
 <svg viewBox="0 0 800 800">
@@ -360,7 +360,7 @@ Inside `<svg>`, any number of a shape, its `transform`, `opacity` and `stroke-wi
 - **A drawing becomes another** (two calendars become one, a slot grows into a card): groups in the same `<svg>`, `becomes` on the new one: `<g id="month" becomes="#week-a #week-b" at="2s" time="1s">…</g>`. The new comes at `at`, the old go: write no opacity. Backgrounds slide into one, then each shape flows into the nearest like it. Give each group a background (a card, a page).
 - **Shadow and glow** follow the outline, also while it turns or `becomes` another part. `shadow` alone fits itself to the size, one number is its softness; `glow="60"` shines in the part's own colours. Shadow goes on the whole `<g>`, glow only on what shines (the windows, not the house).
 - **A ready place:** `<set name="street" colors="#0e1530 #ffb347 #d6353b" clear="0.32" floor="0.86" lights="{ramp(t, 1, 4)}"/>` fills the `viewBox` of its `<svg>`. Colours: the ground behind your words, the light, two more. `clear` stays calm for words, things stand at `floor`, `pan="{60*t}"` travels.
-- `ramp(t, 1, 3)` goes softly from 0 to 1 between second 1 and 3, `line` evenly, `hit` with a bounce. Also `mix(a, b, p)`, `clamp(x, low, high)`, `min`, `max`, `abs`, `sin`, `cos`, `sqrt`, `floor`, `round`, `random(i)`, `noise(t)` (wanders smoothly between -1 and 1; `noise(t, i)` differs for each i), `+ - * / % ^`, `< > == != && || !` (or the words `and`, `or`, `not`), `a ? b : c`.
+- `ramp(t, 1, 3)` goes softly from 0 to 1, from 1 s to 3 s, `line` evenly, `hit` with a bounce. `keys(t, 0, 9, 3, 8, 5, 4)` is 9 at 0 s, 8 at 3 s, 4 at 5 s, smoothly; a value twice holds. Also `mix(a, b, p)`, `clamp(x, low, high)`, `min`, `max`, `abs`, `sin`, `cos`, `sqrt`, `round`, `random(i)`, `noise(t)` (wanders from -1 to 1; `noise(t, i)` for each i), `+ - * / % ^`, `< > == !=`, `and`, `or`, `not`, `a ? b : c`.
 
 ## Causes and promises
 
@@ -501,7 +501,7 @@ motor turn to={30*sin(t*@beat*3.14)} force=20</moves>
 
 ## 3D worlds
 
-`postyframes schema 3d` lists this chapter's tags and attributes in short.
+`postyframes schema 3d` lists this chapter's tags in short.
 
 A product shot that judges rate well: a light mood, a floor for the shadow, a printed label, the words in their own clear space above, a slow camera move.
 
@@ -743,6 +743,7 @@ A product shot that judges rate well: a light mood, a floor for the shadow, a pr
 - **Steam and smoke.** `<steam on="#cup"/>` rises from the thing itself: from its opening when it is hollow, from the spout or chimney of a kettle or house, else from its top, and it moves along with it. `facts` says from where. `at="0.4 2.1 0"` is a point on that thing (a chimney). `from="1s"` lets it grow from its foot, `to="4s"` lets the rest rise away; without them it is there from the first picture. `strength` 0 to 1, `size` how high (1), `wind` -1 to 1, `kind="smoke"` is thin smoke from a chimney, a candle or a pan, not a fire and not a thick cloud. On a drawing outside a `<world>` it is the same word, with `at="50% 10%"`. Glass does not bend it, polished floors do not mirror it, and it wants a camera less than 50 degrees above it.
 - `<particles>` for bubbles, flame and sparks: `pos` (where they start), `rate` (a second), `life` (seconds each lives), `speed="0 1 0"` (where they fly), `spread`, `size`, `grow` (size at the end, 3 = three times), `gravity`, `color`, `opacity`, `from`/`to`. They fade in and out on their own. `rate`, `speed`, `spread` and `size` take formulas, and each particle keeps what it was born with: `rate="{140*ramp(t, 5, 7.5)}"` is an eruption that builds up. Bubbles: `shine="1" opacity="0.8"`; a cloud of dust: `opacity="0.35" grow="4"` (with `grow` above 1.2 and no gravity they join into one soft body); flame and sparks: `glow` (they give light, no shading). Fizz: `<particles pos="0 0.1 0" rate="25" life="1.6" speed="0 0.95 0" spread="0.12" size="0.05" color="#ffffff" opacity="0.8" shine="1"/>`. A rocket: `<particles pos="0 -0.6 0" rate="160" life="0.35" speed="0 -2.4 0" spread="0.18" size="0.12" grow="0.2" color="#ffb347" glow/>` plus a smoke one under it.
 - `glow` on any mesh makes it give light (lamps, screens, a lit door, neon). A glow with `opacity` up to 0.95 only adds light and hides nothing behind it; to cover something, use `opacity="1"` or leave out `glow`.
+- **Light without an edge**: `<mesh shape="sphere" size="2" color="#ffc440" glow="soft" opacity="{0.7*ramp(t, 2, 3)}"/>` is brightest in its middle and gone at its rim: a stone or lantern lit from inside, a sun in haze, the shine behind a product. One ball is enough, do not stack several. Put it a little behind what shall stand dark against it; inside a see-through body (`opacity="0.3"`) it makes the whole body glow.
 - **Something starts to glow**: `glow="{0.4}"` glows a little, `glow="{ramp(t, 1, 3)}"` goes from the thing as it is to full glow, and `glow="#ff4a10 {ramp(t, 1, 3)}"` also gives the glow a colour: a hob, an iron, a wire, a window at dusk. It lights what is near just as much as it glows. A steel pot stays steel over a fire: let the burner or the edge glow, not the pot.
 - `postyframes start brief.md --film N -o filmN.html` writes a draft of the whole film when the brief says 3D: the place, the objects the brief names, each movement at its time (also rocking to rest), a lit lamp in a dark room, the words in clear space, a camera move in every shot. Without `--film` it writes all films side by side: fastest. Each beat is a named value (`<let come_in="ramp(t, -0.5, 1.4)" …/>`): change its two times to move it. A beat that another causes is written that way (`cup_ends="#cup ends"`), so it follows. A frame, not a draft? Draw what is missing at `data-empty`. Then make it yours: more of the brief's world, better surfaces, finer movements.
 - **A thing the library does not have.** `start` never puts another object in its place without telling you. When a closer one can be fetched, its opening lines give the command and the size; one already on this computer is used at once. `start` itself downloads nothing. A true relative stands in with a note (a car for a taxi); anything else is plain blocks in the right proportions: `<group data-stand-in="tractor">`. The output line begins with `STAND-IN`, and a `<note>` in the film says what is missing, which library objects are closest and how to build it from `<mesh>` and `<group>`. `check` warns (`stand-in`) until you build it: set the big blocks first, add the two or three parts a stranger names it by, then delete `data-stand-in` and the note.
@@ -764,7 +765,7 @@ A product shot that judges rate well: a light mood, a floor for the shadow, a pr
   - `avoid="words"` on a `<set>`: what of the ready place would stand behind the words at any time (a shelf, a wall rail, a pot) is left out, with what stands on it.
 
   ```html
-  <world light="day" camera="{3 - t*0.2} 2 9" look="0 1.4 0" clear="words">
+  <world light="day" camera="{keys(t,0,3,6,1.8)} 2 9" look="0 1.4 0" clear="words">
     <set name="meadow" avoid="words"/>
     <group id="tower">…</group>
     <mesh shape="leaf" size="0.3 0.5 1" pos="{-4 + t*2} {3 - t*0.3} 1" color="#86bd4f" avoid="words"/>
