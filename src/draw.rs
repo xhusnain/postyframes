@@ -933,6 +933,10 @@ impl Film {
     }
 }
 
+pub const SHOW: u8 = 0;
+pub const MUTE: u8 = 1;
+pub const GONE: u8 = 2;
+
 struct Walk<'a> {
     open: f64,
     span: f64,
@@ -1011,7 +1015,8 @@ impl Walk<'_> {
     fn shown(&mut self, i: usize, up: Affine, seen: f64) {
         let n: &Node = &self.scene.nodes[i];
         let around = self.space.take();
-        if !n.here(self.t) {
+        let sieve = self.scene.sieve.get(i).copied().unwrap_or(SHOW);
+        if !n.here(self.t) || sieve == GONE {
             return;
         }
         let look = n.look(self.t);
@@ -1180,6 +1185,10 @@ impl Walk<'_> {
         }
         if s.clip {
             self.shot.ops.push(Op::Clip(outline.clone(), m));
+        }
+        if sieve == MUTE {
+            let own = self.shot.ops.split_off(from);
+            self.shot.ops.extend(own.into_iter().filter(|o| !matches!(o, Op::Draw(..) | Op::Frost(..))));
         }
         self.shot.facts[order].ops.1 = self.shot.ops.len();
         match &n.kind {

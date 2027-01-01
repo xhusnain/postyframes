@@ -292,6 +292,10 @@ impl Rig {
         if self.speech.bits.is_empty() { Err("nobody speaks at that time. says= follows the words of a <voice> in this scene".into()) } else { Ok(()) }
     }
 
+    pub fn moves(&self) -> bool {
+        !self.play.is_empty()
+    }
+
     pub fn stop(&mut self) {
         self.play.clear();
     }
@@ -425,21 +429,15 @@ fn texture(img: &gltf::image::Data, kept: &mut Raw, tint: [f32; 4], holes: bool)
 }
 
 pub fn load(dir: &Path, src: &str, play: Option<&str>, own: bool, alive: bool, rich: bool, says: Option<&str>, paint: Option<[f32; 3]>) -> Result<(Mesh, Option<Rig>, f32), String> {
-    let read = |e: gltf::Error| format!("the model \"{src}\" can't be read: {e}");
-    let text;
-    let (doc, buffers, mut images) = if src.to_ascii_lowercase().ends_with(".gltf") && !cfg!(target_arch = "wasm32") {
-        crate::film::took(src.to_string());
-        let path = crate::film::inside(dir, src)?;
-        text = std::fs::read(&path).ok().and_then(|b| text_of(&b));
-        gltf::import(path).map_err(read)?
-    } else {
-        let bytes = match src.strip_prefix("object:") {
-            Some(name) => crate::objects::read(dir, name)?,
-            None => crate::film::fetch(dir, src)?,
-        };
-        text = text_of(&bytes);
-        gltf::import_slice(bytes).map_err(read)?
+    let read = |e: gltf::Error| format!("the model \"{src}\" can't be read: {}", crate::unpack::why(&e.to_string()).unwrap_or(e.to_string()));
+    let bytes = match src.strip_prefix("object:") {
+        Some(name) => crate::objects::read(dir, name)?,
+        None => crate::film::fetch(dir, src)?,
     };
+    let broken = |m: String| format!("the model \"{src}\" can't be read: {m}");
+    let bytes = if bytes.starts_with(b"glTF") { crate::unpack::opened(bytes).map_err(broken)? } else { crate::unpack::gathered(&bytes, src, &|u| crate::film::fetch(dir, u)).map_err(broken)? };
+    let text = text_of(&bytes);
+    let (doc, buffers, mut images) = gltf::import_slice(bytes).map_err(read)?;
     let painted = paint.map(|to| crate::paint::paint(&doc, &buffers, &mut images, to)).transpose().map_err(|m| format!("paint on \"{src}\": {m}"))?.unwrap_or_default();
     let text = text.unwrap_or_default();
     let said = |m: &gltf::Material| m.index().map_or(&serde_json::Value::Null, |i| &text["materials"][i]);

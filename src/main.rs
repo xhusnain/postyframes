@@ -88,6 +88,7 @@ mod edit;
 mod points;
 mod comments;
 mod cutlist;
+mod handoff;
 mod reach;
 mod cloud;
 mod shown;
@@ -111,6 +112,7 @@ mod flicker;
 mod flow;
 mod grounds;
 mod plot;
+mod pick;
 mod preview;
 mod review;
 mod proof;
@@ -188,6 +190,7 @@ mod music;
 mod skies;
 mod slides;
 mod model;
+mod unpack;
 mod objects;
 mod wish;
 mod known;
@@ -324,6 +327,7 @@ Finish
                                     --comments: people click the picture and write what should change. review film.html --add '<link>' brings it in
   captions film.html -o film.srt    the spoken words as a subtitle file for YouTube, LinkedIn or Vimeo. -o film.vtt for a website.
                                     render film.html -o film.mp4 --captions srt writes it beside the video
+                                    render film.html -o cut/film.fcpxml (or .xml, .otio) writes a timeline with layers and sounds for editing programs
 
 Several machines
   serve                             make this machine draw films for others: for this computer only
@@ -1070,7 +1074,14 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     Ok((film, fine, list))
 }
 
-fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
+fn render_one(film: &mut Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
+    if handoff::is(out) {
+        if a.part.is_some() || a.small || a.draft || a.captions.is_some() {
+            return Err(format!("{out} is a timeline: it takes no --part, --small, --draft or --captions"));
+        }
+        println!("{}", handoff::write(film, file, out)?);
+        return Ok(());
+    }
     let start = Instant::now();
     let home = Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes");
     render::measure(film);
@@ -1311,7 +1322,7 @@ fn spoken(command: &str, a: &Args) -> Result<bool, String> {
             let mut left = vec![];
             for (l, row, out) in &which {
                 let way = stale::Way { file: Some(words.into()), language: Some(l.clone()), ..way(a) };
-                let film = match stale::load(Path::new(file), &way, row, &Default::default()) {
+                let mut film = match stale::load(Path::new(file), &way, row, &Default::default()) {
                     Ok((film, bad)) if bad.iter().all(|p| !p.error) => film,
                     Ok((_, bad)) => {
                         left.push(format!("{l}: {}", bad.iter().filter(|p| p.error).take(3).map(show).collect::<Vec<_>>().join("\n    ")));
@@ -1325,7 +1336,7 @@ fn spoken(command: &str, a: &Args) -> Result<bool, String> {
                 if let Some(dir) = Path::new(out).parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
                 }
-                render_one(&film, file, out, a)?;
+                render_one(&mut film, file, out, a)?;
                 if a.part.is_none() {
                     stale::remember(file, out, &way, row)?;
                 }
@@ -2089,7 +2100,7 @@ fn run() -> Result<bool, String> {
             let mut fine = true;
             for (n, row) in all.iter().enumerate() {
                 pick(n)?;
-                let Some(film) = open(file, a.json, a.size)? else {
+                let Some(mut film) = open(file, a.json, a.size)? else {
                     fine = false;
                     continue;
                 };
@@ -2097,7 +2108,7 @@ fn run() -> Result<bool, String> {
                 if let Some(dir) = Path::new(&out).parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
                 }
-                render_one(&film, file, &out, &a)?;
+                render_one(&mut film, file, &out, &a)?;
                 if a.part.is_none() {
                     stale::remember(file, &out, &stale::Way { file: Some(data.clone()), row: Some(stale::row_names(&all)[n].clone()), ..way(&a) }, row)?;
                 }
@@ -2133,12 +2144,12 @@ fn run() -> Result<bool, String> {
         std::fs::create_dir_all(&dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
         let mut fine = true;
         for f in &a.files {
-            let Some(film) = open(f, a.json, a.size)? else {
+            let Some(mut film) = open(f, a.json, a.size)? else {
                 fine = false;
                 continue;
             };
             let out = dir.join(Path::new(f).with_extension(&a.format).file_name().ok_or("which film?")?);
-            render_one(&film, f, &out.to_string_lossy(), &a)?;
+            render_one(&mut film, f, &out.to_string_lossy(), &a)?;
             if a.part.is_none() {
                 stale::remember(f, &out.to_string_lossy(), &way(&a), &[])?;
             }
@@ -2162,7 +2173,7 @@ fn run() -> Result<bool, String> {
         print!("{}", back::diff(Path::new(file), a.size, number(1)?, number(2)?)?);
         return Ok(true);
     }
-    let Some(film) = open(file, a.json, a.size)? else { return Ok(false) };
+    let Some(mut film) = open(file, a.json, a.size)? else { return Ok(false) };
     a.at.iter_mut().for_each(|t| *t = film.at(*t));
     let ms = || start.elapsed().as_secs_f64() * 1000.0;
     for t in &a.at {
@@ -2379,7 +2390,7 @@ fn run() -> Result<bool, String> {
                 return Ok(true);
             }
             let kind = if film.clear { "webm" } else { "mp4" };
-            render_one(&film, file, &dir.join(format!("film.{kind}")).to_string_lossy(), &a)?;
+            render_one(&mut film, file, &dir.join(format!("film.{kind}")).to_string_lossy(), &a)?;
             let px = render::over_grey(draw::Canvas::new(&film).average(&film, (film.dur * 0.6).min(film.dur - 0.01), 1, 0.0));
             let poster = image::RgbaImage::from_raw(film.w as u32, film.h as u32, px).ok_or("the picture could not be made")?;
             image::DynamicImage::ImageRgba8(poster).to_rgb8().save(dir.join("poster.jpg")).map_err(|e| format!("can't write the poster: {e}"))?;
@@ -2596,7 +2607,7 @@ fn run() -> Result<bool, String> {
         }
         _ => {
             let out = a.out.clone().unwrap_or(format!("film.{}", a.format));
-            render_one(&film, file, &out, &a)?;
+            render_one(&mut film, file, &out, &a)?;
             if a.part.is_none() {
                 let all = a.data.as_ref().map(|d| rows(d)).transpose()?.unwrap_or_default();
                 let n = a.row.unwrap_or(1) - 1;
