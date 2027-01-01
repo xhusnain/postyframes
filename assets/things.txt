@@ -1727,3 +1727,286 @@
 <circle cx="61" cy="62" r="6" fill="$d"/>
 <path d="M39 40 L61 62 M61 40 L39 62" stroke="$b" stroke-width="5" stroke-linecap="round"/>
 <path d="M16 42 Q22 20 44 12" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+= jeans | denim trousers pants clothing apparel
+<path d="M27 6 H73 L82 95 H58 L50 40 L42 95 H18 Z" fill="$a"/>
+<path d="M27 6 H73 L74 15 H26 Z" fill="$d" opacity="0.28"/>
+<path d="M50 15 V40 M50 34 Q58 34 58 24 V15" fill="none" stroke="$b" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M27 18 Q30 30 40 27 L42 16 M73 18 Q70 30 62 28" fill="none" stroke="$b" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M19 86 H43 M57 86 H81" stroke="$b" stroke-width="1.6"/>
+<circle cx="50" cy="10.5" r="2.4" fill="$b"/>
+<path d="M33 38 L28 72 M67 38 L72 72" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.22"/>
+= scarf | scarves muffler neckwear knitwear winter
+- loop
+<path d="M22 24 Q24 8 50 8 Q76 8 78 24 Q80 44 50 46 Q20 44 22 24 Z" fill="$a"/>
+<path d="M36 20 Q50 14 64 20 Q62 28 50 28 Q38 28 36 20 Z" fill="$d" opacity="0.35"/>
+<path d="M24 30 Q40 44 72 36" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+- ends
+<path d="M54 40 L74 36 L84 82 L64 86 Z" fill="$a"/>
+<path d="M54 40 L74 36 L76 44 L56 49 Z" fill="$d" opacity="0.2"/>
+<path d="M36 42 L58 40 L52 88 L30 86 Z" fill="$a"/>
+<path d="M33.5 66 L55 68 L54 76 L32.5 74 Z M70 62 L80 60 L81.5 68 L71.5 70 Z" fill="$b"/>
+<path d="M33 88 V96 M39 88 V97 M45 89 V96 M51 89 V97 M66 87 L68 95 M73 86 L75 94 M80 84 L83 92" stroke="$a" stroke-width="2.6" stroke-linecap="round"/>
+= sneaker | sneakers trainers trainer running footwear sport
+<path d="M8 74 V42 Q8 36 14 36 L30 40 Q36 30 44 32 L64 54 Q76 60 88 62 Q97 66 96 76 Z" fill="$a"/>
+<path d="M8 40 Q16 50 30 40 L24 38 Q18 44 12 36 Z" fill="$d" opacity="0.45"/>
+<path d="M8 58 Q20 58 26 74 H8 Z" fill="$b"/>
+<path d="M68 74 Q72 60 88 62 Q97 66 96 76 Z" fill="$b"/>
+<path d="M27 70 Q50 70 74 56 Q56 74 40 74 Z" fill="$c"/>
+<path d="M40 44 L50 36 M46 50 L56 42 M52 55 L62 48" stroke="$c" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M4 74 H97 Q98 88 88 88 H10 Q4 88 4 82 Z" fill="$c"/>
+<path d="M4 82 H97 Q96 88 88 88 H10 Q4 88 4 82 Z" fill="$d"/>
+= glove | gloves work gardening hand safety protection
+<path d="M30 70 L14 54 Q8 46 14 42 Q20 39 26 46 L34 54 V20 Q34 13 40 13 Q46 13 46 20 V46 H48 V11 Q48 4 54 4 Q60 4 60 11 V46 H62 V16 Q62 9 68 9 Q74 9 74 16 V48 H76 V28 Q76 22 81 22 Q87 22 87 28 V60 Q87 72 78 80 H38 Q36 76 30 70 Z" fill="$a"/>
+<path d="M34 54 V62 M46 22 V46 M60 20 V46 M74 22 V48" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
+<path d="M44 58 Q60 52 76 60 Q76 72 62 74 Q46 72 44 58 Z" fill="$d" opacity="0.14"/>
+<rect x="36" y="78" width="45" height="18" rx="4" fill="$b"/>
+<path d="M44 82 V92 M52 82 V92 M60 82 V92 M68 82 V92 M75 82 V92" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.3"/>
+<path d="M39.5 22 V40 M53.5 13 V36" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+= helmet | hardhat builder construction safety worker protection
+<path d="M16 72 Q14 24 50 20 Q86 24 84 72 Z" fill="$a"/>
+<path d="M66 25 Q86 36 84 72 H70 Q76 40 66 25 Z" fill="$d" opacity="0.16"/>
+<path d="M40 22 Q40 14 50 14 Q60 14 60 22 L62 48 H38 Z" fill="$a"/>
+<path d="M40 22 L38 48 M60 22 L62 48" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.28"/>
+<path d="M24 56 Q24 36 36 29" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+<rect x="15" y="62" width="70" height="10" fill="$b"/>
+<path d="M4 76 Q4 70 12 70 H88 Q96 70 96 76 Q96 84 86 84 H14 Q4 84 4 76 Z" fill="$a"/>
+<path d="M5 78 Q8 84 14 84 H86 Q92 84 95 78 Z" fill="$d" opacity="0.22"/>
+= iron | ironing laundry pressing steam appliance
+- body
+<path d="M4 76 Q30 46 58 44 H86 Q92 44 92 52 L94 76 Z" fill="$a"/>
+<path d="M36 56 Q36 22 58 22 H80 Q90 22 91 34 L92 50 H78 L77 36 H58 Q50 38 50 48 Z" fill="$b"/>
+<path d="M58 28 H78" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+<circle cx="70" cy="60" r="7" fill="$c"/>
+<path d="M70 60 L74 56" stroke="$d" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M20 68 Q32 55 48 52" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.6"/>
+<path d="M4 76 H94 V80 Q94 84 90 84 H12 Q6 84 4 76 Z" fill="$c"/>
+<path d="M6 80 Q8 84 12 84 H90 Q93 84 94 80 Z" fill="$d"/>
+<path d="M88 24 Q98 12 92 4" fill="none" stroke="$d" stroke-width="3" stroke-linecap="round"/>
+- steam
+<path d="M20 94 q-4 3 0 5 M38 91 q-4 4 0 8 M56 91 q-4 4 0 8 M74 91 q-4 4 0 8" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+= hammer | carpentry tool repair nail diy
+<g transform="rotate(35 50 50)">
+<path d="M44 28 H56 L57 94 Q57 99 50 99 Q43 99 43 94 Z" fill="$b"/>
+<path d="M43.5 66 H56.5 L57 94 Q57 99 50 99 Q43 99 43 94 Z" fill="$a"/>
+<path d="M47.5 34 V62" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>
+<rect x="17" y="6" width="17" height="28" rx="3" fill="$d"/>
+<path d="M32 10 H58 Q80 10 88 36 Q74 24 60 27 V30 H32 Z" fill="$d"/>
+<path d="M22 11 V29" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+<path d="M36 14.5 H58 Q68 15 74 20" fill="none" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+</g>
+= saw | handsaw carpentry timber woodwork tool diy
+<g transform="rotate(-20 50 50)">
+<path d="M30 36 L98 44 V54 L93 60 L90 55 L84 61 L81 56 L75 62 L72 57 L66 63 L63 58 L57 64 L54 59 L48 65 L45 60 L39 66 L36 61 L30 66 Z" fill="$c"/>
+<path d="M30 36 L98 44 V48 L30 42 Z" fill="$d" opacity="0.25"/>
+<path d="M38 50 L84 53" stroke="$d" stroke-width="1.4" stroke-linecap="round" opacity="0.2"/>
+<path d="M4 34 Q4 28 12 28 H30 Q36 30 36 38 V64 Q36 74 26 74 H14 Q4 74 4 62 Z" fill="$a"/>
+<rect x="11" y="42" width="15" height="19" rx="7" fill="$d"/>
+<circle cx="30" cy="40" r="2.6" fill="$b"/>
+<circle cx="30" cy="62" r="2.6" fill="$b"/>
+</g>
+= wrench | spanner mechanic plumbing repair tool maintenance
+<g transform="rotate(40 50 50)">
+<path d="M43 34 H57 V70 H43 Z" fill="$a"/>
+<path d="M42 5 Q28 10 28 24 Q28 36 40 40 H60 Q72 36 72 24 Q72 10 58 5 V20 L50 27 L42 20 Z" fill="$a"/>
+<path fill-rule="evenodd" d="M50 62 C60 62 66 70 66 80 C66 90 59 97 50 97 C41 97 34 90 34 80 C34 70 40 62 50 62 Z M50 72 L43 76 V84 L50 88 L57 84 V76 Z" fill="$a"/>
+<path d="M50 40 V62" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.6"/>
+<path d="M34 22 Q34 15 39 11" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+</g>
+= screwdriver | tool repair screw diy maintenance
+<g transform="rotate(40 50 50)">
+<path d="M46.5 8 L48 1 H52 L53.5 8 V48 H46.5 Z" fill="$c"/>
+<path d="M50 4 H52 L53.5 8 V48 H50 Z" fill="$d" opacity="0.25"/>
+<rect x="43" y="46" width="14" height="8" rx="2" fill="$d"/>
+<path d="M39 58 Q39 53 45 53 H55 Q61 53 61 58 L59 66 L62 90 Q62 99 50 99 Q38 99 38 90 L41 66 Z" fill="$a"/>
+<path d="M45 70 V90 M55 70 V90" stroke="$b" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M43 58 H52" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+</g>
+= ladder | stepladder climb climbing rungs steps
+<path d="M34 6 L18 95 M66 6 L82 95" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<path d="M32 18 H68 M29 34 H71 M26 50 H74 M23.5 66 H76.5 M21 82 H79" stroke="$b" stroke-width="6" stroke-linecap="round"/>
+<path d="M33 8 L18.5 88" stroke="$c" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+= shovel | spade digging dig gardening excavate
+<g transform="rotate(35 50 50)">
+<path d="M46 16 H54 V62 H46 Z" fill="$b"/>
+<path fill-rule="evenodd" d="M36 4 Q36 1 40 1 H60 Q64 1 64 4 L57 20 H43 Z M43 7 L47 14 H53 L57 7 Z" fill="$a"/>
+<rect x="43" y="56" width="14" height="12" rx="2" fill="$d"/>
+<path d="M30 66 H70 V80 Q68 94 50 101 Q32 94 30 80 Z" fill="$a"/>
+<path d="M50 70 V92" stroke="$d" stroke-width="3" stroke-linecap="round" opacity="0.25"/>
+<path d="M35 71 V81 Q36 86 41 90" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+<path d="M48.5 22 V52" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/>
+</g>
+= wateringcan | watering garden gardening irrigation sprinkle
+- can
+<path d="M30 44 Q32 18 52 20 Q70 22 68 44" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+<path d="M62 64 L88 34 L93 39 L68 80 Z" fill="$b"/>
+<path d="M84 28 L99 43 L94 46 L81 34 Z" fill="$d"/>
+<path d="M24 50 Q4 48 8 68 Q10 80 24 80" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+<path d="M22 44 H70 L68 90 Q68 95 62 95 H30 Q24 95 24 90 Z" fill="$a"/>
+<ellipse cx="46" cy="44" rx="24" ry="5" fill="$b"/>
+<path d="M23 60 H69 M24 82 H68" stroke="$d" stroke-width="2" opacity="0.22"/>
+<path d="M31 64 V78" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+- drops
+<path d="M97 50 v5 M92 57 v5 M98 64 v5 M91 72 v5" stroke="$c" stroke-width="3" stroke-linecap="round"/>
+= paintroller | roller painting decorator renovation wall
+<rect x="8" y="10" width="68" height="26" rx="7" fill="$a"/>
+<path d="M12 30 H72" stroke="$d" stroke-width="5" stroke-linecap="round" opacity="0.2"/>
+<path d="M16 16 H52" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.65"/>
+<path d="M8 36 V44 Q8 47 11 47 Q14 47 14 44 V36 M62 36 V49 Q62 53 66 53 Q70 53 70 49 V36" fill="$a"/>
+<path d="M76 23 H88 Q91 23 91 27 V49 Q91 53 87 54 L54 60 Q50 61 50 65 V72" fill="none" stroke="$d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="42" y="70" width="16" height="28" rx="6" fill="$b"/>
+<path d="M46 76 V90" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+= toolbox | tools toolkit handyman repairs workshop maintenance
+- handle
+<path d="M32 38 V22 Q32 16 40 16 H60 Q68 16 68 22 V38" fill="none" stroke="$d" stroke-width="7" stroke-linejoin="round"/>
+- box
+<rect x="6" y="36" width="88" height="20" rx="5" fill="$b"/>
+<rect x="8" y="53" width="84" height="41" rx="5" fill="$a"/>
+<path d="M8 56 H92" stroke="$d" stroke-width="3" opacity="0.35"/>
+<rect x="22" y="47" width="11" height="17" rx="2.5" fill="$c"/>
+<rect x="67" y="47" width="11" height="17" rx="2.5" fill="$c"/>
+<path d="M25 59 H30 M70 59 H75" stroke="$d" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M14 72 V86" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+<path d="M12 42 H30" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>
+<path d="M36 78 H64" stroke="$d" stroke-width="4" stroke-linecap="round" opacity="0.25"/>
+= battery | batteries charge power energy cell rechargeable
+<rect x="40" y="4" width="20" height="10" rx="3" fill="$d"/>
+<rect x="26" y="12" width="48" height="84" rx="9" fill="$d"/>
+<rect x="31" y="17" width="38" height="74" rx="5" fill="$c"/>
+<rect x="35" y="73" width="30" height="14" rx="3" fill="$a"/>
+<rect x="35" y="56" width="30" height="14" rx="3" fill="$a"/>
+<rect x="35" y="39" width="30" height="14" rx="3" fill="$a"/>
+<path d="M56 18 L39 50 H49 L44 76 L63 42 H52 Z" fill="$b" stroke="$d" stroke-width="2" stroke-linejoin="round"/>
+= plug | electrical electricity socket outlet cord
+<path d="M50 70 V78 Q50 90 64 90 H72 Q86 90 88 99" fill="none" stroke="$d" stroke-width="7" stroke-linecap="round"/>
+<rect x="33" y="6" width="9" height="28" rx="4" fill="$c"/>
+<rect x="58" y="6" width="9" height="28" rx="4" fill="$c"/>
+<path d="M37.5 10 V28 M62.5 10 V28" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.3"/>
+<rect x="20" y="30" width="60" height="12" rx="4" fill="$b"/>
+<path d="M24 40 H76 V50 Q76 68 58 72 H42 Q24 68 24 50 Z" fill="$a"/>
+<rect x="43" y="70" width="14" height="10" rx="3" fill="$a"/>
+<path d="M33 46 V52 Q34 60 40 63" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.6"/>
+= solarpanel | solar photovoltaic renewable panels energy rooftop
+- stand
+<path d="M50 70 V92" stroke="$d" stroke-width="7"/>
+<path d="M32 95 H68" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+- panel
+<path d="M20 20 H80 L96 72 H4 Z" fill="$c"/>
+<path d="M23 23 H77 L91.5 69 H8.5 Z" fill="$a"/>
+<path d="M41 23 L36 69 M59 23 L64 69 M18.5 37 H81.5 M13.5 52 H86.5" stroke="$c" stroke-width="2"/>
+<path d="M27 26 L39 26 L34 34 L24.5 34 Z" fill="$c" opacity="0.45"/>
+- sun
+<circle cx="84" cy="9" r="7" fill="$b"/>
+= windturbine | turbine wind renewable energy windmill
+- tower
+<path d="M47 40 H53 L57 95 H43 Z" fill="$c"/>
+<path d="M50 40 H53 L57 95 H50 Z" fill="$d" opacity="0.18"/>
+<path d="M28 97 Q50 88 72 97 Z" fill="$b"/>
+- blades
+<path d="M48 38 Q42 20 49 2 Q54 4 53 16 L53 38 Z" fill="$c"/>
+<path d="M53 40 Q72 42 85 56 Q81 60 70 54 L50 44 Z" fill="$c"/>
+<path d="M49 44 Q36 58 17 61 Q15 55 27 50 L47 38 Z" fill="$c"/>
+<path d="M50 4 V36 M54 42 L82 56 M46 43 L20 58" stroke="$d" stroke-width="1.4" stroke-linecap="round" opacity="0.22"/>
+<circle cx="50" cy="40" r="6" fill="$a"/>
+<circle cx="48.5" cy="38.5" r="1.8" fill="$c" opacity="0.8"/>
+= gear | gears cog cogwheel settings mechanism engineering
+<path d="M43 4 H57 L59 16 Q64 17 69 20 L79 13 L89 23 L82 33 Q85 38 86 43 L97 45 V57 L86 59 Q85 64 82 69 L89 79 L79 89 L69 82 Q64 85 59 86 L57 97 H43 L41 86 Q36 85 31 82 L21 89 L11 79 L18 69 Q15 64 14 59 L3 57 V45 L14 43 Q15 38 18 33 L11 23 L21 13 L31 20 Q36 17 41 16 Z" fill="$a"/>
+<circle cx="50" cy="51" r="23" fill="$d" opacity="0.18"/>
+<circle cx="50" cy="51" r="19" fill="$b"/>
+<circle cx="50" cy="51" r="9" fill="$d"/>
+<path d="M22 44 Q25 30 37 23" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+= tent | camping camp campsite outdoors
+<ellipse cx="50" cy="91" rx="49" ry="5" fill="$d" opacity="0.2"/>
+<path d="M46 14 L56 4 M54 14 L44 4" stroke="$d" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 12 L4 90 H96 Z" fill="$a"/>
+<path d="M50 12 L96 90 H74 Z" fill="$d" opacity="0.18"/>
+<path d="M50 30 L28 90 H72 Z" fill="$d"/>
+<path d="M50 30 L28 90 H46 Q40 64 50 30 Z" fill="$b"/>
+<path d="M50 30 L72 90 H54 Q60 64 50 30 Z" fill="$b"/>
+<path d="M44 22 L14 74" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+<path d="M4 90 L0 95 M96 90 L100 95" stroke="$d" stroke-width="3" stroke-linecap="round"/>
+= campfire | bonfire fire camping firewood flames
+- flame
+<path d="M50 6 Q54 24 68 36 Q80 50 74 66 Q68 80 50 80 Q30 80 25 64 Q21 50 32 38 Q34 48 40 50 Q36 28 50 6 Z" fill="$a"/>
+<path d="M52 34 Q54 46 62 54 Q70 66 62 74 Q56 80 48 79 Q36 76 37 64 Q38 56 44 52 Q44 60 49 61 Q46 48 52 34 Z" fill="$b"/>
+<path d="M50 58 Q58 68 55 74 Q50 80 45 74 Q43 68 50 58 Z" fill="$c"/>
+- logs
+<path d="M16 76 L84 93 M84 76 L16 93" stroke="$d" stroke-width="10" stroke-linecap="round"/>
+<circle cx="16" cy="76" r="3" fill="$b"/>
+<circle cx="84" cy="76" r="3" fill="$b"/>
+= backpack | rucksack knapsack hiking school trekking
+<path d="M38 18 Q38 4 50 4 Q62 4 62 18" fill="none" stroke="$d" stroke-width="6"/>
+<path d="M24 48 Q10 50 10 68 V80 M76 48 Q90 50 90 68 V80" fill="none" stroke="$d" stroke-width="7" stroke-linecap="round"/>
+<path d="M18 42 Q18 14 50 14 Q82 14 82 42 V86 Q82 95 72 95 H28 Q18 95 18 86 Z" fill="$a"/>
+<path d="M18 42 Q18 14 50 14 Q82 14 82 42 V46 Q50 58 18 46 Z" fill="$b"/>
+<rect x="28" y="60" width="44" height="28" rx="7" fill="$a"/>
+<rect x="28" y="60" width="44" height="28" rx="7" fill="$d" opacity="0.2"/>
+<path d="M34 69 H66" stroke="$c" stroke-width="2.4" stroke-linecap="round"/>
+<rect x="44" y="44" width="12" height="13" rx="2.5" fill="$d"/>
+<path d="M26 34 Q28 22 40 20" fill="none" stroke="$c" stroke-width="3.6" stroke-linecap="round" opacity="0.65"/>
+= compass | navigation direction north explore orienteering
+<circle cx="50" cy="10" r="7" fill="none" stroke="$d" stroke-width="5"/>
+<circle cx="50" cy="56" r="41" fill="$a"/>
+<circle cx="50" cy="56" r="32" fill="$c"/>
+<path d="M50 28 V34 M50 78 V84 M22 56 H28 M72 56 H78" stroke="$d" stroke-width="3" stroke-linecap="round"/>
+<path d="M31 37 L35 41 M69 37 L65 41 M31 75 L35 71 M69 75 L65 71" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+- needle
+<path d="M66 40 L55 61 L45 51 Z" fill="$a"/>
+<path d="M34 72 L45 51 L55 61 Z" fill="$d"/>
+<circle cx="50" cy="56" r="3.6" fill="$b"/>
+- shine
+<path d="M17 46 Q22 27 40 19" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.6"/>
+= binoculars | binocular birdwatching lookout spyglass explore
+<rect x="39" y="34" width="22" height="22" rx="4" fill="$b"/>
+<rect x="45" y="26" width="10" height="16" rx="3" fill="$d"/>
+<path d="M18 14 H38 L46 60 V74 H8 V60 Z" fill="$a"/>
+<path d="M62 14 H82 L92 60 V74 H54 V60 Z" fill="$a"/>
+<rect x="19" y="7" width="18" height="10" rx="3" fill="$d"/>
+<rect x="63" y="7" width="18" height="10" rx="3" fill="$d"/>
+<circle cx="27" cy="74" r="20" fill="$d"/>
+<circle cx="73" cy="74" r="20" fill="$d"/>
+<circle cx="27" cy="74" r="13" fill="$c"/>
+<circle cx="73" cy="74" r="13" fill="$c"/>
+<circle cx="27" cy="74" r="13" fill="$a" opacity="0.35"/>
+<circle cx="73" cy="74" r="13" fill="$a" opacity="0.35"/>
+<path d="M19 72 Q21 66 27 65 M65 72 Q67 66 73 65" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round"/>
+<path d="M22 22 L16 50 M66 22 L62 50" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+= anchor | nautical maritime marine harbour sailor
+<circle cx="50" cy="15" r="10" fill="none" stroke="$a" stroke-width="7"/>
+<path d="M50 25 V92" stroke="$a" stroke-width="10" stroke-linecap="round"/>
+<path d="M30 36 H70" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<path d="M13 62 Q16 90 50 92 Q84 90 87 62" fill="none" stroke="$a" stroke-width="10"/>
+<path d="M3 70 L13 50 L26 66 Z M97 70 L87 50 L74 66 Z" fill="$a"/>
+<path d="M47.5 44 V80" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>
+<circle cx="50" cy="36" r="3" fill="$b"/>
+= kite | kites flying wind breeze childhood
+- tail
+<path d="M44 66 Q30 76 46 82 Q62 88 48 98" fill="none" stroke="$d" stroke-width="2" stroke-linecap="round"/>
+<path d="M37 75 L28 70 V80 Z M37 75 L46 70 V80 Z M54 86 L45 81 V91 Z M54 86 L63 81 V91 Z" fill="$b"/>
+- sail
+<path d="M62 2 L90 28 L44 66 L34 22 Z" fill="$a"/>
+<path d="M62 2 L90 28 L57 30 Z M57 30 L44 66 L34 22 Z" fill="$b"/>
+<path d="M62 2 L44 66 M34 22 L90 28" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+<path d="M42 21 L57 9" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+= sailboat | sailing yacht boat regatta nautical
+- sails
+<path d="M49 6 V70" stroke="$d" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M53 8 Q88 38 88 66 H53 Z" fill="$c"/>
+<path d="M45 18 Q22 42 14 66 H45 Z" fill="$a"/>
+<path d="M53 44 Q70 48 85 50 Q87 55 88 60 Q72 56 53 53 Z" fill="$a"/>
+<path d="M49 6 L62 10 L49 15 Z" fill="$b"/>
+- hull
+<path d="M6 70 H94 Q86 88 72 89 H28 Q14 86 6 70 Z" fill="$b"/>
+<path d="M12 77 H89 Q86 81 83 83 H17 Q14 80 12 77 Z" fill="$d" opacity="0.3"/>
+- water
+<path d="M2 92 Q10 86 18 92 Q26 98 34 92 Q42 86 50 92 Q58 98 66 92 Q74 86 82 92 Q90 98 98 92" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round"/>
+= canoe | canoeing kayak paddle rowing river
+- paddle
+<path d="M30 14 L68 70" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="25" cy="8" rx="6.5" ry="13" transform="rotate(-34 25 8)" fill="$b"/>
+<path d="M27 15 L33 12" stroke="$d" stroke-width="4" stroke-linecap="round"/>
+- hull
+<path d="M2 50 Q10 62 22 62 H78 Q90 62 98 50 Q96 78 76 83 H24 Q4 78 2 50 Z" fill="$a"/>
+<path d="M2 50 Q10 62 22 62 H78 Q90 62 98 50 Q96 58 92 62 Q86 68 76 68 H24 Q14 68 8 62 Q4 58 2 50 Z" fill="$d" opacity="0.3"/>
+<path d="M14 72 Q30 78 50 78" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>
+- water
+<path d="M4 88 Q12 82 20 88 Q28 94 36 88 Q44 82 52 88 Q60 94 68 88 Q76 82 84 88 Q90 92 96 88" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round"/>
