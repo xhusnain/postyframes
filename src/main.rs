@@ -12,6 +12,7 @@ macro_rules! eprintln {
 }
 
 mod actor;
+mod arrive;
 mod alive;
 mod asked;
 mod around;
@@ -1804,6 +1805,10 @@ fn run() -> Result<bool, String> {
         let file = a.files.first().ok_or("start needs the brief: postyframes start brief.md --film 2 -o film2.html")?;
         if let Some(at) = page::address(file) {
             return sited(&at, None, &a.out.clone().unwrap_or("film.html".into()), a.tune);
+        }
+        if arrive::is(file) {
+            print!("{}", arrive::start(Path::new(file), a.out.as_deref(), a.size)?);
+            return Ok(true);
         }
         if cutlist::is(file) {
             print!("{}", cutlist::start(Path::new(file), a.out.as_deref(), a.size)?);

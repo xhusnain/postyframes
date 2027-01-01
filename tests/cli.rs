@@ -22412,3 +22412,57 @@ fn a_flat_draft_lets_the_person_of_the_brief_act() {
     assert!(film.contains("<set name=\"hills\"") && film.contains(", wave at "), "{film}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_hyperframes_project_becomes_a_film_with_its_clips_sounds_and_parts() {
+    let d = temp("hyperframes");
+    let p = d.join("project");
+    std::fs::create_dir_all(p.join("compositions")).unwrap();
+    std::fs::create_dir_all(p.join("assets")).unwrap();
+    std::fs::write(d.join("secret.png"), "x").unwrap();
+    let rate = 8000u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + rate * 2).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend([16, 0, 0, 0, 1, 0, 1, 0]);
+    wav.extend(rate.to_le_bytes());
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend([2, 0, 16, 0]);
+    wav.extend(b"data");
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend((0..rate).flat_map(|i| ((i % 40) as i16 * 400).to_le_bytes()));
+    std::fs::write(p.join("assets/beep.wav"), wav).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Away; src: url(assets/away.woff2); }
+html, body { margin: 0; background: #101820 } #root { position: relative; width: 640px; height: 360px; color: #ffffff; font-family: Away, sans-serif }
+h1 { position: absolute; left: 40px; font-size: 48px; margin: 0; font-variant-ligatures: none }
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="640" data-height="360">
+<h1 id="one" class="clip" style="top: 40px" data-start="0" data-duration="2">First words</h1>
+<h1 id="two" class="clip" style="top: 140px" data-start="one + 0.5" data-duration="1">Second words</h1>
+<div id="host" data-composition-id="badge" data-composition-src="compositions/badge.html" data-start="2" data-duration="2"></div>
+<img src="../secret.png"><img src="https://example.com/far.png">
+<audio id="beep" src="assets/beep.wav" data-start="1" data-duration="0.5" data-volume="0.6"></audio>
+</div>
+<script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = { seek(t) { document.getElementById("one").style.transform = `translateX(${Math.min(t, 1) * 100}px)`; } };</script>
+</body></html>"##).unwrap();
+    std::fs::write(p.join("compositions/badge.html"), r##"<template><style>#root { position: absolute; left: 40px; top: 240px } .n { font-size: 40px; color: #ffd166 }</style>
+<div id="root" data-composition-id="badge"><div class="n" id="tag">Badge</div></div>
+<script>window.__timelines["badge"] = { seek(t) { document.getElementById("tag").textContent = "Badge " + t.toFixed(0); } };</script></template>"##).unwrap();
+    let out = d.join("out/film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    for said in ["HyperFrames", "640×360, 4 s", "2 timed clips, 1 sub-composition", "1 sound", "../secret.png", "https://example.com/far.png", "only .ttf and .otf", "font \"Away\"", "font-variant-ligatures"] {
+        assert!(text.contains(said), "{said}\n{text}");
+    }
+    assert!(!text.contains("can't be used") && d.join("out/assets/beep.wav").is_file() && !d.join("out/secret.png").exists(), "{text}");
+    let film = std::fs::read_to_string(&out).unwrap();
+    assert!(film.contains("<audio src=\"assets/beep.wav\" start=\"1s\" until=\"1.5s\" volume=\"0.6\"/>"), "{film}");
+    let facts = |t: &str| run(&["facts", out.to_str().unwrap(), "--at", t]).1;
+    let (early, later, late) = (facts("1.5"), facts("2.7"), facts("3.5"));
+    assert!(early.contains("First words") && !early.contains("Second words") && !early.contains("Badge"), "{early}");
+    assert!(!later.contains("First words") && later.contains("Second words") && later.contains("Badge 1"), "{later}");
+    assert!(!late.contains("Second words"), "{late}");
+    let line = |all: &str| all.lines().find(|l| l.contains("First words")).unwrap().to_string();
+    assert_ne!(line(&facts("0.2")), line(&early));
+}
