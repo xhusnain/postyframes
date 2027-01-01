@@ -775,6 +775,14 @@ mod tests {
             }
         }
         let glb = made::glb(&body, false);
+        let drawn = {
+            let (mut order, mut open) = (vec![], vec![0]);
+            while let Some(k) = open.pop() {
+                order.push(k);
+                open.extend((0..body.len()).rev().filter(|i| body[*i].1 == Some(k)));
+            }
+            move |name: &str| order.iter().position(|k| body[*k].0 == name).unwrap()
+        };
         let cup = |wide: f64| format!("<mesh id=\"cup\" shape=\"cylinder\" size=\"{wide} 0.16 {wide}\" pos=\"0.25 1.1 0.3\"></mesh>");
         let make = |deed: &str, wide: f64| world(deed, &glb, &format!("{}{}", cup(wide), walker(&format!("pos=\"0 0 0\" does=\"{deed} #cup 1s\"")).replace(" time=\"4s\" turn", ""))).unwrap();
         let mean = |p: Vec<[f64; 3]>| crate::bodies::mul(p.iter().fold([0.0; 3], |a, p| crate::bodies::add(a, *p)), 1.0 / p.len() as f64);
@@ -782,9 +790,8 @@ mod tests {
             let k = w.things.iter().position(|t| t.head.contains("cup")).unwrap();
             let (lo, hi) = w.extent(&[k], t);
             let middle = crate::bodies::mul(crate::bodies::add(lo, hi), 0.5);
-            let first = body.iter().position(|b| b.0 == "index0-left").unwrap();
-            [2, 5, 8, 10].map(|k| {
-                let d = crate::bodies::sub(mean(corners(w, first + k, t)), middle);
+            ["index2-left", "middle2-left", "little2-left", "thumb1-left"].map(|name| {
+                let d = crate::bodies::sub(mean(corners(w, drawn(name), t)), middle);
                 ((d[0] * d[0] + d[2] * d[2]).sqrt(), crate::exact::atan2(d[2], d[0]))
             })
         };
@@ -796,7 +803,7 @@ mod tests {
         }
         let open = about(&hold, 4.0);
         assert!(open.iter().any(|a| a.0 > 0.065 || a.0 < 0.03), "{open:?}");
-        let steps = |k: usize| far(crate::bodies::sub(mean(corners(&grip, 5, k as f64 / 60.0)), mean(corners(&grip, 5, (k + 1) as f64 / 60.0))));
+        let steps = |k: usize| far(crate::bodies::sub(mean(corners(&grip, drawn("hand-left"), k as f64 / 60.0)), mean(corners(&grip, drawn("hand-left"), (k + 1) as f64 / 60.0))));
         assert!((0..200).all(|k| steps(k) < 0.08));
         assert!(make("grip", 0.5).figures().any(|f| f.wrong().iter().any(|x| x.0.contains("with an open hand: #cup is 0.5 wide"))));
         let bare = world("grip-bare", &made::glb(&made::person(false), false), &format!("{}{}", cup(0.07), walker("pos=\"0 0 0\" does=\"grip #cup 1s\"").replace(" time=\"4s\" turn", ""))).unwrap();

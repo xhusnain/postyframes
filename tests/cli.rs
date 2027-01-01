@@ -12826,7 +12826,7 @@ fn words_are_measured_again_when_their_ground_turns_dark() {
 }
 
 #[test]
-fn list_style_none_is_accepted_and_other_signs_name_the_way_out() {
+fn list_style_none_draws_no_sign_and_disc_and_square_draw_one() {
     let d = temp("bread");
     let f = d.join("f.html");
     let film = |css: &str| std::fs::write(&f, format!("<film width=\"1080\" height=\"1080\" fps=\"30\">\n<style>ul {{ {css} padding: 0px }}</style>\n<scene duration=\"2s\"><ul style=\"font-size:80px\"><li>Bread</li></ul></scene></film>")).unwrap();
@@ -12842,8 +12842,8 @@ fn list_style_none_is_accepted_and_other_signs_name_the_way_out() {
         for sign in ["disc", "square"] {
             film(&format!("{name}: {sign};"));
             let (code, text) = run(&["check", f.to_str().unwrap()]);
-            assert_eq!(code, 1, "{text}");
-            assert!(text.contains(&format!("{name}: {sign} is not supported")) && text.contains("<li>• Bread</li>"), "{text}");
+            assert!(code == 0 && !text.contains("list-style"), "{text}");
+            assert_ne!(facts(), before, "{name}: {sign} draws a sign");
         }
     }
     std::fs::remove_dir_all(d).unwrap();
