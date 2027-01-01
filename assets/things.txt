@@ -2303,3 +2303,242 @@
 <path d="M20 30 Q21 19 31 17" fill="none" stroke="$a" stroke-width="3.4" stroke-linecap="round" opacity="0.45"/>
 - sparkle
 <path d="M89 62 Q91 70 99 72 Q91 74 89 82 Q87 74 79 72 Q87 70 89 62 Z" fill="$b"/>
+= owl | owls nocturnal wise bird
+- leg-front
+<path d="M40 82 V93" stroke="$b" stroke-width="6" stroke-linecap="round"/>
+<path d="M34 95 H46" stroke="$b" stroke-width="4" stroke-linecap="round"/>
+- leg-back
+<path d="M60 82 V93" stroke="$b" stroke-width="6" stroke-linecap="round"/>
+<path d="M54 95 H66" stroke="$b" stroke-width="4" stroke-linecap="round"/>
+- body
+<path d="M18 6 L34 14 Q50 8 66 14 L82 6 L82 26 Q90 42 88 56 Q86 88 50 88 Q14 88 12 56 Q10 42 18 26 Z" fill="$a"/>
+<ellipse cx="50" cy="66" rx="23" ry="21" fill="$c"/>
+<path d="M39 58 q4 5 8 0 M53 58 q4 5 8 0 M46 69 q4 5 8 0 M35 70 q3 4 7 0 M58 70 q3 4 7 0" fill="none" stroke="$a" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M13 48 Q6 70 27 80 Q20 64 22 48 Z M87 48 Q94 70 73 80 Q80 64 78 48 Z" fill="$d" opacity="0.28"/>
+- face
+<circle cx="35" cy="34" r="16" fill="$c"/>
+<circle cx="65" cy="34" r="16" fill="$c"/>
+<circle cx="36" cy="34" r="8.5" fill="$d"/>
+<circle cx="64" cy="34" r="8.5" fill="$d"/>
+<circle cx="39" cy="31" r="2.8" fill="$c"/>
+<circle cx="67" cy="31" r="2.8" fill="$c"/>
+<path d="M44 43 H56 L50 54 Z" fill="$b"/>
+= bear | bears grizzly teddy wildlife animal
+- leg-back-far
+<path d="M30 66 L30 86" stroke="$a" stroke-width="12" stroke-linecap="round"/>
+<path d="M30 66 L30 86" stroke="$d" stroke-width="12" stroke-linecap="round" opacity="0.28"/>
+- leg-front-far
+<path d="M66 66 L66 86" stroke="$a" stroke-width="12" stroke-linecap="round"/>
+<path d="M66 66 L66 86" stroke="$d" stroke-width="12" stroke-linecap="round" opacity="0.28"/>
+- body
+<path d="M6 58 Q6 32 32 34 Q48 27 62 32 Q78 36 76 56 Q74 76 58 75 H24 Q6 76 6 58 Z" fill="$a"/>
+<circle cx="8" cy="48" r="4.5" fill="$a"/>
+- head
+<circle cx="67" cy="24" r="7.5" fill="$a"/>
+<circle cx="67" cy="24" r="3.6" fill="$b"/>
+<circle cx="87" cy="25" r="7.5" fill="$a"/>
+<circle cx="87" cy="25" r="3.6" fill="$b"/>
+<circle cx="76" cy="41" r="18" fill="$a"/>
+<ellipse cx="88" cy="48" rx="11" ry="8.5" fill="$b"/>
+<ellipse cx="96" cy="44.5" rx="4" ry="3.2" fill="$d"/>
+<path d="M95 49 Q92 53 87 51.5" fill="none" stroke="$d" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="81" cy="36" r="2.6" fill="$d"/>
+<circle cx="81.9" cy="35.1" r="0.8" fill="$c"/>
+- leg-front
+<path d="M58 68 L58 89" stroke="$a" stroke-width="13" stroke-linecap="round"/>
+<path d="M55 93 H63" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+- leg-back
+<path d="M20 68 L20 89" stroke="$a" stroke-width="13" stroke-linecap="round"/>
+<path d="M17 93 H25" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+= elephant | elephants safari jumbo wildlife animal
+- leg-back-far
+<path d="M26 62 L26 88" stroke="$a" stroke-width="11"/>
+<path d="M26 62 L26 88" stroke="$d" stroke-width="11" opacity="0.28"/>
+- leg-front-far
+<path d="M63 62 L63 88" stroke="$a" stroke-width="11"/>
+<path d="M63 62 L63 88" stroke="$d" stroke-width="11" opacity="0.28"/>
+- body
+<path d="M10 40 Q2 52 4 68" fill="none" stroke="$a" stroke-width="3" stroke-linecap="round"/>
+<path d="M4 66 L2 75 M4 66 L6 75" stroke="$d" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M8 50 Q8 24 38 24 Q68 22 70 46 V66 Q56 74 38 72 Q10 74 8 50 Z" fill="$a"/>
+- head
+<path d="M72 28 Q92 26 92 48 Q92 60 90 70 Q89 80 97 78 L98 86 Q82 92 80 76 Q80 66 78 60 Q62 60 60 44 Q60 30 72 28 Z" fill="$a"/>
+<path d="M80 58 Q88 66 96 62 Q90 72 80 66 Z" fill="$c"/>
+<path d="M64 30 Q46 28 48 46 Q50 66 66 62 Q74 52 72 38 Q70 31 64 30 Z" fill="$a"/>
+<path d="M64 30 Q46 28 48 46 Q50 66 66 62 Q74 52 72 38 Q70 31 64 30 Z" fill="$d" opacity="0.14"/>
+<path d="M62 36 Q53 36 55 48 Q57 57 64 56 Q68 50 67 41 Z" fill="$b" opacity="0.55"/>
+<circle cx="80" cy="40" r="2.6" fill="$d"/>
+<circle cx="80.9" cy="39.1" r="0.8" fill="$c"/>
+- leg-front
+<path d="M55 64 L55 92" stroke="$a" stroke-width="12"/>
+<path d="M51 91 h2 M56 91 h2" stroke="$c" stroke-width="3" stroke-linecap="round"/>
+- leg-back
+<path d="M18 62 L18 92" stroke="$a" stroke-width="12"/>
+<path d="M14 91 h2 M19 91 h2" stroke="$c" stroke-width="3" stroke-linecap="round"/>
+= penguin | penguins antarctic polar bird
+- leg-back
+<path d="M40 88 L38 93 H50" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+- leg-front
+<path d="M58 88 L58 94 H70" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+- body
+<path d="M48 6 Q72 6 74 32 Q82 52 76 72 Q70 91 48 91 Q28 91 24 74 Q20 54 28 32 Q30 6 48 6 Z" fill="$d"/>
+<path d="M58 22 Q72 24 72 36 Q80 54 75 70 Q69 86 54 87 Q40 74 42 54 Q44 40 52 36 Q50 24 58 22 Z" fill="$c"/>
+<circle cx="61" cy="24" r="3" fill="$d"/>
+<circle cx="62" cy="23" r="1" fill="$c"/>
+<path d="M70 27 Q82 28 88 34 Q78 37 70 36 Z" fill="$b"/>
+<path d="M52 40 Q62 42 72 38" fill="none" stroke="$a" stroke-width="5" stroke-linecap="round"/>
+- wing
+<path d="M36 40 Q24 56 16 70 Q30 72 42 56 Q46 44 36 40 Z" fill="$d"/>
+<path d="M36 44 Q30 54 23 66" fill="none" stroke="$c" stroke-width="1.8" stroke-linecap="round" opacity="0.4"/>
+= duck | ducks duckling mallard pond bird
+- leg-back
+<path d="M38 74 L38 91 H48" fill="none" stroke="$a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+- leg-front
+<path d="M54 74 L54 93 H64" fill="none" stroke="$a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+- body
+<path d="M6 44 Q16 52 30 48 Q44 46 56 50 Q60 44 58 36 L78 40 Q86 52 80 66 Q72 82 46 82 Q14 82 6 44 Z" fill="$b"/>
+- head
+<circle cx="69" cy="30" r="18" fill="$b"/>
+<path d="M83 28 Q94 28 99 36 Q96 42 84 40 Q80 34 83 28 Z" fill="$a"/>
+<path d="M84 34 Q90 35 97 36" stroke="$d" stroke-width="1.2" opacity="0.4"/>
+<circle cx="74" cy="25" r="3" fill="$d"/>
+<circle cx="75" cy="24" r="1" fill="$c"/>
+- wing
+<path d="M24 58 Q40 50 60 58 Q58 72 42 72 Q28 70 24 58 Z" fill="$d" opacity="0.14"/>
+<path d="M30 62 Q44 68 56 61" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+= hen | hens chicken chickens poultry farm
+- leg-back
+<path d="M40 74 L40 92 M40 92 H49" fill="none" stroke="$b" stroke-width="4.5" stroke-linecap="round"/>
+- leg-front
+<path d="M56 74 L56 93 M56 93 H65" fill="none" stroke="$b" stroke-width="4.5" stroke-linecap="round"/>
+- tail
+<path d="M22 54 Q2 44 6 16 Q16 24 20 30 Q22 18 32 18 Q32 34 40 46 Z" fill="$a"/>
+<path d="M22 54 Q2 44 6 16 Q16 24 20 30 Q22 18 32 18 Q32 34 40 46 Z" fill="$d" opacity="0.18"/>
+- body
+<path d="M16 52 Q24 40 42 46 Q54 48 60 34 L80 34 Q88 50 80 66 Q70 80 50 80 Q20 80 16 52 Z" fill="$c"/>
+- head
+<path d="M62 14 Q62 4 69 8 Q72 2 77 8 Q83 5 83 15 Z" fill="$a"/>
+<circle cx="72" cy="27" r="16" fill="$c"/>
+<path d="M86 22 L98 29 L86 33 Z" fill="$b"/>
+<path d="M83 33 Q92 38 86 46 Q80 44 80 34 Z" fill="$a"/>
+<circle cx="76" cy="23" r="2.8" fill="$d"/>
+<circle cx="76.9" cy="22.1" r="0.9" fill="$c"/>
+- wing
+<path d="M30 56 Q46 48 62 58 Q58 72 44 70 Q34 68 30 56 Z" fill="$a" opacity="0.55"/>
+<path d="M38 60 Q46 66 56 62" fill="none" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
+= turtle | turtles tortoise reptile slow
+- leg-back-far
+<path d="M30 70 L30 85" stroke="$b" stroke-width="10" stroke-linecap="round"/>
+<path d="M30 70 L30 85" stroke="$d" stroke-width="10" stroke-linecap="round" opacity="0.28"/>
+- leg-front-far
+<path d="M64 70 L64 85" stroke="$b" stroke-width="10" stroke-linecap="round"/>
+<path d="M64 70 L64 85" stroke="$d" stroke-width="10" stroke-linecap="round" opacity="0.28"/>
+- head
+<path d="M70 62 Q76 44 86 44 Q99 45 98 56 Q96 66 86 66 Q82 74 70 74 Z" fill="$b"/>
+<circle cx="89" cy="52" r="2.6" fill="$d"/>
+<circle cx="89.9" cy="51.1" r="0.8" fill="$c"/>
+<path d="M96 59 Q92 62 88 60.5" fill="none" stroke="$d" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M14 70 L3 76 L16 77 Z" fill="$b"/>
+- leg-front
+<path d="M61 72 L61 90" stroke="$b" stroke-width="11" stroke-linecap="round"/>
+- leg-back
+<path d="M22 72 L22 90" stroke="$b" stroke-width="11" stroke-linecap="round"/>
+- shell
+<path d="M8 70 Q10 28 44 28 Q76 28 80 70 Z" fill="$a"/>
+<path d="M33 40 H55 L62 53 L53 66 H35 L26 53 Z M33 40 L26 31 M55 40 L63 32 M62 53 L77 55 M26 53 L11 55 M35 66 L32 72 M53 66 L56 72" fill="none" stroke="$d" stroke-width="2" stroke-linejoin="round" opacity="0.4"/>
+<path d="M19 50 Q24 36 38 32" fill="none" stroke="$c" stroke-width="3.6" stroke-linecap="round" opacity="0.5"/>
+<rect x="5" y="68" width="78" height="9" rx="4.5" fill="$a"/>
+<rect x="5" y="68" width="78" height="9" rx="4.5" fill="$d" opacity="0.25"/>
+= frog | frogs toad amphibian pond froggy
+- body
+<path d="M22 88 Q14 42 50 40 Q86 42 78 88 Z" fill="$a"/>
+<ellipse cx="50" cy="74" rx="19" ry="17" fill="$c"/>
+- haunches
+<ellipse cx="20" cy="74" rx="15" ry="18" transform="rotate(24 20 74)" fill="$a"/>
+<ellipse cx="80" cy="74" rx="15" ry="18" transform="rotate(-24 80 74)" fill="$a"/>
+<path d="M22 60 Q10 66 12 80 M78 60 Q90 66 88 80" fill="none" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.25"/>
+<path d="M4 94 Q8 86 20 88 L30 94 Z M96 94 Q92 86 80 88 L70 94 Z" fill="$a"/>
+<path d="M42 72 L39 92 M58 72 L61 92" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<path d="M33 94 H43 M57 94 H67" stroke="$a" stroke-width="5" stroke-linecap="round"/>
+- head
+<ellipse cx="50" cy="40" rx="37" ry="23" fill="$a"/>
+<circle cx="29" cy="20" r="14" fill="$a"/>
+<circle cx="71" cy="20" r="14" fill="$a"/>
+<circle cx="29" cy="20" r="9" fill="$c"/>
+<circle cx="71" cy="20" r="9" fill="$c"/>
+<circle cx="30" cy="21" r="5" fill="$d"/>
+<circle cx="70" cy="21" r="5" fill="$d"/>
+<path d="M27 45 Q50 62 73 45" fill="none" stroke="$d" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="45" cy="37" r="1.4" fill="$d"/>
+<circle cx="55" cy="37" r="1.4" fill="$d"/>
+<circle cx="23" cy="45" r="4" fill="$b" opacity="0.7"/>
+<circle cx="77" cy="45" r="4" fill="$b" opacity="0.7"/>
+= snail | snails slug slowness
+- body
+<path d="M4 90 Q16 82 40 82 H66 Q72 80 72 62 Q72 46 84 46 Q96 48 94 64 Q92 92 72 92 H10 Q4 92 4 90 Z" fill="$b"/>
+- feelers
+<path d="M80 50 L76 28 M88 50 L94 30" stroke="$b" stroke-width="4" stroke-linecap="round"/>
+<circle cx="76" cy="26" r="4.5" fill="$b"/>
+<circle cx="94" cy="28" r="4.5" fill="$b"/>
+<circle cx="77" cy="25.5" r="2.2" fill="$d"/>
+<circle cx="95" cy="27.5" r="2.2" fill="$d"/>
+<circle cx="86" cy="58" r="2.4" fill="$d"/>
+<path d="M92 68 Q88 72 84 70" fill="none" stroke="$d" stroke-width="1.6" stroke-linecap="round"/>
+- shell
+<circle cx="39" cy="54" r="31" fill="$a"/>
+<path d="M39 55 Q44 50 47 55 Q49 64 39 66 Q27 66 27 53 Q28 39 43 39 Q59 41 60 57 Q59 76 40 78 Q18 78 13 60" fill="none" stroke="$d" stroke-width="3.4" stroke-linecap="round" opacity="0.4"/>
+<path d="M17 45 Q23 29 39 27" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+= whale | whales ocean sea marine
+- spout
+<path d="M64 30 Q62 14 50 14 M64 30 Q66 12 78 12" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round"/>
+<circle cx="47" cy="20" r="2.6" fill="$c"/>
+<circle cx="82" cy="19" r="2.6" fill="$c"/>
+- tail
+<path d="M24 60 Q10 54 12 42 Q2 40 0 28 Q12 28 17 36 Q20 26 32 26 Q30 38 21 42 Q20 52 34 56 Z" fill="$a"/>
+- body
+<path d="M18 60 Q26 36 62 36 Q98 36 98 62 Q96 86 62 86 Q30 86 18 60 Z" fill="$a"/>
+<path d="M30 74 Q60 72 97 66 Q92 86 62 86 Q42 86 30 74 Z" fill="$c"/>
+<path d="M46 78 H70 M56 82 H80 M64 74 H90" stroke="$d" stroke-width="1.4" stroke-linecap="round" opacity="0.25"/>
+<circle cx="80" cy="57" r="3.2" fill="$d"/>
+<circle cx="81" cy="56" r="1" fill="$c"/>
+<path d="M97 66 Q88 71 78 68" fill="none" stroke="$d" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M36 48 Q46 41 60 41" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.5"/>
+- fin
+<path d="M52 66 Q54 82 40 90 Q40 76 44 66 Z" fill="$a"/>
+<path d="M52 66 Q54 82 40 90 Q40 76 44 66 Z" fill="$d" opacity="0.22"/>
+= squirrel | squirrels rodent wildlife
+- tail
+<path d="M40 88 Q4 90 4 56 Q4 30 20 18 Q38 4 48 18 Q54 30 42 34 Q36 24 28 30 Q20 38 28 50 Q40 60 46 76 Z" fill="$a"/>
+<path d="M30 82 Q10 74 12 52 Q13 32 30 19" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+- body
+<path d="M40 60 Q50 40 66 42 Q78 52 74 70 Q72 82 68 88 H42 Q32 74 40 60 Z" fill="$a"/>
+<path d="M68 50 Q76 62 72 76 Q66 82 62 72 Q58 58 68 50 Z" fill="$c"/>
+<ellipse cx="46" cy="76" rx="13" ry="15" fill="$a"/>
+<path d="M36 74 Q40 62 52 63" fill="none" stroke="$d" stroke-width="1.8" stroke-linecap="round" opacity="0.3"/>
+<path d="M48 91 H70" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+- head
+<path d="M62 24 Q60 6 68 5 Q74 10 72 22 Z" fill="$a"/>
+<circle cx="72" cy="34" r="16" fill="$a"/>
+<ellipse cx="84" cy="39" rx="10" ry="8" fill="$a"/>
+<ellipse cx="82" cy="43" rx="8" ry="5" fill="$c"/>
+<circle cx="93" cy="37" r="2.6" fill="$d"/>
+<circle cx="77" cy="31" r="3" fill="$d"/>
+<circle cx="78" cy="30" r="1" fill="$c"/>
+- nut
+<circle cx="81" cy="61" r="8" fill="$b"/>
+<path d="M72 58 Q72 50 81 50 Q90 50 90 58 Z" fill="$d"/>
+<path d="M68 58 Q72 70 82 64" fill="none" stroke="$a" stroke-width="5.5" stroke-linecap="round"/>
+= octopus | octopuses tentacles squid
+- arms
+<path d="M30 56 Q30 76 18 80 Q6 82 6 70 M40 60 Q42 82 32 90 Q24 95 18 90 M50 62 Q46 78 52 86 Q58 95 66 90 M60 60 Q60 80 74 82 Q84 84 84 92 M70 56 Q72 72 86 70 Q96 68 94 56" fill="none" stroke="$a" stroke-width="10" stroke-linecap="round"/>
+<path d="M19 80 h.1 M9 76 h.1 M37 80 h.1 M31 89 h.1 M50 82 h.1 M58 91 h.1 M68 80 h.1 M82 86 h.1 M84 70 h.1 M93 63 h.1" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.7"/>
+- head
+<path d="M20 38 Q20 4 50 4 Q80 4 80 38 Q80 56 68 62 Q50 68 32 62 Q20 56 20 38 Z" fill="$a"/>
+<ellipse cx="38" cy="42" rx="8" ry="9" fill="$c"/>
+<ellipse cx="62" cy="42" rx="8" ry="9" fill="$c"/>
+<circle cx="39.5" cy="43.5" r="4.6" fill="$d"/>
+<circle cx="60.5" cy="43.5" r="4.6" fill="$d"/>
+<path d="M44 56 Q50 61 56 56" fill="none" stroke="$d" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M29 28 Q32 13 45 10" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+<circle cx="65" cy="17" r="3.5" fill="$d" opacity="0.18"/>
+<circle cx="70" cy="27" r="2.4" fill="$d" opacity="0.18"/>
