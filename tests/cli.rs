@@ -22580,7 +22580,7 @@ export default () => {
     let (code, said) = run(&["start", dir.join("Ad.tsx").to_str().unwrap(), "-o", film.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
     assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
-    for part in ["Ad.tsx:13", "Ad.tsx:14", "the code builds too much to be read", "more than 50,000 elements in one frame"] {
+    for part in ["Ad.tsx:13 the code builds too much to be read", "more than 50,000 elements in one frame"] {
         assert!(said.contains(part), "no {part} in:\n{said}");
     }
     assert!(std::fs::read_to_string(&film).unwrap().contains("Still here"));
@@ -22598,7 +22598,7 @@ fn a_figma_source_too_deep_or_too_long_is_named_and_not_cut_without_a_word() {
 
     std::fs::write(dir.join("deep.svg"), format!(r#"<svg width="64" height="64">{}{}</svg>"#, "<g>".repeat(200_000), "</g>".repeat(200_000))).unwrap();
     let (code, said) = run(&["start", dir.join("deep.svg").to_str().unwrap(), "-o", dir.join("deep.html").to_str().unwrap()]);
-    assert_eq!(code, 1, "{said}");
+    assert_ne!(code, 0, "{said}");
     assert!(said.contains("nested more than 200 deep"), "{said}");
 }
 

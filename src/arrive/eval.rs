@@ -765,6 +765,7 @@ impl Run {
             Err(lost) => vec![lost],
         };
         if !kids.is_empty() {
+            let kids: Vec<V> = kids.into_iter().map(|k| self.placed(k, file, j.line)).collect();
             let kids = if kids.len() == 1 { kids[0].clone() } else { V::Arr(Rc::new(kids)) };
             props.push((Rc::from("children"), kids));
         }
