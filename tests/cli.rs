@@ -21606,8 +21606,13 @@ fn every_recipe_can_be_copied_into_a_world() {
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
     assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
-    let high = film.split("<shot ").skip(1).filter_map(|t| t.split("height=\"").nth(1)?.split('"').next()?.parse::<f64>().ok()).fold(0.0, f64::max);
-    assert!(high > 0.0 && high <= 10.0, "the towers stay in the picture: {high}\n{film}");
+    std::fs::write(d.join("tall.md"), "# 3D\n\n## 1. night\nLength: 6 s. Size: 1080 x 1350.\nA red car stands in the city at night. The camera goes slowly around it.\nWords: \"The city stays up\"\n").unwrap();
+    let (code, said) = run(&["start", d.join("tall.md").to_str().unwrap(), "--film", "1", "-o", d.join("tall.html").to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for film in [film, std::fs::read_to_string(d.join("tall.html")).unwrap()] {
+        let high: Vec<f64> = film.split("<shot ").skip(1).filter_map(|t| t.split("height=\"").nth(1)?.split('"').next()?.parse().ok()).collect();
+        assert!(high.len() > 1 && high.iter().all(|h| *h <= 10.0), "the towers stay in the picture: {high:?}\n{film}");
+    }
     std::fs::remove_dir_all(d).unwrap();
 }
 
