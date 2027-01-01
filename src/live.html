@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<postyframes-film src="." controls loop title="__TITLE__"></postyframes-film>
+<postyframes-film src="." controls loop title="__TITLE__"__SAVE__></postyframes-film>
 <script type="module">
   const film = document.querySelector("postyframes-film");
   if (new URLSearchParams(location.search).has("autoplay")) film.setAttribute("autoplay", "");

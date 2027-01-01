@@ -2015,6 +2015,109 @@ console.log(JSON.stringify(out));
 }
 
 #[test]
+fn a_page_saves_the_film_as_mp4_with_every_picture_at_its_time() {
+    let d = temp("live-save");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="320" height="180" fps="30"><style>film { background: #ffffff } @keyframes run { from { transform: translateX(0px) } to { transform: translateX(220px) } }</style><scene duration="1.5s" style="padding: 0px"><div sound="pop" style="position: absolute; left: 10px; top: 60px; width: 60px; height: 60px; background: #e4572e; animation: run 1.5s linear"></div></scene></film>"##).unwrap();
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--save", "-o", d.join("no").to_str().unwrap()]);
+    assert!(code != 0 && text.contains("--save goes with --live") && !d.join("no").exists(), "{text}");
+    let engine = std::path::Path::new(env!("CARGO_BIN_EXE_postyframes")).parent().unwrap().join("../wasm32-unknown-unknown/release/postyframes_web.wasm");
+    if !engine.is_file() || !Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        return;
+    }
+    let to = d.join("web");
+    let (code, text) = run(&["embed", f.to_str().unwrap(), "--live", "--save", "-o", to.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(std::fs::read_to_string(to.join("index.html")).unwrap().contains("controls loop title=\"f\" save></postyframes-film>"));
+    std::fs::write(to.join("try.mjs"), r##"
+import fs from "node:fs";
+globalThis.HTMLElement = class extends EventTarget {
+  all = {}; style = {};
+  attachShadow() {
+    const part = () => Object.assign(new EventTarget(), { style: { setProperty() {} }, setAttribute() {}, classList: { toggle() {} }, getContext: () => ({ putImageData() {} }) }), parts = {};
+    return { getElementById: (id) => (parts[id] ||= part()) };
+  }
+  getAttribute(n) { return this.all[n] ?? null; }
+  hasAttribute(n) { return n in this.all; }
+  setAttribute(n, v) { this.all[n] = v; }
+};
+globalThis.customElements = { get: () => null, define() {} };
+globalThis.document = { baseURI: new URL("./", import.meta.url).href };
+globalThis.Audio = class { pause() {} };
+globalThis.cancelAnimationFrame = () => {};
+globalThis.ImageData = class {};
+globalThis.fetch = async (u) => new Response(fs.readFileSync(new URL(u)), { headers: { "content-type": String(u).endsWith("wasm") ? "application/wasm" : "text/plain" } });
+const { default: Player } = await import("./postyframes.js"), told = { asked: [], times: [], keys: [] };
+const film = new Player();
+film.setAttribute("src", ".");
+film.connectedCallback();
+await film.ready;
+try { await film.save(); } catch (e) { told.none = e.message; }
+const raw = [];
+globalThis.VideoFrame = class { constructor(data, how) { this.data = data.slice(); Object.assign(this, how); } close() {} };
+globalThis.VideoEncoder = class {
+  static async isConfigSupported(c) { told.asked.push(c.codec); return { supported: c.codec.startsWith("avc1.42e0") }; }
+  constructor({ output }) { this.output = output; this.encodeQueueSize = 0; this.state = "unconfigured"; this.count = 0; }
+  configure(c) { this.state = "configured"; told.config = c; }
+  encode(frame, { keyFrame }) {
+    raw.push(frame.data);
+    told.times.push(frame.timestamp);
+    told.format = [frame.format, frame.codedWidth, frame.codedHeight, frame.colorSpace.matrix, frame.colorSpace.fullRange];
+    if (keyFrame) told.keys.push(this.count);
+    const first = !this.count++;
+    this.output({ byteLength: frame.data.length, type: keyFrame ? "key" : "delta", timestamp: frame.timestamp, copyTo: (to) => to.set(frame.data) }, first ? { decoderConfig: { description: Uint8Array.of(1, 66, 224, 13, 255, 224, 0) } } : {});
+  }
+  async flush() {}
+  close() { this.state = "closed"; }
+};
+let seen = 0;
+film.addEventListener("saveprogress", (e) => { seen = e.detail.frame; });
+const blob = await film.save({ onProgress: (p) => { told.frames = p.frames; told.blur = p.blur; } });
+told.seen = seen; told.type = blob.type;
+const first = { asked: [...told.asked], times: [...told.times], keys: [...told.keys] };
+fs.writeFileSync("saved.mp4", Buffer.from(await blob.arrayBuffer()));
+fs.writeFileSync("given.yuv", Buffer.concat(raw));
+const stop = new AbortController();
+try { await film.save({ signal: stop.signal, onProgress: (p) => p.frame === 3 && stop.abort() }); } catch (e) { told.stopped = e.name; }
+const { movie } = await import("./save.js");
+const late = movie({ width: 64, height: 64, fps: 10, frames: 3 });
+[0, 2, 1].forEach((k, i) => late.add(new Uint8Array(10), { key: !i, time: k / 10, description: i ? null : Uint8Array.of(1, 66, 224, 13, 255, 224, 0) }));
+fs.writeFileSync("late.mp4", Buffer.from(await late.blob().arrayBuffer()));
+console.log(JSON.stringify({ ...told, ...first }));
+process.exit(0);
+"##).unwrap();
+    let ran = Command::new("node").arg("try.mjs").current_dir(&to).output().unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout).to_string();
+    let v: serde_json::Value = serde_json::from_str(said.lines().last().unwrap_or("")).unwrap_or_else(|_| panic!("{said}{}", String::from_utf8_lossy(&ran.stderr)));
+    assert!(v["none"].as_str().unwrap().contains("no video encoder") && v["stopped"] == "AbortError", "{v}");
+    assert!(v["frames"] == 45 && v["seen"] == 45 && v["blur"] == true && v["type"] == "video/mp4" && v["asked"] == serde_json::json!(["avc1.64001e", "avc1.4d001e", "avc1.42e01e"]), "{v}");
+    assert!(v["keys"] == serde_json::json!([0]) && v["format"] == serde_json::json!(["I420", 320, 180, "bt709", false]), "{v}");
+    assert!((0..45).all(|n| v["times"][n].as_i64() == Some((n as f64 * 1e6 / 30.0).round() as i64)), "{v}");
+    let probe = |file: &str, what: &str| String::from_utf8_lossy(&Command::new("ffprobe").args(["-v", "error", "-show_entries", what, "-of", "csv=p=0"]).arg(to.join(file)).output().unwrap().stdout).to_string();
+    let streams = probe("saved.mp4", "stream=codec_name,width,height,nb_frames");
+    assert!(streams.contains("h264,320,180,45") && streams.contains("aac"), "{streams}");
+    let given = std::fs::read(to.join("given.yuv")).unwrap();
+    let saved = std::fs::read(to.join("saved.mp4")).unwrap();
+    let size = 320 * 180 * 3 / 2;
+    let places = probe("saved.mp4", "packet=codec_type,pos,size");
+    let pictures: Vec<usize> = places.lines().filter(|l| l.starts_with("video")).map(|l| l.split(',').nth(2).unwrap().trim().parse().unwrap()).collect();
+    assert!(pictures.len() == 45 && pictures.iter().enumerate().all(|(n, at)| saved[*at..at + size] == given[n * size..(n + 1) * size]), "{places}");
+    let heard = |file: &str| Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(to.join(file)).args(["-vn", "-f", "s16le", "-"]).output().unwrap().stdout;
+    let (ours, own) = (heard("saved.mp4"), heard("sound.m4a"));
+    assert!(own.len() > 200_000 && ours == own, "{} {}", ours.len(), own.len());
+    let out = d.join("a.mp4");
+    let (code, text) = run(&["render", f.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let program = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&out).args(["-f", "rawvideo", "-pix_fmt", "yuv420p", "-"]).output().unwrap().stdout;
+    assert_eq!(program.len(), given.len());
+    let worst = program.chunks(size).zip(given.chunks(size)).map(|(a, b)| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum::<u64>() as f64 / size as f64).fold(0.0, f64::max);
+    assert!(worst < 1.0, "a saved picture is not the one the program draws: {worst}");
+    let late = probe("late.mp4", "packet=pts");
+    assert_eq!(late.split_whitespace().collect::<Vec<_>>(), ["0", "1024", "512"], "{late}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_page_plays_the_clips_of_a_film_with_the_pictures_of_the_render() {
     let engine = std::path::Path::new(env!("CARGO_BIN_EXE_postyframes")).parent().unwrap().join("../wasm32-unknown-unknown/release/postyframes_web.wasm");
     if !engine.is_file() || !Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {

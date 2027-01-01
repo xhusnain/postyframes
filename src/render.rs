@@ -105,7 +105,7 @@ pub fn yuv(px: &[u8], w: usize, h: usize) -> Vec<u8> {
     out
 }
 
-fn yuv_into(px: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
+pub fn yuv_into(px: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
     crate::even::slopes(px, w, |off| planes(px, off, w, h, out));
 }
 

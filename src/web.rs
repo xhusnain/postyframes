@@ -372,3 +372,34 @@ pub extern "C" fn pf_frame(t: f64) -> *const u8 {
         o.frame.as_ptr()
     })
 }
+
+fn taken(o: &Open, n: usize, blur: bool) -> (f64, usize, f64) {
+    let (fps, open) = (o.film.fps as f64, o.film.widest() / o.film.fps as f64);
+    let t = o.film.turned(n as f64 / fps);
+    let many = if blur { draw::samples(&draw::shot(&o.film, t), &draw::closing(&o.film, t, open)) } else { 1 };
+    (n as f64 / fps, many, open)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pf_times(n: usize, blur: i32) {
+    say(OPEN.with_borrow(|o| {
+        o.as_ref().map_or("[]".into(), |o| {
+            let (t, many, open) = taken(o, n, blur != 0);
+            serde_json::json!((0..many).map(|k| o.film.turned(t) + open * k as f64 / many as f64).collect::<Vec<_>>()).to_string()
+        })
+    }));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pf_video(n: usize, blur: i32) -> *const u8 {
+    OPEN.with_borrow_mut(|o| {
+        let Some(o) = o.as_mut() else { return std::ptr::null() };
+        let (t, many, open) = taken(o, n, blur != 0);
+        carried::keep(&draw::needs(&o.film, t));
+        let mut held = std::mem::take(&mut o.canvas.hold);
+        let seen = o.canvas.picture(&o.film, t, many, open, &mut held);
+        render::yuv_into(seen, o.film.w as usize, o.film.h as usize, &mut o.frame);
+        o.canvas.hold = held;
+        o.frame.as_ptr()
+    })
+}
