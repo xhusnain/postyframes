@@ -2,7 +2,7 @@
 
 A film is one HTML file with normal HTML and CSS. There is no browser. Scripts that write, draw or move things: `postyframes guide js`.
 
-**A film wins by what happens in it.** For each line of the brief draw one thing that happens: the box folds shut, the shirt goes into the drum, the truck drives off. One object that stands there while the words change loses, however well it is drawn. If the brief does not say what is seen: `postyframes scene` lists 99 ready ones (`scene verb`: pack, drive, pour, open …; `scene shop`: price, date, reviews).
+**A film wins by what happens in it.** For each line of the brief draw one thing that happens: the box folds shut, the shirt goes into the drum, the truck drives off. One object that stands there while the words change loses. If the brief does not say what is seen: `postyframes scene` lists 99 ready ones (`scene verb`: pack, drive, pour, open …; `scene shop`: price, date, reviews).
 
 This part is enough for a good flat film. `postyframes guide part 2` has scenes, `<story>`, camera, movement, drawings, formulas. Chapters for one need each:
 
@@ -64,7 +64,7 @@ Notice: one price is far larger than the rest, the bowl is drawn for this film a
 
 ## The way to work
 
-1. `postyframes start brief.md` writes `film.html`, or `film1.html`, `film2.html` … for several (`--film 2 -o name.html` for one; several are made side by side, so ask for all at once). That is only the frame: size, colours, words and times. The story is missing: a draft with one still object is not a film. For a brief that tells a longer story it is a storyboard: one scene for each place, and copy lines for its people and things. Read the first lines of its answer: what it read, assumed and did not use. A brief may be written the way people write; this form leaves nothing to guess, each heading is one film:
+1. `postyframes start brief.md` writes `film.html`, or `film1.html`, `film2.html` … for several (`--film 2 -o name.html` for one; several are made side by side, so ask for all at once). That is only the frame: size, colours, words and times. The story is missing: a draft with one still object is not a film. A longer story gives a storyboard: a scene for each place, with copy lines. Read the first lines of its answer: what it read, assumed and did not use. A brief may be written the way people write; this form leaves nothing to guess, each heading is one film:
    ```
    # Film 1: Harbor
    Square, 10 seconds. Colours: navy #102040, orange #ff6a3d
@@ -357,7 +357,7 @@ In an `<svg>` any number of a shape, `transform`, `opacity` and `stroke-width` c
 
 - `<let>` names a value for everything after it. `<repeat>` copies its content, in HTML too, with a counter: `style="animation: pop 0.4s {i*0.1}s both"`, `{i+1}`; `over=` spreads.
 - **Drawn objects.** `<thing name="pot" x="540" y="900" size="600" colors="#e4572e #f5b841 #fff4e0 #2a1c14"/>` inside an `<svg>` draws a flat object (colours: main, second, light, dark); x and y are its middle, size its width. It takes `id`, `style`, `at`, `until`, `opacity`, `transform` and `motion`. `goes="900 at 1s"` lets an animal or vehicle travel to x 900, with steps or turning wheels. `postyframes things dog` finds one of 126. Many have parts that move: give the thing an `id` and style `#id-part` (`#jar-lid { transform-origin: 0% 100%; animation: tip 0.6s 2s both }`); `postyframes things jar` names its parts.
-- **People.** `<person look="bun" x="300" y="900" size="600" does="walk 700 at 0.5s, wave, talk at 5s for 2s"/>` in an `<svg>` is a drawn person, feet at x, y. Never build one from shapes. `does="say at 0s"` moves the mouth to the `<voice>` of the scene. They also `sit`, `reach 560 420`, `hold`; shapes inside lie in the hand. `wears="headphones until 5s"`, `face="calm, smile at 3s"`. `postyframes things person`: looks, clothes, deeds.
+- **People.** `<person look="bun" x="300" y="900" size="600" does="walk 700 at 0.5s, wave, talk at 5s for 2s"/>` in an `<svg>` is a drawn person, feet at x, y. `does="say at 0s"` moves the mouth to the `<voice>` of the scene. They also `sit`, `reach 560 420`, `hold`; shapes inside lie in the hand. `wears="headphones until 5s"`, `face="calm, smile at 3s"`. More: `postyframes things person`.
 - **Hands.** `<hand does="tap #buy at 1.2s, leave at 2s" size="500"/>` over the scene: the fingertip touches `#buy` then. Also `swipe`, `thumb`, and `hold`, a phone with your shapes on it: `postyframes things hand`.
 - **A name written in one line** (thread, chalk), **cloth, wood, leather**: `<write>`, `filter: denim()` in `postyframes guide effects`.
 - `<curve>` draws a line through x and y while `u` runs (`close` makes it a shape). `thick="{10 + 80*sin(3.14*u)}"` gives it a changing thickness, filled with `fill`: a crescent, a flame, a leaf. `morph` changes a path into the next one, several split by `|`: `each` is how long one change takes, `hold="0.8s"` how long every shape rests before the next (clay, a bowl, a vase). Give each the same number of outlines. Never cross-fade.
