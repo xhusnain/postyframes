@@ -122,7 +122,7 @@ Most wanted: checks that catch mistakes agents really make, templates, 3D places
 - Captions from the film's own voice, or from any recording or talking video.
 - See-through videos (WebM, ProRes), Lottie files, cards and phones that tilt in depth.
 - One film in tall, square and wide.
-- Three finished films to learn from: `postyframes style`. 99 ready-made scenes (titles, name bars, callouts, moving charts, app screens, transitions, scenes that act out a verb, scenes for shops, endings): `postyframes scene`. Charts, dials, funnels, phones and endings in one line: `postyframes parts`.
+- Three finished films to learn from: `postyframes style`. 129 ready-made scenes (titles, name bars, callouts, moving charts, app screens, transitions, scenes that act out a verb, scenes for shops, endings): `postyframes scene`. Charts, dials, funnels, phones and endings in one line: `postyframes parts`.
 - An object can travel from one scene into the next (`join`), and drawings follow formulas, so a number and its bar always agree.
 - Over 2,100 built-in icons, and every part of a drawing can move by itself.
 - `check` also warns about empty frames, half-empty scenes, text that is too small or too fast, and weak contrast.
