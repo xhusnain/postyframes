@@ -810,7 +810,11 @@ pub fn start(index: &Path, to: &Path) -> Result<String, String> {
     }
     if film.contains("cqw") {
         let width = film.split_once("<film width=\"").and_then(|x| x.1.split('"').next()?.parse::<f64>().ok()).unwrap_or(1920.0);
-        film = shadows(&film, width);
+        let changed = shadows(&film, width);
+        if changed != film {
+            room.report.lose("cqw in box shadows: counted from the film's width, not from the box around it");
+        }
+        film = changed;
     }
     let copied = room.home.copy()?;
     let mut report = room.report;
