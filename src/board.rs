@@ -117,7 +117,7 @@ fn safe(s: &str) -> String {
 }
 
 pub fn instead(seen: &str, film: &str, said: &str) -> Option<(String, String)> {
-    let text = seen.split_once(":**").map_or(seen, |b| b.1);
+    let text = &crate::asked::moving(seen.split_once(":**").map_or(seen, |b| b.1));
     if film.contains("<world") || film.contains("<model ") || words(text).len() < LONG {
         return None;
     }
@@ -155,11 +155,12 @@ pub fn instead(seen: &str, film: &str, said: &str) -> Option<(String, String)> {
         }
         let whole = s.lines.join(" ");
         let who = people(&whole);
+        let you = if ["sofa", "couch", "bench"].iter().any(|k| words(&whole).iter().any(|w| w == k)) { " faces=\"you\"" } else { "" };
         let what: Vec<_> = things(&whole).into_iter().filter(|t| !who.iter().any(|w| w.1.contains(&format!("wears=\"{}\"", t.1)))).collect();
         let count = (who.len() + what.len()).max(1) as f64;
         let mut ready = vec![];
         for (i, (word, look)) in who.iter().enumerate() {
-            ready.push(format!("<person id=\"{word}{k}\" x=\"{:.0}\" y=\"{floor}\" size=\"{:.0}\"{look} does=\"{}\"/>", w * (i as f64 + 0.5) / count, h * 0.5, crate::actor::act(&whole).unwrap_or("stand")));
+            ready.push(format!("<person id=\"{word}{k}\" x=\"{:.0}\" y=\"{floor}\" size=\"{:.0}\"{look}{you} does=\"{}\"/>", w * (i as f64 + 0.5) / count, h * 0.5, crate::actor::act(&whole).unwrap_or("stand")));
         }
         for (i, (word, name)) in what.iter().enumerate() {
             let e = plot::extent(name);
