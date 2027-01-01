@@ -113,7 +113,7 @@ fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
     if named.is_some_and(|w| library(&w, film).is_some() || built(&w, film).is_some()) {
         return false;
     }
-    let own = film.contains("<thing name=\"camera\"") || film.contains("<model ") || film.contains("<person ") || film.contains("<world") && !film.contains("<thing ") && !film.contains("data-stand-in") && all.iter().all(|t| t.line.is_none());
+    let own = film.contains("<thing name=\"camera\"") || film.contains("<model ") || film.contains("<person ") || film.contains("<world") && !film.contains("<thing ") && !film.contains("data-stand-in") && !film.contains("data-empty=\"main-thing\"") && all.iter().all(|t| t.line.is_none());
     let place = |t: &&Thing| crate::sets::stands(&t.word).is_some();
     if !film.contains("<world") && all.iter().any(|t| place(&t)) && all.iter().find(|t| !place(t)).is_some_and(|t| t.drawn.is_some()) {
         return false;
