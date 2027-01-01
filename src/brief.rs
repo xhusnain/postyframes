@@ -757,6 +757,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
         let meant = crate::meant::main(&part, &line("seen")).owned();
         let (film, said, plot) = world_start(&part, &brand, (w, h), dur, close, &hues, &mood, &crate::plot::shown(&line("seen"), &head), &title, tag.as_deref(), &body, free.map(|b| (b, goes.as_str())), light);
         let (film, said) = meant.note(named(film), named(said), false);
+        let film = crate::meant::rained(film, &line("seen"));
         let more = meant.others(&line("seen"), &film);
         return Ok((film, said + &more, plot));
     }

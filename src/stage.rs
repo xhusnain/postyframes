@@ -1215,6 +1215,18 @@ impl Stage<'_> {
         let i = subject.unwrap_or(who);
         let kind = self.cast[i].kind.clone();
         let robot = kind == "robot-vacuum";
+        if self.cast[i].id == "gears" && has(&["turn", "turns", "turning", "spin", "mesh", "interlock", "move", "run"]) {
+            self.did.push("mesh".into());
+            return Some(i);
+        }
+        if has(&["wheel", "wheels"]) && has(&["spins", "spin", "turns", "turn", "spinning"]) && self.cast[i].joints.iter().any(|j| j.0 == "wheel") {
+            let whole = if has(&["slows", "stops", "slowly"]) || words(self.ask.seen).windows(2).any(|w| w[0] == "and" && w[1] == "stops") { (self.ask.main * 0.55).max(a + 1.5) } else { self.ask.main };
+            self.lets.push(("slower".into(), format!("max(0, 1 - t/{})", num(whole))));
+            let on = if has(&["front"]) { "front" } else { "wheel" };
+            self.joint(i, &[on], "1440*(1 - slower*slower*slower)".into());
+            self.did.push("spins its wheel".into());
+            return Some(i);
+        }
         let long = LONG.contains(&kind.as_str());
         let end = a + (b - a).clamp(0.6, 1.5);
         let row = self.row(i);
@@ -1836,6 +1848,8 @@ pub fn build(ask: &Ask) -> Made {
         }
         if raw.contains(" lands=\"") {
             hero.face = -16.0;
+        } else if hero.size[2] < hero.size[0] * 0.35 {
+            hero.go[4].push("-12 + 2*t".into());
         } else {
             hero.go[4].push("-16 + 5*t".into());
         }

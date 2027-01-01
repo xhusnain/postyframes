@@ -181,7 +181,7 @@ light: soft
 = street | city street road town urban downtown shops pedestrian commute delivery alley
 colors: #c9886a #e3cda8 #8fa6a8 #b8463a
 joints: wind=1 light=auto
-place: street road town sidewalk pavement alley urban
+place: street road town sidewalk pavement paving cobblestones alley urban
 note: A paved shopping street with brick houses, shop fronts, awnings, trees and street lamps. Colours: three house colours, awnings. light is the windows, shops and lamps, 0 to 1, wind moves the leaves.
 free: 4.4 wide and free along the street, so things can drive to and fro. Words go in the sky between the houses.
 shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>

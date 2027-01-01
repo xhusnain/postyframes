@@ -1252,10 +1252,10 @@ note: A city bus, 2.7 high and 6.2 long, driving towards +x. wheel is wheel roll
 </group>
 = bicycle | bike cycle pushbike cycling ride
 colors: #1fa38a #6b4128
-joints: wheel=0 steer=0
+joints: wheel=0 steer=0 front=0
 rolls: wheel 0.52
 front: +x
-note: A town bicycle, 1.45 high and 2.8 long, heading towards +x. wheel is wheel roll in degrees (pedals turn at half), steer turns the handlebar and front wheel in degrees (-45 to 45). Colours: frame, saddle and grips.
+note: A town bicycle, 1.45 high and 2.8 long, heading towards +x. wheel is wheel roll in degrees (pedals turn at half), front rolls the front wheel alone, steer turns the handlebar and front wheel in degrees (-45 to 45). Colours: frame, saddle and grips.
 <group id="wheel-rear" pos="-0.82 0.52 0" turn="0 0 {-@wheel}">
 <mesh shape="torus" size="1.04 1.04 1.04" turn="90 0 0" color="#222327" tube="0.052"/>
 <mesh shape="torus" size="0.955 0.955 0.955" turn="90 0 0" color="#c9ced5" tube="0.026" metal="1" shine="0.8"/>
@@ -1303,7 +1303,7 @@ note: A town bicycle, 1.45 high and 2.8 long, heading towards +x. wheel is wheel
 <group id="front" pos="0.62 1 0" turn="0 0 15.945">
 <group turn="0 {@steer} 0">
 <group turn="0 0 -15.945">
-<group id="wheel-front" pos="0.37 -0.48 0" turn="0 0 {-@wheel}">
+<group id="wheel-front" pos="0.37 -0.48 0" turn="0 0 {-@wheel - @front}">
 <mesh shape="torus" size="1.04 1.04 1.04" turn="90 0 0" color="#222327" tube="0.052"/>
 <mesh shape="torus" size="0.955 0.955 0.955" turn="90 0 0" color="#c9ced5" tube="0.026" metal="1" shine="0.8"/>
 <mesh shape="box" size="0.009 0.92 0.009" pos="0 0 0" turn="0 0 0" color="#aeb4bd" metal="0.8" shine="0.7"/>

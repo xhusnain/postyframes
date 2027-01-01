@@ -17735,7 +17735,7 @@ fn a_draft_rocks_what_the_brief_rocks_and_lays_tools_down() {
 }
 
 #[test]
-fn a_draft_names_the_rain_it_does_not_show_and_its_recipe_works() {
+fn a_draft_outdoors_lets_it_rain_and_indoors_it_says_how() {
     let d = temp("rainnamed");
     let draft = |what: &str| {
         std::fs::write(d.join("brief.md"), format!("# Lumen\n- **Shape:** Square (1080x1080). **Length:** 8 seconds.\n- **On-screen words, in order:** \"Ride dry\" / \"Lumen\"\n- **Colours:** Ink (#1D2A44), brass (#C9A24B), white (#FFF3DC)\n- **What is seen and moves:** A real 3D scene. {what}\n")).unwrap();
@@ -17747,14 +17747,17 @@ fn a_draft_names_the_rain_it_does_not_show_and_its_recipe_works() {
     let dry = draft("After the rain a scooter rolls along a street.");
     assert!(!dry.contains("falling rain"), "{dry}");
     let said = draft("A scooter rolls along a street while rain falls.");
-    let recipe = said.lines().find(|l| l.contains("not in the draft: falling rain (the ground is wet")).and_then(|l| Some(&l[l.find("<group id=\"rain\"")?..])).expect(&said);
     let film = std::fs::read_to_string(d.join("a.html")).unwrap();
-    assert!(!film.contains("id=\"rain\""));
     let goes = film.split("id=\"scooter\" pos=\"").nth(1).unwrap().split('"').next().unwrap();
-    assert!(goes.contains("ride") && recipe.contains(&format!("pos=\"{goes}\"")), "{recipe}");
-    std::fs::write(d.join("b.html"), film.replacen("    <shot ", &format!("    {recipe}\n    <shot "), 1)).unwrap();
-    let (code, said) = run(&["check", d.join("b.html").to_str().unwrap()]);
+    assert!(goes.contains("ride") && film.contains(&format!("<group id=\"rain\" pos=\"{goes}\"")) && !said.contains("not in the draft: falling rain"), "{said}\n{film}");
+    let (code, said) = run(&["check", d.join("a.html").to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
+    let said = draft("A yellow umbrella stands on wet paving. Rain starts.");
+    let film = std::fs::read_to_string(d.join("a.html")).unwrap();
+    assert!(film.contains("<set name=\"street\"") && film.contains("id=\"rain\"") && film.contains(" wet=\""), "{said}\n{film}");
+    let said = draft("An armchair stands in a living room while rain falls.");
+    let film = std::fs::read_to_string(d.join("a.html")).unwrap();
+    assert!(said.contains("not in the draft: falling rain") && !film.contains("id=\"rain\""), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -21617,12 +21620,12 @@ fn every_recipe_can_be_copied_into_a_world() {
     let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
     assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
-    let (text, gears, _) = draft_of(&d, "3D", "Halden (wall clocks)", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
+    let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gears, made from a recipe of the engine") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
-    let (text, lockers, _) = draft_of(&d, "3D", "Parcelo (parcel lockers)", "A wall of grey lockers. One door in the middle lights up green and swings open.");
+    let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
     assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\""), "{text}\n{lockers}");
     let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops.");
-    assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a"), "{text}\n{bike}");
+    assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a") && bike.contains(" front=\"{1440*"), "{text}\n{bike}");
     let (text, reef, _) = draft_of(&d, "3D", "night dives", "A diver's torch shines through dark water. In its beam a sea turtle swims past.");
     assert!(reef.contains("<set name=\"underwater\" light=\"0.12\"") && reef.contains("#04141f") && !reef.contains("<set name=\"beach\""), "{text}\n{reef}");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");

@@ -605,6 +605,15 @@ impl Main {
     }
 }
 
+pub fn rained(film: String, seen: &str) -> String {
+    let said = rain(&split(seen), &film);
+    let open = ["street", "city", "terrace", "forest", "meadow", "lake", "beach"].iter().any(|n| film.contains(&format!("<set name=\"{n}\""))) || !film.contains("<set ");
+    match (said.find("<group id=\"rain\""), film.find("    <shot ")) {
+        (Some(i), Some(at)) if open => format!("{}    {}\n{}", &film[..at], said[i..].trim_end(), &film[at..]),
+        _ => film,
+    }
+}
+
 fn rain(all: &[String], film: &str) -> String {
     let falls = (0..all.len()).any(|i| {
         ["rain", "rains", "raining", "rainy", "raindrops"].contains(&all[i].as_str())
