@@ -33,6 +33,7 @@ struct Place<'a> {
     at: Clock,
     frame: usize,
     path: &'a str,
+    line: &'a str,
 }
 
 struct Reader<'a> {
@@ -142,12 +143,12 @@ impl Reader<'_> {
                     if self.deep < DEEPEST {
                         self.render(x, Place { path: &path, ..p }, out);
                     } else {
-                        self.lose(p.path, "lists nested more than 300 deep are left out");
+                        self.lose(p.line, "lists nested more than 300 deep are left out");
                     }
                     self.deep -= 1;
                 }
             }
-            V::Lost(r) => self.lose(p.path, r),
+            V::Lost(r) => self.lose(if p.line.is_empty() { p.path } else { p.line }, r),
             V::El(e) => {
                 self.deep += 1;
                 if self.deep < DEEPEST {
@@ -162,6 +163,7 @@ impl Reader<'_> {
     }
 
     fn element(&mut self, e: &Element, p: Place, out: &mut Vec<Dom>) {
+        let p = Place { line: &e.place, ..p };
         self.made += 1;
         if self.made > MOST_MADE {
             self.lose(&e.place, "more than 50,000 elements in one frame: the rest is left out");
@@ -1067,7 +1069,7 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
         run.next_frame();
         reader.made = 0;
         let mut all = vec![];
-        reader.render(&video, Place { at, frame: f, path: "" }, &mut all);
+        reader.render(&video, Place { at, frame: f, path: "", line: "" }, &mut all);
         merge(&mut tracks, &mut keys, all, f, &mut kept);
         done = f + 1;
         if kept > MOST_KEPT {

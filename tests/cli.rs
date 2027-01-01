@@ -23630,7 +23630,7 @@ export default () => {
     let (code, said) = run(&["start", dir.join("Ad.tsx").to_str().unwrap(), "-o", film.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
     assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
-    for part in ["Ad.tsx:25, ", "Ad.tsx:26", "nested more than 300 deep", ": the code builds too much to be read", "more than 50,000 elements in one frame"] {
+    for part in ["Ad.tsx:25, ", "Ad.tsx:26", "Ad.tsx:28: lists nested more than 300 deep", ": the code builds too much to be read", "more than 50,000 elements in one frame"] {
         assert!(said.contains(part), "no {part} in:\n{said}");
     }
     assert!(std::fs::read_to_string(&film).unwrap().contains("Still here"));

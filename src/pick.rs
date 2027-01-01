@@ -84,6 +84,10 @@ fn clear(words: &[&str], text: &str, doing: bool) -> bool {
             }
             let after = all.get(i + 1);
             let many = !words.contains(w) && w.ends_with('s');
+            let several = all[i.saturating_sub(3)..i].iter().any(|b| ["two", "three", "four", "five", "six", "ten", "many", "several", "some"].contains(b));
+            if doing && many && !several && i > 0 && !LOOKS.contains(&all[i - 1]) && !crate::meant::COUNTS.contains(&all[i - 1]) {
+                return false;
+            }
             let head = many || after.is_none_or(|n| NEXT.contains(n) || crate::plot::deed(n) || n.ends_with('s') || n.ends_with("ing") || n.ends_with("ly"));
             head && (counted && !after.is_some_and(|n| crate::meant::COUNTS.contains(n)) || !doing)
         })
