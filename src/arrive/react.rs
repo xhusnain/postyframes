@@ -47,7 +47,7 @@ struct Reader<'a> {
 }
 
 const MOST_MADE: usize = 50_000;
-const DEEPEST: usize = 300;
+const DEEPEST: u32 = 300;
 const MOST_KEPT: usize = 20_000_000;
 
 const UNITLESS: [&str; 16] = ["opacity", "z-index", "font-weight", "line-height", "flex", "flex-grow", "flex-shrink", "order", "zoom", "scale", "fill-opacity", "stroke-opacity", "stroke-width", "stroke-dashoffset", "stroke-dasharray", "aspect-ratio"];
