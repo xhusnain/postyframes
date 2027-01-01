@@ -3,7 +3,7 @@ use super::{V3, add, cross, dot, mul, norm, sub};
 const FAR: f32 = 6.0;
 const MOST: usize = 6_000_000;
 const WIDE: usize = 16;
-const LEAF: usize = 4;
+const LEAF: usize = 2;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Bone {
