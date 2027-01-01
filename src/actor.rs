@@ -137,7 +137,7 @@ impl Actor {
         self.acts.iter().filter(|a| a.0 < nth).count()
     }
 
-    pub fn show(&self, (w, h, floor): (f64, f64, f64), zone: f64, slot: f64, order: &[usize], colors: &str, night: bool) -> Shown {
+    pub fn show(&self, (w, h, floor): (f64, f64, f64), zone: f64, slot: f64, order: &[usize], (colors, palette): (&str, &[&str]), night: bool) -> Shown {
         let high = self.high(w, h, floor);
         let unit = high / 6.86;
         let stop = (zone * if self.seat.is_some() { 0.6 } else { 0.54 }).round();
@@ -163,13 +163,13 @@ impl Actor {
         let does = does.join(", ");
         let place = self.seat.as_ref().map_or(String::new(), |s| {
             let (size, x) = (high * 0.56, stop - high * 0.18);
-            format!("      <thing name=\"{s}\" id=\"{s}\" x=\"{}\" y=\"{}\" size=\"{}\" colors=\"{colors}\"/>\n", num(x.round()), num((floor - size * 0.42).round()), num(size.round()))
+            format!("      <thing name=\"{s}\" id=\"{s}\" x=\"{}\" y=\"{}\" size=\"{}\" colors=\"{}\"/>\n", num(x.round()), num((floor - size * 0.42).round()), num(size.round()), crate::natural::natural(s, colors, palette))
         });
         let tones: Vec<&str> = colors.split(' ').collect();
         let clothes = format!("top=\"{}\" legs=\"{}\"", tones.get(1).unwrap_or(&"#e4572e"), if night { "#8d9bb5" } else { "#2c3e4a" });
         let held = self.carries.as_ref().map(|c| {
             let size = (high * 0.3).round();
-            format!("<thing name=\"{c}\" x=\"0\" y=\"{}\" size=\"{}\" colors=\"{colors}\"/>", num((size * 0.42).round()), num(size))
+            format!("<thing name=\"{c}\" x=\"0\" y=\"{}\" size=\"{}\" colors=\"{}\"/>", num((size * 0.42).round()), num(size), crate::natural::natural(c, colors, palette))
         });
         let line = format!("      <person id=\"{0}\" look=\"{1}\" {clothes} x=\"{2}\" y=\"{3}\" size=\"{4}\" does=\"{does}\"{5}\n", self.word, self.look, num(start), num(floor + 1.0), num(high.round()), held.map_or("/>".to_string(), |h| format!(">{h}</person>")));
         Shown { place, line, does, left: if self.left { ". Left out: mop, because that hand carries something" } else { "" } }

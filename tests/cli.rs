@@ -22272,6 +22272,63 @@ fn a_person_carries_what_is_written_inside_and_sits_down() {
 }
 
 #[test]
+fn a_flat_draft_shows_nothing_that_the_brief_does_not_mean() {
+    let d = temp("startright");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |colours: &str, seen: &str| {
+        let _ = std::fs::remove_file(&f);
+        std::fs::write(&b, format!("# One flat film\n\n## 1. Ostrelle (town project)\n- **Shape:** Square (1080x1080). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Look at this\" / \"Then this\" / \"Ostrelle\"\n- **Colours:** {colours}\n- **What is seen and moves:** {seen} Flat motion graphics.\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&f).unwrap()
+    };
+    let street = drafted("Scorch (#E4572E), leaf (#2F8F5B), paper (#FBF6EA), ink (#1E2A32)", "A bare street lies beside a large thermometer. Saplings pop up one by one and open into wide crowns. With each one the thermometer drops a step.");
+    for part in ["<set name=\"street\"", "id=\"tree\"", "id=\"tree2\"", "id=\"tree3\"", "colors=\"#2f8f5b #7a5238"] {
+        assert!(street.contains(part), "{part}: {street}");
+    }
+    assert!(!street.contains("lands=\"") && !street.contains("name=\"sapling\""), "{street}");
+    let garden = drafted("Dusk (#25365C), moss (#6E8B3D), brown (#8A5A3B), moonlight (#F6F0D8)", "A hedgehog trots through a garden and stops at a wooden fence.");
+    assert!(garden.contains(" goes=\"") && garden.contains("name=\"fence\"") && !garden.contains("colors=\"#6e8b3d"), "{garden}");
+    let room = drafted("Brown (#3B2A24), amber (#D98E2B), white (#FAF4E8), coral (#F0655B)", "A violin lies in a dim attic. Ribbons of colour pour from the strings and fill the frame.");
+    assert!(room.contains("<set name=\"room\"") && room.contains("name=\"violin\"") && !room.contains("name=\"ribbon\""), "{room}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_flat_animal_or_vehicle_goes_its_way() {
+    let d = temp("goes");
+    let film = |inner: &str| format!("<film width=\"900\" height=\"400\" fps=\"30\"><scene duration=\"6s\" style=\"padding: 0px; background: #ffffff\"><svg viewBox=\"0 0 900 400\" style=\"position: absolute; inset: 0px\">{inner}</svg></scene></film>");
+    let thing = |name: &str, more: &str| film(&format!("<thing id=\"a\" name=\"{name}\" x=\"150\" y=\"200\" size=\"200\" colors=\"#ff00ff #ff00ff #ff00ff #ff00ff\" {more}/>"));
+    let seen = |text: &str, at: &str| image::load_from_memory(&drawn_whole(&d, text, at)).unwrap().to_rgb8();
+    let middle = |img: &image::RgbImage| {
+        let on: Vec<f64> = img.enumerate_pixels().filter(|(.., p)| p[1] < 120).map(|(x, ..)| x as f64).collect();
+        assert!(on.len() > 1000, "{}", on.len());
+        on.iter().sum::<f64>() / on.len() as f64
+    };
+    for name in ["fox", "sheep", "cow", "horse", "puppy", "hedgehog", "bus", "rabbit"] {
+        let still = seen(&thing(name, ""), "0");
+        let there = thing(name, "goes=\"650 at 1s for 2s, 250 at 4s for 1s\"");
+        assert!(seen(&there, "0.5") == still, "{name} moves before its time");
+        let (from, on, to) = (middle(&still), middle(&seen(&there, "2")), middle(&seen(&there, "3.5")));
+        assert!((to - from - 500.0).abs() < 3.0 && on > from + 150.0 && on < to - 150.0, "{name} {from} {on} {to}");
+        let back = middle(&seen(&there, "5.5"));
+        assert!((back - 250.0 - (150.0 - from)).abs() < 3.0, "{name} turns round: {from} {back}");
+    }
+    let f = d.join("f.html");
+    for (goes, says) in [("here", "is no place"), ("600 400", "only x"), ("150", "stands there already"), ("600 at 0s for 3s, 200 at 1s", "ends at 3s"), ("600 at soon", "no time")] {
+        std::fs::write(&f, thing("fox", &format!("goes=\"{goes}\""))).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code != 0 && said.contains(says), "{goes}: {said}");
+    }
+    let (code, said) = run(&["things", "3d", "hedgehog"]);
+    assert!(code != 0 && said.contains("flat drawing") && said.contains("things hedgehog"), "{said}");
+    assert!(run(&["things", "fox"]).1.contains("goes=") && !run(&["things", "pot"]).1.contains("goes="));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_flat_draft_lets_the_person_of_the_brief_act() {
     let d = temp("startactor");
     let (b, f) = (d.join("brief.md"), d.join("f.html"));

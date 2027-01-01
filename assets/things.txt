@@ -949,12 +949,18 @@
 <line x1="71" y1="38" x2="80" y2="38" stroke="$d" stroke-width="3.5" stroke-linecap="round"/>
 <line x1="71" y1="63" x2="80" y2="63" stroke="$d" stroke-width="3.5" stroke-linecap="round"/>
 = hedgehog | hedgehogs hog spiny prickly animal garden night wildlife
-- legs-back
-<ellipse cx="24" cy="86" rx="7" ry="5" fill="$d"/>
-<ellipse cx="62" cy="86" rx="7" ry="5" fill="$d"/>
-- legs-front
-<ellipse cx="33" cy="87.5" rx="7.5" ry="5.5" fill="$a"/>
-<ellipse cx="70" cy="87.5" rx="7.5" ry="5.5" fill="$a"/>
+- leg-back-far
+<path d="M24 74 L24 84" fill="none" stroke="$d" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="26.5" cy="88" rx="7" ry="4.5" fill="$d"/>
+- leg-front-far
+<path d="M62 74 L62 84" fill="none" stroke="$d" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="64.5" cy="88" rx="7" ry="4.5" fill="$d"/>
+- leg-front
+<path d="M71 74 L71 84" fill="none" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="73.5" cy="88" rx="7" ry="4.5" fill="$a"/>
+- leg-back
+<path d="M33 74 L33 84" fill="none" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="35.5" cy="88" rx="7" ry="4.5" fill="$a"/>
 - body
 <path d="M8 74 Q8 88 30 88 H68 Q80 88 80 76 L74 52 H20 Z" fill="$c"/>
 <path d="M58 48 Q74 44 84 58 Q92 67 97 71 Q99 76 93 79 Q84 84 70 84 Q56 80 56 62 Z" fill="$c"/>
@@ -1259,3 +1265,219 @@
 - ear-near
 <path d="M68 33 Q68 6 78 4 Q86 8 78 35 Z" fill="$a"/>
 <path d="M72 30 Q72 12 77.5 9.5 Q81.5 13 76 31 Z" fill="$c" opacity="0.75"/>
+= tuft | grass lawn meadow blades
+- back
+<path d="M4.6 92 Q3.7 74.5 0.3 60.2 Q6.9 76.1 11.4 92 Z" fill="$b"/>
+<path d="M14.6 92 Q13.1 71.3 8.6 54.3 Q16.1 73.1 21.4 92 Z" fill="$b"/>
+<path d="M24.6 92 Q25.1 72.4 25.0 56.4 Q29.1 74.2 31.4 92 Z" fill="$b"/>
+<path d="M34.6 92 Q36.0 77.1 38.2 65.0 Q40.5 78.5 41.4 92 Z" fill="$b"/>
+<path d="M44.6 92 Q45.5 77.3 46.5 65.3 Q49.7 78.7 51.4 92 Z" fill="$b"/>
+<path d="M54.6 92 Q53.3 77.0 49.0 64.7 Q56.3 78.4 61.4 92 Z" fill="$b"/>
+<path d="M64.6 92 Q68.1 73.5 75.2 58.4 Q73.6 75.2 71.4 92 Z" fill="$b"/>
+<path d="M74.6 92 Q74.1 76.5 71.9 63.8 Q77.6 77.9 81.4 92 Z" fill="$b"/>
+<path d="M84.6 92 Q88.9 71.5 97.8 54.7 Q94.8 73.4 91.4 92 Z" fill="$b"/>
+- front
+<path d="M0.4 92 Q1.3 78.4 2.1 67.3 Q5.7 79.7 7.6 92 Z" fill="$a"/>
+<path d="M9.4 92 Q8.4 75.1 4.8 61.4 Q11.8 76.7 16.6 92 Z" fill="$a"/>
+<path d="M18.4 92 Q18.7 76.1 18.2 63.1 Q22.8 77.6 25.6 92 Z" fill="$a"/>
+<path d="M27.4 92 Q26.8 82.0 24.1 73.8 Q30.4 82.9 34.6 92 Z" fill="$a"/>
+<path d="M36.4 92 Q39.5 80.7 45.7 71.4 Q45.1 81.7 43.6 92 Z" fill="$a"/>
+<path d="M45.4 92 Q47.3 81.7 50.5 73.3 Q52.2 82.6 52.6 92 Z" fill="$a"/>
+<path d="M54.4 92 Q55.2 77.9 55.7 66.4 Q59.5 79.2 61.6 92 Z" fill="$a"/>
+<path d="M63.4 92 Q62.5 78.7 59.1 67.8 Q66.0 79.9 70.6 92 Z" fill="$a"/>
+<path d="M72.4 92 Q72.3 82.7 70.7 75.1 Q76.1 83.6 79.6 92 Z" fill="$a"/>
+<path d="M81.4 92 Q82.4 77.6 83.7 65.8 Q86.9 78.9 88.6 92 Z" fill="$a"/>
+<path d="M90.4 92 Q92.3 80.6 95.5 71.3 Q97.2 81.6 97.6 92 Z" fill="$a"/>
+= bush | shrub hedge
+- leaves
+<circle cx="24" cy="72" r="20" fill="$b"/>
+<circle cx="78" cy="74" r="18" fill="$b"/>
+<circle cx="58" cy="50" r="24" fill="$b"/>
+<circle cx="40" cy="62" r="25" fill="$a"/>
+<circle cx="66" cy="70" r="22" fill="$a"/>
+<path d="M4 92 V76 Q4 72 8 72 H92 Q96 72 96 76 V92 Z" fill="$a"/>
+<path d="M30 52 Q35 44 44 43 M62 58 Q69 55 75 60 M20 74 Q23 68 29 67" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+<circle cx="46" cy="76" r="2.4" fill="$c" opacity="0.5"/>
+<circle cx="76" cy="80" r="2.4" fill="$c" opacity="0.5"/>
+<circle cx="58" cy="70" r="1.9" fill="$c" opacity="0.5"/>
+= musicnote | melody tune quaver
+- stem
+<path d="M37 76 V20 M82 66 V12" fill="none" stroke="$a" stroke-width="7" stroke-linejoin="round"/>
+<path d="M34 16 L85.5 4.5 V22 L34 33.5 Z" fill="$a"/>
+- heads
+<ellipse cx="26" cy="78" rx="15" ry="11.5" transform="rotate(-18 26 78)" fill="$a"/>
+<ellipse cx="71" cy="68" rx="15" ry="11.5" transform="rotate(-18 71 68)" fill="$a"/>
+<path d="M17 76 Q20 71 26 70 M62 66 Q65 61 71 60" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+= mushroom | toadstool fungus
+- stem
+<path d="M40 50 H60 Q59 74 66 88 Q66 94 50 94 Q34 94 34 88 Q41 74 40 50 Z" fill="$c"/>
+<path d="M54 52 H60 Q59 74 66 88 Q66 94 54 94 Q58 74 54 52 Z" fill="$d" opacity="0.14"/>
+- cap
+<path d="M6 52 Q8 10 50 10 Q92 10 94 52 Q94 59 86 59 H14 Q6 59 6 52 Z" fill="$a"/>
+<path d="M6 52 H94 Q94 59 86 59 H14 Q6 59 6 52 Z" fill="$b"/>
+<circle cx="34" cy="32" r="7.5" fill="$c"/>
+<circle cx="62" cy="25" r="6" fill="$c"/>
+<circle cx="72" cy="42" r="5" fill="$c"/>
+<circle cx="50" cy="44" r="3.8" fill="$c"/>
+<circle cx="19" cy="45" r="3.8" fill="$c"/>
+= treasurechest | treasure crate
+- body
+<rect x="10" y="48" width="80" height="44" rx="4" fill="$a"/>
+<path d="M10 62 H90 M10 77 H90" stroke="$b" stroke-width="2"/>
+<rect x="20" y="48" width="8" height="44" fill="$d"/>
+<rect x="72" y="48" width="8" height="44" fill="$d"/>
+- lid
+<path d="M10 48 V38 Q10 20 28 20 H72 Q90 20 90 38 V48 Z" fill="$b"/>
+<path d="M20 48 V32 Q20 24 24 20.5 L32 20 Q28 25 28 32 V48 Z M72 48 V32 Q72 25 68 20 L76 20.5 Q80 24 80 32 V48 Z" fill="$d"/>
+<path d="M36 26 H62" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+<rect x="8" y="44.5" width="84" height="6" rx="2" fill="$d"/>
+<rect x="43" y="42" width="14" height="18" rx="3" fill="$c"/>
+<path d="M50 49 V54" stroke="$d" stroke-width="3.2" stroke-linecap="round"/>
+= sapling | seedling sprout shoot
+- stem
+<path d="M50 86 Q48 62 51 30" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+- leaves
+<path d="M51 34 Q36 24 40 6 Q58 12 51 34 Z" fill="$a"/>
+<path d="M50 52 Q30 54 20 36 Q42 30 50 52 Z" fill="$a"/>
+<path d="M50 46 Q66 46 78 28 Q56 24 50 46 Z" fill="$a"/>
+<path d="M49 72 Q66 74 76 58 Q56 54 49 72 Z" fill="$a"/>
+<path d="M50 32 Q45 22 43 13 M48 50 Q38 44 28 39 M52 44 Q60 36 70 31 M51 70 Q60 64 68 60" fill="none" stroke="$c" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+- earth
+<path d="M18 94 Q24 82 50 82 Q76 82 82 94 Z" fill="$d"/>
+= fox | vixen wildlife
+- leg-back-far
+<path d="M34 64 L34 86" fill="none" stroke="$b" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M30.8 88.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- leg-front-far
+<path d="M64 64 L64 86" fill="none" stroke="$b" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M60.8 88.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- tail
+<path d="M26 58 Q6 62 3 40 Q2 30 9 24 Q22 34 30 50 Z" fill="$a"/>
+<path d="M3.5 44 Q1 31 9 24 Q15 28 20 34 Q12 34 3.5 44 Z" fill="$c"/>
+- body
+<path d="M22 52 Q24 44 38 45 L60 45 Q70 46 68 58 Q66 70 54 69 L32 69 Q20 68 22 52 Z" fill="$a"/>
+<path d="M56 66 Q70 64 69 50 L60 54 Z" fill="$c"/>
+- head
+<path d="M62 26 L63 9 L73 20 Z M78 20 L85 8 L87 26 Z" fill="$a"/>
+<path d="M65 22 L65.5 14 L70.5 20 Z M81 20 L84 14 L85 23 Z" fill="$d"/>
+<path d="M58 32 Q60 18 75 18 Q88 19 89 31 Q96 37 99 41 Q98 46 90 46 Q80 54 69 50 Q57 46 58 32 Z" fill="$a"/>
+<path d="M62 42 Q72 36 80 40 Q90 42 99 41 Q98 46 90 46 Q80 54 69 50 Q64 48 62 42 Z" fill="$c"/>
+<circle cx="97.5" cy="40.5" r="2.6" fill="$d"/>
+<circle cx="80" cy="31" r="2.4" fill="$d"/>
+<circle cx="80.8" cy="30.2" r="0.8" fill="$c"/>
+- leg-front
+<path d="M58 64 L58 88" fill="none" stroke="$a" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M54.8 90.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- leg-back
+<path d="M28 64 L28 88" fill="none" stroke="$a" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M24.8 90.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+= sheep | lamb ewe farm wool
+- leg-back-far
+<path d="M36 64 L36 89.0" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+- leg-front-far
+<path d="M63 64 L63 89.0" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+- leg-front
+<path d="M57 64 L57 91.0" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+- leg-back
+<path d="M30 64 L30 91.0" fill="none" stroke="$d" stroke-width="6" stroke-linecap="round"/>
+- body
+<circle cx="71.0" cy="50.0" r="11" fill="$a"/>
+<circle cx="67.4" cy="57.5" r="11" fill="$a"/>
+<circle cx="57.5" cy="63.0" r="11" fill="$a"/>
+<circle cx="44.0" cy="65.0" r="11" fill="$a"/>
+<circle cx="30.5" cy="63.0" r="11" fill="$a"/>
+<circle cx="20.6" cy="57.5" r="11" fill="$a"/>
+<circle cx="17.0" cy="50.0" r="11" fill="$a"/>
+<circle cx="20.6" cy="42.5" r="11" fill="$a"/>
+<circle cx="30.5" cy="37.0" r="11" fill="$a"/>
+<circle cx="44.0" cy="35.0" r="11" fill="$a"/>
+<circle cx="57.5" cy="37.0" r="11" fill="$a"/>
+<circle cx="67.4" cy="42.5" r="11" fill="$a"/>
+<ellipse cx="44" cy="50" rx="29" ry="17" fill="$a"/>
+<path d="M26 50 q5 6 10 0 M42 42 q5 6 10 0 M40 58 q5 6 10 0" fill="none" stroke="$b" stroke-width="2.2" stroke-linecap="round"/>
+- head
+<path d="M68 36 Q58 36 56 42 Q62 47 70 42 Z" fill="$d"/>
+<path d="M66 34 Q68 26 77 27 Q88 29 91 40 Q93 50 86 52 Q76 54 70 46 Q66 40 66 34 Z" fill="$d"/>
+<circle cx="69" cy="29" r="7" fill="$a"/>
+<circle cx="77" cy="26" r="6.5" fill="$a"/>
+<circle cx="80" cy="37" r="3" fill="$c"/>
+<circle cx="80.8" cy="37" r="1.5" fill="$d"/>
+= cow | cattle dairy milk farm
+- leg-back-far
+<path d="M29 64 L29 86" fill="none" stroke="$b" stroke-width="8" stroke-linecap="round"/>
+<path d="M25.0 88.0 h10.0" fill="none" stroke="$d" stroke-width="6.4" stroke-linecap="round"/>
+- leg-front-far
+<path d="M65 64 L65 86" fill="none" stroke="$b" stroke-width="8" stroke-linecap="round"/>
+<path d="M61.0 88.0 h10.0" fill="none" stroke="$d" stroke-width="6.4" stroke-linecap="round"/>
+- tail
+<path d="M14 44 Q7 54 9 68" fill="none" stroke="$a" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="9" cy="71" rx="3.2" ry="5" fill="$d"/>
+- body
+<ellipse cx="38" cy="70" rx="8" ry="6" fill="$b"/>
+<path d="M12 46 Q13 37 24 37 H62 Q72 38 71 52 Q70 70 58 70 H24 Q11 70 12 46 Z" fill="$a"/>
+<path d="M22 37 H40 Q42 50 32 52 Q22 52 22 37 Z M50 70 Q46 56 56 54 Q66 54 67 64 Q64 70 58 70 Z" fill="$d"/>
+- head
+<path d="M68 22 Q62 16 65 10 M84 21 Q90 16 88 10" fill="none" stroke="$c" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M66 27 Q56 24 54 31 Q60 36 67 33 Z" fill="$d"/>
+<path d="M64 28 Q66 19 76 19 Q87 20 89 29 Q96 34 97 42 Q96 50 86 50 Q74 52 68 42 Q63 36 64 28 Z" fill="$a"/>
+<path d="M82 38 Q96 34 97 42 Q96 50 86 50 Q78 50 78 44 Q79 40 82 38 Z" fill="$b"/>
+<circle cx="91.5" cy="42" r="1.7" fill="$d"/>
+<circle cx="80" cy="30" r="2.6" fill="$d"/>
+<circle cx="80.9" cy="29.1" r="0.8" fill="$c"/>
+- leg-front
+<path d="M59 64 L59 88" fill="none" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<path d="M55.0 90.0 h10.0" fill="none" stroke="$d" stroke-width="6.4" stroke-linecap="round"/>
+- leg-back
+<path d="M23 64 L23 88" fill="none" stroke="$a" stroke-width="8" stroke-linecap="round"/>
+<path d="M19.0 90.0 h10.0" fill="none" stroke="$d" stroke-width="6.4" stroke-linecap="round"/>
+= horse | pony mare stallion riding stable
+- leg-back-far
+<path d="M30 58 L30 87" fill="none" stroke="$b" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M26.8 89.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- leg-front-far
+<path d="M61 58 L61 87" fill="none" stroke="$b" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M57.8 89.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- tail
+<path d="M16 42 Q4 46 6 72 Q14 70 19 54 Z" fill="$d"/>
+- body
+<path d="M14 46 Q16 37 28 38 Q42 42 54 37 Q66 36 65 50 Q63 64 52 63 Q40 60 28 64 Q13 64 14 46 Z" fill="$a"/>
+- head
+<path d="M50 46 Q56 22 70 12 L76 8 L78 14 Q90 20 97 32 Q98 38 91 39 Q82 36 76 32 Q70 42 65 54 Z" fill="$a"/>
+<path d="M70 12 Q56 18 48 42 Q54 42 57 36 Q60 24 73 14 Z" fill="$d"/>
+<path d="M88 30 Q94 28 97 32 Q98 38 91 39 Q87 37 88 30 Z" fill="$b"/>
+<circle cx="93" cy="33.5" r="1.2" fill="$d"/>
+<circle cx="80" cy="22" r="2.3" fill="$d"/>
+<circle cx="80.8" cy="21.2" r="0.7" fill="$c"/>
+- leg-front
+<path d="M55 58 L55 89" fill="none" stroke="$a" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M51.8 91.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+- leg-back
+<path d="M24 58 L24 89" fill="none" stroke="$a" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M20.8 91.0 h8.5" fill="none" stroke="$d" stroke-width="5.2" stroke-linecap="round"/>
+= puppy | terrier pup walkies
+- leg-back-far
+<path d="M35 62 L35 85" fill="none" stroke="$b" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M31.2 87.0 h9.5" fill="none" stroke="$c" stroke-width="6.0" stroke-linecap="round"/>
+- leg-front-far
+<path d="M63 62 L63 85" fill="none" stroke="$b" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M59.2 87.0 h9.5" fill="none" stroke="$c" stroke-width="6.0" stroke-linecap="round"/>
+- tail
+<path d="M22 50 Q10 44 11 30" fill="none" stroke="$a" stroke-width="6.5" stroke-linecap="round"/>
+- body
+<path d="M19 54 Q20 44 32 44 H58 Q68 45 66 57 Q64 69 54 69 H30 Q18 68 19 54 Z" fill="$a"/>
+<path d="M28 44 H44 Q45 55 36 56 Q28 55 28 44 Z" fill="$b"/>
+- head
+<path d="M58 46 Q56 52 66 53 L72 46 Z" fill="$b"/>
+<path d="M60 30 Q62 17 75 17 Q87 18 88 29 Q98 31 98 38 Q97 46 86 46 Q80 52 70 49 Q58 45 60 30 Z" fill="$a"/>
+<path d="M86 32 Q98 30 98 38 Q97 46 86 46 Q79 45 79 39 Q80 34 86 32 Z" fill="$c"/>
+<path d="M66 18 Q54 20 56 36 Q58 44 64 42 Q70 34 72 20 Z" fill="$b"/>
+<ellipse cx="96" cy="33.5" rx="3.6" ry="2.8" fill="$d"/>
+<path d="M95 41 Q90 44 86 41.5" fill="none" stroke="$d" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="80" cy="29" r="2.6" fill="$d"/>
+<circle cx="80.9" cy="28.1" r="0.8" fill="$c"/>
+- leg-front
+<path d="M57 62 L57 87" fill="none" stroke="$a" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M53.2 89.0 h9.5" fill="none" stroke="$c" stroke-width="6.0" stroke-linecap="round"/>
+- leg-back
+<path d="M29 62 L29 87" fill="none" stroke="$a" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M25.2 89.0 h9.5" fill="none" stroke="$c" stroke-width="6.0" stroke-linecap="round"/>

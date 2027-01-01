@@ -211,6 +211,9 @@ fn painted(text: &str, film: &Film, all: &[Line], grows: Option<(f64, f64)>, bac
 }
 
 fn frames(text: &str, film: &Film, all: &[Line]) -> Option<String> {
+    if text.contains(" goes=\"") {
+        return None;
+    }
     let stage = tags(text, "svg").into_iter().find(|t| value(&text[t.0..t.1], "id") == Some("stage"))?;
     let close = stage.1 + text[stage.1..].find("</svg>")?;
     let floor = tags(text, "rect").into_iter().find(|t| value(&text[t.0..t.1], "id") == Some("floor"))?;

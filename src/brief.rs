@@ -787,9 +787,9 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
     let size = (w * 0.86).min(stage_high * 0.94).round();
     let main_hue = if light(&accent) < 0.06 || accent == dark { other.clone() } else { accent.clone() };
     let other = if main_hue == other { accent.clone() } else { other };
-    let object = found.map_or_else(|| if blank { meant.flat(w, stage_high, &main_hue) } else { String::new() }, |(_, name)| format!("      <thing name=\"{name}\" id=\"{name}\" x=\"{}\" y=\"{}\" size=\"{size}\" colors=\"#{main_hue} #{other} #fff8ee #{dark}\" style=\"animation: zoom 0.9s overshoot both, float 3s ease-in-out 0.9s infinite alternate\"/>\n", (w / 2.0).round(), (stage_high / 2.0).round()));
+    let object = found.map_or_else(|| if blank { meant.flat(w, stage_high, &main_hue) } else { String::new() }, |(_, name)| format!("      <thing name=\"{name}\" id=\"{name}\" x=\"{}\" y=\"{}\" size=\"{size}\" colors=\"{}\" style=\"animation: zoom 0.9s overshoot both, float 3s ease-in-out 0.9s infinite alternate\"/>\n", (w / 2.0).round(), (stage_high / 2.0).round(), crate::natural::natural(name, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &hues.iter().map(String::as_str).collect::<Vec<_>>())));
     let above = seen.replace("from above", "").contains(" above ");
-    let build = |high: f64| if blank { None } else { crate::plot::flat(&shown, (w, high), main, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &dark, if light(&ground) > 0.6 { &dark } else { "ffffff" }, beside.then_some(h * 0.02), lead) };
+    let build = |high: f64| if blank { None } else { crate::plot::flat(&shown, (w, high), main, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &dark, if light(&ground) > 0.6 { &dark } else { "ffffff" }, &hues.iter().map(String::as_str).collect::<Vec<_>>(), beside.then_some(h * 0.02), lead) };
     let sinks = |p: &crate::plot::Plot| !(p.falls.is_empty() || body.is_empty() || above);
     let flat = build(stage_high);
     let (flat, stage_high) = match free.filter(|_| flat.as_ref().is_some_and(|f| sinks(&f.plot))) {
@@ -836,7 +836,7 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
         let size = (named_size * 0.7).max(w.min(h) * 0.055).round();
         format!("    <p class=\"word\" style=\"left: 0px; width: {w}px; margin: 0px; text-align: center; top: {:.0}px; height: {:.0}px; font-size: {size}px; font-weight: 700; animation: rise 0.4s soft 0.6s both\">{}</p>\n", h * 0.8, size * 1.3, safe(&p))
     });
-    film += &format!("  </scene>\n  <scene id=\"close\" duration=\"{close:.1}s\" enter=\"{}\"{inside}>\n    <ending name=\"{}\"{} font=\"film\" style=\"font-size: {named_size}px\">\n{}    </ending>\n{}  </scene>\n</film>\n", if found.is_some() { "open #stage 0.6s" } else { "wipe 0.6s" }, safe(&title), tag.as_ref().filter(|_| apart.is_none()).map_or(String::new(), |t| format!(" line=\"{}\"", safe(t))), found.map_or(String::new(), |(_, name)| format!("      <svg viewBox=\"0 0 100 100\" style=\"width: {mark}\"><thing name=\"{name}\" x=\"50\" y=\"50\" size=\"100\" colors=\"#{main_hue} #{other} #fff8ee #{dark}\"/></svg>\n")), apart.clone().unwrap_or_default());
+    film += &format!("  </scene>\n  <scene id=\"close\" duration=\"{close:.1}s\" enter=\"{}\"{inside}>\n    <ending name=\"{}\"{} font=\"film\" style=\"font-size: {named_size}px\">\n{}    </ending>\n{}  </scene>\n</film>\n", if found.is_some() { "open #stage 0.6s" } else { "wipe 0.6s" }, safe(&title), tag.as_ref().filter(|_| apart.is_none()).map_or(String::new(), |t| format!(" line=\"{}\"", safe(t))), found.map_or(String::new(), |(_, name)| format!("      <svg viewBox=\"0 0 100 100\" style=\"width: {mark}\"><thing name=\"{name}\" x=\"50\" y=\"50\" size=\"100\" colors=\"{}\"/></svg>\n", crate::natural::natural(name, &format!("#{main_hue} #{other} #fff8ee #{dark}"), &hues.iter().map(String::as_str).collect::<Vec<_>>()))), apart.clone().unwrap_or_default());
     plan += &format!("  {main:>4.1}–{dur:.1} s  the close: \"{title}\"{}\n", tag.as_ref().map_or(String::new(), |t| format!(" with \"{t}\" under it")));
     plan += &crate::shelf::acted(&body, &line("seen"));
     plan += &silent;

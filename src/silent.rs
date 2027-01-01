@@ -33,7 +33,7 @@ const OWN: [(&str, &str); 45] = [
     ("repeat", crate::strew::OWN),
     ("draw", "js for opacity transform"),
     ("icon", "name"),
-    ("thing", "name x y size colors opacity transform"),
+    ("thing", "name x y size colors goes opacity transform"),
     ("curve", "u x y steps close thick"),
     ("bars", "data each look"),
     ("levels", "data each"),

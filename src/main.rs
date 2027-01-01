@@ -160,7 +160,9 @@ mod style;
 mod subs;
 mod tell;
 mod turns;
+mod goes;
 mod things;
+mod natural;
 mod thoughts;
 mod track;
 mod pulse;
@@ -1545,7 +1547,9 @@ fn run() -> Result<bool, String> {
                 let (mut found, more) = (things::find_solids(&words), objects::list(&words));
                 found.retain(|s| !objects::other(&words, s.name));
                 if found.is_empty() && more.is_none() {
-                    return Err(format!("no 3D object matches \"{words}\", built in or to fetch. {}`postyframes things 3d` lists all that are built in", objects::missing(&words)));
+                    let flat = things::search(&words);
+                    let flat = if flat.is_empty() { String::new() } else { format!("There is a flat drawing for an <svg>: {} (`postyframes things {}`). ", flat.join(", "), flat[0]) };
+                    return Err(format!("no 3D object matches \"{words}\", built in or to fetch. {flat}{}`postyframes things 3d` lists all that are built in", objects::missing(&words)));
                 }
                 if !found.is_empty() && more.is_some() {
                     println!("Built in, plain smooth shapes with colours and joints to set:");
@@ -1565,7 +1569,7 @@ fn run() -> Result<bool, String> {
             return Ok(true);
         }
         if let Some((name, _, body)) = asked.first().and_then(|n| things::all().into_iter().find(|t| t.0 == n)) {
-            println!("<thing name=\"{name}\" x=\"540\" y=\"900\" size=\"600\" colors=\"#main #second #light #dark\"/> inside an <svg>. x and y are its middle, size its width and height.\nIt takes id, style (animation), at, until, opacity, transform and motion.{}\nTo change its drawing, paste its shapes instead (a 100 by 100 box; a line \"- name\" starts a part):\n{}", { let p = things::parts(body); if p.is_empty() { String::new() } else { format!("\nParts you can move on their own (give the thing an id, then style #id-part in CSS; they move in the object's 100-unit box): {}. Example: #jar-lid {{ transform-origin: 20% 50%; animation: tip 0.6s 2s both }}", p.join(", ")) } }, things::coloured(body, "#main #second #light #dark"));
+            println!("<thing name=\"{name}\" x=\"540\" y=\"900\" size=\"600\" colors=\"#main #second #light #dark\"/> inside an <svg>. x and y are its middle, size its width and height.\nIt takes id, style (animation), at, until, opacity, transform and motion.{}{}\nTo change its drawing, paste its shapes instead (a 100 by 100 box; a line \"- name\" starts a part):\n{}", goes::told(body), { let p = things::parts(body); if p.is_empty() { String::new() } else { format!("\nParts you can move on their own (give the thing an id, then style #id-part in CSS; they move in the object's 100-unit box): {}. Example: #jar-lid {{ transform-origin: 20% 50%; animation: tip 0.6s 2s both }}", p.join(", ")) } }, things::coloured(body, "#main #second #light #dark"));
             return Ok(true);
         }
         if asked.iter().any(|w| ["hand", "hands", "finger", "fingers", "thumb"].contains(&w.to_lowercase().as_str())) {

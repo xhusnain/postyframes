@@ -359,7 +359,15 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
         let (x, y) = (value(attrs, "x").unwrap_or("0"), value(attrs, "y").unwrap_or("0"));
         let kept = kept(attrs, ["id", "class", "style", "opacity", "transform"].into_iter().chain(crate::silent::FLAT.split(' ')));
         match all().into_iter().find(|t| t.0 == name) {
-            Some((_, _, body)) => out += &format!("<g data-thing=\"{name}\"{}{kept}><g transform=\"translate({x} {y}) scale({}) translate(-50 -50)\">{}</g></g>", crate::stuff::of_thing(name).map_or(String::new(), |m| format!(" data-made=\"{m}\"")), size / 100.0, coloured(&parted(body, value(attrs, "id")), value(attrs, "colors").unwrap_or(""))),
+            Some((_, _, body)) => {
+                let gait = value(attrs, "goes").map(|g| crate::goes::Gait::read(name, g, x, size, body)).transpose().unwrap_or_else(|m| {
+                    bad.push(("<thing>".to_string(), m));
+                    None
+                });
+                let id = value(attrs, "id");
+                let (place, shapes) = gait.map_or_else(|| (format!("translate({x} {y}) scale({})", size / 100.0), parted(body, id)), |g| (g.place(y), crate::goes::parted(body, id, &g)));
+                out += &format!("<g data-thing=\"{name}\"{}{kept}><g transform=\"{place} translate(-50 -50)\">{}</g></g>", crate::stuff::of_thing(name).map_or(String::new(), |m| format!(" data-made=\"{m}\"")), coloured(&shapes, value(attrs, "colors").unwrap_or("")));
+            }
             None => {
                 let near = search(name);
                 bad.push(("<thing>".to_string(), format!("\"{name}\" is not in the library. {}`postyframes things` lists all of them", if near.is_empty() { String::new() } else { format!("Close: {}. ", near.join(", ")) })));
@@ -412,7 +420,7 @@ mod tests {
             let gone: Vec<&&str> = names.iter().filter(|k| lost("<world>", thing, "</world>", k)).collect();
             assert!(gone.is_empty(), "<thing name=\"{thing}\"> in a <world> drops {gone:?}: pass them on in known::THING, or let check say that they do nothing");
         }
-        let gone: Vec<&str> = crate::silent::flat().into_iter().filter(|k| !crate::silent::told("thing", k) && !["name", "x", "y", "size", "colors"].contains(k) && lost("<svg>", "cup", "</svg>", k)).collect();
+        let gone: Vec<&str> = crate::silent::flat().into_iter().filter(|k| !crate::silent::told("thing", k) && !["name", "x", "y", "size", "colors", "goes"].contains(k) && lost("<svg>", "cup", "</svg>", k)).collect();
         assert!(!lost("<world>", object, "</world>", "colors"));
         assert!(gone.is_empty(), "a flat <thing> drops {gone:?}: pass them on in things::expand, or let check say that they do nothing");
     }

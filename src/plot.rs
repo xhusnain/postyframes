@@ -28,6 +28,7 @@ pub struct Flat {
 enum Deed {
     Fall,
     Slide,
+    Go,
     Rise,
     Rock,
     Turn,
@@ -44,14 +45,23 @@ struct Beat {
     nth: usize,
 }
 
-const DEEDS: [(Deed, &[&str]); 6] = [
+const DEEDS: [(Deed, &[&str]); 7] = [
     (Deed::Fall, &["drops", "drop", "falls", "fall", "lands", "land", "plops", "tumbles"]),
-    (Deed::Slide, &["slides", "slide", "rolls", "roll", "arrives", "comes", "drives", "rides", "enters", "glides", "joins"]),
-    (Deed::Rise, &["rises", "rise", "grows", "grow", "springs", "pops", "appears", "sprouts", "stands"]),
+    (Deed::Slide, &["slides", "slide", "rolls", "roll", "arrives", "comes", "drives", "rides", "enters", "glides", "joins", "drive"]),
+    (Deed::Go, &["trots", "trot", "walks", "walk", "runs", "run", "pads", "patters", "wanders", "strolls", "trundles", "scurries", "gallops", "creeps", "shuffles", "travels", "crosses"]),
+    (Deed::Rise, &["rises", "rise", "grows", "grow", "springs", "pop", "pops", "appears", "sprout", "sprouts", "stands"]),
     (Deed::Rock, &["wobbles", "rings", "ring", "shakes", "jolts", "rocks", "nods", "jumps", "hops", "opens", "bounces"]),
     (Deed::Light, &["lights", "glows", "glow", "switches", "shines", "blinks"]),
     (Deed::Turn, &["spins", "spin", "turns", "turn", "rotates"]),
 ];
+
+const FIGURES: [&str; 12] = ["ribbons of ", "ribbon of ", "heart of ", "star of ", "bed of ", "cloud of ", "clouds of ", "sea of ", "wave of ", "waves of ", "mountain of ", "mountains of "];
+
+fn moves_itself(name: &str) -> bool {
+    crate::things::all().iter().find(|t| t.0 == name).is_some_and(|t| t.2.contains("- leg") || t.2.contains("- wheel")) || name == "rabbit"
+}
+
+const ROOTED: [&str; 12] = ["thermometer", "tree", "fence", "bench", "building", "house", "shop", "streetlamp", "trafficlight", "mountain", "sun", "bush"];
 
 const FORWARD: [&str; 7] = ["car", "bus", "truck", "train", "plane", "van", "bike"];
 
@@ -182,6 +192,14 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>, theirs: &[usize]) -> 
             let Some(who) = who.or(last.clone()).filter(|w| !out.iter().any(|b| b.who == *w)) else { continue };
             let deed = DEEDS.iter().find(|d| d.1.contains(&all[v])).map_or(Deed::Rise, |d| d.0);
             let deed = if deed == Deed::Turn && (clause.contains("turns on") || clause.contains("turn on")) { Deed::Light } else { deed };
+            if deed == Deed::Fall && ROOTED.contains(&who.as_str()) {
+                continue;
+            }
+            let deed = match deed {
+                Deed::Slide | Deed::Go if moves_itself(&who) => Deed::Go,
+                Deed::Go => Deed::Slide,
+                d => d,
+            };
             let into = all.iter().skip(v).skip_while(|w| !matches!(**w, "into" | "in" | "inside")).skip(1).filter_map(|w| find(w)).last().filter(|w| deed == Deed::Fall && *w != who);
             let away = all[v..].iter().any(|w| matches!(*w, "off" | "away" | "leaves" | "out"));
             out.push(Beat { who, deed, caused: due, into, away, nth });
@@ -191,9 +209,13 @@ fn told(seen: &str, find: &dyn Fn(&str) -> Option<String>, theirs: &[usize]) -> 
     out
 }
 
-pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, words_over: Option<f64>, lead: Option<&str>) -> Option<Flat> {
+pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str, light: &str, palette: &[&str], words_over: Option<f64>, lead: Option<&str>) -> Option<Flat> {
     let text = seen.split_once(":**").map_or(seen, |b| b.1);
     let text = &["street lamp", "street light", "traffic light"].iter().fold(text.to_string(), |t, two| t.replace(two, if two.starts_with("street") { "streetlamp" } else { "trafficlight" }));
+    let text = FIGURES.iter().fold(text.clone(), |t, f| t.replace(&format!(" {f}"), " ").replace(&format!(" {}{}", f[..1].to_uppercase(), &f[1..]), " "));
+    let grown = text.contains("apling") && [" tree", "crown"].iter().any(|w| text.contains(w));
+    let text = if grown { text.replace("aplings", "apling").replace("Sapling", "Trees").replace("sapling", "trees") } else { text };
+    let text = text.as_str();
     let all = crate::things::all();
     let low = text.to_lowercase();
     let exact = low.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| all.iter().any(|t| [Some(w), w.strip_suffix("es"), w.strip_suffix('s')].contains(&Some(t.0))));
@@ -235,10 +257,11 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         Some(a) => cast.iter().find(|c| Some(c.as_str()) == lead).or(cast.first()).unwrap_or(&a.word).clone(),
         None => cast.first()?.clone(),
     };
-    if actor.is_none() && !beats.iter().any(|b| b.deed != Deed::Steam) {
+    if actor.is_none() && !beats.iter().any(|b| b.deed != Deed::Steam) && crate::sets::stands(&crate::actor::quiet(text)).is_none() {
         return None;
     }
-    let share: &[f64] = match cast.len() { 1 => &[0.8], 2 => &[0.54, 0.34], _ => &[0.42, 0.26, 0.22] };
+    let low_and_high = cast.len() == 2 && cast.iter().any(|c| crate::actor::SMALL.contains(&c.as_str())) && cast.iter().any(|c| ROOTED.contains(&c.as_str()));
+    let share: &[f64] = match cast.len() { 1 => &[0.8], 2 if low_and_high => &[0.45, 0.45], 2 => &[0.54, 0.34], _ => &[0.42, 0.26, 0.22] };
     let floor = (h * 0.87).round();
     let zone = actor.as_ref().map_or(0.0, |a| if cast.is_empty() { w * 0.94 } else { a.zone(w, h, floor) });
     let room = w - zone;
@@ -275,6 +298,9 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             let event = if p.deed == Deed::Fall { "lands" } else { "ends" };
             let wait = if b.caused { 0.0 } else { (spread - 0.8).max(0.2) };
             free += wait;
+            if p.deed == Deed::Go {
+                return format!("{}s", num(free));
+            }
             let cause = format!("#{} {event}", p.who);
             out.plot.links.push((cause.clone(), format!("#{}", b.who)));
             if wait > 0.0 { format!("{cause} + {}s", num(wait)) } else { cause }
@@ -284,7 +310,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         }
         if b.deed == Deed::Fall {
             out.plot.falls.push((format!("#{}", b.who), "#floor".into()));
-        } else if b.deed != Deed::Steam {
+        } else if b.deed != Deed::Steam && b.deed != Deed::Go {
             out.plot.moved.push(format!("#{}", b.who));
         }
         at.push((b.who.clone(), words));
@@ -294,6 +320,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             Deed::Rise => 0.8,
             Deed::Turn | Deed::Steam => 1.2,
             Deed::Light => 1.0,
+            Deed::Go => 1.7,
             _ => 0.9,
         };
     }
@@ -321,6 +348,8 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
         } else {
             format!(" at=\"{}\"", at[k].1)
         });
+        let comes = beat.filter(|k| beats[*k].deed == Deed::Go).map(|k| format!(" goes=\"{} at {}s for 1.6s\"", num(cx), num(if k == 0 && actor.is_none() { 0.0 } else { clock[k] })));
+        let when = if comes.is_some() { String::new() } else { when };
         let opens = actor.is_none() && n == 0 && beat == Some(0) && matches!(beats[0].deed, Deed::Rise | Deed::Slide);
         let when = if opens { String::new() } else { when };
         let base = format!("transform-origin: {}px {}px", num(x + wide / 2.0), floor);
@@ -349,7 +378,17 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
             Some(Deed::Light) => " style=\"animation: pulse 0.5s 2 both\"".to_string(),
             _ => String::new(),
         };
-        let thing = format!("<thing name=\"{name}\" id=\"{name}\" x=\"{}\" y=\"{}\" size=\"{}\" colors=\"{colors}\"{when}{how}/>", num(cx), num(cy), num(*size));
+        let colors = crate::natural::natural(name, colors, palette);
+        let many = beat.filter(|k| beats[*k].deed == Deed::Rise && !opens && [format!("{name}s"), format!("{name}es")].iter().any(|m| low.split(|c: char| !c.is_alphanumeric()).any(|w| w == m)));
+        let from = if comes.is_some() { -wide * 0.3 } else { cx };
+        let thing = match many {
+            Some(k) => [(-0.5, 0.0), (0.0, 0.9), (0.5, 1.8)].iter().enumerate().map(|(j, (side, late))| {
+                let (small, x) = (size * 0.86, cx + side * wide);
+                let id = if j == 0 { name.clone() } else { format!("{name}{}", j + 1) };
+                format!("<thing name=\"{name}\" id=\"{id}\" x=\"{}\" y=\"{}\" size=\"{}\" colors=\"{colors}\" at=\"{}s\" style=\"animation: grow 0.8s soft both; transform-origin: {}px {floor}px\"/>", num(x), num(floor - (e.3 - 50.0) * small / 100.0 + 1.0), num(small), num(clock[k] + late), num(x))
+            }).collect::<Vec<_>>().join("\n      "),
+            None => format!("<thing name=\"{name}\" id=\"{name}\" x=\"{}\" y=\"{}\" size=\"{}\" colors=\"{colors}\"{when}{}{how}/>", num(from), num(cy), num(*size), comes.unwrap_or_default()),
+        };
         let beside = beat.filter(|k| words_over.is_some() && beats[*k].deed == Deed::Fall).map(|k| {
             let left = x + wide / 2.0 <= w / 2.0;
             let out_by = if k == 0 { 0.0 } else { wide * 0.3 };
@@ -371,7 +410,7 @@ pub fn flat(seen: &str, (w, h): (f64, f64), long: f64, colors: &str, dark: &str,
     }
     out.things += &steam;
     if let Some(a) = &actor {
-        let shown = a.show((w, h, floor), zone, slot, &order, colors, light == "ffffff");
+        let shown = a.show((w, h, floor), zone, slot, &order, (colors, palette), light == "ffffff");
         out.things += &shown.place;
         out.things += &shown.line;
         if cast.is_empty() {

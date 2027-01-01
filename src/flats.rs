@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 pub const ALL: [(&str, &str, &str, f64); 9] = [
     ("street", "city town road bus taxi house neighbourhood pavement", "houses with windows, lamps, a pavement and a road. lights=\"0 to 1\" turns the windows on one after the other", 0.86),
-    ("room", "home living bedroom wall floor sofa flat apartment interior evening", "a wall with light from a window, a picture, a plant, a lamp and a floor. lights=\"0 to 1\" is the lamp", 0.84),
+    ("room", "attic home living bedroom wall floor sofa flat apartment interior evening", "a wall with light from a window, a picture, a plant, a lamp and a floor. lights=\"0 to 1\" is the lamp", 0.84),
     ("shelf", "shelves book books library shop store bookshop pantry", "a wall of shelves full of books and jars", 0.88),
     ("desk", "table office work app calendar study school laptop kitchen counter", "a table before a wall with window light, a mug, a lamp and books. lights=\"0 to 1\" is the lamp", 0.76),
     ("hills", "nature mountain mountains field forest park trail garden travel morning farm grass meadow fence rabbit hedgehog", "ridges behind each other, a low sun, trees and a meadow", 0.86),
