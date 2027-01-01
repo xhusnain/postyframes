@@ -21635,6 +21635,10 @@ fn every_recipe_can_be_copied_into_a_world() {
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
+    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\"")] {
+        let (text, soft, _) = draft_of(&d, "3D", name, brief);
+        assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE"), "{text}\n{soft}");
+    }
     let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
     assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\"") && !text.contains("\"swings open\""), "{text}\n{lockers}");
     let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops. Then the bell on the handlebar rings once.");
