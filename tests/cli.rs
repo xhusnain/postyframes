@@ -22438,6 +22438,7 @@ fn css_written_in_other_ways_draws_the_same_picture() {
         ("clip-path: path('M0 0 L200 0 L100 120 Z')", "clip-path: polygon(0px 0px, 200px 0px, 100px 120px)"),
         ("animation-name: grow; animation-duration: 2s; animation-timing-function: linear", "animation: grow 2s linear"),
         ("overflow-x: hidden; white-space: nowrap", "overflow: hidden; white-space: nowrap"),
+        ("-webkit-animation: grow 2s linear; -webkit-box-shadow: 0 0 20px #000", "animation: grow 2s linear; box-shadow: 0 0 20px #000"),
         ("font-family: 'Nowhere Sans', 'Instrument Serif'", "font-family: 'Instrument Serif'"),
     ] {
         film(&f, &inner(a));
@@ -22451,6 +22452,12 @@ fn css_written_in_other_ways_draws_the_same_picture() {
         assert!(shot(&f) == shot(&g), "{a}{k}\n{b}{l}");
     }
     let long = |css: &str| format!("<div style=\"width: 100px; font-size: 30px; {css}\">supercalifragilistic</div>");
+    film(&f, "<style>@-webkit-keyframes blink { from { opacity: 0 } } @keyframes blink { from { opacity: 1 } }</style><p style=\"animation: blink 2s both\">Hi</p>");
+    film(&g, "<p>Hi</p>");
+    assert!(shot(&f) == shot(&g));
+    film(&f, "<style>@-webkit-keyframes wide { from { width: 100px } to { width: 100px } }</style><div style=\"height: 40px; background: #c33; animation: wide 2s both\"></div>");
+    film(&g, "<div style=\"height: 40px; width: 100px; background: #c33\"></div>");
+    assert!(shot(&f) == shot(&g));
     film(&f, &long("overflow-wrap: break-word"));
     film(&g, &long("word-break: break-word"));
     assert!(shot(&f) == shot(&g));

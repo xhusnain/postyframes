@@ -821,9 +821,9 @@ function wave(t, frame) {
 
 | Library | |
 |---|---|
-| d3, d3 maps with topojson, Observable Plot, GSAP (SplitText, DrawSVG, MotionPath), anime.js 3 and 4, Motion, SVG.js, Rough.js, Vivus, flubber, dagre, matter.js, simplex-noise, SplitType, Typed.js, jQuery, React 18 (browser build, `React.createElement`) | works |
+| d3, d3 maps with topojson, Observable Plot, GSAP (SplitText, DrawSVG, MotionPath), anime.js 3 and 4, Motion, SVG.js, Rough.js, Vivus, flubber, dagre, matter.js, simplex-noise, SplitType, Typed.js, jQuery, lottie-web, popmotion, CountUp.js, Zdog, React 18 (browser build, `React.createElement`) | works |
 | Chart.js 4 and ECharts 5 and 6 (canvas or SVG renderer; their own animation plays), with gradients and shadows | works |
-| p5 in 2D, Snap.svg | works partly: no blend modes, image pixels or pattern fills on a canvas, and no 3D |
+| p5 1.x in 2D (2.x stops with an error), Snap.svg | works partly: no blend modes, image pixels or pattern fills on a canvas, and no 3D |
 | three.js from r147 on, with its controls, geometries and GLTFLoader | works, see below |
 | Other WebGL (write a `<world>`), KaTeX, d3-cloud, textures.js, and code that waits for clicks or the network | does not |
 
@@ -1039,7 +1039,7 @@ offer,Order now,Jetzt bestellen,اطلب الآن,今すぐ注文
 
 ## CSS that works
 
-As in a browser: flex, grid, `position`, sizes, `overflow: hidden`, borders, `box-shadow` (`inset` too), `outline`, `mix-blend-mode` (light leak: a drifting `screen` gradient), `vertical-align: super` (`sub`, `middle`, `top`, `0.3em`; the line grows), all text properties, `word-spacing`, `font: 700 40px/1.1 Inter`. `background`: colours, `url(a.png) center / cover`, `background-size: 40px 40px` (tiles), `linear-gradient`, `conic-gradient(from 90deg, …)`, `radial-gradient`, `repeating-linear-gradient`, `background-clip: text`. `filter: blur()`, `drop-shadow()` and 44 effects (`postyframes guide effects`), `clip-path: inset()`, `circle()`, `ellipse()`, `polygon()`, gradient `mask-image`, `backdrop-filter: blur(30px)` (frosted glass: thin light border). `rotate`, `scale`, `translate` alone or in `@keyframes`. `transition` does nothing: use `animation`. Units `px % em rem vw vh vmin vmax fu`. `var()`, `calc()`, `clamp()`. `::before` with `content`.
+As in a browser: flex, grid, `position`, sizes, `overflow: hidden`, borders, `box-shadow` (`inset` too), `outline`, `mix-blend-mode` (light leak: a drifting `screen` gradient), `vertical-align: super` (`sub`, `middle`, `top`, `0.3em`), all text properties, `word-spacing`, `font: 700 40px/1.1 Inter`. `background`: colours, `url(a.png) center / cover`, `background-size: 40px 40px` (tiles), `linear-gradient`, `conic-gradient(from 90deg, …)`, `radial-gradient`, `repeating-linear-gradient`, `background-clip: text`. `filter: blur()`, `drop-shadow()` and 44 effects (`postyframes guide effects`), `clip-path: inset()`, `circle()`, `ellipse()`, `polygon()`, gradient `mask-image`, `backdrop-filter: blur(30px)` (frosted glass). `rotate`, `scale`, `translate` alone or in `@keyframes`. `transition` does nothing: use `animation`. Units `px % em rem vw vh vmin vmax fu`. `var()`, `calc()`, `clamp()`. `::before` with `content`.
 
 Fonts inside: Inter (default), Bricolage Grotesque, Instrument Serif, JetBrains Mono. Others: a `fonts` folder beside the film. `<pre>` keeps breaks and spaces; `<code>`, `<kbd>`, `<samp>` are fixed-width. `<hr>`, `<button>`, `<dl>`, `<sub>`, `<sup>`, `<ins>`, `<var>`, `<dfn>`, `<table>` work. Anything unknown gives an error with its line, an attribute that does nothing is named (`data-…` is yours).
 
@@ -1051,6 +1051,7 @@ Beside what "CSS that works" names:
 - Lines: `thin`, `medium`, `thick`; `dashed` and `dotted` also on one side and on `outline`; up to four colours in `border-color`.
 - Also `content: attr()` and `counter()` with `counter-reset` and `counter-increment`, and dashed, dotted, double and wavy underlines.
 - Movement: `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`. `transform: matrix()`, and `translate3d`, `rotate3d` that stay flat.
+- Old `-webkit-` spellings of `animation`, `transform`, `box-shadow`, `border-radius` and `@keyframes` are read.
 - Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
 
 Not as in a browser: a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.

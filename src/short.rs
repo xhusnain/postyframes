@@ -36,8 +36,15 @@ const OTHER: [(&str, &str); 4] = [("grid-gap", "gap"), ("grid-row-gap", "row-gap
 
 const MOVE: [&str; 7] = ["animation-name", "animation-duration", "animation-timing-function", "animation-delay", "animation-iteration-count", "animation-direction", "animation-fill-mode"];
 
+const PREFIXED: [&str; 7] = ["animation", "transform", "transform-origin", "box-shadow", "border-radius", "box-sizing", "transition"];
+
+fn unprefixed(name: &str) -> Option<&str> {
+    let bare = ["-webkit-", "-moz-", "-ms-"].iter().find_map(|p| name.strip_prefix(p))?;
+    (PREFIXED.contains(&bare) || MOVE.contains(&bare)).then_some(bare)
+}
+
 pub fn known(name: &str) -> bool {
-    name == "font" || name == "flex-flow" || OTHER.iter().any(|o| o.0 == name) || logical(name).is_some()
+    name == "font" || name == "flex-flow" || OTHER.iter().any(|o| o.0 == name) || unprefixed(name).is_some() || logical(name).is_some()
 }
 
 pub fn moved(all: &mut Vec<(Decl, u8)>, value: impl Fn(&str) -> String) {
@@ -108,6 +115,8 @@ fn flow(v: &str) -> Result<Vec<(String, String)>, String> {
 pub fn long(d: &Decl, value: &str, rtl: bool) -> Result<Vec<Decl>, String> {
     let made = if let Some(o) = OTHER.iter().find(|o| o.0 == d.name) {
         vec![(o.1.to_string(), value.to_string())]
+    } else if let Some(bare) = unprefixed(&d.name) {
+        vec![(bare.to_string(), value.to_string())]
     } else if d.name == "font" {
         font(value)?
     } else if d.name == "flex-flow" {
