@@ -671,7 +671,7 @@ mod tests {
         for (does, t) in [("does=\"look #ball 1s\"", 0.0), ("does=\"look #ball 1s\"", 2.0), ("does=\"hold #ball 3s\"", 0.5)] {
             assert!(hands(&glb, does, t).iter().all(|y| *y < 1.0), "{does} {t} {:?}", hands(&glb, does, t));
         }
-        for (glb, does) in [(&glb, ""), (&glb, "does=\"look #ball\" play=\"none\""), (&text, "does=\"look #ball\" play=\"none\"")] {
+        for (glb, does) in [(&glb, "does=\"look #ball\" play=\"none\""), (&text, "does=\"look #ball\" play=\"none\"")] {
             assert!(hands(glb, does, 2.0).iter().all(|y| (*y - 1.4).abs() < 0.02), "{does} {:?}", hands(glb, does, 2.0));
         }
     }

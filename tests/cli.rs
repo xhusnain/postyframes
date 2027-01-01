@@ -6440,10 +6440,10 @@ fn a_brief_about_things_the_library_lacks_gets_a_frame_with_their_places_and_no_
         (text, std::fs::read_to_string(&f).unwrap(), told)
     };
     let (said, film, told) = write("Flat films", "A trouser knee fills the screen and a tear rips across it. A needle dives in and out, and its red thread pulls the two edges together into a small star patch.");
-    assert!(said.contains("All that is there can stay") && said.contains("free room, floor and time: knee, tear, needle, thread, patch"), "{said}");
-    assert!(!film.contains("<thing ") && !film.contains("stroke-dasharray") && film.contains("<set name=\"wall\"") && film.contains("data-empty=\"knee\"") && film.contains("<let beat2=\"ramp(t, 3.8, 7.0)\"/> <!-- A needle dives in"), "{film}");
+    assert!(said.contains("All that is there can stay") && said.contains("free room, floor and time: knee, tear, thread, patch"), "{said}");
+    assert!(film.matches("<thing ").count() == film.matches("<thing name=\"needle\"").count() && !film.contains("stroke-dasharray") && film.contains("<set name=\"wall\"") && film.contains("data-empty=\"knee\"") && film.contains("<let beat2=\"ramp(t, 3.8, 7.0)\"/> <!-- A needle dives in"), "{film}");
     assert!(film.contains(">We stitch it back</h1>") && film.contains("<ending name=\"Darnwell\""), "{film}");
-    assert!(told.contains("#knee, #tear, #needle, #thread, #patch are each still an empty place"), "{told}");
+    assert!(told.contains("#knee, #tear, #thread, #patch are each still an empty place"), "{told}");
     let (said, film, _) = write("Real 3D scenes", "A plain green hill with a small wooden door. A little boat with one lantern glides on still black water. The camera rises until the whole dome surrounds the boat.");
     assert!(said.contains("A FRAME, not a draft") && film.contains("<group id=\"door\" data-empty=\"door\"") && film.contains("id=\"lantern\"") && film.contains("<shot on=\"hill door boat lantern dome\""), "{said}\n{film}");
     let (said, film, _) = write("Real 3D scenes", "A rough wall with coloured holds and a small round figure that climbs it. A thick mat lies below.");

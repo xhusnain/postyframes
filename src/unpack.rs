@@ -342,7 +342,7 @@ fn plain(mut doc: Value, buffers: &[Vec<u8>]) -> Result<Vec<u8>, String> {
     for (i, a) in made {
         doc["accessors"][i] = a;
     }
-    for i in doc["images"].as_array_mut().into_iter().flatten() {
+    for i in doc.get_mut("images").and_then(Value::as_array_mut).into_iter().flatten() {
         let Some(b) = whole(&i["bufferView"]).and_then(|v| parts.get_mut(v)) else { continue };
         if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") {
             let seen = image::load_from_memory_with_format(b, image::ImageFormat::WebP).map_err(|e| format!("its WebP picture can't be read: {e}"))?;
@@ -352,11 +352,11 @@ fn plain(mut doc: Value, buffers: &[Vec<u8>]) -> Result<Vec<u8>, String> {
         }
         i["mimeType"] = json!(if b.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" });
     }
-    for t in doc["textures"].as_array_mut().into_iter().flatten() {
+    for t in doc.get_mut("textures").and_then(Value::as_array_mut).into_iter().flatten() {
         if t["source"].is_null() && t["extensions"][WEBP]["source"].is_u64() {
             t["source"] = t["extensions"][WEBP]["source"].clone();
         }
-        if let Some(e) = t["extensions"].as_object_mut() {
+        if let Some(e) = t.get_mut("extensions").and_then(Value::as_object_mut) {
             e.remove(WEBP);
         }
     }
@@ -374,7 +374,7 @@ fn plain(mut doc: Value, buffers: &[Vec<u8>]) -> Result<Vec<u8>, String> {
     doc["bufferViews"] = Value::Array(views);
     doc["buffers"] = json!([{"byteLength": bin.len()}]);
     for key in ["extensionsUsed", "extensionsRequired"] {
-        if let Some(a) = doc[key].as_array_mut() {
+        if let Some(a) = doc.get_mut(key).and_then(Value::as_array_mut) {
             a.retain(|x| ![MESHOPT, SMALL, WEBP].iter().any(|n| x == n));
             if a.is_empty() && let Some(d) = doc.as_object_mut() {
                 d.remove(key);
@@ -437,7 +437,7 @@ pub fn gathered(text: &[u8], src: &str, fetch: &dyn Fn(&str) -> Result<Vec<u8>, 
     };
     let mut buffers = doc["buffers"].as_array().into_iter().flatten().map(|b| b["uri"].as_str().map_or(Ok(vec![]), get)).collect::<Result<Vec<_>, _>>()?;
     let mut views = doc["bufferViews"].as_array().cloned().unwrap_or_default();
-    for i in doc["images"].as_array_mut().into_iter().flatten() {
+    for i in doc.get_mut("images").and_then(Value::as_array_mut).into_iter().flatten() {
         let Some(b) = i["uri"].as_str().map(get).transpose()? else { continue };
         views.push(json!({"buffer": buffers.len(), "byteLength": b.len()}));
         buffers.push(b);
@@ -493,7 +493,7 @@ mod tests {
         assert_eq!(still, [0i16, 0, 0, 32767].map(i16::to_le_bytes).concat());
     }
 
-    fn model(extra: &str, image: &str, parts: &[&[u8]]) -> Vec<u8> {
+    fn model(image: &str, parts: &[&[u8]]) -> Vec<u8> {
         let mut bin: Vec<u8> = vec![];
         let views: Vec<Value> = parts.iter().map(|p| {
             bin.resize(bin.len().next_multiple_of(4), 0);
@@ -518,7 +518,6 @@ mod tests {
         doc["bufferViews"][1]["byteStride"] = json!(4);
         let packed = doc["bufferViews"][2].clone();
         doc["bufferViews"][2] = json!({"buffer": 1, "byteLength": 6, "extensions": {MESHOPT: {"buffer": 0, "byteOffset": packed["byteOffset"], "byteLength": packed["byteLength"], "byteStride": 2, "count": 3, "mode": "TRIANGLES"}}});
-        doc["extras"] = json!(extra);
         let mut text = doc.to_string().into_bytes();
         text.resize(text.len().next_multiple_of(4), b' ');
         bin.resize(bin.len().next_multiple_of(4), 0);
@@ -533,7 +532,7 @@ mod tests {
         let corner = [&[0xe1, 0xf0][..], &[0; 16]].concat();
         let mut webp = std::io::Cursor::new(vec![]);
         image::RgbImage::from_pixel(4, 4, image::Rgb([200, 30, 40])).write_to(&mut webp, image::ImageFormat::WebP).unwrap();
-        let glb = model("", r#"{"bufferView": 3, "mimeType": "image/webp"}"#, &[&places, &on, &corner, webp.get_ref()]);
+        let glb = model(r#"{"bufferView": 3, "mimeType": "image/webp"}"#, &[&places, &on, &corner, webp.get_ref()]);
         assert!(gltf::import_slice(&glb).is_err());
         let (doc, buffers, images) = gltf::import_slice(opened(glb.clone()).unwrap()).unwrap();
         let shape = doc.meshes().next().unwrap().primitives().next().unwrap();
@@ -557,6 +556,8 @@ mod tests {
         let asked = std::cell::RefCell::new(vec![]);
         gathered(text, "models/car.gltf", &|u| { asked.borrow_mut().push(u.to_string()); Ok(vec![1, 2, 3]) }).unwrap();
         assert_eq!(*asked.borrow(), ["models/a b.bin", "models/../skin.png"]);
+        let bare = gathered(br#"{"asset": {"version": "2.0"}}"#, "car.gltf", &|_| Ok(vec![])).unwrap();
+        assert!(gltf::import_slice(bare).is_ok());
         let e = gathered(br#"{"images": [{"uri": "file:///etc/hosts"}]}"#, "car.gltf", &|_| Ok(vec![])).unwrap_err();
         assert!(e.contains("is an address"), "{e}");
     }
