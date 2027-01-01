@@ -98,6 +98,8 @@ pub fn things(seen: &str, film: &str) -> Vec<Thing> {
     out
 }
 
+const PLACES: [&str; 30] = ["street", "city", "town", "road", "neighbourhood", "pavement", "room", "bedroom", "apartment", "library", "shop", "store", "bookshop", "kitchen", "office", "school", "field", "forest", "park", "garden", "meadow", "farm", "beach", "sea", "ocean", "lake", "sky", "studio", "village", "hill"];
+
 fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
     let named = title.split_once('(').and_then(|t| t.1.split([')', ' ']).rfind(|w| !w.is_empty())).map(|w| singular(&w.to_lowercase()));
     if named.is_some_and(|w| library(&w, film).is_some() || built(&w, film).is_some()) {
@@ -109,7 +111,7 @@ fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
         return false;
     }
     let there = |t: &Thing| t.drawn.is_some() || film.contains(&format!(" id=\"{}", t.word)) || film.contains(&format!("data-stand-in=\"{}", t.word));
-    let drawn = all.iter().filter(|t| there(t)).count();
+    let drawn = all.iter().filter(|t| there(t) || !film.contains("<world") && PEOPLE.contains(&t.word.as_str())).count();
     !own && all.len() > 1 && !there(&all[0]) && drawn * 2 < all.len()
 }
 
@@ -182,11 +184,18 @@ fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
         if let Some(name) = &t.drawn {
             let e = crate::plot::extent(name);
             let side = (cell * 0.88 / (e.2 - e.0)).min(floor * 0.8 / (e.3 - e.1)) * 100.0;
+            let settles = comes < 0.3 && !open.is_empty() && !stand.iter().any(|t| person(&t.0));
+            if settles {
+                let _ = writeln!(s, "      <let settles{i}=\"1.3 - 0.3*ramp(t, -0.2, 1.3)\"/>\n      <g transform=\"translate({x:.0} {floor:.0}) scale({{settles{i}}}) translate({:.0} {:.0})\">", -x, -floor);
+            }
             let _ = writeln!(s, "      <thing name=\"{name}\" id=\"{}\" x=\"{:.0}\" y=\"{:.0}\" size=\"{side:.0}\" colors=\"{}\"{enters}/>", t.word, x - ((e.0 + e.2) / 2.0 - 50.0) * side / 100.0, floor - (e.3 - 50.0) * side / 100.0 + 1.0, crate::natural::natural(name, &colors, &[]));
+            if settles {
+                s += "      </g>\n";
+            }
         } else {
             let tall = (floor * 0.86).min(cell * 1.9);
             let from = -tall * 0.06;
-            let long = (((x - from) / (tall / 6.86) / 2.6 + 1.5) * 0.46).clamp(1.0, 2.6);
+            let long = (((x - from) / (tall / 6.86) / 2.6 + 1.5) * 0.46).clamp(1.0, 2.6).max(((x - from) / (tall / 6.86) / 2.6 + 1.5) * 0.46);
             let who = |id: &str, x: f64| format!("<person id=\"{id}\" x=\"{from:.0}\" y=\"{floor:.0}\" size=\"{tall:.0}\" does=\"walk {x:.0} for {long:.1}s\"/>");
             let _ = if *again { writeln!(s, "      <g transform=\"translate({w:.0} 0) scale(-1 1)\">{}</g>", who(&format!("{}2", t.word), w - x)) } else { writeln!(s, "      {}", who(&t.word, x)) };
         }
@@ -215,7 +224,9 @@ fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     }
     if let Some((a, b, inner)) = between(&out, "<ending ", "</ending>") {
         if !stand.iter().any(|t| t.0.drawn.as_ref().is_some_and(|n| inner.contains(&format!("name=\"{n}\"")))) {
-            out.replace_range(a..b, "");
+            let hero = stand.iter().find_map(|t| Some((t.0.drawn.as_ref()?, &t.0.word)));
+            let shown = hero.map_or(String::new(), |(n, id)| format!("\n      <svg viewBox=\"0 0 100 100\" style=\"width: 100%\" join=\"#{id}\"><thing name=\"{n}\" x=\"50\" y=\"50\" size=\"100\" colors=\"{}\"/></svg>\n    ", crate::natural::natural(n, &colors, &[])));
+            out.replace_range(a..b, &shown);
         }
     }
     let at = out.find("    <svg id=\"stage\"")?;
@@ -256,6 +267,9 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
 
 pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(String, String)> {
     let mut all = things(seen, film);
+    if !film.contains("<world") {
+        all.retain(|t| t.drawn.is_some() || !crate::flats::ALL.iter().any(|f| f.0 == t.word || f.1.split(' ').any(|w| w == t.word && PLACES.contains(&w))));
+    }
     if !wanted(film, title, &all) {
         return None;
     }

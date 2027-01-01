@@ -766,17 +766,17 @@ fn draft(text: &str, pick: Option<usize>, beside: bool, flat: bool) -> Result<(S
     let (left, top, wide, high) = free.map_or((edge, top, w - 2.0 * edge, high), |b| (b.x0.round(), b.y0.round(), b.width().round(), high));
     let (stage_top, stage_high) = ((top + high + h * 0.03).round(), (h - (top + high + h * 0.03) - edge).round());
     let safe = |x: &str| x.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
-    let shown = crate::plot::viewed(&line("seen"), &head);
+    let shown = crate::pick::joined(&crate::plot::viewed(&line("seen"), &head));
     let seen = shown.to_lowercase();
     let at_word = |name: &str| {
         [format!("{name}es"), format!("{name}s"), name.to_string()].iter().filter_map(|n| seen.match_indices(n.as_str()).find(|(i, _)| !seen[..*i].ends_with(char::is_alphabetic) && !seen[i + n.len()..].starts_with(char::is_alphabetic)).map(|x| x.0)).min()
     };
-    let all = crate::things::all();
-    let naming = crate::meant::naming(&line("seen"));
+    let all = crate::pick::for_brief(&shown);
+    let naming = crate::meant::naming(&crate::pick::joined(&line("seen")));
     let related = |k: &str| at_word(k).filter(|_| [String::new(), "s".into(), "es".into()].iter().any(|e| naming.contains(&format!("{k}{e}"))));
     let found = all.iter().filter_map(|t| at_word(t.0).map(|i| (i, t.0))).min().or_else(|| all.iter().filter_map(|t| t.1.split_whitespace().filter(|w| w.len() > 3).filter_map(|w| related(w)).min().map(|i| (i, t.0))).min());
     let (meant, boxless) = crate::meant::main(&part, &line("seen")).flatten().speaker(&line("seen"));
-    let lead = meant.drawn().filter(|l| at_word(l).is_some());
+    let lead = meant.drawn(&all).filter(|l| at_word(l).is_some());
     let found = lead.and_then(|l| at_word(l).map(|i| (i, l))).or(found);
     let named = found.filter(|f| at_word(f.1).is_some()).map(|f| f.1);
     let gone = meant.not_drawn(found.map(|f| f.1));

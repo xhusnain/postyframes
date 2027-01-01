@@ -108,6 +108,7 @@ mod flicker;
 mod flow;
 mod grounds;
 mod plot;
+mod pick;
 mod preview;
 mod review;
 mod proof;

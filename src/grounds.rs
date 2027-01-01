@@ -231,6 +231,13 @@ fn frames(text: &str, film: &Film, all: &[Line]) -> Option<String> {
     if cast.len() < 2 {
         return None;
     }
+    let mut cast = cast;
+    for t in tags(text, "person").iter().filter(|t| t.0 > stage.0 && t.1 < close) {
+        let Some(id) = value(&text[t.0..t.1], "id") else { continue };
+        if let Some(r) = track::find(film, &format!("#{id}"), 0).and_then(|who| track::screen(film, who, dur - 0.05)) {
+            cast.push((0.0, r - vello_cpu::kurbo::Vec2::new(0.0, top), id));
+        }
+    }
     let (w, room) = (film.w as f64, ground * 0.86);
     let edge = w * 0.05;
     let clean = |whole: Rect, others: &[Rect]| {
