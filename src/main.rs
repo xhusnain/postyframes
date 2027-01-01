@@ -183,6 +183,7 @@ mod vector;
 mod voice;
 mod music;
 mod skies;
+mod slides;
 mod model;
 mod objects;
 mod wish;
@@ -315,6 +316,7 @@ Finish
   refresh films/ -o new/            makes those videos again beside the old ones. Only changed seconds are drawn. Publishes nothing
   embed   film.html -o folder       the video with a small web player, ready to put on a website
                                     --live: no video file, the browser draws the film itself
+                                    --slides: a talk. Each scene is a slide that waits for a key, with a window for the speaker
   captions film.html -o film.srt    the spoken words as a subtitle file for YouTube, LinkedIn or Vimeo. -o film.vtt for a website.
                                     render film.html -o film.mp4 --captions srt writes it beside the video
 
@@ -411,6 +413,7 @@ struct Args {
     data: Option<String>,
     row: Option<usize>,
     live: bool,
+    slides: bool,
     answers: Option<String>,
     film: Option<usize>,
     on: Option<String>,
@@ -436,7 +439,7 @@ struct Args {
 
 impl Args {
     fn none() -> Args {
-        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
+        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, slides: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
     }
 }
 
@@ -461,6 +464,7 @@ fn args() -> Result<Args, String> {
             "--json" => a.json = true,
             "--big" => a.big = true,
             "--live" => a.live = true,
+            "--slides" => (a.live, a.slides) = (true, true),
             "--answers" => a.answers = Some(it.pop_front().ok_or("--answers needs a file, like --answers a.json")?),
             "--fill" => a.fill = true,
             "--setup" => a.setup = true,
@@ -2234,6 +2238,7 @@ fn run() -> Result<bool, String> {
                 let open = film::open_source(Path::new(file), a.size)?;
                 let fixed = if open.is_none() { film::changeable(&film::film_text(Path::new(file))?) } else { vec![] };
                 let src = film::source(Path::new(file), a.size)?;
+                let written = src.clone();
                 let values = film::changeable(open.as_deref().unwrap_or(""));
                 let home0 = Path::new(file).parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
                 let mut bad = vec![];
@@ -2306,8 +2311,15 @@ fn run() -> Result<bool, String> {
                 let about = json!({"title": title, "width": film.w, "height": film.h, "fps": film.fps, "duration": film.dur, "poster": still, "files": names, "clips": clips, "facts": !facts.is_empty(), "sound": !film.cues.is_empty(), "back": film.back > 0.0, "clear": film.clear, "values": values.iter().cloned().collect::<std::collections::BTreeMap<String, String>>()});
                 std::fs::write(dir.join("film.json"), about.to_string()).map_err(|e| format!("can't write film.json: {e}"))?;
                 std::fs::write(dir.join("postyframes.js"), include_str!("player.js")).map_err(|e| format!("can't write the player: {e}"))?;
-                let page = include_str!("live.html").replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string());
+                let talk = a.slides.then(|| slides::plan(open.as_deref().unwrap_or(&written), &film)).transpose()?;
+                let page = talk.as_ref().map(|t| slides::page(&title, &film, t)).unwrap_or_else(|| include_str!("live.html").replace("__TITLE__", &title).replace("__W__", &film.w.to_string()).replace("__H__", &film.h.to_string()));
                 std::fs::write(dir.join("index.html"), page).map_err(|e| format!("can't write the page: {e}"))?;
+                if let Some(t) = &talk {
+                    let (n, stops) = (t.as_array().map_or(0, Vec::len), t.as_array().into_iter().flatten().filter_map(|s| s["stops"].as_array()).map(Vec::len).sum::<usize>());
+                    let noted = t.as_array().into_iter().flatten().filter(|s| s["note"].as_str().is_some_and(|n| !n.is_empty())).count();
+                    println!("{}  a talk: {n} slides, one for each scene, {stops} steps, {noted} with a speaker's note. Serve the folder (python3 -m http.server) and open it: the right arrow, space or a click plays to the next stop and waits there, the left arrow goes back, P opens the speaker's window with the notes, the next picture and the time, B makes the screen black, F fills it. Notes and stops inside a slide: <note for=\"speaker\" stops=\"1.2s 3s\">What to say</note> in its <scene>", dir.join("index.html").display());
+                    return Ok(true);
+                }
                 let weight: u64 = std::fs::read_dir(&dir).into_iter().flatten().flatten().filter_map(|f| f.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum();
                 println!("{}  the live player: the film is drawn in the browser from film.html, with no video file ({:.1} MB in the folder, the engine is fetched on the first play). Put the folder on your site, then:", dir.join("index.html").display(), weight as f64 / 1e6);
                 println!("{frame}");

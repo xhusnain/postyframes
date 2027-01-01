@@ -190,7 +190,7 @@ pub fn drawn(file: &Path, t: &Text) -> String {
     }
     let taken = film::TAKEN.with_borrow(|t| t.clone());
     film::OLD.set(t.parts.clone());
-    let notes: String = crate::note::all(&t.film).iter().map(|n| &t.film[n.all.clone()]).collect();
+    let notes: String = crate::note::every(&t.film).iter().map(|n| &t.film[n.all.clone()]).collect();
     let out = crate::script::expand(&crate::note::strip(&t.film), file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")), &mut vec![]);
     film::OLD.take();
     film::TAKEN.set(taken);
