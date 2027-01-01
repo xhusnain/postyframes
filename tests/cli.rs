@@ -9765,6 +9765,31 @@ fn world_with(body: &str) -> String {
 }
 
 #[test]
+fn a_group_with_melt_is_one_skin_that_joins_and_parts_and_says_what_it_can_not_join() {
+    let d = temp("melt");
+    let f = d.join("f.html");
+    let pair = |word: &str, far: &str| world_with(&format!("<group id=\"two\" pos=\"0 1 0\"{word}><mesh shape=\"sphere\" size=\"1\" pos=\"-{far} 0 0\" color=\"#ff0000\"/><mesh shape=\"sphere\" size=\"1\" pos=\"{far} 0 0\" color=\"#ff0000\"/></group>"));
+    let look = |film: String| {
+        std::fs::write(&f, film).unwrap();
+        let o = d.join("a.png");
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "1", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(o).unwrap().to_rgb8()
+    };
+    let red = |p: &image::RgbImage| p.enumerate_pixels().filter(|(x, _, c)| (238..243).contains(x) && c.0[0] as i32 > c.0[1] as i32 + 60).count();
+    let (plain, joined, apart) = (look(pair("", "0.53")), look(pair(" melt=\"0.4\"", "0.53")), look(pair(" melt=\"0.4\"", "1.2")));
+    assert!(red(&plain) == 0 && red(&joined) > 30 && red(&apart) == 0, "{} {} {}", red(&plain), red(&joined), red(&apart));
+    let (code, text) = { std::fs::write(&f, pair(" melt=\"0.4\"", "0.53").replace("shape=\"sphere\" size=\"1\" pos=\"0.53", "shape=\"box\" size=\"1\" pos=\"0.53")).unwrap(); run(&["check", f.to_str().unwrap()]) };
+    assert!(code != 0 && text.contains("shape=\"box\" can't melt with the others") && text.contains("sphere, capsule, limb and strand"), "{text}");
+    std::fs::write(&f, pair(" melt=\"much\"", "0.53")).unwrap();
+    assert!(run(&["check", f.to_str().unwrap()]).1.contains("melt=\"much\""));
+    let arm = look(world_with("<group melt=\"0.2\"><mesh shape=\"sphere\" size=\"1 1.4 1\" pos=\"0 1.2 0\" color=\"#ff0000\"/><mesh shape=\"strand\" path=\"0.3 1 0, 1 {1 + 0.2*sin(t)} 0, 1.8 1.4 0\" size=\"0.3 0.1\" color=\"#00ff00\"/></group>"));
+    let of = |c: usize| arm.pixels().filter(|p| (0..3).all(|k| k == c || p.0[c] as i32 > p.0[k] as i32 + 60)).count();
+    assert!(of(0) > 800 && of(1) > 200, "{} {}", of(0), of(1));
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn ready_things_bounce_and_sound_like_what_they_are_made_of() {
     let d = temp("made");
     let hits = |body: &str| {

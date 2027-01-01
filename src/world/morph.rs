@@ -780,6 +780,7 @@ pub(super) fn twin(th: &Thing, mats: Vec<Mat>, shine: Option<f32>, surface: Opti
         outer: None,
         size: th.size.clone(),
         remake: None,
+        melts: false,
         bend: None,
         tint: None,
         hues: None,

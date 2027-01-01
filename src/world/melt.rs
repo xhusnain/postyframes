@@ -2,6 +2,7 @@ use super::{V3, add, cross, dot, mul, norm, sub};
 
 const FAR: f32 = 6.0;
 const MOST: usize = 6_000_000;
+const SWELL: f32 = 1.2;
 const WIDE: usize = 16;
 const LEAF: usize = 2;
 
@@ -11,6 +12,7 @@ pub struct Bone {
     pub to: V3,
     pub thick: [f32; 2],
     pub of: usize,
+    pub round: Option<[V3; 3]>,
 }
 
 #[derive(Default)]
@@ -37,6 +39,14 @@ struct Near {
 
 impl Bone {
     fn away(&self, p: V3) -> f32 {
+        if let Some(axes) = self.round {
+            let d = sub(p, self.from);
+            let long = axes.map(|a| dot(a, a));
+            let on = [0, 1, 2].map(|i| dot(d, axes[i]) / long[i]);
+            let (far, lean) = (dot(on, on).sqrt(), (0..3).map(|i| on[i] * on[i] / long[i]).sum::<f32>().sqrt());
+            let least = long[0].min(long[1]).min(long[2]).sqrt();
+            return if lean < 1e-6 { -least } else { (far * (far - 1.0) / lean).max(-least) };
+        }
         let (way, here) = (sub(self.to, self.from), sub(p, self.from));
         let [a, b] = self.thick;
         let long = dot(way, way);
@@ -52,7 +62,7 @@ impl Bone {
         dot(sub(p, on), sub(p, on)).sqrt() - (a + (b - a) * k)
     }
 
-    fn room(&self, more: f32) -> (V3, V3) {
+    pub fn room(&self, more: f32) -> (V3, V3) {
         let [a, b] = self.thick;
         ([0, 1, 2].map(|i| (self.from[i] - a).min(self.to[i] - b) - more), [0, 1, 2].map(|i| (self.from[i] + a).max(self.to[i] + b) + more))
     }
@@ -71,7 +81,8 @@ fn melted(each: &[(usize, f32)], soft: f32) -> Near {
         rest = &rest[many..];
     }
     if soft > 0.0 && best.far.abs() < 40.0 * soft {
-        best.far = -soft * sum.ln();
+        let more = best.far + soft * sum.ln();
+        best.far -= soft * SWELL * (1.0 - (-more / (soft * SWELL)).exp());
     }
     best
 }
@@ -108,6 +119,7 @@ impl Field {
         let each: Vec<(usize, f32)> = bones.iter().map(|b| (b.of, b.away(mid))).collect();
         let here = melted(&each, soft);
         let to = [0, 1, 2].map(|i| (from[i] + wide).min(self.n[i]));
+        let round = if bones.iter().any(|b| b.round.is_some()) { round * 1.6 } else { round };
         if here.far.abs() > round + 3.0 * self.cell {
             for z in from[2]..to[2] {
                 for y in from[1]..to[1] {
@@ -235,7 +247,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn ball(at: V3, r: f32, of: usize) -> Bone {
-        Bone { from: at, to: at, thick: [r, r], of }
+        Bone { from: at, to: at, thick: [r, r], of, round: None }
     }
 
     fn lumps(s: &Skin) -> usize {
@@ -291,7 +303,7 @@ mod tests {
     #[test]
     fn the_way_to_a_bone_is_the_shortest_to_any_ball_along_it() {
         for thick in [[0.6, 0.2], [0.2, 0.6], [0.3, 0.3], [0.9, 0.1]] {
-            let b = Bone { from: [0.1, 0.2, 0.0], to: [1.0, 0.9, 0.4], thick, of: 0 };
+            let b = Bone { from: [0.1, 0.2, 0.0], to: [1.0, 0.9, 0.4], thick, of: 0, round: None };
             for i in 0..400 {
                 let p = [(i * 37 % 101) as f32 / 40.0 - 0.8, (i * 53 % 103) as f32 / 40.0 - 0.8, (i * 71 % 107) as f32 / 50.0 - 1.0];
                 let tried = (0..=4000).map(|k| k as f32 / 4000.0).map(|k| {
@@ -302,6 +314,29 @@ mod tests {
                 assert!((b.away(p) - best).abs() < 0.001, "{thick:?} {p:?}: {} and {best}", b.away(p));
             }
         }
+    }
+
+    #[test]
+    fn an_egg_keeps_its_three_sizes_and_is_found_whole() {
+        for (a, b, c) in [(0.5f32, 0.8, 0.5), (0.9, 0.3, 0.5), (0.4, 0.4, 1.0)] {
+            let egg = Bone { from: [0.2, 1.0, 0.0], to: [0.2, 1.0, 0.0], thick: [a.max(b).max(c); 2], of: 0, round: Some([[a, 0.0, 0.0], [0.0, b, 0.0], [0.0, 0.0, c]]) };
+            let s = skin(&[egg], 0.1, 0.03);
+            whole(&s);
+            assert_eq!(lumps(&s), 1);
+            for p in &s.pos {
+                let k = [(p[0] - 0.2) / a, (p[1] - 1.0) / b, p[2] / c];
+                assert!((dot(k, k).sqrt() - 1.0).abs() < 0.03, "{}", dot(k, k).sqrt());
+            }
+        }
+    }
+
+    #[test]
+    fn many_parts_in_one_place_do_not_blow_the_skin_up() {
+        let most = |n: usize| {
+            let bones: Vec<Bone> = (0..n).map(|k| ball([(k as f32).sin() * 0.02, (k as f32).cos() * 0.02, 0.0], 0.5, k)).collect();
+            skin(&bones, 0.05, 0.03).pos.iter().map(|p| dot(*p, *p).sqrt()).fold(0.0, f32::max)
+        };
+        assert!(most(2) < 0.56 && most(12) < 0.58 && most(40) < 0.59, "{} {} {}", most(2), most(12), most(40));
     }
 
     #[test]
@@ -320,7 +355,7 @@ mod tests {
     fn a_strand_of_many_pieces_is_as_thick_as_it_is_told_with_no_bead_in_it() {
         let spot = |k: f32| [k * 2.0, (k * 3.0).sin() * 0.3, 0.0];
         let wide = |k: f32| 0.2 - 0.12 * k;
-        let bones: Vec<Bone> = (0..24).map(|i| (i as f32 / 24.0, (i + 1) as f32 / 24.0)).map(|(a, b)| Bone { from: spot(a), to: spot(b), thick: [wide(a), wide(b)], of: 3 }).collect();
+        let bones: Vec<Bone> = (0..24).map(|i| (i as f32 / 24.0, (i + 1) as f32 / 24.0)).map(|(a, b)| Bone { from: spot(a), to: spot(b), thick: [wide(a), wide(b)], of: 3, round: None }).collect();
         let s = skin(&bones, 0.15, 0.025);
         whole(&s);
         assert_eq!(lumps(&s), 1);
@@ -338,7 +373,7 @@ mod tests {
                     let far = 0.3 + 1.6 * k;
                     [turn.cos() * far, 0.7 - 0.6 * k + 0.25 * (k * 5.0 + t as f32 * 0.7 + arm as f32).sin() * k, turn.sin() * far]
                 };
-                bones.extend((0..14).map(|i| (i as f32 / 14.0, (i + 1) as f32 / 14.0)).map(|(a, b)| Bone { from: spot(a), to: spot(b), thick: [0.22 - 0.18 * a, 0.22 - 0.18 * b], of: arm + 1 }));
+                bones.extend((0..14).map(|i| (i as f32 / 14.0, (i + 1) as f32 / 14.0)).map(|(a, b)| Bone { from: spot(a), to: spot(b), thick: [0.22 - 0.18 * a, 0.22 - 0.18 * b], of: arm + 1, round: None }));
             }
             let clock = std::time::Instant::now();
             let s = skin(&bones, 0.08, 0.035);
