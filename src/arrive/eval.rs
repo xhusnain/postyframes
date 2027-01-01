@@ -267,7 +267,7 @@ impl Run {
         if size > most {
             return false;
         }
-        let cost = if most == MOST_LIST { size * 16 } else { size };
+        let cost = if most == MOST_LIST { size * 16 + 112 } else { size };
         self.built.set(self.built.get().saturating_add(cost));
         self.built.get() <= MOST_BUILT
     }
@@ -610,7 +610,7 @@ impl Run {
                         },
                     }
                 }
-                V::Obj(Rc::new(out))
+                if self.room(out.len(), MOST_LIST) { V::Obj(Rc::new(out)) } else { much() }
             }
             E::Spread(inner) => self.eval(inner, s, file),
             E::Member(of, name, line) => {

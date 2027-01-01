@@ -47,6 +47,7 @@ struct Reader<'a> {
 }
 
 const MOST_MADE: usize = 50_000;
+const DEEPEST: usize = 300;
 const MOST_KEPT: usize = 20_000_000;
 
 const UNITLESS: [&str; 16] = ["opacity", "z-index", "font-weight", "line-height", "flex", "flex-grow", "flex-shrink", "order", "zoom", "scale", "fill-opacity", "stroke-opacity", "stroke-width", "stroke-dashoffset", "stroke-dasharray", "aspect-ratio"];
@@ -137,13 +138,19 @@ impl Reader<'_> {
                         _ => i.to_string(),
                     };
                     let path = format!("{}.{key}", p.path);
-                    self.render(x, Place { path: &path, ..p }, out);
+                    self.deep += 1;
+                    if self.deep < DEEPEST {
+                        self.render(x, Place { path: &path, ..p }, out);
+                    } else {
+                        self.lose(p.path, "lists nested more than 300 deep are left out");
+                    }
+                    self.deep -= 1;
                 }
             }
             V::Lost(r) => self.lose(p.path, r),
             V::El(e) => {
                 self.deep += 1;
-                if self.deep < 150 {
+                if self.deep < DEEPEST {
                     self.element(e, p, out);
                 } else {
                     self.lose(&e.place, "components that contain themselves are not read");

@@ -166,10 +166,18 @@ pub fn start(file: &Path, out: Option<&str>, size: Option<(u32, u32)>) -> Result
     }
     match kind(file) {
         Some(Kind::Frames(index)) => frames::start(&index, &to),
-        Some(Kind::React(at)) => react::start(&at, &to),
+        Some(Kind::React(at)) => deep(|| react::start(&at, &to)),
         Some(Kind::Figma(design)) => figma::start(&design, &to),
         None => Err(format!("{} is not a project that can be brought in", file.display())),
     }
+}
+
+fn deep<T: Send>(job: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| match std::thread::Builder::new().stack_size(512 << 20).spawn_scoped(s, job).map(|t| t.join()) {
+        Ok(Ok(made)) => made,
+        Ok(Err(why)) => std::panic::resume_unwind(why),
+        Err(why) => panic!("no room to read the project: {why}"),
+    })
 }
 
 fn cure(film: String, path: &Path, report: &mut Report) -> (String, Option<String>) {

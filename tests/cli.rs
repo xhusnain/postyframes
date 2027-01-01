@@ -23594,6 +23594,18 @@ fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
     std::fs::write(dir.join("Ad.tsx"), r#"import React from "react";
 
 const Twice: React.FC = () => <><Twice /><Twice /></>;
+const nest = () => {
+  let all = ["bottom"];
+  for (let i = 0; i < 150000; i++) all = [all];
+  return all;
+};
+const link = () => {
+  let all = { end: 1 };
+  for (let i = 0; i < 80000; i++) all = { next: all };
+  return all;
+};
+const deep = nest();
+const chain = link();
 
 export default () => {
   let word = "x";
@@ -23606,6 +23618,8 @@ export default () => {
       <p>{word}</p>
       <p>{"y".repeat(10000).repeat(10000)}</p>
       <p>{list.length}</p>
+      <p>{deep}</p>
+      <p>{chain.end}</p>
       <Twice />
     </div>
   );
@@ -23616,7 +23630,7 @@ export default () => {
     let (code, said) = run(&["start", dir.join("Ad.tsx").to_str().unwrap(), "-o", film.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");
     assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
-    for part in ["Ad.tsx:13, ", "Ad.tsx:14", ": the code builds too much to be read", "more than 50,000 elements in one frame"] {
+    for part in ["Ad.tsx:25, ", "Ad.tsx:26", "nested more than 300 deep", ": the code builds too much to be read", "more than 50,000 elements in one frame"] {
         assert!(said.contains(part), "no {part} in:\n{said}");
     }
     assert!(std::fs::read_to_string(&film).unwrap().contains("Still here"));
