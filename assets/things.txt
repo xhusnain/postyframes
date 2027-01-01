@@ -1481,3 +1481,249 @@
 - leg-back
 <path d="M29 62 L29 87" fill="none" stroke="$a" stroke-width="7.5" stroke-linecap="round"/>
 <path d="M25.2 89.0 h9.5" fill="none" stroke="$c" stroke-width="6.0" stroke-linecap="round"/>
+= plate | dinnerplate dinner meal dish serving tableware restaurant
+<ellipse cx="50" cy="70" rx="47" ry="24" fill="$d" opacity="0.25"/>
+<ellipse cx="50" cy="65" rx="47" ry="25" fill="$b"/>
+<ellipse cx="50" cy="61" rx="47" ry="25" fill="$c"/>
+<ellipse cx="50" cy="61" rx="41" ry="21" fill="none" stroke="$a" stroke-width="3.5"/>
+<ellipse cx="50" cy="63" rx="28" ry="13.5" fill="$d" opacity="0.13"/>
+<ellipse cx="50" cy="65" rx="26" ry="11.5" fill="$c"/>
+<path d="M19 51 Q28 45 39 43" fill="none" stroke="$a" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+= friededgg | fried egg eggs breakfast yolk omelette
+- white
+<path d="M10 66 Q2 50 18 42 Q24 24 46 30 Q62 18 76 34 Q96 38 92 58 Q100 78 78 82 Q66 94 48 86 Q30 94 22 82 Q6 82 10 66 Z" fill="$d" opacity="0.22" transform="translate(1.5 4)"/>
+<path d="M10 66 Q2 50 18 42 Q24 24 46 30 Q62 18 76 34 Q96 38 92 58 Q100 78 78 82 Q66 94 48 86 Q30 94 22 82 Q6 82 10 66 Z" fill="$c"/>
+<path d="M14 66 Q16 76 26 78 M74 76 Q86 74 87 64" fill="none" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.14"/>
+- yolk
+<ellipse cx="51" cy="60" rx="19" ry="17" fill="$d" opacity="0.16"/>
+<circle cx="49" cy="56" r="18" fill="$b"/>
+<path d="M66 52 Q70 68 54 73 Q40 76 34 66 Q46 70 56 66 Q65 62 66 52 Z" fill="$a" opacity="0.45"/>
+<ellipse cx="42" cy="49" rx="5.5" ry="3.8" transform="rotate(-35 42 49)" fill="$c" opacity="0.85"/>
+= spoon | teaspoon tablespoon cutlery silverware utensil soup
+<g transform="rotate(40 50 50)">
+<path d="M46 40 H54 L53 56 Q57 74 56 90 Q56 97 50 97 Q44 97 44 90 Q43 74 47 56 Z" fill="$a"/>
+<ellipse cx="50" cy="23" rx="17" ry="22" fill="$a"/>
+<ellipse cx="50" cy="23" rx="11.5" ry="16" fill="$d" opacity="0.2"/>
+<path d="M42 22 Q42 12 49 9" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+<path d="M50 64 V89" stroke="$c" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>
+</g>
+= fork | cutlery silverware utensil dinner dining restaurant
+<g transform="rotate(40 50 50)">
+<path d="M34 4 Q34 2 36.5 2 Q39 2 39 4 V27 H43 V4 Q43 2 45.5 2 Q48 2 48 4 V27 H52 V4 Q52 2 54.5 2 Q57 2 57 4 V27 H61 V4 Q61 2 63.5 2 Q66 2 66 4 V32 Q66 45 54 48 L53 58 Q57 76 56 90 Q56 97 50 97 Q44 97 44 90 Q43 76 47 58 L46 48 Q34 45 34 32 Z" fill="$a"/>
+<path d="M39 34 Q41 40 46 42" fill="none" stroke="$c" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+<path d="M50 66 V89" stroke="$c" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>
+</g>
+= knife | cutlery blade chef kitchen chopping slicing
+<g transform="rotate(40 50 50)">
+<path d="M41 58 V8 Q42 0 47 2 Q66 18 64 44 L62 58 Z" fill="$c"/>
+<path d="M41 58 V8 Q42 2 45 2 V58 Z" fill="$d" opacity="0.22"/>
+<path d="M58 22 Q61 34 59 50" fill="none" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.25"/>
+<rect x="39" y="56" width="25" height="7" rx="2" fill="$b"/>
+<path d="M42 63 H61 L60 92 Q60 99 51 99 Q43 99 43 92 Z" fill="$a"/>
+<circle cx="51.5" cy="72" r="2.4" fill="$c"/>
+<circle cx="51.5" cy="86" r="2.4" fill="$c"/>
+</g>
+= pan | fryingpan frying skillet cooking kitchen chef
+- body
+<path d="M60 63 L92 44 Q97 42 99 46 Q100 50 96 53 L66 73 Z" fill="$d"/>
+<circle cx="92" cy="49" r="2" fill="$c"/>
+<path d="M4 64 Q6 90 38 90 Q70 90 72 64 Z" fill="$b"/>
+<ellipse cx="38" cy="64" rx="34" ry="16" fill="$a"/>
+<ellipse cx="38" cy="65" rx="28" ry="12" fill="$d"/>
+<path d="M17 63 Q22 57 32 56" fill="none" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
+<path d="M11 74 Q16 83 28 85" fill="none" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.4"/>
+- steam
+<path d="M27 40 Q22 32 27 24 M40 40 Q35 31 40 20 M53 40 Q48 32 53 24" fill="none" stroke="$c" stroke-width="3.4" stroke-linecap="round" opacity="0.7"/>
+= cheese | cheddar emmental gouda dairy wedge deli
+<path d="M6 48 L62 20 Q92 24 95 48 Z" fill="$b"/>
+<path d="M6 48 L62 20 Q92 24 95 48 Z" fill="$c" opacity="0.45"/>
+<path d="M6 48 H95 V84 Q95 88 91 88 H10 Q6 88 6 84 Z" fill="$b"/>
+<path d="M6 48 H95 V53 H6 Z" fill="$d" opacity="0.16"/>
+<circle cx="24" cy="66" r="7" fill="$d" opacity="0.28"/>
+<circle cx="52" cy="76" r="5.5" fill="$d" opacity="0.28"/>
+<circle cx="72" cy="63" r="8.5" fill="$d" opacity="0.28"/>
+<path d="M95 72 Q86 73 87 80 Q88 85 95 84 Z" fill="$d" opacity="0.28"/>
+<ellipse cx="58" cy="34" rx="8" ry="3.8" fill="$d" opacity="0.22"/>
+<ellipse cx="36" cy="40" rx="4.5" ry="2.4" fill="$d" opacity="0.22"/>
+<path d="M11 55 V79" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+= carrot | carrots vegetable veggie orange root harvest
+- leaves
+<path d="M64 31 Q55 18 58 6 Q68 14 67 29 Z M68 30 Q72 10 85 4 Q87 20 72 32 Z M70 34 Q83 24 96 28 Q87 40 72 37 Z" fill="$b"/>
+<path d="M66 30 L60 12 M70 31 L82 10 M71 35 L90 29" fill="none" stroke="$d" stroke-width="1.2" stroke-linecap="round" opacity="0.35"/>
+- root
+<path d="M60 27 Q74 25 78 40 Q78 46 72 50 Q44 76 12 95 Q7 97 8 92 Q26 60 48 34 Q53 28 60 27 Z" fill="$a"/>
+<path d="M78 40 Q78 46 72 50 Q44 76 12 95 Q46 66 66 42 Z" fill="$d" opacity="0.15"/>
+<path d="M49 40 L57 46 M63 52 L55 48 M34 60 L41 64 M24 75 L29 77 M60 34 L64 37" fill="none" stroke="$d" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+<path d="M47 43 Q36 55 28 67" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+= tomato | tomatoes vegetable salad ketchup ripe
+<path d="M50 28 Q72 18 87 34 Q99 52 89 74 Q76 95 50 94 Q24 95 11 74 Q1 52 13 34 Q28 18 50 28 Z" fill="$a"/>
+<path d="M87 34 Q99 52 89 74 Q76 95 50 94 Q78 84 85 66 Q91 50 87 34 Z" fill="$d" opacity="0.18"/>
+<path d="M20 52 Q20 40 30 35" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+<path d="M50 30 Q42 22 26 27 Q40 30 41 34 Q34 38 33 46 Q44 40 50 35 Q54 44 62 47 Q61 38 57 34 Q66 30 77 33 Q66 22 50 30 Z" fill="$b"/>
+<path d="M50 31 Q48 18 55 10" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 31 Q48 18 55 10" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round" opacity="0.2"/>
+= banana | bananas fruit tropical smoothie potassium
+<path d="M80 16 L86 14 Q90 20 88 26 Q98 60 70 80 Q46 96 14 82 Q6 78 10 73 Q40 74 60 60 Q76 46 78 26 Z" fill="$b"/>
+<path d="M88 26 Q98 60 70 80 Q46 96 14 82 Q44 86 64 74 Q88 58 83 25 Z" fill="$d" opacity="0.14"/>
+<path d="M84 28 Q86 54 64 69 Q44 82 18 78" fill="none" stroke="$d" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
+<path d="M79 17 L78 8 L85 6 L87 15 Z" fill="$d"/>
+<path d="M14 73 Q7 74 10 79 Q12 82 16 81 Z" fill="$d"/>
+<path d="M76 34 Q72 50 60 59" fill="none" stroke="$c" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+= orange | oranges mandarin tangerine citrus fruit juice
+<circle cx="50" cy="57" r="37" fill="$a"/>
+<path d="M75 30 Q92 50 84 72 Q74 93 50 94 Q74 82 80 64 Q84 48 75 30 Z" fill="$d" opacity="0.16"/>
+<circle cx="66" cy="66" r="1.6" fill="$d" opacity="0.28"/>
+<circle cx="56" cy="76" r="1.6" fill="$d" opacity="0.28"/>
+<circle cx="70" cy="52" r="1.6" fill="$d" opacity="0.28"/>
+<circle cx="42" cy="82" r="1.6" fill="$d" opacity="0.28"/>
+<circle cx="30" cy="68" r="1.6" fill="$d" opacity="0.28"/>
+<path d="M23 50 Q25 36 37 29" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+<path d="M50 22 L43 24 L49 27 L47 32 L53 27 L59 30 L56 24 Z" fill="$d" opacity="0.6"/>
+<path d="M52 22 Q62 4 84 10 Q74 28 52 22 Z" fill="$b"/>
+<path d="M55 21 Q66 14 77 13" fill="none" stroke="$d" stroke-width="1.3" stroke-linecap="round" opacity="0.4"/>
+= lemon | lemons citrus lime sour lemonade zest
+<g transform="rotate(-20 50 58)">
+<path d="M4 58 Q4 52 12 52 Q24 28 50 28 Q76 28 88 52 Q96 52 96 58 Q96 64 88 64 Q76 88 50 88 Q24 88 12 64 Q4 64 4 58 Z" fill="$b"/>
+<path d="M88 64 Q76 88 50 88 Q24 88 12 64 Q30 78 50 78 Q76 78 88 64 Z" fill="$d" opacity="0.14"/>
+<path d="M23 50 Q31 38 45 37" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+<circle cx="64" cy="54" r="1.5" fill="$d" opacity="0.28"/>
+<circle cx="72" cy="64" r="1.5" fill="$d" opacity="0.28"/>
+<circle cx="56" cy="68" r="1.5" fill="$d" opacity="0.28"/>
+<circle cx="42" cy="64" r="1.5" fill="$d" opacity="0.28"/>
+</g>
+<path d="M56 30 Q62 10 86 12 Q80 32 56 30 Z" fill="$a"/>
+<path d="M59 28 Q68 20 79 17" fill="none" stroke="$c" stroke-width="1.3" stroke-linecap="round" opacity="0.6"/>
+= strawberry | strawberries berry berries fruit jam
+<path d="M50 30 Q82 20 90 40 Q96 58 72 80 Q58 95 50 95 Q42 95 28 80 Q4 58 10 40 Q18 20 50 30 Z" fill="$a"/>
+<path d="M90 40 Q96 58 72 80 Q58 95 50 95 Q74 76 80 60 Q88 48 90 40 Z" fill="$d" opacity="0.18"/>
+<path d="M22 43 v4 M36 50 v4 M52 46 v4 M68 50 v4 M80 42 v4 M28 61 v4 M45 63 v4 M61 63 v4 M73 63 v4 M39 76 v4 M55 77 v4 M50 88 v2" fill="none" stroke="$c" stroke-width="2.8" stroke-linecap="round" opacity="0.85"/>
+<path d="M50 30 L22 18 L38 32 L28 44 L46 37 L51 48 L57 37 L75 43 L63 31 L80 18 L58 24 Z" fill="$b"/>
+<path d="M50 30 Q48 16 56 8" fill="none" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 30 Q48 16 56 8" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round" opacity="0.25"/>
+= pear | pears fruit orchard juicy
+<path d="M50 20 Q63 20 65 36 Q66 46 74 54 Q86 66 80 80 Q74 95 60 93 Q54 91 50 92 Q46 91 40 93 Q26 95 20 80 Q14 66 26 54 Q34 46 35 36 Q37 20 50 20 Z" fill="$b"/>
+<path d="M65 36 Q66 46 74 54 Q86 66 80 80 Q74 95 60 93 Q74 82 72 68 Q70 56 62 48 Q58 40 60 26 Q64 29 65 36 Z" fill="$a" opacity="0.55"/>
+<path d="M29 74 Q28 65 36 57" fill="none" stroke="$c" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+<path d="M50 22 Q49 12 55 5" fill="none" stroke="$d" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M52 15 Q64 4 78 12 Q68 24 52 15 Z" fill="$a"/>
+<circle cx="45" cy="80" r="1.3" fill="$d" opacity="0.35"/>
+<circle cx="58" cy="74" r="1.3" fill="$d" opacity="0.35"/>
+<circle cx="52" cy="66" r="1.3" fill="$d" opacity="0.35"/>
+= avocado | avocados guacamole vegan toast healthy
+<path d="M50 5 Q66 5 68 26 Q69 36 78 46 Q90 62 82 78 Q72 96 50 96 Q28 96 18 78 Q10 62 22 46 Q31 36 32 26 Q34 5 50 5 Z" fill="$d"/>
+<path d="M50 11 Q62 11 63 27 Q64 39 73 49 Q84 63 77 76 Q69 90 50 90 Q31 90 23 76 Q16 63 27 49 Q36 39 37 27 Q38 11 50 11 Z" fill="$b"/>
+<path d="M50 18 Q57 18 58 30 Q59 42 67 51 Q76 63 71 73 Q65 84 50 84 Q35 84 29 73 Q24 63 33 51 Q41 42 42 30 Q43 18 50 18 Z" fill="$c" opacity="0.7"/>
+<circle cx="50" cy="66" r="16" fill="$a"/>
+<circle cx="50" cy="66" r="16" fill="$d" opacity="0.38"/>
+<path d="M62 56 Q70 70 58 79 Q49 85 40 78 Q54 80 60 72 Q66 66 62 56 Z" fill="$d" opacity="0.3"/>
+<ellipse cx="44" cy="60" rx="4.5" ry="3" transform="rotate(-35 44 60)" fill="$c" opacity="0.6"/>
+= croissant | croissants pastry bakery breakfast french
+<ellipse cx="50" cy="88" rx="42" ry="5" fill="$d" opacity="0.18"/>
+<path d="M4 80 Q2 62 18 50 L30 70 Q18 72 12 84 Q6 86 4 80 Z" fill="$b"/>
+<path d="M96 80 Q98 62 82 50 L70 70 Q82 72 88 84 Q94 86 96 80 Z" fill="$b"/>
+<path d="M4 80 Q2 62 18 50 L30 70 Q18 72 12 84 Q6 86 4 80 Z M96 80 Q98 62 82 50 L70 70 Q82 72 88 84 Q94 86 96 80 Z" fill="$a" opacity="0.45"/>
+<path d="M14 55 Q20 34 40 30 L44 70 Q34 68 26 78 Q14 74 14 55 Z" fill="$b"/>
+<path d="M86 55 Q80 34 60 30 L56 70 Q66 68 74 78 Q86 74 86 55 Z" fill="$b"/>
+<path d="M14 55 Q20 34 40 30 L44 70 Q34 68 26 78 Q14 74 14 55 Z M86 55 Q80 34 60 30 L56 70 Q66 68 74 78 Q86 74 86 55 Z" fill="$a" opacity="0.22"/>
+<path d="M33 34 Q50 16 67 34 Q66 58 60 72 Q50 76 40 72 Q34 58 33 34 Z" fill="$b"/>
+<path d="M33 34 Q34 58 40 72 M67 34 Q66 58 60 72 M19 50 Q26 58 26 77 M81 50 Q74 58 74 77" fill="none" stroke="$d" stroke-width="2.4" stroke-linecap="round" opacity="0.4"/>
+<path d="M41 32 Q50 24 59 32 M22 48 Q28 38 37 36 M63 36 Q72 38 78 48" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+= icecube | ice cubes frozen chill cool freezer
+- cube
+<path d="M14 30 Q14 27 18 25 L46 11 Q50 9 54 11 L83 25 Q87 27 87 31 V68 Q87 72 83 74 L54 90 Q50 92 46 90 L18 74 Q14 72 14 68 Z" fill="$c" opacity="0.92"/>
+<path d="M14 30 L50 45 V91 Q48 91 46 90 L18 74 Q14 72 14 68 Z" fill="$a" opacity="0.2"/>
+<path d="M50 45 L87 30 V68 Q87 72 83 74 L54 90 Q52 91 50 91 Z" fill="$a" opacity="0.42"/>
+<path d="M16 29 L50 45 L85 29 M50 45 V89" fill="none" stroke="$c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14 30 Q14 27 18 25 L46 11 Q50 9 54 11 L83 25 Q87 27 87 31 V68 Q87 72 83 74 L54 90 Q50 92 46 90 L18 74 Q14 72 14 68 Z" fill="none" stroke="$a" stroke-width="2.4" stroke-linejoin="round" opacity="0.7"/>
+<path d="M22 42 V62 M29 27 L44 19" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round"/>
+<circle cx="36" cy="66" r="3" fill="$c" opacity="0.8"/>
+<circle cx="66" cy="60" r="2.4" fill="$c" opacity="0.8"/>
+- drip
+<path d="M8 92 Q22 84 40 92 Q52 98 72 93 Q88 90 92 94 Q80 99 50 98 Q18 99 8 92 Z" fill="$a" opacity="0.35"/>
+= sandwich | sandwiches toastie lunch snack deli
+<path d="M10 46 L50 10 Q52 8 54 10 L92 46 Z" fill="$c"/>
+<path d="M10 46 L50 10 Q52 8 54 10 L92 46" fill="none" stroke="$a" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="40" cy="34" r="2" fill="$a" opacity="0.5"/>
+<circle cx="58" cy="28" r="1.6" fill="$a" opacity="0.5"/>
+<circle cx="66" cy="38" r="2.2" fill="$a" opacity="0.5"/>
+<path d="M6 46 Q14 56 22 50 Q30 58 40 50 Q50 58 60 50 Q70 58 80 50 Q88 56 96 46 Z" fill="$b"/>
+<rect x="9" y="53" width="84" height="8" rx="4" fill="$a"/>
+<path d="M8 59 H94 L86 61 L78 71 L70 61 H40 L32 69 L24 61 H8 Z" fill="$b"/>
+<path d="M9 66 Q16 63 24 68 Q36 64 50 68 Q66 64 78 68 Q88 64 93 66 V72 H9 Z" fill="$d" opacity="0.65"/>
+<path d="M8 70 H94 V80 Q94 88 86 88 H16 Q8 88 8 80 Z" fill="$c"/>
+<path d="M8 80 H94 Q94 88 86 88 H16 Q8 88 8 80 Z" fill="$a"/>
+= pancakes | pancake crepe syrup breakfast brunch flapjack
+<ellipse cx="50" cy="83" rx="48" ry="12" fill="$c"/>
+<path d="M12 72 Q12 86 50 86 Q88 86 88 72 L88 66 H12 Z" fill="$a"/>
+<ellipse cx="50" cy="68" rx="38" ry="10" fill="$b"/>
+<path d="M14 58 Q14 70 50 71 Q86 70 86 58 V52 H14 Z" fill="$a"/>
+<ellipse cx="50" cy="54" rx="36" ry="10" fill="$b"/>
+<path d="M16 44 Q16 56 50 57 Q84 56 84 44 V38 H16 Z" fill="$a"/>
+<ellipse cx="50" cy="39" rx="34" ry="11" fill="$b"/>
+<path d="M27 40 Q24 32 42 31 Q58 28 72 34 Q82 40 74 44 Q72 46 72 56 Q72 61 68 61 Q64 61 64 54 Q64 46 58 46 Q52 46 51 50 Q50 66 45 66 Q40 66 40 52 Q40 45 27 40 Z" fill="$d" opacity="0.8"/>
+<path d="M39 28 L55 25 L60 34 L43 38 Z" fill="$c"/>
+<path d="M43 38 L60 34 V37 L43 41 Z" fill="$b"/>
+= milkcarton | milk carton dairy lactose
+<path d="M24 34 L36 16 H76 L84 34 Z" fill="$b"/>
+<path d="M24 34 L36 16 L48 34 Z" fill="$c"/>
+<rect x="36" y="7" width="40" height="10" rx="1.5" fill="$c"/>
+<path d="M36 12 H76" stroke="$d" stroke-width="1" opacity="0.3"/>
+<rect x="24" y="34" width="24" height="62" fill="$c"/>
+<path d="M48 34 H84 V96 H48 Z" fill="$a"/>
+<path d="M24 66 Q30 60 36 66 Q42 72 48 66 V96 H24 Z" fill="$a" opacity="0.85"/>
+<path d="M66 50 Q76 64 76 70 Q76 80 66 80 Q56 80 56 70 Q56 64 66 50 Z" fill="$c"/>
+<path d="M60 70 Q60 75 65 76" fill="none" stroke="$b" stroke-width="2" stroke-linecap="round"/>
+<path d="M29 40 V58" stroke="$d" stroke-width="2.6" stroke-linecap="round" opacity="0.15"/>
+<path d="M48 34 V96" stroke="$d" stroke-width="1.2" opacity="0.25"/>
+= pumpkin | pumpkins halloween squash autumn harvest
+- body
+<ellipse cx="27" cy="62" rx="23" ry="29" fill="$a"/>
+<ellipse cx="73" cy="62" rx="23" ry="29" fill="$a"/>
+<ellipse cx="27" cy="62" rx="23" ry="29" fill="$d" opacity="0.16"/>
+<ellipse cx="73" cy="62" rx="23" ry="29" fill="$d" opacity="0.16"/>
+<ellipse cx="39" cy="62" rx="19" ry="32" fill="$a"/>
+<ellipse cx="61" cy="62" rx="19" ry="32" fill="$a"/>
+<ellipse cx="61" cy="62" rx="19" ry="32" fill="$d" opacity="0.1"/>
+<ellipse cx="50" cy="62" rx="15" ry="33" fill="$a"/>
+<path d="M30 46 Q26 60 30 74" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+<path d="M50 31 Q37 45 37 62 Q37 80 50 94 M50 31 Q63 45 63 62 Q63 80 50 94" fill="none" stroke="$d" stroke-width="1.8" opacity="0.25"/>
+- stem
+<path d="M45 32 Q46 16 58 8 L66 13 Q56 20 56 32 Z" fill="$b"/>
+<path d="M56 28 Q70 16 76 24 Q80 30 74 32" fill="none" stroke="$b" stroke-width="2.4" stroke-linecap="round"/>
+= acorn | acorns oak seed squirrel autumn
+<path d="M22 44 Q20 70 38 84 Q46 90 50 96 Q54 90 62 84 Q80 70 78 44 Z" fill="$a"/>
+<path d="M66 46 Q70 70 52 88 Q54 88 62 84 Q80 70 78 44 Z" fill="$d" opacity="0.18"/>
+<path d="M31 54 Q31 68 40 76" fill="none" stroke="$c" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+<path d="M14 46 Q14 18 50 18 Q86 18 86 46 Q86 52 78 52 H22 Q14 52 14 46 Z" fill="$b"/>
+<path d="M22 32 L42 50 M32 23 L60 50 M48 20 L76 46 M68 25 L42 50 M56 20 L26 49 M80 34 L64 50 M40 21 L18 42" fill="none" stroke="$d" stroke-width="1.6" opacity="0.4"/>
+<path d="M50 20 Q48 10 58 5" fill="none" stroke="$d" stroke-width="5" stroke-linecap="round"/>
+= needle | needles sewing stitch thread tailor
+- thread
+<path d="M74 20 Q96 30 82 46 Q66 60 82 72 Q96 84 70 90 Q40 98 18 86" fill="none" stroke="$a" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M74 20 Q58 14 66 6" fill="none" stroke="$a" stroke-width="3.4" stroke-linecap="round"/>
+- pin
+<path d="M8 95 L64 23 Q70 12 79 8 Q87 6 87 12 Q86 20 76 28 L71 31 Z" fill="$c"/>
+<path d="M8 95 L71 31 L76 28 Q86 20 87 12 Q84 20 72 28 Z" fill="$d" opacity="0.3"/>
+<path d="M8 95 L64 23 Q70 12 79 8 Q87 6 87 12 Q86 20 76 28 L71 31 Z" fill="none" stroke="$d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M71 23 L79 15" fill="none" stroke="$d" stroke-width="4" stroke-linecap="round"/>
+= spool | thread bobbin yarn sewing tailor cotton
+<rect x="22" y="8" width="56" height="14" rx="5" fill="$b"/>
+<rect x="28" y="21" width="44" height="60" fill="$a"/>
+<path d="M28 30 L72 36 M28 40 L72 46 M28 50 L72 56 M28 60 L72 66 M28 70 L72 76" stroke="$d" stroke-width="1.6" opacity="0.28"/>
+<rect x="60" y="21" width="12" height="60" fill="$d" opacity="0.18"/>
+<path d="M35 27 V74" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+<path d="M72 58 Q90 62 84 78 Q78 92 96 94" fill="none" stroke="$a" stroke-width="3" stroke-linecap="round"/>
+<rect x="22" y="80" width="56" height="14" rx="5" fill="$b"/>
+<ellipse cx="50" cy="12" rx="9" ry="2.6" fill="$d" opacity="0.45"/>
+<path d="M27 86 H60" stroke="$c" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/>
+= button | buttons clothing sewing haberdashery
+<circle cx="50" cy="54" r="43" fill="$d" opacity="0.25"/>
+<circle cx="50" cy="50" r="43" fill="$a"/>
+<circle cx="50" cy="50" r="31" fill="$d" opacity="0.16"/>
+<circle cx="50" cy="51.5" r="29" fill="$a"/>
+<circle cx="39" cy="40" r="6" fill="$d"/>
+<circle cx="61" cy="40" r="6" fill="$d"/>
+<circle cx="39" cy="62" r="6" fill="$d"/>
+<circle cx="61" cy="62" r="6" fill="$d"/>
+<path d="M39 40 L61 62 M61 40 L39 62" stroke="$b" stroke-width="5" stroke-linecap="round"/>
+<path d="M16 42 Q22 20 44 12" fill="none" stroke="$c" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
