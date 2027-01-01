@@ -21703,7 +21703,7 @@ fn a_strand_bends_between_things_waves_and_curls() {
     let tied = r##"<group id="body" pos="-1 2 0" turn="0 0 {90*t}"><mesh shape="box" size="0.4" color="#2f6fed"/></group><mesh shape="strand" path="0 1 0, 0.6 1.6 0, #body 1 0 0" size="0.2 0.1" color="#e01010"/>"##;
     let (start, end) = (red("tied", tied, "0"), red("tied", tied, "1"));
     assert!(end[2] + 50 < start[2], "the end goes up with the body: {start:?} {end:?}");
-    let curled = |curl: &str| format!(r##"<mesh shape="strand" path="-1.5 1.5 0, 1.5 1.5 0" size="0.2 0.08" curl="{curl}" color="#e01010"/>"##);
+    let curled = |curl: &str| format!(r##"<mesh shape="strand" path="-1.5 1.5 0, 1.5 1.5 0" size="0.2 0.16 0.12 0.1 0.08" curl="{curl}" color="#e01010"/>"##);
     let (open, rolled) = (red("open", &curled("0"), "0"), red("rolled", &curled("0.8"), "0"));
     assert!(rolled[1] + 40 < open[1] && rolled[2] + 40 < open[2], "the free end rolls up: {open:?} {rolled:?}");
     let wave = r##"<mesh shape="strand" path="-1.5 1.5 0, 1.5 1.5 0" size="0.1" wave="0.3 1 0.5" color="#e01010"/>"##;
@@ -21712,6 +21712,7 @@ fn a_strand_bends_between_things_waves_and_curls() {
     let wrong = |inner: &str| { let file = dir.join("wrong.html"); std::fs::write(&file, film(inner)).unwrap(); run(&["check", file.to_str().unwrap()]) };
     for (inner, say) in [
         (r##"<mesh shape="strand" path="0 0 0"/>"##, "two points or more"),
+        (r##"<mesh shape="strand" path="0 0 0, 0 2 0" size="9 8 7 6 5 4 3 2 1"/>"##, "one to eight"),
         (r##"<mesh shape="strand" path="0 0 0, 0 2 0" wave="0.1 2"/>"##, "how many run along it each second"),
         (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, 1 1 0, #cap"/>"##, "Did you mean #cup?"),
         (r##"<mesh id="cup" shape="box"/><mesh shape="strand" path="0 2 0, #cup" curl="1"/>"##, "held by a thing"),
