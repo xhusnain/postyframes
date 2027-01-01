@@ -31,6 +31,7 @@ mod back;
 mod bare;
 mod behind;
 mod beat;
+mod board;
 mod beside;
 mod brief;
 mod cams;
@@ -1488,6 +1489,10 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let (film, said, plot) = brief::start(text, pick, flat)?;
     let film = drawn::own_colours(&film);
     let part = brief::section(text, pick)?;
+    if let Some((film, said)) = board::instead(&brief::labelled(&part, "seen"), &film, &said) {
+        let (film, wishes) = wish::first(&drawn::own_colours(&film), &asked::around(text, pick)?, &part);
+        return Ok(Drafted { film, said, lively: String::new(), more: String::new(), wishes, told: vec![] });
+    }
     if let Some((film, said)) = frame::instead(part.lines().find(|l| l.starts_with("## ")).unwrap_or(""), &brief::labelled(&part, "seen"), &film, &said) {
         let (film, wishes) = wish::first(&drawn::own_colours(&film), &asked::around(text, pick)?, &part);
         return Ok(Drafted { film, said, lively: String::new(), more: String::new(), wishes, told: vec![] });

@@ -63,7 +63,11 @@ fn heads(sentence: &str) -> Vec<String> {
     }).collect()
 }
 
-fn told(seen: &str) -> Vec<String> {
+pub fn heads_of(text: &str) -> Vec<String> {
+    told(text).iter().flat_map(|s| heads(s)).collect()
+}
+
+pub fn told(seen: &str) -> Vec<String> {
     seen.trim_start_matches(['-', ' ']).split_inclusive(['.', '!', '?']).map(str::trim).filter(|s| s.len() > 3 && !crate::brief::commission(s) && !["make ", "create ", "please "].iter().any(|w| s.to_lowercase().starts_with(w))).map(str::to_string).collect()
 }
 

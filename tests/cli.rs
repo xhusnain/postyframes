@@ -23349,3 +23349,74 @@ fn hdr_without_the_x265_encoder_says_so() {
     let out = Command::new(env!("CARGO_BIN_EXE_postyframes")).env("PATH", &dir).args(["render", film.to_str().unwrap(), "-o", dir.join("a.mp4").to_str().unwrap(), "--hdr"]).output().unwrap();
     assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("libx265"), "{}", String::from_utf8_lossy(&out.stderr));
 }
+
+#[test]
+fn a_brief_that_tells_a_story_gets_a_storyboard_and_no_wrong_hero() {
+    let d = temp("board");
+    let b = d.join("b.md");
+    let drafted = |name: &str, shape: &str, words: &str, seen: &str| {
+        let f = d.join(format!("{name}.html"));
+        std::fs::write(&b, format!("# {name}\n\n- **Shape:** {shape}. **Length:** 12 seconds.\n- **On-screen words, in order:** {words}\n- **Mood:** Hopeful\n- **Colours:** Chalk green (#2F5D4E), sun yellow (#F6C445), paper (#FAF6EC), brick (#B4533C)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        (said, std::fs::read_to_string(&f).unwrap(), run(&["check", f.to_str().unwrap()]).1)
+    };
+    let (said, film, check) = drafted("Paperkite", "Wide (1920x1080)", "\"Too late to learn?\" / \"Tuesday, 7 pm\" / \"Paperkite\"", "An older woman sits alone at a kitchen table under a lamp and folds a letter into a paper kite. The kite lifts off, flies out of the window over the roofs of the town and in through the window of a classroom. There she sits at a desk among others, raises her hand, and the teacher nods.");
+    assert!(said.contains("A STORYBOARD") && said.contains("scene3") && said.contains("teacher"), "{said}");
+    assert_eq!(film.matches("<scene ").count(), 4, "{film}");
+    let live: String = film.split("<!--").enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once("-->").map_or("", |x| x.1) }).collect();
+    assert!(!live.contains("<thing ") && !live.contains("<person ") && !film.contains("<expect"), "{film}");
+    assert!(film.contains("<thing name=\"kite\"") && film.contains("<person id=\"woman1\"") && film.contains("hair=\"#dcdcdc\""), "{film}");
+    assert!(check.contains("#picture1, #picture2, #picture3 are still empty"), "{check}");
+    let (said, film, _) = drafted("Dripwell", "Vertical (1080x1920)", "\"Just a drip?\" / \"Fixed today\" / \"Dripwell\"", "In a kitchen a tap drips into a bucket, faster and faster, until the bucket runs over and a cat on the floor jumps onto a chair. A plumber walks in with a toolbox, tightens the tap with a wrench and the dripping stops. The cat climbs down and drinks from the bucket.");
+    assert!(film.matches("<scene ").count() == 2 && film.contains("beat3") && said.contains("tap"), "{said}{film}");
+    let (said, _, _) = drafted("Short", "Square (1080x1080)", "\"Good tea\" / \"Short\"", "A cup steams on a table. A teapot slides in.");
+    assert!(!said.contains("STORYBOARD"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_shape_in_a_drawing_takes_a_formula_in_its_glow_and_its_shadow() {
+    let d = temp("glow-shape");
+    let f = d.join("f.html");
+    std::fs::write(&f, "<film width=\"400\" height=\"400\" fps=\"10\"><style>film { background: #101020 }</style><scene duration=\"2s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\"><path d=\"M160 160H240V240H160Z\" fill=\"#f08a3c\" glow=\"{60*ramp(t, 1, 1.5)} #f08a3c\"/></svg></scene></film>").unwrap();
+    let near = |at: &str| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", at, "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        image::open(&o).unwrap().to_rgba8().get_pixel(250, 200).0[0]
+    };
+    let (off, on) = (near("0.2"), near("1.8"));
+    assert!(off < 30 && on > off + 40, "{off} {on}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_drawn_person_wears_a_thing_on_the_head_and_changes_the_face() {
+    let d = temp("wears");
+    let f = d.join("f.html");
+    let write = |more: &str| std::fs::write(&f, format!("<film width=\"400\" height=\"400\" fps=\"10\"><style>film {{ background: #ffffff }}</style><scene duration=\"4s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 400\"><person x=\"200\" y=\"1200\" size=\"1150\"{more}/></svg></scene></film>")).unwrap();
+    let shot = |at: &str| {
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", at, "--big", "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        image::open(&o).unwrap().to_rgba8()
+    };
+    let blue = |p: image::RgbaImage| p.pixels().filter(|p| p.0[2] > 200 && p.0[0] < 60 && p.0[1] < 60).count();
+    write(" wears=\"headphones #0000ff until 2s\"");
+    let (on, off) = (blue(shot("1")), blue(shot("3.5")));
+    assert!(on > 1500 && off < 20, "{on} {off}");
+    write("");
+    let plain = shot("1").into_raw();
+    let mut seen = vec![plain];
+    for face in ["calm", "smile", "sad", "wow"] {
+        write(&format!(" face=\"{face}\""));
+        let now = shot("1").into_raw();
+        assert!(!seen.contains(&now), "{face}");
+        seen.push(now);
+    }
+    write(" wears=\"crown\" face=\"angry\"");
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("there is no crown") && said.contains("chefhat"), "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}

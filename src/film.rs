@@ -3217,7 +3217,7 @@ impl Loader<'_> {
 
     fn alive(&mut self, e: ElementRef, tag: &str, own: &Attrs, place: &str) -> Result<Option<vector::Alive>, String> {
         const SHAPE: [&str; 16] = ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "d", "points", "morph"];
-        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
+        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "shadow" | "glow" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
             if k == "color" {
                 return Err(format!("{k} can't hold a formula. To change a colour over time, write {k}=\"currentColor\" and style=\"color: #first; animation: turn 1s 2s both\" with @keyframes turn {{ to {{ color: #next }} }}"));
             }
