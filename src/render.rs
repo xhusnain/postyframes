@@ -303,7 +303,7 @@ pub fn sheet(film: &Film) -> (usize, (u32, u32)) {
 }
 
 fn small(px: Vec<u8>, film: &Film, (w, h): (u32, u32)) -> Option<RgbaImage> {
-    let full = RgbaImage::from_raw(film.w as u32, film.h as u32, over_grey(px))?;
+    let full = RgbaImage::from_raw(film.wide() as u32, film.high() as u32, over_grey(px))?;
     Some(image::imageops::resize(&full, w, h, image::imageops::FilterType::Triangle))
 }
 
@@ -324,7 +324,7 @@ fn decoded(film: &Film, piece: &Path, frames: &[usize], size: (u32, u32)) -> Opt
     let made = frames
         .iter()
         .map(|_| {
-            let mut px = vec![0; film.w as usize * film.h as usize * 4];
+            let mut px = vec![0; film.wide() as usize * film.high() as usize * 4];
             pipe.read_exact(&mut px).ok()?;
             px.as_chunks_mut::<4>().0.iter_mut().filter(|p| p[3] < 255).for_each(|p| {
                 let a = p[3] as u32;
@@ -558,7 +558,7 @@ const LONG: f64 = 60.0 * 1920.0 * 1080.0;
 
 pub fn measure(film: &Film) {
     let everyday: Vec<_> = film.scenes.iter().flat_map(|s| s.nodes.iter().map(move |n| (s.dur, n))).filter_map(|(dur, n)| if let Kind::Clip(c) = &n.kind { c.spots.as_ref().map(|x| (dur, x)) } else { None }).filter(|x| x.1.world.everyday).collect();
-    let size = everyday.iter().map(|x| x.0).sum::<f64>() * film.fps as f64 * film.w as f64 * film.h as f64;
+    let size = everyday.iter().map(|x| x.0).sum::<f64>() * film.fps as f64 * film.wide() as f64 * film.high() as f64;
     let own = !everyday.is_empty() && std::env::var("PF_FIX").map_or(size >= LONG, |v| v == "1");
     everyday.iter().for_each(|x| x.1.world.own.store(own, Ordering::Relaxed));
     if own && !glass(film) {
@@ -666,6 +666,9 @@ pub fn plan(film: &Film, cache: &Path, set: &Set, saved: &str) -> Seconds {
                 if let Some(master) = set.master {
                     master.hash(&mut h);
                 }
+                if film.mag > 1 {
+                    film.mag.hash(&mut h);
+                }
                 if solid && std::env::var("PF_DRAW").is_ok_and(|v| v == "plain") {
                     "plain".hash(&mut h);
                 }
@@ -752,13 +755,13 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         let [held, lists] = chip::stored().map(|b| b as f64 / 1048576.0);
         format!("{frames:.2} s making frames (added over all threads; of it {ready:.2} handing over to the chip, {chip:.2} waiting for the chip, {read:.2} reading back), {colours:.2} s changing colours, {encoder:.2} s waiting for the encoder to take frames, {end:.2} s for it to finish; memory held on the chip {held:.0} MB, {lists:.0} of it for see-through things; the chip was started {} times", chip::starts())
     };
-    let sides = (film.w as usize, film.h as usize);
+    let sides = (film.wide() as usize, film.high() as usize);
     let spare: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(vec![]);
     let all = std::thread::available_parallelism().map_or(4, |n| n.get());
     let free = room::free();
     let limit = room::asked().unwrap_or(free.unwrap_or((4096 * MB as u64).min(usize::MAX as u64) as usize) / 10 * 7);
     let limit = if set.light { limit.min(300 * MB) } else { limit };
-    let px = film.w as usize * film.h as usize;
+    let px = film.wide() as usize * film.high() as usize;
     let chips = if able { chip::room(px, worlds(film).map(|w| w.aa).max().unwrap_or(2), worlds(film).map(|w| w.size).max().unwrap_or(0), limit / 4) } else { 0 };
     let plan_room = fit(px, solid, set.light, all, room::used().saturating_sub(room::stored()) + chips + if set.master.is_some() { px * 8 * BATCH * 2 } else { 0 }, limit);
     let Plan { cores, lanes, .. } = plan_room;
@@ -796,7 +799,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let told = AtomicUsize::new(0);
     let row = Row::new(lanes.min(pieces.len()).max(1));
     let hands = rayon::ThreadPoolBuilder::new().num_threads(cores).build().map_err(|e| e.to_string())?;
-    let size = format!("{}x{}", film.w, film.h);
+    let size = format!("{}x{}", film.wide(), film.high());
     let rate = fps.to_string();
     let quality: &[&str] = if set.draft { &["-preset", "ultrafast", "-crf", "20"] } else { &["-preset", "veryfast", "-crf", "16"] };
     let (input, coding): (&str, Vec<&str>) = match kind {
@@ -839,7 +842,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
                 crate::guard::file(&part);
                 let name = part.to_string_lossy().to_string();
                 let mut cisco = match &own {
-                    Some(lib) => Some(crate::h264::Part::new(lib, film.w as usize, film.h as usize, film.fps as f32, set.draft)?),
+                    Some(lib) => Some(crate::h264::Part::new(lib, film.wide() as usize, film.high() as usize, film.fps as f32, set.draft)?),
                     None => None,
                 };
                 let mut enc = match cisco {
@@ -1050,7 +1053,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         }
         let target = mp4.as_deref().unwrap_or(&fresh);
         let mut file = std::io::BufWriter::new(fs::File::create(target).map_err(|e| failed(e.to_string()))?);
-        crate::h264::mp4(plan.len(), &|i| fs::read(&plan[i].1).map_err(|e| e.to_string()), (film.w as u32, film.h as u32, film.fps), &mut file).map_err(&failed)?;
+        crate::h264::mp4(plan.len(), &|i| fs::read(&plan[i].1).map_err(|e| e.to_string()), (film.wide() as u32, film.high() as u32, film.fps), &mut file).map_err(&failed)?;
         drop(file);
         if let Some(m) = &mp4 {
             finish_gif(m)?;

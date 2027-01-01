@@ -22449,3 +22449,26 @@ fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
     let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("b.mp4"), "--master", "422"]);
     assert!(code != 0 && said.contains(".mov"), "{said}");
 }
+
+#[test]
+fn a_film_rendered_at_twice_the_scale_is_the_same_layout_with_more_pixels() {
+    let dir = temp("scale");
+    let film = dir.join("a.html");
+    std::fs::write(&film, r##"<film width="320" height="568" fps="10"><scene duration="1s" style="background: #123; color: #fff"><h1 style="font-size: 60px">Large words</h1><div style="width: 200px; height: 100px; background: #fc0; box-shadow: 0px 20px 30px #000"></div></scene></film>"##).unwrap();
+    let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    for (out, more) in [("one.mp4", &[][..]), ("two.mp4", &["--scale", "2"][..])] {
+        let mut args = vec!["render", film.to_str().unwrap(), "-o"];
+        let out = path(out);
+        args.push(&out);
+        args.extend(more);
+        let (code, said) = run(&args);
+        assert!(code == 0 && !said.contains("FAULT"), "{said}");
+    }
+    assert!(probe(path("two.mp4").as_ref(), "stream=width,height").contains("width=640\nheight=1136"));
+    let grey = |file: &str| Command::new("ffmpeg").args(["-v", "error", "-i", &path(file), "-frames:v", "1", "-vf", "scale=320:568:flags=area,format=gray", "-f", "rawvideo", "-"]).output().unwrap().stdout;
+    let (a, b) = (grey("one.mp4"), grey("two.mp4"));
+    let off = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / a.len() as f64;
+    assert!(a.len() == 320 * 568 && off < 2.0, "{off}");
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", &path("big.mp4"), "--size", "2000x2000", "--scale", "3"]);
+    assert!(code != 0 && said.contains("4096"), "{said}");
+}

@@ -1090,6 +1090,8 @@ Mark purely visual things with `decorative`, so `check` ignores them. Two films 
 
 `postyframes render film.html -o film.mp4` is the file to post: H.264, 8 bit 4:2:0, tagged BT.709. `.webm` and `.mov` keep a see-through background.
 
+**4K: `--scale 2`** draws the same layout with twice the pixels each way (1080×1920 becomes 2160×3840): words, drawings, shadows and 3D are drawn at that size; photos and videos give what their files hold; grain is as fine as one new pixel. `--size` is not this: it lays the film out again, and everything written in px gets smaller. It takes about four times the time.
+
 **For an editor: `-o film.mov --master 422`** writes ProRes 422 HQ, `--master 444` ProRes 4444 (with the clear background, if the film has one): 10 bit, BT.709 tags, sound as AAC. The picture is drawn in 8 bit. A master gains from its extra bits only in slow gradients, which are rebuilt between the 8-bit steps; flat colours, edges, photos, video and 3D carry 8-bit precision. It is about 20 to 50 times as large as the .mp4.
 
 ## Several machines

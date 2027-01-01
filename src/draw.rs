@@ -1820,7 +1820,24 @@ fn returning(film: &Film, t: f64, frame: f64) -> Shot {
 }
 
 fn shot_at(film: &Film, t: f64, frame: f64) -> Shot {
-    if film.back > 0.0 && t > film.end() + 1e-9 { returning(film, t, frame) } else { plain_at(film, t, frame) }
+    let mut out = if film.back > 0.0 && t > film.end() + 1e-9 { returning(film, t, frame) } else { plain_at(film, t, frame) };
+    if film.mag > 1 {
+        let k = film.mag as f64;
+        out.ops.iter_mut().for_each(|op| magnify(op, k));
+    }
+    out
+}
+
+fn magnify(op: &mut Op, k: f64) {
+    match op {
+        Op::Tilt(m) => {
+            [2, 5].iter().for_each(|i| m[*i] *= k);
+            [6, 7].iter().for_each(|i| m[*i] /= k);
+        }
+        Op::Fx(2, _, x, y) => (*x, *y) = (*x * k as f32, *y * k as f32),
+        Op::Frost(_, soft, t) => (*soft, *t) = (*soft * k as f32, Affine::scale(k) * *t),
+        _ => *op = crate::cast::moved(op, Affine::scale(k)),
+    }
 }
 
 pub fn alone(film: &Film, k: usize, t: f64) -> Shot {
@@ -2282,7 +2299,7 @@ pub struct Canvas {
 
 impl Canvas {
     pub fn new(film: &Film) -> Canvas {
-        Canvas::sized(film.w, film.h)
+        Canvas::sized(film.wide(), film.high())
     }
 
     pub fn window(w: u16, h: u16) -> Canvas {
@@ -2405,10 +2422,10 @@ impl Canvas {
     }
 
     fn settle(&mut self, film: &Film, ops: &[Op], next: &Shot) {
-        self.base = steady(ops, &next.ops, film.w, film.h).map(|(end, key)| {
+        self.base = steady(ops, &next.ops, film.wide(), film.high()).map(|(end, key)| {
             let map = base(key, || {
                 self.record(&ops[..end], 0, true, None);
-                let mut map = Pixmap::new(film.w, film.h);
+                let mut map = Pixmap::new(film.wide(), film.high());
                 self.cx.render(&mut map, &mut self.res);
                 map
             });
@@ -2864,7 +2881,7 @@ impl Canvas {
         let mut out = vec![];
         self.average_into(film, t, n, open, &mut out);
         if film.grain <= 0.0 {
-            crate::even::even(&mut out, film.w as usize);
+            crate::even::even(&mut out, film.wide() as usize);
         }
         out
     }
@@ -2909,10 +2926,10 @@ impl Canvas {
         self.blend(film, t, n, open, out);
         self.done();
         if film.grain > 0.0 {
-            crate::even::even(out, film.w as usize);
+            crate::even::even(out, film.wide() as usize);
             if self.grain.is_empty() {
                 let mut x = 0x2545_f491u32;
-                self.grain = (0..film.w as usize * film.h as usize)
+                self.grain = (0..film.wide() as usize * film.high() as usize)
                     .map(|_| {
                         x ^= x << 13;
                         x ^= x >> 17;
@@ -2955,7 +2972,7 @@ impl Canvas {
         if !clips(&shots[0].ops).is_empty() {
             self.rest();
         }
-        if let Some((marks, parts)) = changed(&shots, film.w, film.h) {
+        if let Some((marks, parts)) = changed(&shots, film.wide(), film.high()) {
             settled(&mut shots);
             let mut next = [shot(film, t + 1.0 / film.fps as f64)];
             if bare > 0 {
@@ -2965,7 +2982,7 @@ impl Canvas {
             let common = shots.iter().map(|s| level(&shots[0].ops, &s.ops)).min().unwrap_or(0);
             self.base = self.base.take().filter(|b| b.0 <= common);
             out.extend_from_slice(self.first(&shots[0].ops));
-            let line = film.w as usize * 4;
+            let line = film.wide() as usize * 4;
             let mut sum = std::mem::take(&mut self.sum);
             for part in parts {
                 let mut map = Pixmap::new(part.width() as u16, part.height() as u16);
@@ -2984,14 +3001,14 @@ impl Canvas {
             self.sum = sum;
             return;
         }
-        if let Some(plan) = Glide::plan(&shots, film.w, film.h) {
+        if let Some(plan) = Glide::plan(&shots, film.wide(), film.high()) {
             self.glide(&shots, plan, out);
             return;
         }
         settled(&mut shots);
         let mut sum = std::mem::take(&mut self.sum);
         sum.clear();
-        sum.resize(film.w as usize * film.h as usize * 4, 0);
+        sum.resize(film.wide() as usize * film.high() as usize * 4, 0);
         for s in &shots {
             sum.iter_mut().zip(self.draw(&s.ops, true)).for_each(|(a, b)| *a += *b as u16);
         }

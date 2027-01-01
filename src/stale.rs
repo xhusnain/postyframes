@@ -26,6 +26,7 @@ pub struct Way {
     pub blur: bool,
     pub captions: Option<String>,
     pub master: Option<String>,
+    pub scale: Option<u16>,
 }
 
 #[derive(Clone, Debug)]
@@ -154,7 +155,7 @@ fn read(film: &Path) -> Vec<Video> {
         let w = &v["with"];
         let size = text(w, "size").and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))));
         let set = w["set"].as_object().map_or(vec![], |o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect());
-        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt"), master: text(w, "master") };
+        let way = Way { size, set, file: text(w, "file"), row: text(w, "row"), language: text(w, "language"), draft: w["draft"] == true, small: w["small"] == true, blur: w["blur"] != false, captions: text(w, "captions").filter(|c| c == "srt" || c == "vtt"), master: text(w, "master"), scale: w["scale"].as_u64().map(|k| k.clamp(1, 4) as u16) };
         let said = v["values"].as_array()?.iter().filter_map(|x| Some(Said { name: text(x, "name")?, from: text(x, "from")?, at: text(x, "at")?, said: text(x, "said")? })).collect();
         let read = v["read"].as_array().map_or(vec![], |a| a.iter().filter_map(|x| Some(Script { file: text(x, "file")?, hash: text(x, "hash")?, text: text(x, "text") })).collect());
         Some(Video { video: text(v, "video")?, made: text(v, "made")?, film: text(v, "film")?, way, said, read })
@@ -177,6 +178,7 @@ fn write(film: &Path, all: &[Video]) -> Result<(), String> {
             put("draft", w.draft.then(|| json!(true)));
             put("small", w.small.then(|| json!(true)));
             put("master", w.master.as_ref().map(|m| json!(m)));
+            put("scale", w.scale.map(|k| json!(k)));
             put("captions", w.captions.as_ref().map(|c| json!(c)));
             put("blur", (!w.blur).then(|| json!(false)));
             let mut one = json!({"video": v.video, "made": v.made, "film": v.film, "with": with, "values": v.said.iter().map(|s| json!({"name": s.name, "from": s.from, "at": s.at, "said": s.said})).collect::<Vec<_>>()});
@@ -920,7 +922,11 @@ pub fn refresh(places: &[String], out: Option<&str>) -> Result<bool, String> {
                 return Err(bad.iter().take(4).map(crate::show).collect::<Vec<_>>().join("\n    "));
             }
             fs::create_dir_all(home(&target)).map_err(|e| format!("can't make {}: {e}", home(&target).display()))?;
-            let d = render::render(&film, &target, &home(&r.file).join(".postyframes"), &settings(&v.way))?;
+            let large = match v.way.scale {
+                Some(k) => Some(crate::film::magnified(k, || load(&r.file, &v.way, &row, &HashMap::new()))?.0),
+                None => None,
+            };
+            let d = render::render(large.as_ref().unwrap_or(&film), &target, &home(&r.file).join(".postyframes"), &settings(&v.way))?;
             remember(&r.file.to_string_lossy(), &target.to_string_lossy(), &Way { file: v.way.file.as_ref().map(|f| home(&r.file).join(f).to_string_lossy().to_string()), ..v.way.clone() }, &row)?;
             let notes = crate::past::checked(&film, &r.file, v.way.size, "render", None, Some(&target.to_string_lossy())).notes.into_iter().chain(crate::owes(&film)).chain(crate::beside(&film, &target.to_string_lossy())).collect::<Vec<_>>();
             let subtitles = v.way.captions.as_ref().map(|c| crate::subs::told(&film, &target, c));

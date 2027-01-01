@@ -347,7 +347,7 @@ Set up
   chip                              which graphics chip draws the 3D here, how much faster it is, and how close its pictures are
   version                           which version this is
 
-Options: --json for check, review, facts, diff, why, try, stale, sounds, where, pack, machines, tidy and render --on. --draft and --no-blur for render. --small makes the .mp4 of render or embed 40 to 70% smaller, for a web page. --master 422 or 444 makes the .mov of render a ProRes file for editing. --light renders with about 220 to 350 MB of memory, ffmpeg included, and more slowly. --big for a larger sheet. --threads 2 lets render, look, check, sheet, still and preview work with two threads, the same picture and more slowly; without it they take nearly all cores.
+Options: --json for check, review, facts, diff, why, try, stale, sounds, where, pack, machines, tidy and render --on. --draft and --no-blur for render. --small makes the .mp4 of render or embed 40 to 70% smaller, for a web page. --scale 2, 3 or 4 renders the same layout with that many times the pixels each way: 1080×1920 becomes 2160×3840 with --scale 2. --master 422 or 444 makes the .mov of render a ProRes file for editing. --light renders with about 220 to 350 MB of memory, ffmpeg included, and more slowly. --big for a larger sheet. --threads 2 lets render, look, check, sheet, still and preview work with two threads, the same picture and more slowly; without it they take nearly all cores.
 A film with background: transparent becomes a see-through video with -o film.webm (web) or film.mov (editors).
 --format webm does that for several films. --part 1/4 draws a quarter of a film, to share it between machines.
 --size 1080x1080 makes the same film in another shape.
@@ -397,6 +397,7 @@ struct Args {
     draft: bool,
     small: bool,
     master: Option<render::Master>,
+    scale: Option<u16>,
     captions: Option<String>,
     close: Option<(u64, bool)>,
     reason: Option<String>,
@@ -437,7 +438,7 @@ struct Args {
 
 impl Args {
     fn none() -> Args {
-        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, master: None, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
+        Args { short: None, title: None, files: vec![], json: false, big: false, draft: false, small: false, master: None, scale: None, captions: None, close: None, reason: None, light: false, blur: true, tune: true, at: vec![], out: None, size: None, format: "mp4".into(), part: None, set: vec![], data: None, row: None, live: false, answers: None, film: None, on: None, token_file: None, pieces: None, fill: false, setup: false, public: false, parts: None, repo: None, around: None, over: 1.0, marks: false, languages: None, language: None, all: false, keep: None, back: false, state: false }
     }
 }
 
@@ -494,6 +495,7 @@ fn args() -> Result<Args, String> {
             "--state" => a.state = true,
             "--draft" => a.draft = true,
             "--small" => a.small = true,
+            "--scale" => a.scale = Some(it.pop_front().and_then(|v| v.parse().ok()).filter(|k| (2..=4).contains(k)).ok_or("--scale needs 2, 3 or 4: --scale 2 makes a 1080×1920 film a 2160×3840 video")?),
             "--master" => a.master = Some(it.pop_front().as_deref().and_then(render::Master::read).ok_or("--master needs 422 or 444, like render film.html -o film.mov --master 422")?),
             "--captions" => a.captions = Some(it.pop_front().filter(|v| v == "srt" || v == "vtt").ok_or("--captions needs the kind of subtitle file: render film.html -o film.mp4 --captions srt, or vtt")?),
             "--done" | "--not-done" => {
@@ -1051,14 +1053,20 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
 fn render_one(film: &Film, file: &str, out: &str, a: &Args) -> Result<(), String> {
     let start = Instant::now();
     let home = Path::new(file).parent().unwrap_or(Path::new("")).join(".postyframes");
-    render::measure(film);
+    let large = match a.scale {
+        Some(k) => Some(film::magnified(k, || film::load(Path::new(file), a.size)).map_err(|e| format!("{file} can't be rendered with --scale {k}: {e}"))?.0),
+        None => None,
+    };
+    let drawn = large.as_ref().unwrap_or(film);
+    render::measure(drawn);
     beat::now(format!("checking {file}"));
     let faults = || {
         let _small = clip::Small::on();
         check::errors(film)
     };
-    let draw = || render::render(film, Path::new(out), &home, &render::Set { blur: a.blur, draft: a.draft, small: a.small, light: a.light, part: a.part, only: None, plain: false, master: a.master });
-    let (errors, d) = match render::hands_beside(film, a.light) {
+    let draw = || render::render(drawn, Path::new(out), &home, &render::Set { blur: a.blur, draft: a.draft, small: a.small, light: a.light, part: a.part, only: None, plain: false, master: a.master });
+    let spare = if large.is_some() { None } else { render::hands_beside(film, a.light) };
+    let (errors, d) = match spare {
         Some(hands) => std::thread::scope(|s| {
             let errors = s.spawn(move || hands.install(faults));
             let d = draw();
@@ -1271,7 +1279,7 @@ fn moment(t: &str) -> Result<f64, String> {
 }
 
 fn way(a: &Args) -> stale::Way {
-    stale::Way { size: a.size, set: a.set.clone(), draft: a.draft, small: a.small, blur: a.blur, captions: a.captions.clone(), master: a.master.map(|m| m.word().into()), ..Default::default() }
+    stale::Way { size: a.size, set: a.set.clone(), draft: a.draft, small: a.small, blur: a.blur, captions: a.captions.clone(), master: a.master.map(|m| m.word().into()), scale: a.scale, ..Default::default() }
 }
 
 fn spoken(command: &str, a: &Args) -> Result<bool, String> {
@@ -2037,6 +2045,9 @@ fn run() -> Result<bool, String> {
     }
     if a.master.is_some() && (command != "render" || a.on.is_some() || a.part.is_some()) {
         return Err("--master goes with a whole render on this computer".into());
+    }
+    if a.scale.is_some() && (command != "render" || a.on.is_some() || a.part.is_some()) {
+        return Err("--scale goes with a whole render on this computer".into());
     }
     if a.captions.is_some() && (command != "render" || a.on.is_some() || a.part.is_some()) {
         return Err("--captions goes with a whole render on this computer. The file alone: postyframes captions film.html -o film.srt".into());
