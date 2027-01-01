@@ -180,6 +180,7 @@ mod trial;
 mod truth;
 mod turn;
 mod vector;
+mod video;
 mod voice;
 mod music;
 mod skies;

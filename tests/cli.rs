@@ -22451,6 +22451,28 @@ fn a_master_is_ten_bit_prores_with_video_colour_tags_and_finer_slopes() {
 }
 
 #[test]
+fn a_stream_has_variants_that_all_decode_and_a_master_playlist() {
+    let dir = temp("stream");
+    let film = dir.join("a.html");
+    std::fs::write(&film, r##"<film width="720" height="720" fps="10"><scene duration="7s" style="background: #123; color: #fff"><h1 style="animation: rise 2s">Sound and picture</h1><sound name="ding" start="1s"/></scene></film>"##).unwrap();
+    let out = dir.join("web/a.m3u8");
+    std::fs::create_dir_all(dir.join("web")).unwrap();
+    let (code, said) = run(&["render", film.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("FAULT"), "{said}");
+    let list = std::fs::read_to_string(&out).unwrap();
+    for part in ["RESOLUTION=720x720", "RESOLUTION=540x540", "RESOLUTION=360x360", "AVERAGE-BANDWIDTH=", "FRAME-RATE=10.000", "CODECS=\"avc1.", ",mp4a.40.2\""] {
+        assert!(list.contains(part), "{part} is missing in {list}");
+    }
+    for line in list.lines().filter(|l| !l.starts_with('#')) {
+        let variant = dir.join("web").join(line);
+        let text = std::fs::read_to_string(&variant).unwrap();
+        assert!(text.contains("#EXT-X-MAP:URI=\"init.mp4\"") && text.contains("#EXTINF:6.0") && text.contains("#EXT-X-ENDLIST"), "{text}");
+        let read = Command::new("ffmpeg").args(["-v", "error", "-xerror", "-i"]).arg(&variant).args(["-map", "0", "-f", "null", "-"]).output().unwrap();
+        assert!(read.status.success() && read.stderr.is_empty(), "{line}: {}", String::from_utf8_lossy(&read.stderr));
+    }
+}
+
+#[test]
 fn a_film_rendered_at_twice_the_scale_is_the_same_layout_with_more_pixels() {
     let dir = temp("scale");
     let film = dir.join("a.html");

@@ -705,10 +705,11 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     crate::beat::now(format!("finding what has to be drawn for {title}"));
     let kind = out.extension().map_or(String::new(), |e| e.to_string_lossy().to_ascii_lowercase());
     let gif = kind == "gif";
+    let stream = kind == "m3u8";
     let kind = match kind.as_str() {
         "mp4" | "webm" | "mov" => kind.as_str(),
-        "gif" => "mp4",
-        _ => return Err(format!("{} must end in .mp4, .gif, or in .webm or .mov for a see-through video", out.display())),
+        "gif" | "m3u8" => "mp4",
+        _ => return Err(format!("{} must end in .mp4, .gif, .m3u8 for streaming, or in .webm or .mov for a see-through video", out.display())),
     };
     crate::film::free(out)?;
     if film.clear && gif {
@@ -727,6 +728,12 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
         return Err("this film has a see-through background, and ProRes 422 has no place for it. Use --master 444".into());
     }
     let (own, saved) = coder(kind)?;
+    if stream && film.clear {
+        return Err("this film has a see-through background, and a stream can't hold that".into());
+    }
+    if stream && (own.is_some() || Command::new("ffmpeg").arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_err()) {
+        return Err("ffmpeg was not found. Making a stream needs ffmpeg".into());
+    }
     if set.small && out.extension().is_none_or(|e| !e.eq_ignore_ascii_case("mp4")) {
         return Err("--small is for an .mp4: name the video like -o film.mp4".into());
     }
@@ -1017,7 +1024,7 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     let mut done = Done { pieces: pieces.len(), made: made.into_inner(), frames: total, drawn: drawn.into_inner(), chip: solid.then_some(chip), times: times(), tested: String::new(), bad: Default::default(), looks, moments, mids };
     let ending = if gif { "gif".into() } else { out.extension().map_or("mp4".into(), |e| e.to_string_lossy().to_string()) };
     let fresh = out.with_file_name(format!(".{}-{}.{ending}", out.file_stem().map_or("film".into(), |s| s.to_string_lossy().to_string()), std::process::id()));
-    let mp4 = gif.then(|| cache.join(format!("gif-{}.mp4", std::process::id())));
+    let mp4 = (gif || stream).then(|| cache.join(format!("whole-{}.mp4", std::process::id())));
     [Some(&fresh), mp4.as_ref()].into_iter().flatten().for_each(|p| crate::guard::file(p));
     let failed = |e: String| {
         let _ = fs::remove_file(&fresh);
@@ -1103,9 +1110,15 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
     if !ok {
         return Err(failed("is the disk full?".into()));
     }
-    if let Some(m) = &mp4 {
+    if let Some(m) = &mp4
+        && gif
+    {
         finish_gif(m)?;
     }
+    let (checked, named) = match &mp4 {
+        Some(m) if stream => (m.clone(), title.clone()),
+        _ => (fresh.clone(), title.clone()),
+    };
     crate::beat::now(format!("testing {title} against the film"));
     let begun = Instant::now();
     let told = if gif {
@@ -1121,11 +1134,21 @@ fn again(film: &Film, out: &Path, cache: &Path, set: &Set, left: usize) -> Resul
             fed(seen, sides, feed, &mut image);
             noted(seen, &image, sides, feed)
         };
-        crate::proof::finished(&fresh, &title, &tested, &notes, &key, &mut draw)
+        crate::proof::finished(&checked, &named, &tested, &notes, &key, &mut draw)
     };
     done.times += &format!("; {:.2} s testing the finished video, farthest picture {} of 255", begun.elapsed().as_secs_f64(), told.farthest);
     done.bad.0 = told.fault.flatten().and_then(|t| plan.get((t as usize).min(plan.len().saturating_sub(1)))).map(|p| p.1.clone());
     done.tested = told.line;
+    if let Some(m) = &mp4
+        && stream
+    {
+        crate::beat::now(format!("cutting {title} into a stream"));
+        let folder = out.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let name = out.file_stem().map_or("film".into(), |s| s.to_string_lossy().to_string());
+        let made = crate::video::stream(m, folder, &name, &fresh, (film.wide() as u32, film.high() as u32), film.fps, sound.is_some());
+        let _ = fs::remove_file(m);
+        made.map_err(&failed)?;
+    }
     end(&used)?;
     Ok(done)
 }

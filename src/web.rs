@@ -171,6 +171,7 @@ mod zones;
 mod scenery;
 mod script;
 mod vector;
+mod video;
 mod voice;
 mod model;
 mod objects;
