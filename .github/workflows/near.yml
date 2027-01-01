@@ -70,6 +70,7 @@ jobs:
         run: |
           read -ra names <<< "$TESTS"
           python3 -B tools/near_test.py
+          python3 -B tools/race_test.py
           python3 -B tools/near.py "${names[@]}"
       - if: inputs.film != ''
         run: |
