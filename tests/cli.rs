@@ -22246,3 +22246,27 @@ fn soft_gloss_has_no_hard_white_line_on_a_bottle_and_leaves_metal_alone() {
     assert!(code != 0 && said.contains("gloss=\"hard\" is soft"), "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_person_carries_what_is_written_inside_and_sits_down() {
+    let d = temp("carries");
+    let film = |does: &str, inner: &str| format!("<film width=\"800\" height=\"500\" fps=\"30\"><scene duration=\"6s\" style=\"padding: 0px; background: #ffffff\"><svg viewBox=\"0 0 800 500\" style=\"position: absolute; left: 0px; top: 0px; width: 800px; height: 500px\"><person x=\"150\" y=\"460\" size=\"400\" does=\"{does}\">{inner}</person></svg></scene></film>");
+    let pink = "<rect x=\"-20\" y=\"-20\" width=\"40\" height=\"80\" fill=\"#ff00ff\"/>";
+    let middle = |does: &str, at: &str| {
+        let img = image::load_from_memory(&drawn_whole(&d, &film(does, pink), at)).unwrap().to_rgb8();
+        let on: Vec<(f64, f64)> = img.enumerate_pixels().filter(|(.., p)| p[0] > 220 && p[1] < 60 && p[2] > 220).map(|(x, y, _)| (x as f64, y as f64)).collect();
+        assert!(on.len() > 300, "{does} at {at}: {}", on.len());
+        (on.iter().map(|p| p.0).sum::<f64>() / on.len() as f64, on.iter().map(|p| p.1).sum::<f64>() / on.len() as f64)
+    };
+    let (from, to) = (middle("walk 650 at 0s for 3s", "0"), middle("walk 650 at 0s for 3s", "4"));
+    assert!((to.0 - from.0 - 500.0).abs() < 12.0, "{from:?} {to:?}");
+    let (low, high) = (middle("stand", "2"), middle("hold", "2"));
+    assert!(high.1 < low.1 - 40.0 && high.0 > low.0 + 30.0, "{low:?} {high:?}");
+    let f = d.join("f.html");
+    for (does, says) in [("sit, sit", "sit already"), ("sit at 1s, walk 600 at 2s", "too early"), ("sit 900", "a seat for somebody"), ("walk 600 at 0s for 3s, sit at 1s", "still on their way")] {
+        std::fs::write(&f, film(does, "")).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        assert!(code != 0 && said.contains(says), "{does}: {said}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

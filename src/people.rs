@@ -7,7 +7,7 @@ use std::{
 use vello_cpu::kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Line, Point, RoundedRect, Shape, Stroke, Vec2, stroke};
 
 pub const LOOKS: [&str; 6] = ["short", "long", "bun", "curly", "beard", "hijab"];
-pub const DEEDS: [&str; 11] = ["stand", "walk", "run", "wave", "point", "phone", "talk", "say", "cheer", "nod", "think"];
+pub const DEEDS: [&str; 16] = ["stand", "walk", "hurry", "run", "sit", "wave", "point", "reach", "hold", "mop", "phone", "talk", "say", "cheer", "nod", "think"];
 pub const OWN: &str = "x y size does look skin hair top legs shoes apron sleeves faces";
 const TALL: f64 = 6.86;
 const THIGH: f64 = 1.56;
@@ -17,6 +17,10 @@ const FORE: f64 = 1.02;
 const ANKLE: f64 = 0.26;
 const APART: f64 = 0.49;
 const RAMP: f64 = 0.5;
+const SIT: f64 = 0.85;
+const SEAT: f64 = 1.38;
+const UNDER: f64 = 0.34;
+const BACK: f64 = 1.25;
 
 type Fingers = [(f64, f64); 5];
 const REST: Fingers = [(3.0, 0.29), (0.0, 0.33), (-3.0, 0.3), (-7.0, 0.24), (24.0, 0.25)];
@@ -54,12 +58,18 @@ struct Pose {
     stress: f64,
     lid: f64,
     breath: f64,
+    sat: f64,
+    hot: f64,
+    drip: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Deed {
     Wave,
     Point(Point),
+    Reach(Point),
+    Hold,
+    Mop,
     Phone,
     Talk,
     Say,
@@ -76,6 +86,7 @@ struct Trip {
     to: f64,
     steps: usize,
     run: bool,
+    hurry: bool,
 }
 
 #[derive(Debug)]
@@ -83,6 +94,13 @@ struct Act {
     deed: Deed,
     start: f64,
     end: f64,
+}
+
+#[derive(Debug)]
+struct Seat {
+    start: f64,
+    end: f64,
+    high: f64,
 }
 
 #[derive(Debug)]
@@ -97,6 +115,7 @@ pub struct Person {
     trips: Vec<Trip>,
     acts: Vec<Act>,
     turns: Vec<(f64, f64)>,
+    seats: Vec<Seat>,
     pub deeds: Vec<(String, f64)>,
     speech: Option<Speech>,
 }
@@ -347,7 +366,7 @@ impl Person {
             let much = soft(ph.min(w.steps as f64 + 1.0 - ph).min(1.0));
             let long = ((w.to - w.from).abs() / w.steps as f64 / 2.6).clamp(0.35, 1.0);
             view = 1.0 - much * if w.run { 0.6 } else { 0.55 };
-            lean = much * if w.run { 11.0 } else { 3.0 };
+            lean = much * if w.run { 11.0 } else if w.hurry { 13.0 } else { 3.0 };
             let high = if w.run { -0.08 - 0.13 * (2.0 * PI * (ph + 0.1)).cos() } else { -0.05 * long * (2.0 * PI * ph).cos() };
             hip = Point::new(0.0, -3.295 + 0.025 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
@@ -356,10 +375,21 @@ impl Person {
             let swing = if w.run {
                 [Arm { up: -6.0 - 40.0 * s, bend: 88.0 - 10.0 * l, hand: FIST }, Arm { up: -2.0 + 40.0 * s, bend: 88.0 + 10.0 * l, hand: FIST }]
             } else {
-                [Arm { up: 1.0 - 24.0 * s, bend: 18.0 - 9.0 * l, hand: REST }, Arm { up: 4.0 + 24.0 * s, bend: 18.0 + 9.0 * l, hand: REST }]
+                let bent = if w.hurry { 34.0 } else { 0.0 };
+                [Arm { up: 1.0 - 24.0 * s, bend: bent + 18.0 - 9.0 * l, hand: REST }, Arm { up: 4.0 + 24.0 * s, bend: bent + 18.0 + 9.0 * l, hand: REST }]
             };
             arms = std::array::from_fn(|i| blend(stand[i], swing[i], much));
         }
+        let (mut sat, mut dip, mut hot) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for s in self.seats.iter().filter(|s| t > s.start && t < s.end) {
+            let k = soft((t - s.start) / SIT).min(soft((s.end - t) / SIT));
+            (sat, dip) = (k, (PI * k).sin());
+            hip = Point::new(mix(hip.x, -BACK, k), mix(hip.y, -(s.high + UNDER), soft(k)));
+            view = mix(view, 0.6, k);
+            let rest = [Arm { up: 9.0, bend: 62.0, hand: REST }, Arm { up: 16.0, bend: 56.0, hand: REST }];
+            arms = std::array::from_fn(|i| blend(arms[i], rest[i], k));
+        }
+        lean += 24.0 * dip - 3.0 * sat;
         let swap = self.turns.iter().skip(1).map(|w| 1.0 - soft((t - w.0).abs() / 0.17)).fold(0.0, f64::max);
         view *= 1.0 - 0.6 * swap;
         let (mut head, mut phone, mut talk) = (0.0 + 5.0 * swap, 0.0_f64, 0.0_f64);
@@ -391,6 +421,32 @@ impl Person {
                     lean += 2.0 * calm;
                     head += 3.0 * calm;
                 }
+                Deed::Reach(to) => {
+                    let side = self.side(t);
+                    let own = Point::new((to.x - self.foot.x) / self.unit * side - self.spot(t) * side, (to.y - self.foot.y) / self.unit);
+                    let from = hip + Vec2::new(0.37 * view, -1.8);
+                    let (up, bend) = two(from, own, UPPER, FORE + 0.3, -1.0);
+                    arms[1] = blend(arms[1], Arm { up, bend, hand: REST }, k);
+                    head += 2.0 * calm;
+                }
+                Deed::Hold => {
+                    for (i, x) in [-0.4, 0.37].into_iter().enumerate() {
+                        let (up, bend) = two(Point::new(x * view, -1.8), Point::new(0.86, -0.98 + 0.02 * breath), UPPER, FORE, -1.0);
+                        arms[i] = blend(arms[i], Arm { up, bend, hand: REST }, k);
+                    }
+                }
+                Deed::Mop => {
+                    hot = hot.max(k);
+                    let wipe = (gone * 2.0 * PI * 0.8).sin();
+                    let bowed = |x: f64, y: f64| {
+                        let (up, across) = (Vec2::new(lean.to_radians().sin(), -lean.to_radians().cos()), Vec2::new(lean.to_radians().cos(), lean.to_radians().sin()));
+                        (up * -y + across * x).to_point()
+                    };
+                    let (up, bend) = two(bowed(-0.4 * view, -1.8), bowed(0.5 + 0.13 * wipe, -3.02 - 0.05 * wipe), UPPER, FORE, -1.0);
+                    arms[0] = blend(arms[0], Arm { up, bend, hand: REST }, k);
+                    lean -= 2.0 * calm;
+                    head += 7.0 * calm;
+                }
                 Deed::Phone => {
                     arms[0] = blend(arms[0], Arm { up: 20.0, bend: 100.0 + breath, hand: FIST }, k);
                     phone = phone.max(calm);
@@ -415,7 +471,7 @@ impl Person {
                     let wag = 7.0 * (gone * 2.0 * PI * 1.7).sin();
                     arms[0] = blend(arms[0], Arm { up: -148.0 - wag, bend: -16.0, hand: OPEN }, k);
                     arms[1] = blend(arms[1], Arm { up: 146.0 + wag, bend: 16.0, hand: OPEN }, k);
-                    if now.is_none() {
+                    if now.is_none() && sat <= 0.0 {
                         let hop = (gone * 2.0 * PI * 1.7).sin();
                         let up = 0.42 * hop.max(0.0) * calm;
                         hip.y += 0.17 * (-hop).max(0.0) * calm - up;
@@ -452,7 +508,7 @@ impl Person {
         let gap = if self.speech.is_some() { 2.4 } else { 3.1 } + (self.id % 7) as f64 * 0.13;
         let wink = (t + gap * 0.4) % gap;
         let lid = 1.0 - (1.0 - (wink - 0.09).abs() / 0.09).max(0.0);
-        Pose { hip, lean, view, head, legs, arms, phone, talk, says, stress, lid, breath: breath * still }
+        Pose { hip, lean, view, head, legs, arms, phone, talk, says, stress, lid, breath: breath * still, sat, hot, drip: t * 1.3 }
     }
 
     pub fn parts(&self, t: f64) -> Vec<Part> {
@@ -484,6 +540,22 @@ impl Person {
         })
     }
 
+    pub fn palm(&self, t: f64) -> Point {
+        let p = self.pose(t);
+        let a = p.arms[0];
+        let up = Vec2::new(p.lean.to_radians().sin(), -p.lean.to_radians().cos());
+        let across = Vec2::new(p.lean.to_radians().cos(), p.lean.to_radians().sin());
+        let at = p.hip + up * 1.8 - across * (0.4 * p.view) + down(a.up) * UPPER + down(a.up + a.bend) * (FORE + 0.24);
+        Point::new(self.foot.x + (self.spot(t) + at.x * self.side(t)) * self.unit, self.foot.y + at.y * self.unit)
+    }
+
+    pub fn front(&self) -> usize {
+        let p = self.pose(0.0);
+        let mut arm = vec![];
+        self.arm(&mut arm, &p, 0, Point::ZERO, self.colors[2], self.colors[0]);
+        self.figure(&p).len() - arm.len()
+    }
+
     fn figure(&self, p: &Pose) -> Vec<Part> {
         let [skin, hair, top, legs, shoes, apron] = self.colors;
         let up = Vec2::new(p.lean.to_radians().sin(), -p.lean.to_radians().cos());
@@ -502,8 +574,9 @@ impl Person {
         let z = 0.72 + 0.28 * v;
         let b = 1.0 + 0.012 * p.breath;
         let trunk = [(-0.2, -0.5 * z), (0.3, -0.47 * z), (0.85, -0.385 * z), (1.4, -0.47 * z * b), (1.78, -0.56 * z * b), (1.98, -0.5 * z), (2.12, -0.27 * z), (2.24, -0.16), (2.2, 0.03), (2.24, 0.2), (2.1, 0.31 * z), (1.96, 0.49 * z), (1.76, 0.54 * z * b), (1.4, 0.47 * z * b), (0.85, 0.37 * z), (0.3, 0.44 * z), (-0.2, 0.5 * z), (-0.27, 0.0)];
-        fill(&mut out, round(&trunk.map(|(u, w)| on(u, w))), darker(top, 0.07));
-        fill(&mut out, round(&[(-0.24, 0.12), (0.3, 0.26), (1.1, 0.27), (1.6, 0.38 * z), (1.4, 0.46 * z), (0.85, 0.36 * z), (0.3, 0.43 * z), (-0.2, 0.49 * z)].map(|(u, w)| on(u, w))), Color::BLACK);
+        let hem = |u: f64| if u < 0.0 { u * (1.0 - 0.75 * p.sat) } else { u };
+        fill(&mut out, round(&trunk.map(|(u, w)| on(hem(u), w))), darker(top, 0.07));
+        fill(&mut out, round(&[(-0.24, 0.12), (0.3, 0.26), (1.1, 0.27), (1.6, 0.38 * z), (1.4, 0.46 * z), (0.85, 0.36 * z), (0.3, 0.43 * z), (-0.2, 0.49 * z)].map(|(u, w)| on(hem(u), w))), Color::BLACK);
         out.last_mut().unwrap().opacity = 0.05;
         let mut collar = BezPath::new();
         collar.move_to(on(2.2, -0.16));
@@ -516,7 +589,7 @@ impl Person {
             straps.move_to(on(1.46, 0.28));
             straps.quad_to(on(1.9, 0.26), on(2.16, 0.17));
             line(&mut out, straps, darker(apron, 0.12), 0.06);
-            fill(&mut out, round(&[(1.45, -0.2), (1.5, 0.08), (1.45, 0.33), (0.72, 0.42 * z), (0.0, 0.5 * z), (-0.95, 0.46 * z), (-1.0, 0.02), (-0.95, -0.32 * z), (0.0, -0.4 * z), (0.72, -0.31)].map(|(u, w)| on(u, w))), apron);
+            fill(&mut out, round(&[(1.45, -0.2), (1.5, 0.08), (1.45, 0.33), (0.72, 0.42 * z), (0.0, 0.5 * z), (-0.95, 0.46 * z), (-1.0, 0.02), (-0.95, -0.32 * z), (0.0, -0.4 * z), (0.72, -0.31)].map(|(u, w)| on(if u < 0.0 { u * (1.0 - 0.8 * p.sat) } else { u }, w))), apron);
         }
         self.head(&mut out, p, Affine::translate(head.to_vec2()) * Affine::rotate((-tilt).to_radians()) * Affine::scale(1.08), skin, hair);
         self.arm(&mut out, p, 0, on(1.8, -0.4 * v), top, skin);
@@ -629,8 +702,8 @@ impl Person {
         let lift = 0.03 * p.talk + 0.035 * p.stress;
         let shift = |b: BezPath, dy: f64| Affine::translate((x, dy)) * b;
         line(out, shift(svg("M-.01 -.15Q.06 -.19 .13 -.155M.23 -.155Q.29 -.185 .335 -.145"), -lift), if matches!(look, "beard" | "hijab") { ink } else { hair }, 0.04);
-        let mut eyes = Ellipse::new((x + 0.06, -0.03), (0.033, 0.046 * p.lid.max(0.18)), 0.0).to_path(0.002);
-        eyes.extend(Ellipse::new((x + 0.28, -0.03), (0.033, 0.046 * p.lid.max(0.18)), 0.0).to_path(0.002));
+        let mut eyes = Ellipse::new((x + 0.06, -0.03), (0.033, 0.046 * (p.lid * (1.0 - 0.45 * p.hot)).max(0.18)), 0.0).to_path(0.002);
+        eyes.extend(Ellipse::new((x + 0.28, -0.03), (0.033, 0.046 * (p.lid * (1.0 - 0.45 * p.hot)).max(0.18)), 0.0).to_path(0.002));
         fill(out, eyes, ink);
         line(out, shift(svg("M.19 0Q.25 .09 .17 .11"), 0.0), darker(skin, 0.28), 0.035);
         let light = look == "beard" && hair.components[..3].iter().sum::<f32>() < 1.2;
@@ -640,19 +713,28 @@ impl Person {
             speaking(out, m, Point::new(x + 0.16, y), skin, lip);
         }
         let hidden = if p.says.is_some() { 0.0 } else { 1.0 };
+        let curl = 1.0 - 1.4 * p.hot;
         let mut open = BezPath::new();
         open.move_to((x + 0.06, y));
-        open.quad_to((x + 0.16, y + mix(0.11, 0.04, m)), (x + 0.26, y - 0.005));
-        open.quad_to((x + 0.24, y + mix(0.05, 0.21, m)), (x + 0.15, y + mix(0.052, 0.22, m)));
-        open.quad_to((x + 0.07, y + mix(0.05, 0.19, m)), (x + 0.06, y));
+        open.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.26, y - 0.005));
+        open.quad_to((x + 0.24, y + mix(0.05 * curl, 0.21, m)), (x + 0.15, y + mix(0.052 * curl, 0.22, m)));
+        open.quad_to((x + 0.07, y + mix(0.05 * curl, 0.19, m)), (x + 0.06, y));
         open.close_path();
         fill(out, open, ink);
         out.last_mut().unwrap().opacity = hidden;
         let mut smile = BezPath::new();
         smile.move_to((x + 0.05, y + 0.01));
-        smile.quad_to((x + 0.16, y + mix(0.11, 0.04, m)), (x + 0.27, y));
+        smile.quad_to((x + 0.16, y + mix(0.11, 0.04, m) * curl), (x + 0.27, y));
         line(out, smile, lip, 0.035);
         out.last_mut().unwrap().opacity = hidden;
+        let mut drops = BezPath::new();
+        for i in 0..3 {
+            let gone = (p.drip + i as f64 / 3.0).rem_euclid(1.0);
+            let big = (PI * gone).sin().max(0.0) * p.hot;
+            let at = Point::new(-0.5 - 0.3 * gone + 0.06 * i as f64, -0.5 + 0.75 * gone * gone);
+            drops.extend(Affine::translate(at.to_vec2()) * Affine::scale(big.max(0.001)) * svg("M0 -.13C.03 -.06 .07 -.02 .07 .03A.07 .07 0 0 1 -.07 .03C-.07 -.02 -.03 -.06 0 -.13Z"));
+        }
+        fill(out, drops, Color::from_rgb8(0x5b, 0xb4, 0xe0));
         match look {
             "short" => fill(out, svg("M-.36 .04C-.46 -.2 -.42 -.52 -.14 -.62C.1 -.7 .36 -.62 .41 -.38C.42 -.32 .4 -.27 .385 -.24C.3 -.34 .16 -.36 .0 -.33C-.12 -.31 -.18 -.22 -.19 -.08C-.22 -.12 -.3 -.12 -.3 -.02C-.3 .02 -.31 .06 -.33 .1Z"), hair),
             "long" | "bun" => fill(out, svg("M-.37 .06C-.45 -.24 -.38 -.52 -.12 -.6C.14 -.68 .38 -.54 .4 -.26C.3 -.28 .16 -.36 .08 -.48C.0 -.32 -.14 -.2 -.2 -.12C-.24 -.04 -.3 -.06 -.32 .02Z"), hair),
@@ -727,9 +809,11 @@ pub fn told() -> String {
         say: like talk, but the mouth follows the words of the <voice> in this scene, sound by sound, until they end; `for 2s` when somebody else speaks after them.\n\
         x and y are the ground between the feet, size is the height. Two people next to each other need about a third of size between them, an arm that points or waves as much again.\n\
         does: {}. Split with commas. `at 2s`, or words of the voice, says when; without it, it begins when the one before is over. `for 1.5s` says how long.\n\
-        walk 700, run 700: the x where they stop. The steps, the time and the side they face follow from the way. point 800 420: the x and y they point at. phone, talk, think and point go on until the next one, stand ends them.\n\
+        sit: on something behind them, a bench or a chair; the seat is 0.2 of the size high, `sit 150` says another height, and its middle is 0.18 of the size behind x. Written first and without a second, they sit from the start. They stay there, also while they wave or talk, until `stand` or the next way. mop: wipe the brow, hot or tired. reach 800 420: the hand goes exactly there, as far as the arm is long. hold: both hands in front of the chest.\n\
+        Shapes inside lie in the hand that is nearer to you and go with it, 0 0 is the palm: <person does=\"walk 900\"><thing name=\"bag\" x=\"0\" y=\"60\" size=\"150\"/></person>. With `hold` they are carried in both hands.\n\
+        walk 700, hurry 700, run 700: the x where they stop; hurry leans forward with quick steps. The steps, the time and the side they face follow from the way. point 800 420: the x and y they point at. phone, talk, think, point, reach, hold and mop go on until the next one, stand ends them.\n\
         look: {}. skin: 1, light, to 6, dark, or a colour. hair (the scarf of hijab too), top, legs, shoes, apron: colours. sleeves=\"short\". faces=\"left\".\n\
-        They breathe and blink while they stand. They can't sit, carry or turn their back yet: that is an error, not a guess.",
+        They breathe and blink while they stand. They can't turn their back yet: that is an error, not a guess.",
         DEEDS.join(", "),
         LOOKS.join(", ")
     )
@@ -804,12 +888,13 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
         Some("left") => Some(-1.0),
         Some(v) => return Err(format!("faces=\"{v}\": write left or right")),
     };
-    let (mut trips, mut acts, mut turns): (Vec<Trip>, Vec<Act>, Vec<(f64, f64)>) = (vec![], vec![], vec![]);
+    let (mut trips, mut acts, mut turns, mut seats): (Vec<Trip>, Vec<Act>, Vec<(f64, f64)>, Vec<Seat>) = (vec![], vec![], vec![], vec![]);
     let (mut spot, mut free, mut open) = (0.0, 0.0_f64, None::<usize>);
     let does = get("does").unwrap_or("stand".into());
     let mut deeds: Vec<(String, f64)> = vec![];
     for Said { deed, name, rest, late, long } in said(&does)? {
-        let start = late.map(&mut *when).transpose()?.unwrap_or(free);
+        let told = late.map(&mut *when).transpose()?;
+        let mut start = told.unwrap_or(free);
         let numbers = |n: usize, how: &str| {
             let v: Vec<f64> = rest.iter().filter_map(|w| number(w, name).ok()).collect();
             if v.len() == n && rest.len() == n { Ok(v) } else { Err(format!("\"{deed}\" can't be read. {how}")) }
@@ -824,22 +909,55 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
         if name != "nod" {
             deeds.push((deed.to_string(), start));
         }
-        if matches!(name, "walk" | "run") {
+        if let Some(s) = seats.last_mut().filter(|s: &&mut Seat| s.end.is_infinite() && matches!(name, "walk" | "hurry" | "run" | "stand" | "sit")) {
+            if name == "sit" {
+                return Err(format!("\"{deed}\": they sit already, since {:.2}s", s.start));
+            }
+            let up = match told {
+                Some(t) if name != "stand" => t,
+                _ => start + SIT,
+            };
+            if up - SIT < s.start + SIT - 1e-6 {
+                return Err(format!("\"{deed}\" comes too early: they need {SIT}s to sit down and {SIT}s to get up again. Start it at {:.2}s or later", s.start + SIT * if name == "stand" { 1.0 } else { 2.0 }));
+            }
+            s.end = up;
+            if name != "stand" {
+                start = up;
+            }
+        }
+        if name == "sit" {
+            let high = if rest.is_empty() { SEAT } else { numbers(1, "Write `sit`, or `sit 150`: how high the seat is above their feet")?[0] / unit };
+            if !(0.5..=2.2).contains(&high) {
+                return Err(format!("\"{deed}\": a seat for somebody {size:.0} high is between {:.0} and {:.0} high", 0.5 * unit, 2.2 * unit));
+            }
+            if let Some(w) = trips.last().filter(|w: &&Trip| start < w.end() - 1e-6) {
+                return Err(format!("\"{deed}\" starts at {start:.2}s, but they are still on their way until {:.2}s. Start it then", w.end()));
+            }
+            if told.is_none() && deeds.len() == 1 {
+                seats.push(Seat { start: -SIT, end: f64::INFINITY, high });
+                free = long.unwrap_or(0.0);
+                continue;
+            }
+            seats.push(Seat { start, end: f64::INFINITY, high });
+            free = start + long.unwrap_or(0.0).max(SIT);
+            continue;
+        }
+        if matches!(name, "walk" | "hurry" | "run") {
             let to = (numbers(1, &format!("Write `{name} 600`: the x where they stop"))?[0] - foot.x) / unit;
-            let (run, far) = (name == "run", (to - spot).abs());
+            let (run, hurry, far) = (name == "run", name == "hurry", (to - spot).abs());
             if far < 0.4 {
                 return Err(format!("\"{deed}\": they stand there already, at x {:.0}", foot.x + spot * unit));
             }
             if let Some(w) = trips.last().filter(|w: &&Trip| start < w.end() - 1e-6) {
                 return Err(format!("\"{deed}\" starts at {start:.2}s, but they are still on their way until {:.2}s. Start it then, or give the way before it less time: `for 1.5s`", w.end()));
             }
-            let (stride, beat, least) = if run { (4.0, 0.34, 0.2) } else { (2.6, 0.5, 0.29) };
+            let (stride, beat, least) = if run { (4.0, 0.34, 0.2) } else if hurry { (2.7, 0.4, 0.25) } else { (2.6, 0.5, 0.29) };
             let mut steps = (far / stride).round().max(1.0);
             if steps > 200.0 {
                 return Err(format!("\"{deed}\" is a way of more than 200 steps for somebody {size:.0} high. Check the x and the size"));
             }
             if let Some(l) = long {
-                steps = steps.max((l / if run { 0.42 } else { 0.64 } - 1.0).round().min(60.0));
+                steps = steps.max((l / if run { 0.42 } else if hurry { 0.46 } else { 0.64 } - 1.0).round().min(60.0));
                 if l / (steps + 1.0) < least {
                     let need = least * (steps + 1.0);
                     return Err(format!("\"{deed}\": {:.0} units in {l}s is too fast to {name} at this size. {}`for {:.1}s` or more", far * unit, if run { "Give it " } else { "Write run, or give it " }, need + 0.05));
@@ -847,18 +965,18 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
             }
             let time = long.unwrap_or((steps + 1.0) * beat);
             let way = (to - spot).signum();
-            if let Some(a) = open.map(|a| &mut acts[a]).filter(|a: &&mut Act| matches!(a.deed, Deed::Point(p) if ((p.x - foot.x) / unit - to) * way < 0.0)) {
+            if let Some(a) = open.map(|a| &mut acts[a]).filter(|a: &&mut Act| matches!(a.deed, Deed::Point(p) | Deed::Reach(p) if ((p.x - foot.x) / unit - to) * way < 0.0)) {
                 a.end = a.end.min(start + RAMP);
             }
             turns.push((start, way));
-            trips.push(Trip { start, time, from: spot, to, steps: steps as usize, run });
+            trips.push(Trip { start, time, from: spot, to, steps: steps as usize, run, hurry });
             (spot, free) = (to, start + time);
             continue;
         }
         let (what, usual) = match name {
             "wave" => (Deed::Wave, Some(2.0)),
-            "point" => {
-                let p = numbers(2, "Write `point 800 420`: the x and y they point at")?;
+            "point" | "reach" => {
+                let p = numbers(2, &format!("Write `{name} 800 420`: the x and y they {name} {}", if name == "point" { "at" } else { "to" }))?;
                 if let Some(w) = trips.last().filter(|w: &&Trip| start < w.end()) {
                     let now = foot.x + (w.from + w.side() * w.travelled(w.phase(long.map_or(w.end(), |l| w.end().min(start + l))))) * unit;
                     if (p[0] - now) * w.side() < 0.0 {
@@ -867,8 +985,11 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
                 } else {
                     turns.push((start, if p[0] >= foot.x + spot * unit { 1.0 } else { -1.0 }));
                 }
-                (Deed::Point(Point::new(p[0], p[1])), None)
+                let to = Point::new(p[0], p[1]);
+                (if name == "point" { Deed::Point(to) } else { Deed::Reach(to) }, None)
             }
+            "hold" => (Deed::Hold, None),
+            "mop" => (Deed::Mop, Some(2.4)),
             "phone" => (Deed::Phone, None),
             "talk" => (Deed::Talk, None),
             "say" => {
@@ -887,11 +1008,11 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
                     let a: &mut Act = &mut acts[a];
                     a.end = a.end.min(start + RAMP);
                 }
-                free = start + long.unwrap_or(0.0);
+                free = (start + long.unwrap_or(0.0)).max(seats.last().map_or(0.0, |s| if s.end.is_finite() { s.end } else { 0.0 }));
                 continue;
             }
         };
-        if name != "point" && !rest.is_empty() {
+        if !matches!(name, "point" | "reach") && !rest.is_empty() {
             return Err(format!("\"{deed}\" can't be read: after {name} comes only `at 2s` and `for 1.5s`"));
         }
         if let Some(a) = open.filter(|_| name != "nod") {
@@ -910,7 +1031,7 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
     }
     turns.dedup_by(|b, a| a.1 == b.1);
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    Ok(Person { id, foot, unit, look, short, apron: get("apron").is_some(), colors, speech: acts.iter().any(|a| a.deed == Deed::Say).then(|| words.clone()), trips, acts, turns, deeds })
+    Ok(Person { id, foot, unit, look, short, apron: get("apron").is_some(), colors, speech: acts.iter().any(|a| a.deed == Deed::Say).then(|| words.clone()), trips, acts, turns, seats, deeds })
 }
 
 #[cfg(test)]
@@ -957,7 +1078,7 @@ mod tests {
 
     #[test]
     fn no_joint_ever_jumps_and_no_planted_foot_slides() {
-        for does in ["walk 900 at 0.5s, wave, talk for 2s", "run 1500 at 0.3s, cheer, think", "walk 400 for 3s", "phone, walk 700 at 1s", "point 700 300 at 1s, nod, stand", "walk 260"] {
+        for does in ["walk 900 at 0.5s, wave, talk for 2s", "run 1500 at 0.3s, cheer, think", "walk 400 for 3s", "phone, walk 700 at 1s", "point 700 300 at 1s, nod, stand", "walk 260", "walk 700, sit, talk for 2s, walk 1300", "sit 110 at 0.2s, mop, stand", "sit, mop, walk 900", "hurry 800, mop at 0s, walk 1300", "hold, walk 700 at 1s, reach 800 500, stand"] {
             let p = who(does);
             let step = 1.0 / 480.0;
             let mut was = joints(&p, 0.0);
@@ -995,12 +1116,33 @@ mod tests {
     }
 
     #[test]
+    fn who_sits_keeps_the_feet_still_and_who_reaches_gets_there() {
+        let p = who("sit at 1s, wave at 3s, stand at 6s");
+        let foot = |t: f64, i: usize| {
+            let q = p.pose(t);
+            let hip = q.hip + Vec2::new((if i == 0 { -0.2 } else { 0.2 }) * q.view, 0.0);
+            hip + down(q.legs[i].hip) * THIGH + down(q.legs[i].hip - q.legs[i].knee) * SHIN
+        };
+        for k in 0..480 {
+            for i in 0..2 {
+                assert!(foot(k as f64 / 60.0, i).distance(foot(0.0, i)) < 0.02, "foot {i} at {:.2}: {:?} {:?}", k as f64 / 60.0, foot(k as f64 / 60.0, i), foot(0.0, i));
+            }
+        }
+        assert!((p.pose(4.0).hip.y + SEAT + UNDER).abs() < 1e-6 && p.pose(0.5).hip.y < -3.2 && p.pose(7.0).hip.y < -3.2);
+        let p = who("reach 240 560 at 0s");
+        let q = p.pose(2.0);
+        let a = q.arms[1];
+        let hand = q.hip + Vec2::new(0.37 * q.view, -1.8) + down(a.up) * UPPER + down(a.up + a.bend) * (FORE + 0.3);
+        assert!((hand.x * 100.0 + 100.0 - 240.0).abs() < 8.0 && (hand.y * 100.0 + 900.0 - 560.0).abs() < 8.0, "{hand:?}");
+    }
+
+    #[test]
     fn every_person_is_made_of_the_same_parts_at_every_moment() {
         for look in LOOKS {
             let p = read(&|k| match k {
                 "x" | "y" => Some("0".into()),
                 "look" => Some(look.into()),
-                "does" => Some("walk 900, wave, say at 9s".into()),
+                "does" => Some("walk 900, sit, mop, wave, say at 9s, stand at 11s".into()),
                 _ => None,
             }, &mut |w| crate::style::seconds(w), &Speech::new(&[("Hello".into(), 9.5, 10.0)], "en")).unwrap();
             let n = p.parts(0.0).len();

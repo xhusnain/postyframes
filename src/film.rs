@@ -2738,7 +2738,7 @@ impl Loader<'_> {
                         _ => self.fail("path", &name, "tip is the point of it that stays on the line, across and down in its box: tip=\"50% 100%\" for wheels on a road"),
                     }
                 }
-                out.groups.push(Group { style: style.clone(), moves, place: at, area: Rect::ZERO, live, name: bare(e), clip, cuts, on, twin, looks, join: e.value().attr("join").map(str::to_string), flip, fold, side, mist: None, cast: casts });
+                out.groups.push(Group { held: None, style: style.clone(), moves, place: at, area: Rect::ZERO, live, name: bare(e), clip, cuts, on, twin, looks, join: e.value().attr("join").map(str::to_string), flip, fold, side, mist: None, cast: casts });
             }
         }
         if tag == "use" {
@@ -2776,7 +2776,18 @@ impl Loader<'_> {
                     if let Some(id) = own.get("id") {
                         out.ids.push((format!("#{id}"), out.pieces.len()));
                     }
-                    parts(out, who.parts(0.0), &chain, &|i| Some(vector::Alive::Person(who.clone(), i)));
+                    let (mut behind, front) = (who.parts(0.0), who.front());
+                    let arm = behind.split_off(front);
+                    parts(out, behind, &chain, &|i| Some(vector::Alive::Person(who.clone(), i)));
+                    if e.child_elements().next().is_some() {
+                        let mut inner = chain.clone();
+                        inner.push(out.groups.len());
+                        let mut root = Style::root(self.w);
+                        root.color = style.color;
+                        out.groups.push(Group { style: root, moves: vec![], place: Affine::translate(who.palm(0.0).to_vec2()), area: Rect::ZERO, live: None, name: "held".into(), clip: None, cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, held: Some(who.clone()), side: None, mist: None, cast: [None, None] });
+                        self.inside(e, (&style, &a), &inner, out, place);
+                    }
+                    parts(out, arm, &chain, &|i| Some(vector::Alive::Person(who.clone(), front + i)));
                 }
                 Err(m) => self.fail("svg", place, format!("<person>: {m}")),
             }
@@ -2917,7 +2928,7 @@ impl Loader<'_> {
         }
         let mut own = Style::root(self.w);
         own.color = style.color;
-        let group = |name: &str, place: Affine, live: Option<Live>, clip: Option<vello_cpu::kurbo::BezPath>| Group { style: own.clone(), moves: vec![], place, area: Rect::ZERO, live, name: name.into(), clip, cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, side: None, mist: None, cast: [None, None] };
+        let group = |name: &str, place: Affine, live: Option<Live>, clip: Option<vello_cpu::kurbo::BezPath>| Group { style: own.clone(), moves: vec![], place, area: Rect::ZERO, live, name: name.into(), clip, cuts: vec![], on: None, twin: None, looks: vec![], join: None, flip: None, fold: None, held: None, side: None, mist: None, cast: [None, None] };
         let live = Live::read(&Attrs::from([("transform".to_string(), h.moves())]), &["transform"], &self.names).unwrap_or_else(|m| {
             self.fail("formula", place, m);
             None
@@ -2934,16 +2945,20 @@ impl Loader<'_> {
         inner.push(out.groups.len());
         let (w, tall) = crate::hands::SCREEN;
         out.groups.push(group("screen", h.screen(), None, Some(vello_cpu::kurbo::Shape::to_path(&vello_cpu::kurbo::RoundedRect::new(0.0, 0.0, w, tall, 42.0), 0.1))));
+        self.inside(e, (style, a), &inner, out, place);
+        parts(out, h.before(), &chain, &|_| None);
+    }
+
+    fn inside(&mut self, e: ElementRef, (style, a): (&Style, &Attrs), chain: &[usize], out: &mut Drawing, place: &str) {
         let names = self.names.clone();
         for c in e.child_elements().filter(|c| !matches!(c.value().name(), "title" | "desc" | "style" | "defs" | "symbol" | "clippath" | "clipPath" | "moves") && c.value().name() != crate::marks::TAG) {
             if c.value().name() == "let" {
                 self.known(c, out, place);
                 continue;
             }
-            self.pieces(c, style, a, &inner, out, place);
+            self.pieces(c, style, a, chain, out, place);
         }
         self.names = names;
-        parts(out, h.before(), &chain, &|_| None);
     }
 
     fn aim(&mut self, scene: &str) {

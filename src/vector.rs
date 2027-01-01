@@ -35,6 +35,7 @@ pub struct Group {
     pub flip: Option<String>,
     pub fold: Option<Fold>,
     pub side: Option<bool>,
+    pub held: Option<std::sync::Arc<crate::people::Person>>,
 }
 
 pub struct Bend {
@@ -178,6 +179,13 @@ impl Group {
             let v = live.as_ref().and_then(|a| a.get(["shadow", "glow"][k])).or(self.cast[k].as_ref())?;
             crate::cast::read(v, k == 1, self.area).ok().flatten()
         })
+    }
+
+    pub fn stands(&self, now: &Now) -> Affine {
+        if let Some(p) = &self.held {
+            return Affine::translate(p.palm(now.t).to_vec2());
+        }
+        self.live.as_ref().and_then(|l| l.at(now).get("transform").and_then(|v| transform(v).ok())).unwrap_or(self.place)
     }
 
     pub fn here(&self, t: f64) -> bool {

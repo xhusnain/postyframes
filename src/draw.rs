@@ -186,7 +186,7 @@ pub fn piece_place(nodes: &[Node], node: usize, piece: usize, t: f64) -> Option<
     let base = n.parents.iter().chain([&node]).fold(Affine::IDENTITY, |m, p| m * carried(&nodes[*p], t) * pose(&nodes[*p].look(t), &nodes[*p].moves, t, area(&nodes[*p], t)).at) * d.place(area(n, t), &n.look(t));
     let place = d.pieces[piece].groups.iter().fold(base, |m, g| {
         let g = &d.groups[*g];
-        let at = g.live.as_ref().and_then(|l| l.at(&now).get("transform").and_then(|v| crate::vector::transform(v).ok())).unwrap_or(g.place);
+        let at = g.stands(&now);
         m * at * pose(g.look(t), &g.moves, t, g.area).at
     });
     (place.determinant().abs() > 1e-9).then_some(place)
@@ -206,7 +206,7 @@ pub fn part_rect(nodes: &[Node], node_i: usize, a: usize, b: usize, t: f64) -> O
         let path = x.live.as_ref().and_then(|l| l.path(t, &slots, &now_at).ok()).map_or(std::borrow::Cow::Borrowed(&x.path), std::borrow::Cow::Owned);
         let place = x.groups.iter().fold(base, |acc, &g| {
             let g = &d.groups[g];
-            let at = g.live.as_ref().and_then(|l| l.at(&now_at).get("transform").and_then(|v| crate::vector::transform(v).ok())).unwrap_or(g.place);
+            let at = g.stands(&now_at);
             acc * at * pose(g.look(t), &g.moves, t, g.area).at
         });
         (path.elements().len() > 1).then(|| place.transform_rect_bbox(path.bounding_box()))
@@ -1223,7 +1223,7 @@ impl Walk<'_> {
                     for &g in &x.groups {
                         poses.entry(g).or_insert_with(|| {
                             let g = &d.groups[g];
-                            let (at, seen) = g.live.as_ref().map_or((g.place, 1.0), |l| {
+                            let (at, seen) = g.live.as_ref().map_or_else(|| (g.stands(&now_at), 1.0), |l| {
                                 let a = l.at(&now_at);
                                 (a.get("transform").and_then(|v| crate::vector::transform(v).ok()).unwrap_or(g.place), a.get("opacity").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0).clamp(0.0, 1.0))
                             });
