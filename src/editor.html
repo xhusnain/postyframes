@@ -217,7 +217,6 @@
     await under(x, y, mine)
   }
   const under = async (x, y, mine) => {
-    calm()
     const n = ++asked, found = (await spots(`&x=${x.toFixed(1)}&y=${y.toFixed(1)}`))
     if (n !== asked) return
     const near = spot && stack.length > 1 && Math.hypot(spot.x - x, spot.y - y) < 12
@@ -323,7 +322,7 @@
     b.onpointerup = async () => {
       const h = g; g = null
       if (!h) return
-      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { calm(); choose(i, true); return }
+      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { choose(i, true); return }
       pick = i
       const zero = i.scene != null ? map.scenes[i.scene].from : 0
       if (i.kind === 'scene') {
@@ -378,7 +377,7 @@
     } else {
       const i = pick, zero = i.scene != null ? map.scenes[i.scene]?.from ?? 0 : 0
       if (i.value) top.append(el('h2', '', i.name), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to: to.replace(/\s*\n\s*/g, ' ') }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done'))
-      else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}, ${i.line}`))
+      else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}`))
       if (i.tag != null && !i.loose) {
         if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done, Shift+Enter for a new line'))
         if (i.words == null && i.kind === 'words') top.append(el('p', 'hint', 'These words come from a data file or hold parts of their own, so they can’t be typed here. Write a note, your agent can change them.'))
@@ -503,6 +502,7 @@
     const s = map.scenes.findLast(s => s.from <= t + 0.001) || map.scenes[0], when = t
     if (await send({ do: 'add', tag: s.tag, to: $('fresh').value, at: t - s.from })) { const i = map.items.findLast(i => i.kind === 'words' && Math.abs(i.from - when) < 0.12); if (i) choose(i, false), go(Math.min(when + 0.7, info.duration)) }
   }
+  addEventListener('pointerdown', calm, true); addEventListener('keydown', calm, true)
   addEventListener('click', e => { const b = e.target.closest?.('header button, #bar button'); if (b && e.detail) b.blur() })
   document.onkeydown = e => {
     if (e.isComposing || $('new').open || $('out').open) return
