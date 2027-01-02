@@ -274,6 +274,11 @@ pub fn main(part: &str, seen: &str) -> Main {
     out
 }
 
+fn served(all: &[String]) -> Option<String> {
+    let at = all.iter().take(5).position(|w| ["plate", "bowl", "dish", "portion"].contains(&w.as_str())).filter(|i| all.get(i + 1).is_some_and(|w| w == "of"))?;
+    all.iter().skip(at + 2).take(3).find(|w| ["noodles", "noodle", "spaghetti", "pasta", "ramen", "udon"].contains(&w.as_str())).cloned()
+}
+
 fn together(sentence: &str, text: &str) -> Option<Main> {
     let all = split(sentence);
     let low = text.to_lowercase();
@@ -282,6 +287,8 @@ fn together(sentence: &str, text: &str) -> Option<Main> {
         "lockers"
     } else if at(&["gears", "cogs", "cogwheels"]) && ["each other", "one another", "mesh", "interlock", "clockwork"].iter().any(|k| low.contains(k)) {
         "gears"
+    } else if let Some(food) = served(&all) {
+        return Some(Main { id: food.clone(), word: food, said: all.into_iter().take(7).collect(), ..Main::default() });
     } else {
         return None;
     };
