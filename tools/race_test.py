@@ -2,6 +2,8 @@ import contextlib
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,6 +51,29 @@ class Race(unittest.TestCase):
         for bad in ("..", "."):
             with self.assertRaises(SystemExit):
                 self.go({"x": {"command": "true", "clean": [bad]}}, ["a"], 1)
+
+    def test_other_programs_are_seen_and_the_film_is_raced_again(self):
+        burner = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+        try:
+            _, said, rows, _ = self.go({"x": {"command": "sleep 2; echo x > {out}"}}, ["a"], 1, ["--others", "0.4", "--again", "1"])
+        finally:
+            burner.kill()
+            burner.wait()
+        self.assertIn("NOT QUIET: ", said)
+        self.assertIn("a is raced again", said)
+        self.assertEqual([r["counted"] for r in rows], [False, True])
+
+    def test_the_warm_round_is_not_counted_and_the_videos_stay(self):
+        with tempfile.TemporaryDirectory() as d:
+            kept = Path(d) / "videos"
+            _, _, rows, _ = self.go({"x": {"command": "echo x > {out}"}}, ["a"], 1, ["--warm", "--keep", str(kept)])
+            self.assertEqual([r["counted"] for r in rows], [False, True])
+            self.assertEqual(sorted(p.name for p in kept.iterdir()), ["round0-a-x-0.mp4", "round1-a-x-0.mp4"])
+
+    def test_a_render_that_hangs_is_stopped(self):
+        code, said, _, _ = self.go({"x": {"command": "sleep 30"}}, ["a"], 1, ["--limit", "1"])
+        self.assertEqual(code, 1)
+        self.assertIn("stopped after 1 s", said)
 
     def test_a_busy_computer_is_said(self):
         _, said, _, _ = self.go({"x": {"command": "echo x > {out}"}}, ["a"], 1, ["--load", "-1"])
