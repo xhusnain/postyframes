@@ -101,7 +101,7 @@ pub fn spots(ss: usize, covered: impl Fn(usize) -> bool) -> Vec<usize> {
     SPOTS[ss.min(4)].iter().copied().filter(|k| covered(*k)).take(RAYS).collect()
 }
 
-const RAYS: usize = 8;
+const RAYS: usize = 4;
 
 pub fn differs(a: V3, b: V3) -> bool {
     (0..3).any(|c| (a[c] - b[c]).abs() > 0.03 + 0.06 * a[c].max(b[c]))
@@ -124,11 +124,7 @@ impl Panes {
                 continue;
             }
             let part = &mut sides[from..from + count];
-            let mid = |s: &Side, c: usize| s.p[0][c] + s.p[1][c] + s.p[2][c];
-            let spread = [0, 1, 2].map(|c| part.iter().map(|s| mid(s, c)).fold((f32::MAX, f32::MIN), |a, v| (a.0.min(v), a.1.max(v)))).map(|r| r.1 - r.0);
-            let axis = if spread[0] >= spread[1] && spread[0] >= spread[2] { 0 } else if spread[1] >= spread[2] { 1 } else { 2 };
-            let half = count / 2;
-            part.select_nth_unstable_by(half, |a, b| mid(a, axis).total_cmp(&mid(b, axis)));
+            let half = halved(part);
             let (a, b) = (bounds(&part[..half]), bounds(&part[half..]));
             let at = nodes.len();
             nodes.push(Node { lo: a.0, hi: a.1, from: from as u32, count: half as u32 });
@@ -425,6 +421,51 @@ impl Fall {
     pub fn flat(&self) -> Vec<[f32; 4]> {
         std::iter::once([self.low[0], self.low[1], self.wide[0], self.wide[1]]).chain(self.map.iter().copied()).collect()
     }
+}
+
+fn halved(part: &mut [Side]) -> usize {
+    const BINS: usize = 12;
+    let mid = |s: &Side, c: usize| s.p[0][c] + s.p[1][c] + s.p[2][c];
+    let ends = [0, 1, 2].map(|c| part.iter().map(|s| mid(s, c)).fold((f32::MAX, f32::MIN), |a, v| (a.0.min(v), a.1.max(v))));
+    let bin = |s: &Side, c: usize| (((mid(s, c) - ends[c].0) / (ends[c].1 - ends[c].0) * BINS as f32) as usize).min(BINS - 1);
+    let none = ([f32::MAX; 3], [f32::MIN; 3], 0usize);
+    let both = |a: (V3, V3, usize), b: (V3, V3, usize)| ([0, 1, 2].map(|c| a.0[c].min(b.0[c])), [0, 1, 2].map(|c| a.1[c].max(b.1[c])), a.2 + b.2);
+    let cost = |b: &(V3, V3, usize)| {
+        let d = sub(b.1, b.0);
+        (d[0] * d[1] + d[1] * d[2] + d[2] * d[0]) * b.2 as f32
+    };
+    let mut best = (f32::MAX, 0, 0);
+    for c in (0..3).filter(|c| ends[*c].1 > ends[*c].0) {
+        let mut bins = [none; BINS];
+        for s in part.iter() {
+            let (lo, hi) = bounds(std::slice::from_ref(s));
+            let to = &mut bins[bin(s, c)];
+            *to = both(*to, (lo, hi, 1));
+        }
+        let mut after = [none; BINS];
+        (0..BINS - 1).rev().for_each(|k| after[k] = both(after[k + 1], bins[k + 1]));
+        let mut before = none;
+        for k in 0..BINS - 1 {
+            before = both(before, bins[k]);
+            if before.2 > 0 && after[k].2 > 0 {
+                let sum = cost(&before) + cost(&after[k]);
+                if sum < best.0 {
+                    best = (sum, c, k);
+                }
+            }
+        }
+    }
+    if best.0 == f32::MAX {
+        return part.len() / 2;
+    }
+    let mut left = 0;
+    for i in 0..part.len() {
+        if bin(&part[i], best.1) <= best.2 {
+            part.swap(i, left);
+            left += 1;
+        }
+    }
+    left
 }
 
 fn apart(sides: &mut [Side], tiny: f32) {

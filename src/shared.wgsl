@@ -2252,7 +2252,7 @@ fn sown(k: u32) -> u32 {
     if (rough && s.ss > 1u) {
         var sum = vec3f(0.0);
         var n = 0.0;
-        for (var k = 0u; k < many && n < 8.0; k++) {
+        for (var k = 0u; k < many && n < 4.0; k++) {
             let o = spot(sown(k));
             if (textureLoad(vis, first + o, 0).x == NONE) { continue; }
             let g = vec2f(at) + vec2f(0.0, f32(s.first)) + (vec2f(o) + 0.5) / f32(s.ss);
