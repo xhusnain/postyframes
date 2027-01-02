@@ -55,6 +55,7 @@ jobs:
           get tasks Tomdieu/FigmaToReact 91b0a39538d9f3d4196332c18067eec7d5cee94a
           get izum fedorabakumets/telegram-bot-builder 47240ddb60fdad23d809224bd90d2bae840e62c4
           curl -sfL -o "$work/perfekt/demo/gsap.min.js" https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js
+          cp "$work/perfekt/demo/gsap.min.js" "$work/emaki/ecfp/gsap.min.js"
           one() {
             mkdir -p "$seen/$1" "$work/out/$1"
             echo "=== $1"

@@ -24159,7 +24159,7 @@ fn a_hyperframes_style_that_is_dropped_leaves_no_half_of_it_and_no_broken_script
 <div id="n">Typed</div>
 <script>document.getElementById("t").textContent = "It ran";</script>
 <script>
-const narrow = { width: "0ch" };
+const narrow = { width: "0ex" };
 document.getElementById("n").style.width = narrow.width;
 </script></body></html>"##).unwrap();
     let out = d.join("film.html");
