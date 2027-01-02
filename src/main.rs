@@ -1617,7 +1617,9 @@ fn run() -> Result<bool, String> {
                 found.retain(|s| !objects::other(&words, s.name));
                 let made = things::made_3d(&words);
                 let ready = recipe::named(&words);
-                print!("{ready}");
+                if found.is_empty() {
+                    print!("{ready}");
+                }
                 if let Some(m) = &made {
                     println!("{m}");
                 }
@@ -1633,8 +1635,11 @@ fn run() -> Result<bool, String> {
                     println!("Built in, plain smooth shapes with colours and joints to set:");
                 }
                 let screens = found.iter().any(|s| s.screen.is_some());
-                for s in found {
+                for s in &found {
                     println!("{}\n  {} {}", s.tag(s.name), s.note, s.faces());
+                }
+                if !found.is_empty() {
+                    print!("{ready}");
                 }
                 if screens {
                     println!("On the screen of the {}: screen=\"app.mp4\" or screen=\"app.png\" instead of the sample app, or your own HTML in a <skin> inside the <thing>. It fills the screen from the middle (screen-fit=\"contain\" keeps all of it) and shines by itself. For a video: screen-start (when it runs), screen-skip, screen-loop, screen-volume (silent without it). screen-glare=\"0.3\" adds a reflection. The plain words loop, volume and sound mean the thing itself. HTML has 390 x 838 px on the phone and 1280 x 780 on the laptop. What moves in it moves on the screen: animations, formulas in an <svg>, a <story> with tap, type and mark. Ready to copy, an app that is tapped and scrolls:\n{}", things::with_screens(), things::APP);

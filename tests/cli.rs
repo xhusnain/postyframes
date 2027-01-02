@@ -24778,6 +24778,12 @@ fn who_asks_for_an_animal_or_gears_gets_the_recipe_the_engine_has() {
         assert!(code == 0 && said.contains("Ready recipe") && said.contains(has) && said.contains("<group"), "{word}\n{said}");
         assert!(!said.contains("There is no natural"), "{word}\n{said}");
     }
-    let (_, said) = run(&["things", "3d", "horse"]);
-    assert!(!said.contains("Ready recipe"), "{said}");
+    for word in ["horse", "ice cream", "cat bed", "dog bowl", "jam jar lid"] {
+        let mut ask = vec!["things", "3d"];
+        ask.extend(word.split(' '));
+        assert!(!run(&ask).1.contains("Ready recipe"), "{word}");
+    }
+    let (_, said) = run(&["things", "3d", "bottle"]);
+    assert!(said.find("<thing name=\"bottle\"").unwrap() < said.find("Ready recipe").unwrap(), "{said}");
+    assert!(run(&["things", "3d", "dog"]).1.contains("For one that sits or lies, take an object instead"));
 }
