@@ -121,7 +121,7 @@ pub fn marks(ops: &[Op], full: Rect) -> Option<Vec<Mark>> {
             }
             Op::Clip(p, m) | Op::Blend(_, _, p, m) => Wrap::Cut(m.transform_rect_bbox(p.bounding_box()).inflate(2.0, 2.0)),
             Op::Look(l, _, m, _) => Wrap::Grow(crate::effects::spread(l) * stretch(m) + 8.0),
-            Op::Tilt(_) => Wrap::All,
+            Op::Tilt(..) => Wrap::All,
         };
         let mut h = DefaultHasher::new();
         (under, look).hash(&mut h);
@@ -217,7 +217,14 @@ fn plain(ops: &[Op]) -> bool {
 
 pub fn loose(ops: &mut Vec<Op>, full: Rect) -> Vec<usize> {
     let mut gone = vec![false; ops.len()];
+    let mut leans = 0;
     for i in 0..ops.len() {
+        if i < leans {
+            continue;
+        }
+        if matches!(ops[i], Op::Tilt(_, true)) {
+            leans = close(ops, i);
+        }
         let wide = matches!(&ops[i], Op::Clip(p, m) if {
             let (c, b) = (m.as_coeffs(), p.bounding_box());
             let r = m.transform_rect_bbox(b);
@@ -254,7 +261,7 @@ impl Glide {
             .enumerate()
             .map(|(i, op)| {
                 let look = op.look(false);
-                if matches!(op, Op::Tilt(_)) || shots[1..].iter().any(|s| s.ops[i].look(false) != look) {
+                if matches!(op, Op::Tilt(..)) || shots[1..].iter().any(|s| s.ops[i].look(false) != look) {
                     return None;
                 }
                 let Some(at) = op.place() else { return Some(None) };
@@ -380,7 +387,7 @@ pub fn steady(ops: &[Op], next: &[Op], w: u16, h: u16) -> Option<(usize, u64)> {
         .map(|(o, m)| {
             m.area.area()
                 * match o {
-                    Op::Blur(..) | Op::Glow(..) | Op::Tilt(_) => 6.0,
+                    Op::Blur(..) | Op::Glow(..) | Op::Tilt(..) => 6.0,
                     Op::Look(..) => 12.0,
                     Op::Draw(Shape2::Shadow(..) | Shape2::Cast(_) | Shape2::Image(..) | Shape2::Clip(..), ..) => 2.0,
                     Op::Draw(_, crate::draw::Paint::Shade(..) | crate::draw::Paint::Tiles(_), ..) => 2.0,

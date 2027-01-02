@@ -1404,6 +1404,24 @@ impl Loader<'_> {
         }
     }
 
+    fn unparted(&mut self, e: ElementRef, lay: &taffy::Style, place: &str) {
+        use taffy::{FlexDirection, JustifyContent};
+        let Some(beside) = e.child_elements().map(|c| c.value().name()).find(|n| *n != "br" && !SILENT.contains(n)) else { return };
+        if lay.display != taffy::Display::Flex {
+            return;
+        }
+        let scene = e.value().name() == "scene";
+        let spread = [(JustifyContent::SPACE_BETWEEN, "justify-content: space-between"), (JustifyContent::SPACE_AROUND, "justify-content: space-around"), (JustifyContent::SPACE_EVENLY, "justify-content: space-evenly")].into_iter().find(|s| s.0 == lay.justify_content);
+        let what = match lay.flex_direction {
+            FlexDirection::Column | FlexDirection::ColumnReverse if !scene => "flex-direction: column",
+            FlexDirection::RowReverse => "flex-direction: row-reverse",
+            _ if spread.is_some() => spread.map_or("", |s| s.1),
+            _ if !scene && lay.gap.width != taffy::prelude::zero() => "gap",
+            _ => return,
+        };
+        self.idle(place, format!("{what} does nothing here: the words beside <{beside}> are set with it as one line, not as items of the flex box. Put the words into a <span>, like <span>Total</span> <b>42</b>"));
+    }
+
     fn lost(&mut self, place: &str, src: &str, c: &Clip) {
         let Some(d) = c.shot.as_ref().and_then(|s| s.lacks.as_ref()) else { return };
         let text = format!("the video \"{src}\" has a clear background, and this ffmpeg can't read that: it lacks {d}. The clip is drawn with a full background and covers what is behind it. Install a full build of ffmpeg");
@@ -4224,6 +4242,7 @@ impl Loader<'_> {
             self.seated.push((me, seat));
         }
         if is_text && flex {
+            self.unparted(e, &full, &label);
             let inner = style.child();
             let mut parents = self.nodes[me].parents.clone();
             parents.push(me);

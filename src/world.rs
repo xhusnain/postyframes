@@ -3682,6 +3682,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
     made.ties(long)?;
     made.looks(long)?;
     made.slides()?;
+    made.rounds(long);
     made.wefts(false);
     for (from, to) in made.heirs.clone() {
         made.things[to].inside = made.things[from].inside.clone();

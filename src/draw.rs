@@ -51,7 +51,7 @@ pub enum Op {
     Fx(u8, f32, f32, f32),
     Turn(crate::turns::Step),
     Look(Arc<Vec<Effect>>, Rect, Affine, f64),
-    Tilt([f64; 9]),
+    Tilt([f64; 9], bool),
     Pop,
     Draw(Shape2, Paint, Affine, f32),
 }
@@ -360,6 +360,110 @@ pub fn plane(tilt: (f64, f64), c: Point, far: f64) -> [f64; 9] {
 
 fn seen_through(m: &[f64; 9], r: Rect) -> Rect {
     [(r.x0, r.y0), (r.x1, r.y0), (r.x0, r.y1), (r.x1, r.y1)].iter().filter_map(|p| project(m, p.0, p.1)).map(|p| Rect::new(p.0, p.1, p.0, p.1)).reduce(|a, b| a.union(b)).unwrap_or(r)
+}
+
+fn facing_the_frame(m: &[f64; 9], (w, h): (f64, f64), within: Rect) -> Vec<Point> {
+    let [a, b, c, d, e, f, g, i, j] = *m;
+    let sides = [[g, i, j - 1e-4], [a, b, c], [w * g - a, w * i - b, w * j - c], [d, e, f], [h * g - d, h * i - e, h * j - f]];
+    let mut all = vec![Point::new(within.x0, within.y0), Point::new(within.x1, within.y0), Point::new(within.x1, within.y1), Point::new(within.x0, within.y1)];
+    for [x, y, z] in sides {
+        let side = |p: Point| x * p.x + y * p.y + z;
+        let mut kept = Vec::with_capacity(all.len() + 1);
+        for (k, p) in all.iter().enumerate() {
+            let q = all[(k + 1) % all.len()];
+            let (u, v) = (side(*p), side(q));
+            if u >= 0.0 {
+                kept.push(*p);
+            }
+            if (u >= 0.0) != (v >= 0.0) {
+                kept.push(p.lerp(q, u / (u - v)));
+            }
+        }
+        all = kept;
+    }
+    all
+}
+
+fn around_all(all: &[Point]) -> Option<Rect> {
+    all.iter().map(|p| Rect::from_points(*p, *p)).reduce(|a, b| a.union(b))
+}
+
+fn reframed(op: &Op, k: f64, from: Vec2) -> Op {
+    let to = Affine::scale(k) * Affine::translate(-from);
+    match op {
+        Op::Tilt(m, past) => {
+            let rows: [[f64; 3]; 3] = std::array::from_fn(|r| [m[r * 3] / k, m[r * 3 + 1] / k, m[r * 3] * from.x + m[r * 3 + 1] * from.y + m[r * 3 + 2]]);
+            Op::Tilt(std::array::from_fn(|n| match n / 3 {
+                0 => k * (rows[0][n % 3] - from.x * rows[2][n % 3]),
+                1 => k * (rows[1][n % 3] - from.y * rows[2][n % 3]),
+                _ => rows[2][n % 3],
+            }), *past)
+        }
+        Op::Fx(2, a, x, y) => {
+            let p = to * Point::new(*x as f64, *y as f64);
+            Op::Fx(2, *a, p.x as f32, p.y as f32)
+        }
+        Op::Frost(p, soft, t) => Op::Frost(p.clone(), soft * k as f32, to * *t),
+        _ => crate::cast::moved(op, to),
+    }
+}
+
+struct Wide {
+    ops: Vec<Op>,
+    size: (u16, u16),
+    m: [f64; 9],
+    seen: Rect,
+}
+
+fn past_the_frame(ops: &[Op], m: &[f64; 9], (w, h): (u16, u16)) -> Option<Wide> {
+    let frame = (w as f64, h as f64);
+    let fits = Rect::new(0.0, 0.0, frame.0, frame.1).inflate(0.01, 0.01);
+    let anywhere = Rect::new(-1e5, -1e5, 1e5, 1e5);
+    let inside = |r: Rect| r.x0 >= fits.x0 && r.y0 >= fits.y0 && r.x1 <= fits.x1 && r.y1 <= fits.y1;
+    if around_all(&facing_the_frame(m, frame, anywhere)).is_none_or(inside) {
+        return None;
+    }
+    let drawn = crate::reuse::marks(ops, anywhere).map_or(Some(anywhere), |all| all.iter().map(|x| x.area).filter(|r| r.x0 < r.x1 && r.y0 < r.y1).reduce(|a, b| a.union(b)))?;
+    around_all(&facing_the_frame(m, frame, drawn.inflate(-2.0, -2.0))).filter(|r| !inside(*r))?;
+    let poly = facing_the_frame(m, frame, drawn);
+    let need = around_all(&poly)?;
+    let most = (w.saturating_mul(2), h.saturating_mul(2));
+    let snug = drawn.expand();
+    let area = if snug.width() <= most.0 as f64 && snug.height() <= most.1 as f64 {
+        snug
+    } else {
+        let grid = 128.0;
+        let r = need.inflate(2.0, 2.0);
+        Rect::new((r.x0 / grid).floor() * grid, (r.y0 / grid).floor() * grid, (r.x1 / grid).ceil() * grid, (r.y1 / grid).ceil() * grid).intersect(snug)
+    };
+    let k = (most.0 as f64 / area.width()).min(most.1 as f64 / area.height()).min(1.0);
+    let size = (((area.width() * k).ceil() as u16).clamp(1, most.0), ((area.height() * k).ceil() as u16).clamp(1, most.1));
+    let from = area.origin().to_vec2();
+    let [a, b, c, d, e, f, g, i, j] = *m;
+    let moved = [a / k, b / k, a * from.x + b * from.y + c, d / k, e / k, d * from.x + e * from.y + f, g / k, i / k, g * from.x + i * from.y + j];
+    let seen = around_all(&poly.iter().filter_map(|p| project(m, p.x, p.y)).map(|p| Point::new(p.0, p.1)).collect::<Vec<_>>())?;
+    Some(Wide { ops: ops.iter().map(|op| reframed(op, k, from)).collect(), size, m: moved, seen })
+}
+
+fn sampled(src: &[u8], back: &[f64; 9], (x, y): (f64, f64), (wide, high): (i64, i64)) -> [u8; 4] {
+    let mut sum = [0.0f64; 4];
+    let k = [-0.25, 0.25];
+    for (sx, sy) in k.iter().flat_map(|a| k.iter().map(move |b| (*a, *b))) {
+        let Some((u, v)) = project(back, x + sx, y + sy) else { continue };
+        let (u, v) = (u - 0.5, v - 0.5);
+        if u <= -1.0 || v <= -1.0 || u >= wide as f64 || v >= high as f64 {
+            continue;
+        }
+        let (a, b) = (u.floor(), v.floor());
+        for (i, j, p) in [(0, 0, (1.0 - (u - a)) * (1.0 - (v - b))), (1, 0, (u - a) * (1.0 - (v - b))), (0, 1, (1.0 - (u - a)) * (v - b)), (1, 1, (u - a) * (v - b))] {
+            let (c, d) = (a as i64 + i, b as i64 + j);
+            if c >= 0 && d >= 0 && c < wide && d < high {
+                let o = ((d * wide + c) * 4) as usize;
+                (0..4).for_each(|n| sum[n] += src[o + n] as f64 * p);
+            }
+        }
+    }
+    sum.map(|s| (s / 4.0).round().min(255.0) as u8)
 }
 
 fn shaded(p: Option<Paint>, by: f32) -> Option<Paint> {
@@ -804,7 +908,10 @@ impl Op {
                 way(p, &mut f);
                 f(&[14.0, *k as f64]);
             }
-            Op::Tilt(m) => m.iter().for_each(|x| x.to_bits().hash(h)),
+            Op::Tilt(m, past) => {
+                m.iter().for_each(|x| x.to_bits().hash(h));
+                past.hash(h);
+            }
             Op::Blend(b, a, p, t) => {
                 f(&from(t));
                 way(p, &mut f);
@@ -1135,7 +1242,7 @@ impl Walk<'_> {
             None => s.far.map(|d| crate::turn::Space::new(Some(d), scale, m * (own.origin() + Vec2::new(s.eye.0.of(own.width()), s.eye.1.of(own.height()))))),
         };
         if let Some(t) = tilt {
-            self.shot.ops.push(Op::Tilt(t));
+            self.shot.ops.push(Op::Tilt(t, true));
             wraps += 1;
         }
         let held = now.held.then(|| up.transform_rect_bbox(own.inflate(s.size * 0.1, s.size * 0.12)));
@@ -1859,7 +1966,7 @@ fn staying(ops: &[Op], other: &[Op], size: (f64, f64)) -> Vec<bool> {
     let mut open: Vec<(usize, usize)> = vec![];
     groups(ops, (0, ops.len()), 0, &mut |i, end, key| {
         open.retain(|o| i < o.1);
-        let flat = open.iter().all(|o| !matches!(ops[o.0], Op::Tilt(_)));
+        let flat = open.iter().all(|o| !matches!(ops[o.0], Op::Tilt(..)));
         let cuts: Vec<(&BezPath, Affine)> = open.iter().filter_map(|o| if let Op::Clip(p, m) | Op::Blend(_, _, p, m) = &ops[o.0] { Some((p, *m)) } else { None }).collect();
         let same = there.contains(&key);
         if same || flat && whole(&ops[i], &cuts, size) {
@@ -1947,7 +2054,7 @@ fn shot_at(film: &Film, t: f64, frame: f64) -> Shot {
 
 fn magnify(op: &mut Op, k: f64) {
     match op {
-        Op::Tilt(m) => {
+        Op::Tilt(m, _) => {
             [2, 5].iter().for_each(|i| m[*i] *= k);
             [6, 7].iter().for_each(|i| m[*i] /= k);
         }
@@ -2048,7 +2155,7 @@ fn plain_at(film: &Film, t: f64, frame: f64) -> Shot {
                 let side = if s.way.1 != 0.0 { (-s.way.1 * 180.0, 0.0) } else { (0.0, -s.way.0 * 180.0) };
                 (old, new) = (p < 0.5, p >= 0.5);
                 let turn = if p < 0.5 { (side.0 * p, side.1 * p) } else { (-side.0 * (1.0 - p), -side.1 * (1.0 - p)) };
-                let lean = Op::Tilt(plane((turn.0.clamp(-88.0, 88.0), turn.1.clamp(-88.0, 88.0)), mid, w.max(h) * 1.6));
+                let lean = Op::Tilt(plane((turn.0.clamp(-88.0, 88.0), turn.1.clamp(-88.0, 88.0)), mid, w.max(h) * 1.6), false);
                 if old { a.2 = vec![lean] } else { b.2 = vec![lean] }
                 if !film.clear {
                     let g = ground(&s.nodes[0].style).unwrap_or(AlphaColor::BLACK).components;
@@ -2448,12 +2555,16 @@ impl Canvas {
     }
 
     fn flat(&mut self, ops: &[Op], text: bool) -> Flat {
-        let (w, h) = self.size;
+        self.flat_sized(ops, text, self.size)
+    }
+
+    fn flat_sized(&mut self, ops: &[Op], text: bool, (w, h): (u16, u16)) -> Flat {
         let key = same_picture(ops, text, (w, h)) ^ if self.night { NIGHT } else { 0 };
         if let Some(f) = flat_of(key) {
             return f;
         }
-        let side = self.side.get_or_insert_with(|| Box::new(Canvas::sized(w, h)));
+        let mut other = None;
+        let side = if (w, h) == self.size { self.side.get_or_insert_with(|| Box::new(Canvas::sized(w, h))) } else { other.insert(Box::new(Canvas::sized(w, h))) };
         side.night = self.night;
         side.draw(ops, text);
         let ink = reached(&side.map);
@@ -2468,50 +2579,47 @@ impl Canvas {
         made
     }
 
-    fn tilted(&mut self, ops: &[Op], text: bool, m: &[f64; 9]) -> Pixmap {
+    fn tilted(&mut self, ops: &[Op], text: bool, m: &[f64; 9], past: bool) -> Pixmap {
         let (w, h) = self.size;
         let flat = self.flat(ops, text);
-        let (wide, high) = (w as i64, h as i64);
         let back = undo(m);
+        let wider = past.then(|| past_the_frame(ops, m, (w, h))).flatten().map(|x| (self.flat_sized(&x.ops, text, x.size).map, undo(&x.m), x.size, x.seen));
         let mut out = Pixmap::new(w, h);
         let src = flat.map.data_as_u8_slice();
         let k = [-0.25, 0.25];
-        let Some(ink) = flat.ink else {
+        let full = Rect::new(0.0, 0.0, w as f64, h as f64);
+        let near = flat.ink.map(|ink| {
+            let seen = [(ink.x0, ink.y0), (ink.x1, ink.y0), (ink.x0, ink.y1), (ink.x1, ink.y1)].iter().all(|p| project(m, p.0, p.1).is_some());
+            if seen { seen_through(m, ink) } else { full }
+        });
+        let Some(area) = near.into_iter().chain(wider.as_ref().map(|x| x.3)).reduce(|a, b| a.union(b)) else {
             return out;
         };
-        let near = [(ink.x0, ink.y0), (ink.x1, ink.y0), (ink.x0, ink.y1), (ink.x1, ink.y1)].iter().all(|p| project(m, p.0, p.1).is_some());
-        let full = Rect::new(0.0, 0.0, w as f64, h as f64);
-        let area = if near { seen_through(m, ink).inflate(2.0, 2.0).intersect(full) } else { full };
+        let area = area.inflate(2.0, 2.0).intersect(full);
         let (x0, x1, y0, y1) = (area.x0 as usize, area.x1.ceil() as usize, area.y0 as usize, area.y1.ceil() as usize);
-        for (y, row) in out.data_mut().chunks_exact_mut(w as usize).enumerate().take(y1).skip(y0) {
+        let rows = |back: &[f64; 9], y: usize| -> [[f64; 4]; 3] {
             let lines = [0, 1].map(|n| {
                 let v = y as f64 + 0.5 + k[n];
                 [0, 3, 6].map(|r| back[r + 1] * v + back[r + 2])
             });
-            let lines = std::array::from_fn(|r| [lines[0][r], lines[0][r], lines[1][r], lines[1][r]]);
+            std::array::from_fn(|r| [lines[0][r], lines[0][r], lines[1][r], lines[1][r]])
+        };
+        for (y, row) in out.data_mut().chunks_exact_mut(w as usize).enumerate().take(y1).skip(y0) {
+            let lines = rows(&back, y);
+            let far = wider.as_ref().map(|x| rows(&x.1, y));
             for (x, px) in row.iter_mut().enumerate().take(x1).skip(x0) {
-                if let Some([r, g, b, a]) = taps(src, &back, &lines, x as f64 + 0.5, (w as usize, h as usize)) {
-                    *px = vello_cpu::color::PremulRgba8 { r, g, b, a };
-                    continue;
-                }
-                let mut sum = [0.0f64; 4];
-                for (sx, sy) in k.iter().flat_map(|a| k.iter().map(move |b| (*a, *b))) {
-                    let Some((u, v)) = project(&back, x as f64 + 0.5 + sx, y as f64 + 0.5 + sy) else { continue };
-                    let (u, v) = (u - 0.5, v - 0.5);
-                    if u <= -1.0 || v <= -1.0 || u >= wide as f64 || v >= high as f64 {
-                        continue;
-                    }
-                    let (a, b) = (u.floor(), v.floor());
-                    for (i, j, p) in [(0, 0, (1.0 - (u - a)) * (1.0 - (v - b))), (1, 0, (u - a) * (1.0 - (v - b))), (0, 1, (1.0 - (u - a)) * (v - b)), (1, 1, (u - a) * (v - b))] {
-                        let (c, d) = (a as i64 + i, b as i64 + j);
-                        if c >= 0 && d >= 0 && c < wide && d < high {
-                            let o = ((d * wide + c) * 4) as usize;
-                            (0..4).for_each(|n| sum[n] += src[o + n] as f64 * p);
+                let mid = x as f64 + 0.5;
+                let [r, g, b, a] = taps(src, &back, &lines, mid, (w as usize, h as usize)).unwrap_or_else(|| {
+                    let at = (mid, y as f64 + 0.5);
+                    match wider.as_ref().zip(far.as_ref()) {
+                        Some(((map, back, size, _), lines)) => {
+                            let src = map.data_as_u8_slice();
+                            taps(src, back, lines, mid, (size.0 as usize, size.1 as usize)).unwrap_or_else(|| sampled(src, back, at, (size.0 as i64, size.1 as i64)))
                         }
+                        None => sampled(src, &back, at, (w as i64, h as i64)),
                     }
-                }
-                let v = sum.map(|s| (s / 4.0).round().min(255.0) as u8);
-                *px = vello_cpu::color::PremulRgba8 { r: v[0], g: v[1], b: v[2], a: v[3] };
+                });
+                *px = vello_cpu::color::PremulRgba8 { r, g, b, a };
             }
         }
         out.recompute_may_have_transparency();
@@ -2604,7 +2712,7 @@ impl Canvas {
                         }).map_or(ops.len(), |n| i + n + 1);
                         continue;
                     }
-                    Op::Tilt(_) | Op::Look(..) => {}
+                    Op::Tilt(..) | Op::Look(..) => {}
                     _ => filters.push(matches!(op, Op::Blur(..) | Op::Glow(..))),
                 }
             }
@@ -2631,7 +2739,7 @@ impl Canvas {
             }
             match op {
                 Op::Pop => open -= 1,
-                Op::Draw(..) | Op::Tilt(_) | Op::Frost(..) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) | Op::Look(..) => {}
+                Op::Draw(..) | Op::Tilt(..) | Op::Frost(..) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) | Op::Look(..) => {}
                 _ => open += 1,
             }
             if matches!(op, Op::Fx(..) | Op::Turn(_) | Op::Look(..)) {
@@ -2719,7 +2827,7 @@ impl Canvas {
                 skip = end + 1;
                 continue;
             }
-            if let Op::Tilt(m) = op {
+            if let Op::Tilt(m, past) = op {
                 let mut deep = 0;
                 let end = ops[i..].iter().position(|o| {
                     deep += match o {
@@ -2729,7 +2837,7 @@ impl Canvas {
                     };
                     deep == 0
                 }).map_or(ops.len(), |n| i + n);
-                let p = Arc::new(self.tilted(&ops[i + 1..end], text, m));
+                let p = Arc::new(self.tilted(&ops[i + 1..end], text, m, *past));
                 let full = Rect::new(0.0, 0.0, p.width() as f64, p.height() as f64).to_path(0.1);
                 self.cx.set_transform(Affine::IDENTITY);
                 self.cx.set_paint(Image { image: ImageSource::Pixmap(p), sampler: ImageSampler { quality: ImageQuality::Low, ..Default::default() } });
@@ -2758,7 +2866,7 @@ impl Canvas {
                     self.cx.set_transform(lead * *t);
                     self.cx.push_layer(Some(p), Some(*b), Some(*a), None, None);
                 }
-                Op::Tilt(_) | Op::Frost(..) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) | Op::Look(..) => {}
+                Op::Tilt(..) | Op::Frost(..) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) | Op::Look(..) => {}
                 Op::Pop => self.cx.pop_layer(),
                 Op::Draw(_, Paint::Tiles(x), t, a) => self.tiles(x, lead * *t, *a),
                 Op::Draw(s, p, t, a) => {
@@ -3698,7 +3806,7 @@ mod tests {
     }
 
     fn tilted(x: f64, turn: f64) -> Vec<Op> {
-        let mut ops = vec![Op::Tilt(plane((0.0, turn), Point::new(32.0, 32.0), 100.0))];
+        let mut ops = vec![Op::Tilt(plane((0.0, turn), Point::new(32.0, 32.0), 100.0), true)];
         ops.extend(block(x));
         ops.push(Op::Pop);
         ops

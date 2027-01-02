@@ -190,7 +190,7 @@ impl Limb {
         self.ends[1] = End { on: None, at, frames: vec![], back: vec![] };
     }
 
-    fn kind(&self) -> &'static str {
+    pub(super) fn kind(&self) -> &'static str {
         if self.line.is_some() { "strand" } else { "limb" }
     }
 
@@ -384,6 +384,12 @@ impl Limb {
         let all = self.hoops(t);
         let far = |k: usize| self.tip.is_some_and(|from| self.cuts.get(k).is_none_or(|u| *u >= from - 1e-6));
         all[CAP..all.len() - CAP].iter().enumerate().map(|(k, (p, _, r, _))| (*p, *r, far(k))).collect()
+    }
+
+    pub fn seen(&mut self, pixels: f32) {
+        if let Some(line) = &mut self.line {
+            line.seen(pixels);
+        }
     }
 
     fn far(&self, ring: usize) -> bool {
@@ -643,6 +649,27 @@ mod tests {
             let out = l.hoops(0.7).iter().map(|(p, _, r, _)| pos.iter().map(|q| far(*p, *q)).fold(f32::MAX, f32::min) - r).fold(0.0, f32::max);
             assert!(out < 0.03, "{out}");
         }
+    }
+
+    #[test]
+    fn a_strand_gets_its_sides_from_how_large_it_looks() {
+        let sides = |k: f32, near: f32, size: f32| {
+            let n = |v: f32| v * k;
+            let html = format!(r##"<world camera="0 {} {}" look="0 {} 0"><mesh shape="strand" path="{} {} 0, 0 {} 0, {} {} 0" size="{}" color="#c33"></mesh></world>"##, n(1.0), n(near), n(1.0), n(-1.0), n(1.0), n(1.3), n(1.0), n(1.0), n(size));
+            let page = scraper::Html::parse_fragment(&html);
+            let e = page.root_element().descendants().filter_map(scraper::ElementRef::wrap).find(|e| e.value().name() == "world").unwrap();
+            let w = super::super::read(e, std::path::Path::new("."), 2.0, (1080, 1080, 30.0), &[]).unwrap();
+            let th = &w.things[0];
+            let (sides, rows) = th.limb.as_ref().unwrap().drawn();
+            assert!(th.mesh.tri.len() == (rows.len() - 1) * sides * 2 && th.mesh.pos.len() == rows.len() * (sides + 1) && th.mesh.uv.len() == th.mesh.pos.len());
+            assert!(th.mesh.mats[0].color[0] > th.mesh.mats[0].color[1] * 2.0, "the colour stays");
+            sides
+        };
+        let by_distance = [40.0, 10.0, 2.4, 1.2, 0.3].map(|near| sides(1.0, near, 0.07));
+        assert_eq!(by_distance, [10, 10, 14, 20, 28]);
+        assert_eq!([8.0, 1.2].map(|near| sides(0.05, near, 0.07)), [8.0, 1.2].map(|near| sides(1.0, near, 0.07)));
+        assert_eq!(sides(1.0, 40.0, 0.4), 10);
+        assert_eq!(sides(0.05, 4.0, 0.4), sides(1.0, 4.0, 0.4));
     }
 
     #[test]

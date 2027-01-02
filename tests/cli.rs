@@ -9766,6 +9766,44 @@ fn promises_are_kept_or_broken_with_numbers() {
 }
 
 #[test]
+fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() {
+    let d = temp("draft-places");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |seen: &str| {
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Marl and Fern\n- **Shape:** Square (1080x1080). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Look again\" / \"Marl and Fern\"\n- **Mood:** Warm\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&f).unwrap()
+    };
+    let at = |film: &str, id: &str| -> [f64; 3] {
+        let line = film.lines().find(|l| l.contains(&format!(" id=\"{id}\"")) && l.contains(" pos=\"")).unwrap_or_else(|| panic!("no {id}\n{film}"));
+        let v: Vec<f64> = line.split(" pos=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|n| n.parse().unwrap_or_else(|_| panic!("{line}"))).collect();
+        [v[0], v[1], v[2]]
+    };
+    let boat = drafted("A small white boat sails past a wooden pier. A lighthouse stands behind the pier.");
+    assert!(boat.contains("name=\"sailboat\"") && !boat.contains("data-empty=\"boat\"") && !boat.contains("<set name=\"stage\""), "{boat}");
+    let late = drafted("A burger drops onto a wooden board. A glass of cola stands next to the burger and a gift behind it. The camera circles once around the burger.");
+    let first: f64 = late.split(" lands=\"").nth(1).and_then(|l| l.split(['s', '"']).next()?.parse().ok()).unwrap();
+    assert!(first <= 1.0, "{late}");
+    assert!(at(&late, "gift")[2] < -0.3 && at(&late, "glass")[2] > -0.3, "{late}");
+    let empty = drafted("A conveyor belt hums. A lamp stands next to the belt and a suitcase behind it.");
+    let shot = empty.lines().find(|l| l.trim_start().starts_with("<shot ")).unwrap();
+    assert!(shot.contains("lamp") && shot.contains("suitcase"), "{empty}");
+    let garden = drafted("A watering can stands on a garden path beside a wooden fence. The can tilts and pours.");
+    assert!(garden.contains("<set name=\"meadow\""), "{garden}");
+    let cafe = drafted("A green bicycle leans by the road. A cafe table with two chairs stands in front of a tree.");
+    assert!(!cafe.contains("<set name=\"cafe-table\""), "{cafe}");
+    let indoors = drafted("A cup of coffee steams on a cafe table. A book lies next to the cup.");
+    assert!(indoors.contains("<set name=\"cafe-table\""), "{indoors}");
+    let woods = drafted("A fox runs through a forest and jumps over a log. Behind the log is a tent with a campfire in front of it. An owl sits on a branch above the tent.");
+    let (log, tent, fire, owl) = (at(&woods, "log"), at(&woods, "tent"), at(&woods, "campfire"), at(&woods, "owl"));
+    assert!(tent[2] < log[2] - 0.5 && fire[2] > tent[2] + 0.5 && owl[1] > 0.8 && (owl[0] - tent[0]).abs() < 0.1, "{woods}");
+    assert!(!woods.contains("data-empty=\"forest\""), "{woods}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     let d = temp("walkon");
     let (b, f) = (d.join("brief.md"), d.join("f.html"));
@@ -21831,23 +21869,59 @@ fn every_recipe_can_be_copied_into_a_world() {
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
     }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_the_brief_names_stands_in_the_draft() {
+    let d = temp("recipes");
     let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
     assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
-    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\""), ("lunch", "A plate of hot spaghetti stands on a table.", "n=\"46\""), ("desert", "A green snake crawls over sand.", "#snake-head")] {
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_with_arms_or_noodles_stands_in_the_draft() {
+    let d = temp("recipes");
+    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\"")] {
         let (text, soft, _) = draft_of(&d, "3D", name, brief);
         assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
         let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
         assert!(checked.0 == 0, "{}\n{soft}", checked.1);
     }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_of_spaghetti_or_a_snake_stands_in_the_draft() {
+    let d = temp("recipes");
+    for (name, brief, many) in [("lunch", "A plate of hot spaghetti stands on a table.", "n=\"46\""), ("desert", "A green snake crawls over sand.", "#snake-head")] {
+        let (text, soft, _) = draft_of(&d, "3D", name, brief);
+        assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
+        let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
+        assert!(checked.0 == 0, "{}\n{soft}", checked.1);
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_keeps_to_the_things_the_brief_names() {
+    let d = temp("recipes");
     let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
     assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\"") && !text.contains("\"swings open\""), "{text}\n{lockers}");
     let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops. Then the bell on the handlebar rings once.");
     assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a") && bike.contains(" front=\"{1440*") && !text.contains("No movement of the brief") && text.contains("bell on the handlebar rings once\""), "{text}\n{bike}");
     let (text, reef, _) = draft_of(&d, "3D", "night dives", "A diver's torch shines through dark water. In its beam a sea turtle swims past.");
     assert!(reef.contains("<set name=\"underwater\" light=\"0.12\"") && reef.contains("#04141f") && !reef.contains("<set name=\"beach\""), "{text}\n{reef}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_of_a_city_keeps_its_towers_in_the_picture() {
+    let d = temp("recipes");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
     assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
     std::fs::write(d.join("tall.md"), "# 3D\n\n## 1. night\nLength: 6 s. Size: 1080 x 1350.\nA red car stands in the city at night. The camera goes slowly around it.\nWords: \"The city stays up\"\n").unwrap();
@@ -23944,6 +24018,27 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
 }
 
 #[test]
+fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_them() {
+    let d = temp("unparted");
+    let f = d.join("f.html");
+    let check = |body: &str| {
+        std::fs::write(&f, format!(r#"<film width="640" height="360"><scene duration="2s">{body}</scene></film>"#)).unwrap();
+        run(&["check", f.to_str().unwrap()])
+    };
+    let row = |style: &str, inside: &str| format!(r#"<div style="width: 500px; font-size: 40px; {style}">{inside}</div>"#);
+    for (style, what) in [("display: flex; gap: 20px", "gap does nothing here"), ("display: flex; justify-content: space-between", "justify-content: space-between does nothing here"), ("display: flex; flex-direction: column", "flex-direction: column does nothing here"), ("display: flex; flex-direction: row-reverse", "flex-direction: row-reverse does nothing here")] {
+        let (code, text) = check(&row(style, "Total <b>42</b>"));
+        assert!(code == 0 && text.contains("no-effect") && text.contains(what) && text.contains("the words beside <b>") && text.contains("into a <span>"), "{style}\n{text}");
+    }
+    let spaced = "display: flex; gap: 20px; justify-content: space-between";
+    for body in [row(spaced, "<span>Total</span> <b>42</b>"), row(spaced, "Total 42"), row(spaced, "  <b>42</b>  "), row(spaced, "Total<br>42"), row("display: flex; align-items: center; justify-content: center", "Total <b>42</b>"), row("gap: 20px", "Total <b>42</b>"), "<button>Press <b>Go</b></button>".to_string(), "Total <b>42</b>".to_string()] {
+        let (code, text) = check(&body);
+        assert!(code == 0 && !text.contains("no-effect"), "{body}\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_name_that_comes_too_late_to_be_read_is_named() {
     let d = temp("closing");
     let f = d.join("f.html");
@@ -23968,6 +24063,72 @@ fn a_name_that_comes_too_late_to_be_read_is_named() {
     let told = run(&["check", f.to_str().unwrap()]).1;
     assert!(!told.contains("late-close"), "{told}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_curve_example_in_the_guide_is_ready_to_copy() {
+    let guide = include_str!("../GUIDE.md");
+    let example = guide.split("`<curve>` draws one line from formulas").nth(1).unwrap().split("```html").nth(1).unwrap().split("```").next().unwrap();
+    assert!(example.contains("<curve u=\"0 1\"") && example.contains("sin("), "{example}");
+    let d = temp("curve-example");
+    let f = d.join("f.html");
+    std::fs::write(&f, format!(r#"<film width="800" height="400"><scene duration="2s">{example}</scene></film>"#)).unwrap();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 0 && text.contains(" 0 errors") && !text.contains("no-effect"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_git_lfs_stand_in_in_a_project_is_named_and_not_copied() {
+    let d = temp("from-lfs");
+    let p = d.join("shop");
+    std::fs::create_dir_all(p.join("assets")).unwrap();
+    let stand_in = "version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 12345\n";
+    for name in ["photo.png", "ground.png", "song.wav"] {
+        std::fs::write(p.join("assets").join(name), stand_in).unwrap();
+    }
+    std::fs::write(p.join("index.html"), r#"<html><head><style>#root { width: 640px; height: 360px; padding: 40px; background-image: url(assets/ground.png) }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><h1>Open late</h1><img src="assets/photo.png"><audio src="assets/song.wav" data-start="0" data-duration="1"></audio></div></body></html>"#).unwrap();
+    let out = d.join("out/film.html");
+    let (code, said) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for name in ["photo.png", "ground.png", "song.wav"] {
+        assert!(said.contains(&format!("assets/{name}: it is only a Git LFS pointer. Run git lfs pull there")), "{name}\n{said}");
+        assert!(!d.join("out/assets").join(name).exists(), "{name} was copied\n{said}");
+    }
+    let (code, said) = run(&["check", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip() {
+    let d = temp("tilt-past");
+    let f = d.join("f.html");
+    let shot = |w: u32, h: u32, body: &str| {
+        std::fs::write(&f, format!(r##"<film width="{w}" height="{h}" fps="30"><scene duration="1s" style="background: #eeeeee; padding: 0px">{body}</scene></film>"##)).unwrap();
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert!(code == 0, "{said}");
+        image::open(o).unwrap().to_rgb8()
+    };
+    let green = |p: &image::RgbImage, at: &[(u32, u32)]| {
+        let bare: Vec<_> = at.iter().filter(|a| { let c = p.get_pixel(a.0, a.1).0; !(c[1] > c[0].saturating_add(40) && c[1] < 190) }).collect();
+        assert!(bare.is_empty(), "no element at {bare:?}");
+    };
+
+    let stripes = shot(960, 540, r##"<div style="position: absolute; left: -600px; top: -600px; width: 2200px; height: 1800px; background: repeating-linear-gradient(90deg, #44aa88 0px, #44aa88 40px, #228855 40px, #228855 80px); transform: perspective(1200px) rotateX(38deg) rotateZ(-14deg)"></div>"##);
+    green(&stripes, &[(1, 1), (480, 1), (958, 1), (1, 270), (958, 270), (1, 538), (480, 538), (958, 538), (200, 40), (800, 40), (200, 530), (800, 530)]);
+
+    let tall = shot(960, 540, r##"<div style="position: absolute; left: 350px; top: 20px; width: 260px; height: 500px; background: #228855; transform: perspective(1200px) translate(0px, -300px) rotateY(-12deg) rotateX(4deg) scale(1.75)"></div>"##);
+    green(&tall, &[(300, 0), (400, 0), (480, 0), (560, 0), (620, 0), (480, 12)]);
+
+    let floor = shot(960, 540, r##"<div style="position: absolute; left: -5000px; top: -5000px; width: 10960px; height: 10540px; background: #228855; transform: perspective(800px) rotateX(70deg)"></div>"##);
+    green(&floor, &[(1, 40), (480, 40), (958, 40), (1, 300), (958, 300), (1, 538), (480, 538), (958, 538)]);
+
+    let card = shot(320, 180, r##"<div style="position: absolute; left: 0px; top: 0px; width: 320px; height: 180px; overflow: hidden; transform: rotateY(20deg)"><div style="position: absolute; left: -200px; top: -200px; width: 720px; height: 580px; background: #228855"></div></div>"##);
+    green(&card, &[(160, 90), (5, 90), (280, 90)]);
+    let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
+    assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
 }
 
 #[test]

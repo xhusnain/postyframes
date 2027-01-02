@@ -1691,6 +1691,7 @@ fn decide(a: &Answer) -> &'static str {
         "mirrored" => "is it meant? If not, backface-visibility: hidden on both faces shows each one only from its front",
         "pill" => "which shape is meant: 50% / 50% is an ellipse, 999px is a pill",
         "no-sign" => "the words: the sign goes, or an <icon> stands in its place. A font that has it, put in fonts/ beside the film, keeps the words as they are",
+        "no-effect" if a.p.text.contains("<span>") => "whether the words stand on their own: put them into a <span>, or take out what does nothing",
         "no-effect" => "none about the picture: what is written here does nothing, so it can go",
         _ => "is it meant? If so leave it. If not, change what the cause above names",
     }

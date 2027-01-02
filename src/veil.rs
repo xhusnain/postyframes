@@ -60,7 +60,7 @@ fn real(n: &crate::film::Node) -> bool {
 
 fn odd(op: &Op) -> bool {
     match op {
-        Op::Tilt(_) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) => true,
+        Op::Tilt(..) | Op::Mix(_) | Op::Fx(..) | Op::Turn(_) => true,
         Op::Blend(b, ..) => *b != BlendMode::default() && b.mix != Mix::Normal,
         _ => false,
     }

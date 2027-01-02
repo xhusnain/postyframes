@@ -166,6 +166,10 @@ fn tyre(kind: &str) -> Option<f64> {
     line.split("pos=\"").nth(1)?.split([' ', '"']).nth(1)?.parse().ok().filter(|r| *r > 0.0)
 }
 
+fn chess_in(seen: &str) -> bool {
+    words(seen).iter().any(|w| ["chess", "queen", "bishop", "rook", "pawn"].contains(&one(w).as_str()))
+}
+
 fn words(s: &str) -> Vec<String> {
     s.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
@@ -966,12 +970,13 @@ impl Stage<'_> {
         let heroes = self.row(hero);
         let hops = words(self.ask.seen).iter().any(|w| w == "hop" || w == "hops");
         let mut base = 0.0;
+        let ties = self.ties(chess_in(self.ask.seen));
         let held: Vec<Option<usize>> = (0..self.cast.len()).map(|i| self.holder(i)).collect();
         for t in (0..self.cast.len()).filter(|t| *t != hero && held.contains(&Some(*t)) && held[hero] != Some(*t)) {
             self.cast[t].k = (big[1] * 0.55 / self.cast[t].size[1]).clamp(0.5, 1.0);
         }
         for i in 0..self.cast.len() {
-            if i != hero && held[i].is_some() {
+            if i != hero && (held[i].is_some() || ties.iter().any(|t| t.who == i)) {
                 continue;
             }
             let [w, h, d] = self.cast[i].size.map(|v| v * self.cast[i].k);
@@ -1084,7 +1089,40 @@ impl Stage<'_> {
                 self.cast[i].face = 0.0;
             }
         }
+        if !ties.is_empty() {
+            let mut spots: Vec<crate::stands::Spot> = self.cast.iter().map(|a| crate::stands::Spot { at: a.at, size: a.size.map(|v| v * a.k) }).collect();
+            crate::stands::put(&mut spots, &ties, room);
+            for t in &ties {
+                let x = spots[t.who].at[0];
+                self.cast[t.who].at = spots[t.who].at.map(|v| (v * 100.0).round() / 100.0);
+                self.cast[t.who].face = if x > spots[t.to].at[0] { -14.0 } else { 14.0 };
+            }
+        }
         self.put();
+    }
+
+    fn ties(&self, chess: bool) -> Vec<crate::stands::Tie> {
+        if self.place == Place::Board || self.place == Place::Hill && self.ready.is_none() {
+            return vec![];
+        }
+        let hero = self.hero;
+        let heroes = self.row(hero);
+        let seen = self.ask.seen.split_once(":**").map_or(self.ask.seen, |b| b.1);
+        let named = |all: &[String], i: usize| -> Vec<usize> {
+            let w = one(&all[i]);
+            let kind = known(&w, all, i, chess);
+            let hits: Vec<usize> = (0..self.cast.len()).filter(|c| kind == Some(self.cast[*c].kind.as_str()) || self.cast[*c].raw.is_some() && self.cast[*c].id.rsplit('-').next() == Some(w.as_str())).collect();
+            if w == all[i] { hits.into_iter().take(1).collect() } else { hits }
+        };
+        let own = |i: usize| matches!(self.cast[i].kind.as_str(), "planet" | "frame" | "pizza-box" | "crumbs" | "found" | "wrench" | "robot-dock") || matches!(self.place, Place::Street | Place::Hill) && self.cast[i].kind == "house";
+        let all = crate::stands::around(&crate::stands::told(seen, &named), hero);
+        let fits = |t: &crate::stands::Tie| match t.how {
+            crate::stands::Where::On => self.cast[t.to].raw.is_some() || ["cardboard-box", "book", "gift", "suitcase"].contains(&self.cast[t.to].kind.as_str()),
+            crate::stands::Where::Above => self.cast[t.who].raw.is_some() || ["bird", "balloon", "airplane", "kite", "drone", "rocket", "cloud", "star", "helicopter"].contains(&self.cast[t.who].kind.as_str()),
+            _ => true,
+        };
+        let free = |t: &crate::stands::Tie| fits(t) && !heroes.contains(&t.who) && !own(t.who) && self.holder(t.who).is_none() && self.holder(hero) != Some(t.who);
+        all.into_iter().filter(free).collect()
     }
 
     fn set(&mut self) -> String {
@@ -2103,6 +2141,10 @@ pub fn build(ask: &Ask) -> Made {
             s.cast[j].colors.swap(0, 1);
         }
     }
+    let opens = starts.get(1).copied().unwrap_or(ask.main);
+    if let Some(f) = s.cast[hero].fall.as_mut().filter(|f| f.0 == "lands" && f.2.is_none() && f.1 > 1.0 && f.1 <= opens + 0.01) {
+        f.1 = 0.6;
+    }
     if let Some(f) = pair.filter(|_| s.cast[hero].fall.is_none() && ask.main >= 4.0 && s.cast[hero].kind != "pizza").and_then(|j| s.cast[j].fall.as_mut()).filter(|f| f.0 == "lands" && f.2.is_none()) {
         f.1 = f.1.max(1.6);
     }
@@ -2165,6 +2207,10 @@ pub fn build(ask: &Ask) -> Made {
     let first_on = opening.as_ref().map_or(first_on, |o| ids(&o.0));
     let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
     let first_on = beside.map_or(first_on.clone(), |to| format!("{first_on} {to}"));
+    let empty = s.cast[hero].raw.is_some() && s.cast[hero].kind == "hero";
+    let waits = empty || s.cast[hero].fall.as_ref().is_some_and(|f| f.1 > 0.9);
+    let there: Vec<usize> = stays.iter().copied().filter(|i| *i != hero && s.cast[*i].fall.is_none() && s.cast[*i].from.is_none()).take(3).collect();
+    let first_on = if waits && opening.is_none() && first_on == me && !there.is_empty() { ids(&[vec![hero], there.clone()].concat()) } else { first_on };
     let kind = if tall && boxed_in && opening.is_some() { "orbit" } else { kind };
     let soon = (pair.is_some() && !ride && kind == "approach" && !boxed_in).then_some(1.3);
     shots.push(View { at: 0.0, on: first_on, course: kind, angle: if s.legs.is_empty() && s.cast.iter().any(|a| a.kind == "frame") { -5.0 } else if !s.legs.is_empty() { -14.0 } else if ride { 24.0 } else { -28.0 }, height: if s.cast.iter().any(|a| a.kind == "frame") { 7.0 } else if place == Place::Street { 3.0 } else { height }, by: if kind == "orbit" { 56.0 } else if !s.legs.is_empty() { -20.0 } else if found == Some("kitchen") { 13.0 } else { 24.0 }, over: soon.or(eased.filter(|_| kind == "approach")), time: 0.0, fill: if let Some(o) = &opening { o.1 } else if place == Place::Hill { 0.84 } else if from_above { 0.86 } else if s.legs.is_empty() || few { 0.95 } else { 0.68 } });
@@ -2185,6 +2231,7 @@ pub fn build(ask: &Ask) -> Made {
         let now = starts.iter().take(n).rposition(|t| *t <= mid + 0.4).unwrap_or(0);
         let who: Vec<usize> = (0..s.cast.len()).filter(|i| heroes.contains(i) || stays.contains(i) && s.cast[*i].from.is_none_or(|f| f < mid + 1.0) && s.cast[*i].kind != "house" && (heroes.contains(i) || s.cast[*i].go[0].is_empty()) && s.cast[*i].said + 1 >= now && s.cast[*i].said <= now + 1).collect();
         let who = if place == Place::Hill { stays.clone() } else if chair { (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "chair").collect() } else if few { stays.clone() } else if s.did.iter().any(|d| d == "rides") || !s.legs.is_empty() { vec![hero] } else { who };
+        let who = if empty && who == [hero] { [who, there.clone()].concat() } else { who };
         let mid_at = mid - 0.3;
         mids.push((mid_at, ids(&who), if ride && !s.legs.is_empty() && !few { "follow" } else { "orbit" }, if chair { 9.0 } else if from_above { 34.0 } else if flat { 32.0 } else if matches!(place, Place::Hill | Place::Street) { 3.0 } else { 14.0 }, if place == Place::Street { 14.0 } else { 20.0 }));
         if chair {

@@ -80,7 +80,7 @@ fn near<'a>(ops: &'a [Op], sizes: &[Rect], own: &std::ops::Range<usize>, r: Rect
                     out.push((i, Cow::Owned(Op::Pop)));
                 }
             }
-            Op::Tilt(_) | Op::Blur(..) => dead = 1,
+            Op::Tilt(..) | Op::Blur(..) => dead = 1,
             Op::Frost(..) => {}
             Op::Draw(s, _, _, a) => {
                 let b = open.iter().rev().fold(sizes[i], |b, w| w.2.map_or(if w.1 { b.inflate(40.0, 40.0) } else { b }, |c| b.intersect(c)));
