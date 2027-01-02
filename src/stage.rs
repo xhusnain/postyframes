@@ -107,7 +107,7 @@ struct Leg {
 }
 
 const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car", "van", "truck", "bus", "bicycle", "sneaker", "shopping-cart", "airplane", "sailboat", "deck-chair"];
-const OWN: [&str; 27] = ["cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
+const OWN: [&str; 28] = ["sunflower", "cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
 const HOLDS: [&str; 2] = ["table", "stool"];
 const BOATS: [&str; 6] = ["sailboat", "ferry", "boat", "rowing-boat", "canoe", "kayak"];
@@ -1091,6 +1091,10 @@ impl Stage<'_> {
             }
         }
         if !ties.is_empty() {
+            for t in ties.iter().filter(|t| t.how == crate::stands::Where::Inside) {
+                let wide = self.cast[t.to].size[0] * self.cast[t.to].k;
+                self.cast[t.who].k = (wide * 0.95 / self.cast[t.who].size[0]).clamp(0.3, 1.0);
+            }
             let mut spots: Vec<crate::stands::Spot> = self.cast.iter().map(|a| crate::stands::Spot { at: a.at, size: a.size.map(|v| v * a.k) }).collect();
             crate::stands::put(&mut spots, &ties, room);
             for t in &ties {
@@ -1119,6 +1123,7 @@ impl Stage<'_> {
         let all = crate::stands::around(&crate::stands::told(seen, &named), hero);
         let fits = |t: &crate::stands::Tie| match t.how {
             crate::stands::Where::On => self.cast[t.to].raw.is_some() || ["cardboard-box", "book", "gift", "suitcase"].contains(&self.cast[t.to].kind.as_str()),
+            crate::stands::Where::Inside => ["sunflower", "bouquet"].contains(&self.cast[t.who].kind.as_str()) && self.cast[t.to].kind == "pot",
             crate::stands::Where::Above => self.cast[t.who].raw.is_some() || ["bird", "balloon", "airplane", "kite", "drone", "rocket", "cloud", "star", "helicopter"].contains(&self.cast[t.who].kind.as_str()),
             _ => true,
         };

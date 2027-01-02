@@ -9842,6 +9842,9 @@ fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() 
     assert!(!cafe.contains("<set name=\"cafe-table\""), "{cafe}");
     let indoors = drafted("A cup of coffee steams on a cafe table. A book lies next to the cup.");
     assert!(indoors.contains("<set name=\"cafe-table\""), "{indoors}");
+    let bloom = drafted("A girl holds a watering can over a flower pot. Water falls into the pot, and then a sunflower grows out of it.");
+    let (pot, flower) = (at(&bloom, "pot"), at(&bloom, "sunflower"));
+    assert!((pot[0] - flower[0]).abs() < 0.1 && (pot[2] - flower[2]).abs() < 0.1 && flower[1] > 0.3, "the flower grows in its pot\n{bloom}");
     let woods = drafted("A fox runs through a forest and jumps over a log. Behind the log is a tent with a campfire in front of it. An owl sits on a branch above the tent.");
     let (log, tent, fire, owl) = (at(&woods, "log"), at(&woods, "tent"), at(&woods, "campfire"), at(&woods, "owl"));
     assert!(tent[2] < log[2] - 0.5 && fire[2] > tent[2] + 0.5 && owl[1] > 0.8 && (owl[0] - tent[0]).abs() < 0.1, "{woods}");
