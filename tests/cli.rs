@@ -9766,6 +9766,44 @@ fn promises_are_kept_or_broken_with_numbers() {
 }
 
 #[test]
+fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() {
+    let d = temp("draft-places");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |seen: &str| {
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Marl and Fern\n- **Shape:** Square (1080x1080). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Look again\" / \"Marl and Fern\"\n- **Mood:** Warm\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&f).unwrap()
+    };
+    let at = |film: &str, id: &str| -> [f64; 3] {
+        let line = film.lines().find(|l| l.contains(&format!(" id=\"{id}\"")) && l.contains(" pos=\"")).unwrap_or_else(|| panic!("no {id}\n{film}"));
+        let v: Vec<f64> = line.split(" pos=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|n| n.parse().unwrap_or_else(|_| panic!("{line}"))).collect();
+        [v[0], v[1], v[2]]
+    };
+    let boat = drafted("A small white boat sails past a wooden pier. A lighthouse stands behind the pier.");
+    assert!(boat.contains("name=\"sailboat\"") && !boat.contains("data-empty=\"boat\"") && !boat.contains("<set name=\"stage\""), "{boat}");
+    let late = drafted("A burger drops onto a wooden board. A glass of cola stands next to the burger and a gift behind it. The camera circles once around the burger.");
+    let first: f64 = late.split(" lands=\"").nth(1).and_then(|l| l.split(['s', '"']).next()?.parse().ok()).unwrap();
+    assert!(first <= 1.0, "{late}");
+    assert!(at(&late, "gift")[2] < -0.3 && at(&late, "glass")[2] > -0.3, "{late}");
+    let empty = drafted("A conveyor belt hums. A lamp stands next to the belt and a suitcase behind it.");
+    let shot = empty.lines().find(|l| l.trim_start().starts_with("<shot ")).unwrap();
+    assert!(shot.contains("lamp") && shot.contains("suitcase"), "{empty}");
+    let garden = drafted("A watering can stands on a garden path beside a wooden fence. The can tilts and pours.");
+    assert!(garden.contains("<set name=\"meadow\""), "{garden}");
+    let cafe = drafted("A green bicycle leans by the road. A cafe table with two chairs stands in front of a tree.");
+    assert!(!cafe.contains("<set name=\"cafe-table\""), "{cafe}");
+    let indoors = drafted("A cup of coffee steams on a cafe table. A book lies next to the cup.");
+    assert!(indoors.contains("<set name=\"cafe-table\""), "{indoors}");
+    let woods = drafted("A fox runs through a forest and jumps over a log. Behind the log is a tent with a campfire in front of it. An owl sits on a branch above the tent.");
+    let (log, tent, fire, owl) = (at(&woods, "log"), at(&woods, "tent"), at(&woods, "campfire"), at(&woods, "owl"));
+    assert!(tent[2] < log[2] - 0.5 && fire[2] > tent[2] + 0.5 && owl[1] > 0.8 && (owl[0] - tent[0]).abs() < 0.1, "{woods}");
+    assert!(!woods.contains("data-empty=\"forest\""), "{woods}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     let d = temp("walkon");
     let (b, f) = (d.join("brief.md"), d.join("f.html"));

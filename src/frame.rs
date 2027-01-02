@@ -255,29 +255,48 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let place = crate::sets::seen(seen).and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
     let (mut s, _) = beats(seen, main, "    ");
     let _ = writeln!(s, "{}", place.unwrap_or(format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>")));
-    let wide = (all.len() as f64 - 1.0) / 2.0;
+    let spots = stand(seen, all);
     let taken: String = all.iter().filter_map(|t| t.line.as_deref()).collect();
     for (name, value) in times_of(&taken, film) {
         let _ = writeln!(s, "    <let {name}=\"{value}\"/>");
     }
-    for (i, t) in all.iter().enumerate() {
-        let x = (i as f64 - wide) * 1.5;
+    for (t, spot) in all.iter().zip(&spots) {
+        let [x, y, z] = spot.at;
+        let at = format!("{x:.2} {} {}", crate::plot::num(y), crate::plot::num(z));
         if let Some(line) = &t.line {
-            let _ = match stands_at(line).filter(|at| (at - x).abs() > 0.05 && !line.contains('\n')) {
-                Some(at) => writeln!(s, "    <group pos=\"{:.2} 0 0\">{}</group>", x - at, line.trim_start()),
+            let _ = match stands_at(line).filter(|at| (at - x).abs() > 0.05 || y != 0.0 || z != 0.0).filter(|_| !line.contains('\n')) {
+                Some(own) => writeln!(s, "    <group pos=\"{:.2} {} {}\">{}</group>", x - own, crate::plot::num(y), crate::plot::num(z), line.trim_start()),
                 None => writeln!(s, "{line}"),
             };
         } else if let Some(name) = &t.drawn {
-            let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{x:.2} 0 0\"/>", t.word);
+            let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{at}\"/>", t.word);
         } else if PEOPLE.contains(&t.word.as_str()) {
-            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{x:.2} 0 0\"/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
+            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\"/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
         } else {
-            let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{x:.2} 0 0\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"1.2 1.4 1.2\" pos=\"0 0.7 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word);
+            let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{at}\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"1.2 1.4 1.2\" pos=\"0 0.7 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word);
         }
     }
     let ids = all.iter().map(|t| t.word.as_str()).collect::<Vec<_>>();
     let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"top\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"top\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"top\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
     Some(format!("{}\n{s}{}", &film[..from], &film[to..]))
+}
+
+fn stand(seen: &str, all: &[Thing]) -> Vec<crate::stands::Spot> {
+    let solids = crate::things::solids();
+    let size = |t: &Thing| match t.drawn.as_ref().and_then(|n| solids.iter().find(|s| s.name == *n)) {
+        Some(s) => crate::stage::measured(s),
+        None if PEOPLE.contains(&t.word.as_str()) => [0.7, 1.75, 0.5],
+        None => [1.2, 1.4, 1.2],
+    };
+    let named = |said: &[String], i: usize| -> Vec<usize> { all.iter().position(|t| t.word == singular(&said[i])).into_iter().collect() };
+    let ties = crate::stands::told(seen, &named);
+    let row: Vec<usize> = (0..all.len()).filter(|i| ties.iter().all(|t| t.who != *i)).collect();
+    let mut spots: Vec<crate::stands::Spot> = all.iter().map(|t| crate::stands::Spot { at: [0.0; 3], size: size(t) }).collect();
+    for (n, i) in row.iter().enumerate() {
+        spots[*i].at[0] = (n as f64 - (row.len() - 1) as f64 / 2.0) * if ties.is_empty() { 1.5 } else { 2.2 };
+    }
+    crate::stands::put(&mut spots, &ties, None);
+    spots
 }
 
 fn stands_at(line: &str) -> Option<f64> {
@@ -308,8 +327,11 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
     if !wanted(film, title, &all) {
         return None;
     }
-    all.truncate(MOST);
     let world = film.contains("<world");
+    if let Some(set) = crate::sets::seen(seen).filter(|_| world && all.len() > 2) {
+        all.retain(|t| t.word == "hill" || t.word == "counter" || !set.place.contains(&t.word.as_str()));
+    }
+    all.truncate(MOST);
     let out = if world { solid(film, seen, &all)? } else { flat(film, seen, &all)? };
     let out: String = out.split_inclusive('\n').filter(|l| {
         let l = l.trim_start();

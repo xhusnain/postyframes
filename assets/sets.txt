@@ -1,7 +1,7 @@
 = meadow | field grass flowers hills countryside spring nature valley pasture picnic farm outdoors
 colors: #6fa14a #ffffff #f3c53c #e2638f
 joints: wind=1
-place: meadow field grass hill countryside valley pasture picnic farm grassland
+place: meadow field grass hill countryside valley pasture picnic farm grassland garden lawn orchard backyard
 note: A flower meadow with blowing grass, trees and three layers of hills. Colours: grass, then three flower colours. wind is how much the grass moves.
 free: 2.4 wide, 3 deep and as high as you like. Words go in the sky at the top, or to the left or right.
 shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
@@ -40,7 +40,7 @@ light: day
 = living-room | living room lounge home interior sofa couch cosy apartment house indoor family
 colors: #e9e0d2 #5d7a74 #b98a5a #c7683f #efe6d6
 joints: light=auto
-place: living lounge sofa couch livingroom
+place: living lounge sofa couch livingroom bedroom nursery playroom
 note: A living room with a sofa, a rug on floorboards, framed pictures, a plant, a curtained window on the left and a lamp. Colours: walls, sofa, floor, cushions, curtains and rug. light is the lamp, 0 to 1.
 free: 3.4 wide and 3 deep on the rug, for things up to 3 high. Words go on the plain wall at the top.
 shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>
@@ -234,7 +234,7 @@ air: background="sky #10152e #3b3f74"
 = beach | beach sea ocean sand shore summer holiday vacation coast surf island tropical palm
 colors: #ecd6a8 #2a9bb0 #e8574a #fbf6ea
 joints: wind=1
-place: beach sea ocean seaside shore sand coast island
+place: beach sea ocean seaside shore sand coast island harbour harbor pier jetty quay marina
 note: A sandy beach with rolling waves, palms, a parasol, a towel, a sailing boat and islands. Colours: sand, sea, stripe, second stripe. wind moves the dune grass.
 free: 4 wide and 2.6 deep. Words go in the sky at the top.
 shot: <shot on="it" angle="{18 - t*3}" height="8" fill="0.75" clear="top 30%"/>

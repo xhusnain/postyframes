@@ -124,6 +124,7 @@
 # ring 1.8 1.8 0.2: wheel bicycle-wheel bike-wheel cart-wheel wagon-wheel | bicycle tyre | a hub in the middle and thin spokes from hub to rim
 # ring 1.6 1.6 0.3: ring bracelet necklace crown tiara wreath belt horseshoe hula-hoop life-ring lifebuoy anchor steering-wheel | diamond-ring tyre medal | what hangs on it or crosses it
 # food 1.6 0.8 1.2: taco steak chicken-leg roast-chicken cookie biscuit dumpling dumplings fries chips noodles ramen pasta spaghetti salad curry soup rice omelette kebab popcorn chocolate chocolate-bar macaron macarons brownie cheesecake | burger bowl sushi | the plate or dish under it, its layers and colours
+? boat: sail sails sailing sailed regatta = sailboat
 ? robot: vacuum hoover clean cleans cleaning floor carpet dust dock = robot-vacuum
 ? press: print printed prints printing printer letterpress ink inked paper invitations cards studio = printing-press
 ? ring: diamond engagement wedding proposal = diamond-ring

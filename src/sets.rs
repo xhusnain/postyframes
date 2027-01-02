@@ -52,13 +52,17 @@ pub fn find(text: &str) -> Vec<Set> {
     all().into_iter().filter(|s| asked.iter().any(|w| s.name.split('-').any(|n| n == w) || s.also.split(' ').any(|a| a == w))).collect()
 }
 
+fn furniture(asked: &[String], i: usize) -> bool {
+    asked.get(i + 1).is_some_and(|w| ["table", "tables", "chair", "chairs"].contains(&w.as_str())) && !asked[i.saturating_sub(3)..i].iter().any(|w| ["on", "onto", "at", "in", "across", "over"].contains(&w.as_str())) && asked.iter().any(|w| ["tree", "trees", "street", "road", "path", "garden", "park", "grass", "house", "lawn"].contains(&w.as_str()))
+}
+
 pub fn seen(text: &str) -> Option<Set> {
     let asked = words(text);
     let at = |w: &str| asked.iter().position(|x| x == w || x.strip_suffix('s') == Some(w) || x.strip_suffix("es") == Some(w));
     all()
         .into_iter()
         .filter_map(|s| {
-            let found: Vec<usize> = s.place.iter().filter_map(|w| at(w)).collect();
+            let found: Vec<usize> = s.place.iter().filter_map(|w| at(w)).filter(|i| !furniture(&asked, *i)).collect();
             Some(((found.len(), std::cmp::Reverse(*found.iter().min()?)), s))
         })
         .max_by_key(|f| f.0)
