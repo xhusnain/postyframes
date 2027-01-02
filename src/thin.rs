@@ -184,7 +184,8 @@ fn cure(what: What, p: &Press) -> String {
     match what {
         What::Boxed => format!("looks like paper and not like a card that turns. {BOXED}"),
         What::Card => format!("looks like paper and not like a card that turns. {}", DRAWN.replace("1, 1.6", &format!("{a:.2}, {b:.2}"))),
-        What::Figure | What::Person => format!("looks like a paper doll: a body that turns shows its other sides and never gets narrow. Draw its front, its side and its back, each in a <g> of its own, and show one after the other from {a:.2} to {b:.2} s. Only a flat thing turns with <g flip=\"{{360*ramp(t, {a:.2}, {b:.2})}}\">, with <g side=\"front\"> and <g side=\"back\"> inside"),
+        What::Person => format!("looks like a paper doll. Take the scale away: does=\"twirl at {a:.1}s\" on the <person> goes round with side and back, does=\"turn at {a:.1}s\" shows the back and stays there"),
+        What::Figure => format!("looks like a paper doll: a body that turns shows its other sides and never gets narrow. Let <person does=\"twirl at {a:.1}s\"/> do it, who has a side and a back (postyframes things person). Or draw front, side and back yourself, each in a <g> of its own, and show one after the other from {a:.1} to {b:.1} s. Only a flat thing turns with <g flip=\"{{360*ramp(t, {a:.1}, {b:.1})}}\">, with <g side=\"front\"> and <g side=\"back\"> inside"),
     }
 }
 

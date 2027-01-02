@@ -18621,12 +18621,13 @@ fn a_figure_or_card_pressed_flat_is_named_by_any_route_and_a_blink_is_not() {
     let turn = "max(0.62, abs(1 - 2*ramp(t, 1, 1.8)))";
     let script = |drawn: &str| format!("<script>const body = `{drawn}`; function whirl(t) {{ const p = Math.max(0, Math.min(1, (t - 1) / 0.9)); const k = Math.max(0.62, Math.abs(Math.cos(p * Math.PI * 4))); const arm = `<circle cx=\"${{90 * Math.sin(t * 3)}}\" cy=\"-60\" r=\"12\"/>`; return `<g transform=\"translate(300 300)\">` + (k < 1 ? `<g transform=\"translate(10 0) scale(${{k}} 1) translate(-10 0)\">${{body}}${{arm}}</g>` : body + arm) + `</g>`; }}</script>");
     for (more, inner, cure) in [
-        (script(body), svg("<draw js=\"whirl\"/>"), "shows its other sides"),
-        (String::new(), svg(&format!(r##"<g id="ana" transform="translate(300 300) scale({{{turn}}} 1)">{body}</g>"##)), "shows its other sides"),
-        (String::new(), svg(&format!(r##"<g id="ana" transform="matrix({{{turn}}} 0 0 1 300 300)">{body}</g>"##)), "shows its other sides"),
-        ("<style>@keyframes whirl { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.5) } 100% { transform: scaleX(1) } } #ana { animation: whirl 0.8s 1s both }</style>".into(), svg(&format!(r##"<g transform="translate(300 300)"><g id="ana">{body}</g></g>"##)), "shows its other sides"),
+        (script(body), svg("<draw js=\"whirl\"/>"), "<person does=\"twirl at"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="translate(300 300) scale({{{turn}}} 1)">{body}</g>"##)), "<person does=\"twirl at"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="matrix({{{turn}}} 0 0 1 300 300)">{body}</g>"##)), "<person does=\"twirl at"),
+        ("<style>@keyframes whirl { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.5) } 100% { transform: scaleX(1) } } #ana { animation: whirl 0.8s 1s both }</style>".into(), svg(&format!(r##"<g transform="translate(300 300)"><g id="ana">{body}</g></g>"##)), "<person does=\"twirl at"),
         (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale(1 {{{turn}}})">{card}</g>"##)), "flip="),
         (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale({{1 - ramp(t, 1, 1.4)}} 1)">{card}</g><g transform="translate(300 300) scale({{ramp(t, 1.4, 1.8)}} 1)">{card}</g>"##)), "flip="),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 0) scale({{{turn}}} 1)"><person id="ana" x="0" y="560" size="500"/></g>"##)), "does=\"twirl at 1.0s\""),
         ("<style>@keyframes half { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.4) } 100% { transform: scaleX(1) } } .c { position: absolute; left: 150px; top: 150px; width: 300px; height: 300px; background: #cc2020; color: #ffffff; animation: half 1s 1s both }</style>".into(), "<div class=\"c\"><p>Hello</p></div>".into(), "preserve-3d"),
     ] {
         let text = said(&more, &inner);

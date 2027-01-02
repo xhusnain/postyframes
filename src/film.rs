@@ -2992,6 +2992,9 @@ impl Loader<'_> {
                     let (mut behind, front) = (who.parts(0.0), who.front());
                     let arm = behind.split_off(front);
                     parts(out, behind, &chain, &|i| Some(vector::Alive::Person(who.clone(), i)));
+                    if who.turns() && e.child_elements().next().is_some() {
+                        self.fail("svg", place, "<person>: what lies in the hand can't go round with somebody who does twirl or turn. Draw it beside them, or leave the turn out");
+                    }
                     if e.child_elements().next().is_some() {
                         let mut inner = chain.clone();
                         inner.push(out.groups.len());
