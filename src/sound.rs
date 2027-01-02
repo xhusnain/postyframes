@@ -302,7 +302,7 @@ pub fn no_probe() -> &'static str {
     if Command::new("ffmpeg").arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok() {
         "ffprobe was not found on this machine, only ffmpeg. It is the part that reads how long a file is. Install the whole ffmpeg, ffprobe comes with it"
     } else {
-        "ffmpeg was not found on this machine. Install ffmpeg (ffprobe comes with it)"
+        if cfg!(windows) { "ffmpeg was not found on this machine. Install ffmpeg (ffprobe comes with it): winget install --id Gyan.FFmpeg -e, then open a new window" } else { "ffmpeg was not found on this machine. Install ffmpeg (ffprobe comes with it)" }
     }
 }
 

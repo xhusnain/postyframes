@@ -7,6 +7,7 @@
 import difflib, json, os, re, subprocess, sys, wave
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+sys.stdin.reconfigure(encoding="utf-8")
 answer = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
 import numpy as np

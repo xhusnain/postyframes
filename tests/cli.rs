@@ -14520,6 +14520,64 @@ fn a_model_can_keep_the_size_and_origin_of_its_file() {
 }
 
 #[test]
+fn a_video_without_ffmpeg_says_what_to_install() {
+    let d = temp("noffmpeg-video");
+    std::fs::write(d.join("clip.mp4"), "x").unwrap();
+    let f = d.join("f.html");
+    std::fs::write(&f, "<film width=\"320\" height=\"180\" fps=\"30\"><scene duration=\"1s\"><video src=\"clip.mp4\"/></scene></film>").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["check", f.to_str().unwrap()]).env("PATH", d.join("empty")).output().unwrap();
+    let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    assert!(text.contains("ffmpeg was not found") && text.contains("Install ffmpeg"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn the_voice_workers_read_their_jobs_as_utf8_whatever_the_system_says() {
+    let d = temp("voiceletters");
+    for (name, text) in [
+        ("numpy.py", ""),
+        ("soundfile.py", ""),
+        ("espeakng_loader.py", "def get_data_path():\n    return 'short'\n"),
+        ("huggingface_hub.py", "def hf_hub_download(home, name, **k):\n    open('asked', 'a', encoding='utf-8').write(name + ' ')\n    return name\n"),
+        ("kokoro.py", "class KModel:\n    def __init__(self, **k): pass\n    def eval(self): return self\nclass KPipeline:\n    def __init__(self, **k): pass\n"),
+    ] {
+        std::fs::write(d.join(name), text).unwrap();
+    }
+    std::fs::write(d.join("job"), "{\"get\": [\"J\u{fc}rgen\"]}\n").unwrap();
+    let o = Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools/voice.py"))
+        .current_dir(&d)
+        .env("PYTHONPATH", &d)
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env("PYTHONIOENCODING", "cp1252")
+        .env_remove("PYTHONUTF8")
+        .env_remove("HF_HUB_OFFLINE")
+        .stdin(std::fs::File::open(d.join("job")).unwrap())
+        .output()
+        .unwrap();
+    let asked = std::fs::read_to_string(d.join("asked")).unwrap_or_default();
+    assert!(asked.contains("voices/J\u{fc}rgen.pt"), "{asked} {}", String::from_utf8_lossy(&o.stderr));
+    for name in ["tools/speak.py", "tools/hear.py"] {
+        let code = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(name)).unwrap();
+        assert!(code.contains("sys.stdin.reconfigure(encoding=\"utf-8\")"), "{name}");
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn the_english_voice_reads_its_letters_from_an_ascii_folder_on_windows() {
+    let d = temp("voice-\u{fc}mlaut");
+    let data = d.join("espeak-ng-data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("phontab"), "x").unwrap();
+    let run = "import atexit, os, shutil, sys, tempfile, types\nsource = open(sys.argv[1], encoding='utf-8').read()\nloader = types.SimpleNamespace(get_data_path=lambda: sys.argv[2])\nexec(source[source.index('def near'):source.index('\\nnear()')] + '\\nnear()', dict(atexit=atexit, os=os, shutil=shutil, tempfile=tempfile, espeakng_loader=loader))\nfar = loader.get_data_path()\nprint(far.isascii() and os.path.isfile(os.path.join(far, 'phontab')))\n";
+    let o = Command::new("python").args(["-c", run]).arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools/voice.py")).arg(&data).env("PF_SHORT", &d).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "True", "{}", String::from_utf8_lossy(&o.stderr));
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn a_good_sound_without_ffmpeg_is_not_called_silent() {
     let d = temp("noffmpeg-sound");
     let f = d.join("f.html");

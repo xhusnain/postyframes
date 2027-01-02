@@ -617,7 +617,7 @@ fn cut(dir: &Path, r: &Recipe, k: usize) -> Result<usize, String> {
     }
     let shape = format!("fps={}:start_time=0,{late}{square}{colour}", r.fps);
     let fresh_whole = std::path::absolute(&fresh).map_err(|e| e.to_string())?;
-    let o = Command::new("ffmpeg").current_dir(&fresh_whole).args(["-v", "error", "-y", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", &allowed, "-ss", &(r.skip + from - ahead).to_string()]).args(r.seen.layer.iter().flat_map(|d| ["-c:v", d.as_str()])).arg("-i").arg(&r.file).args(["-t", &(r.take - from).to_string(), "-frames:v", &r.part.min(i32::MAX as usize).to_string(), "-an", "-vf", &shape, "-q:v", "2"]).arg(format!("%06d.{kind}")).output().map_err(|_| "ffmpeg was not found")?;
+    let o = Command::new("ffmpeg").current_dir(&fresh_whole).args(["-v", "error", "-y", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", &allowed, "-ss", &(r.skip + from - ahead).to_string()]).args(r.seen.layer.iter().flat_map(|d| ["-c:v", d.as_str()])).arg("-i").arg(&r.file).args(["-t", &(r.take - from).to_string(), "-frames:v", &r.part.min(i32::MAX as usize).to_string(), "-an", "-vf", &shape, "-q:v", "2"]).arg(format!("%06d.{kind}")).output().map_err(|_| crate::sound::no_probe())?;
     if k == 0 && !o.status.success() {
         let _ = fs::remove_dir_all(&fresh);
         return Ok(0);

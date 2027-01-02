@@ -7,6 +7,7 @@
 import atexit, json, os, re, shutil, sys, tempfile
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+sys.stdin.reconfigure(encoding="utf-8")
 answer = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
 import numpy as np
@@ -17,9 +18,16 @@ from huggingface_hub import hf_hub_download
 
 def near():
     far = espeakng_loader.get_data_path()
-    if len(os.fsencode(far)) < 110:
+    foreign = os.name == "nt" and not far.isascii()
+    if len(os.fsencode(far)) < 110 and not foreign:
         return
-    place = tempfile.mkdtemp(prefix="pf", dir=os.environ.get("PF_SHORT") or None)
+    base = os.environ.get("PF_SHORT") or None
+    if foreign:
+        bases = [base or tempfile.gettempdir(), os.environ.get("ProgramData", ""), os.environ.get("PUBLIC", "")]
+        base = next((b for b in bases if b.isascii() and os.path.isdir(b)), None)
+        if base is None:
+            raise RuntimeError("the English voices cannot be used from a folder with letters outside ASCII: set TEMP to a folder without them")
+    place = tempfile.mkdtemp(prefix="pf", dir=base)
     atexit.register(shutil.rmtree, place, True)
     short = os.path.join(place, "d")
     shutil.copytree(far, short, ignore=lambda _, names: [n for n in names if n.endswith("_dict") and n != "en_dict"])
