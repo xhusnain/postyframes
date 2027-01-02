@@ -887,8 +887,8 @@ mod tests {
     #[test]
     fn retired_objects_are_never_offered_and_still_known_by_name() {
         let gone: Vec<&Object> = SHELF.all.iter().filter(|o| !o.offered()).collect();
-        assert_eq!((gone.len(), offered().count()), (821, 6903));
-        assert!(counts().starts_with("6903 more objects") && counts().contains("92 finished products as in a photo, 2363 real ones by NVIDIA, 4448 low-poly by Kenney, 155 of them animated"), "{}", counts());
+        assert_eq!((gone.len(), offered().count()), (821, 6913));
+        assert!(counts().starts_with("6913 more objects") && counts().contains("102 finished products as in a photo, 2363 real ones by NVIDIA, 4448 low-poly by Kenney, 155 of them animated"), "{}", counts());
         assert!(LABELLED.iter().all(|n| gone.iter().any(|o| o.name == *n)));
         assert_eq!(picks("a bottle of ketchup").iter().map(|p| p.1.name).collect::<Vec<_>>(), ["ketchup-c01"]);
         for (i, o) in gone.iter().enumerate() {
