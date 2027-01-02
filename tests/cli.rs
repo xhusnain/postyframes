@@ -24693,3 +24693,22 @@ fn slices_of_bread_come_from_one_loaf_that_every_shot_holds() {
     assert!(film.contains("id=\"toaster-place\"") && film.split("id=\"toaster-place\"").nth(1).unwrap().split("/>").next().unwrap().contains("opacity=\"0.35\""), "a missing thing is in the picture\n{film}");
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn a_thing_on_a_counter_fits_the_people_and_stays_inside_its_edges() {
+    let d = temp("counter-fit");
+    for (brand, seen, small) in [("Tick and Tock", "A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. When the boy puts a coin on the counter, the drawer of the register slides open.", ["jar", "coin"].as_slice()), ("Corner Bean", "A cafe counter has a coffee grinder on it and a tip jar next to the grinder. A woman stands behind the counter and a man stands in front of it.", ["jar"].as_slice())] {
+        let (said, film, _) = draft_of(&d, "3D", brand, seen);
+        for name in small {
+            let tag = film.split(&format!("<thing name=\"{name}\"")).nth(1).unwrap_or_else(|| panic!("{said}\n{film}")).split("/>").next().unwrap();
+            let read = |key: &str| tag.split(&format!("{key}=\"")).nth(1).and_then(|v| v.split('"').next()).unwrap_or("");
+            let scale: f64 = read("scale").parse().unwrap_or(1.0);
+            let pos: Vec<f64> = read("pos").split(' ').map(|v| v.parse().unwrap()).collect();
+            assert!(1.7 * scale < 0.875, "{name} is lower than half a person\n{film}");
+            assert!(pos[0].abs() + 0.7 * scale <= 1.31 && pos[2].abs() + 0.7 * scale <= 0.46 && pos[1] == 1.0, "{name} lies on the counter\n{film}");
+        }
+    }
+    let (said, film, _) = draft_of(&d, "3D", "Still Life", "A shop counter has a register on it and a glass jar next to the register.");
+    assert!(!film.contains("<person ") && !film.split("<thing name=\"jar\"").nth(1).is_some_and(|t| t.split("/>").next().unwrap().contains("scale=")), "a film without people is as before\n{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
