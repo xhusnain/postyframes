@@ -406,8 +406,8 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
         }
         Skin::Worn => {
             let k = fine(76.0);
-            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (cracks(s, q) - 0.86) * k };
-            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(s, q, fine(18.0), &mut None) * 0.07; 3]
+            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (cracks(s, q) - 0.74) * k };
+            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(s, q, fine(18.0), &mut None) * 0.05; 3]
         }
         Skin::Turned => {
             let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -477,8 +477,9 @@ fn grain<S: Simd>(s: S, q: V<S>, k: F<S>) -> F<S> {
 #[inline(always)]
 fn cracks<S: Simd>(s: S, q: V<S>) -> F<S> {
     let h = hide(q);
-    let calm = noise(s, [h[0] * 0.11 + 3.7, h[1] * 0.11 + 3.7, h[2] * 0.11 + 3.7], &mut None);
-    let p = [h[0] * 0.66 + calm * 1.2, h[1] * 1.1 - calm * 2.0, h[2] * 1.1 + calm * 2.0];
+    let calm = noise(s, [h[0] * 0.045 + 3.7, h[1] * 0.045 + 3.7, h[2] * 0.045 + 3.7], &mut None);
+    let bend = noise(s, [h[0] * 0.31 + 1.9, h[1] * 0.31 + 1.9, h[2] * 0.31 + 1.9], &mut None);
+    let p = [h[0] * 0.8 + bend * 0.5, h[1] * 0.95 - bend * 0.6, h[2] * 0.95 + bend * 0.6];
     let b = [p[0].floor(), p[1].floor(), p[2].floor()];
     let f = [p[0] - b[0], p[1] - b[1], p[2] - b[2]];
     let key = tie(#[inline(always)] |v: F<S>, k: u32| {
@@ -501,7 +502,7 @@ fn cracks<S: Simd>(s: S, q: V<S>) -> F<S> {
             }
         }
     }
-    1.0 - (1.0 - ramp(s, -0.04, 0.4, two.sqrt() - one.sqrt())) * (ramp(s, -0.5, 0.4, calm) * 0.32 + 0.68)
+    1.0 - (1.0 - ramp(s, -0.1, 0.62, two.sqrt() - one.sqrt())) * (ramp(s, -0.45, 0.45, calm) * 0.55 + 0.45)
 }
 
 #[inline(always)]
@@ -510,8 +511,7 @@ fn crease<S: Simd>(s: S, q: V<S>, k: F<S>, held: &mut Option<Cube<S>>) -> F<S> {
         return all(s, 0.0);
     }
     let h = hide(q);
-    let bend = noise(s, [h[0] * 0.028 + 9.3, h[1] * 0.028 + 9.3, h[2] * 0.028 + 9.3], &mut None) * 13.0;
-    noise(s, [h[0] * 0.05, (h[1] + bend) * 0.24, (h[2] - bend) * 0.24], held) * k
+    noise(s, [h[0] * 0.13 + 9.3, h[1] * 0.13 + 9.3, h[2] * 0.13 + 9.3], held) * k
 }
 
 #[inline(always)]
@@ -575,8 +575,8 @@ fn high<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>, held: &mut Cu
         Skin::Velvet => hair(times(q, [70.0; 3]), 70.0, 0.0006),
         Skin::Worn => {
             let k = fine(140.0);
-            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0042 };
-            fold + crease(s, q, fine(18.0), &mut held[0]) * 0.009
+            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0066 };
+            fold + crease(s, q, fine(18.0), &mut held[0]) * 0.0032
         }
         Skin::Leather => {
             let k = fine(76.0);
@@ -1002,7 +1002,13 @@ fn eight<S: Simd>(s: S, d: &Desk, wants: &[Want]) -> [V3; N] {
     let mut satin = false;
     let mut flesh = false;
     if let Some(sf) = &th.surface {
-        let rest = [corner(#[inline(always)] |l| &l.rest, 0), corner(#[inline(always)] |l| &l.rest, 1), corner(#[inline(always)] |l| &l.rest, 2)];
+        let rest = if sf.wrap.is_some() {
+            let one = sf.rest(lits[0].rest);
+            let all: [[V3; 3]; N] = eight!(i, if same { one } else { sf.rest(lits[i].rest) });
+            [lanes(s, #[inline(always)] |i| all[i][0]), lanes(s, #[inline(always)] |i| all[i][1]), lanes(s, #[inline(always)] |i| all[i][2])]
+        } else {
+            [corner(#[inline(always)] |l| &l.rest, 0), corner(#[inline(always)] |l| &l.rest, 1), corner(#[inline(always)] |l| &l.rest, 2)]
+        };
         let q = blend(&rest);
         let away = dot(sub(wp, eye), fwd).max(d.near);
         let (r1, r2) = (sub(rest[1], rest[0]), sub(rest[2], rest[0]));

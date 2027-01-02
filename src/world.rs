@@ -526,8 +526,9 @@ fn slub(x: f32, y: f32, k: f32, far: f32) -> f32 {
 
 fn cracks(q: V3) -> f32 {
     let h = hide(q);
-    let calm = noise(h.map(|v| v * 0.11 + 3.7));
-    let p = [h[0] * 0.66 + calm * 1.2, h[1] * 1.1 - calm * 2.0, h[2] * 1.1 + calm * 2.0];
+    let calm = noise(h.map(|v| v * 0.045 + 3.7));
+    let bend = noise(h.map(|v| v * 0.31 + 1.9));
+    let p = [h[0] * 0.8 + bend * 0.5, h[1] * 0.95 - bend * 0.6, h[2] * 0.95 + bend * 0.6];
     let b = p.map(|v| v.floor());
     let f = [p[0] - b[0], p[1] - b[1], p[2] - b[2]];
     let (mut one, mut two) = (9.0f32, 9.0f32);
@@ -539,16 +540,14 @@ fn cracks(q: V3) -> f32 {
         two = two.min(e.max(one));
         one = one.min(e);
     }
-    1.0 - (1.0 - smooth(-0.04, 0.4, two.sqrt() - one.sqrt())) * (0.68 + 0.32 * smooth(-0.5, 0.4, calm))
+    1.0 - (1.0 - smooth(-0.1, 0.62, two.sqrt() - one.sqrt())) * (0.45 + 0.55 * smooth(-0.45, 0.45, calm))
 }
 
 fn crease(q: V3, k: f32, held: &mut Option<Cube>) -> f32 {
     if k <= 0.0 {
         return 0.0;
     }
-    let h = hide(q);
-    let bend = noise(h.map(|v| v * 0.028 + 9.3)) * 13.0;
-    noise_in([h[0] * 0.05, (h[1] + bend) * 0.24, (h[2] - bend) * 0.24], held) * k
+    noise_in(hide(q).map(|v| v * 0.13 + 9.3), held) * k
 }
 
 fn stitch(q: V3, n: V3) -> f32 {
@@ -618,6 +617,7 @@ fn sheen(skin: Skin, filmed: bool) -> Option<V3> {
         Skin::Velvet if filmed => Some([0.36, 3.1, 0.1]),
         Skin::Velvet => Some([0.5, 1.9, 0.05]),
         Skin::Fabric | Skin::Linen | Skin::Knit if filmed => Some([0.9, 0.7, 0.05]),
+        Skin::Rubber if filmed => Some([0.95, 0.5, 0.03]),
         _ => None,
     }
 }
@@ -663,9 +663,78 @@ struct Surface {
     long: usize,
     snow: Option<f32>,
     top: f32,
+    wrap: Option<Wrap>,
+}
+
+#[derive(Clone)]
+struct Wrap {
+    half: V3,
+    round: f32,
+    ball: bool,
+}
+
+impl Wrap {
+    fn flat(&self, p: [V3; 3], grain: f32) -> [V3; 3] {
+        use std::f32::consts::{FRAC_PI_2, PI, TAU};
+        let angle = |s: f32, c: f32| crate::exact::atan2(s as f64, c as f64) as f32;
+        let fit = |around: f32| {
+            let many = around * 14.0 / grain;
+            many.round().max(1.0) / many.max(1e-6)
+        };
+        let mid = mul(add(add(p[0], p[1]), p[2]), 1.0 / 3.0);
+        if self.ball {
+            let even = |p: V3| norm([0, 1, 2].map(|i| p[i] / self.half[i]));
+            let wide = (self.half[0] + self.half[2]) * 0.5;
+            let k = fit(TAU * wide);
+            let mid = even(mid);
+            if mid[1].abs() > std::f32::consts::FRAC_1_SQRT_2 {
+                let up = mid[1].signum();
+                return p.map(|p| {
+                    let n = even(p);
+                    let out = (n[0] * n[0] + n[2] * n[2]).sqrt();
+                    let far = angle(out, up * n[1]) / out.max(1e-6);
+                    [n[0] * far * self.half[0] * k, up * (FRAC_PI_2 * self.half[1] - n[2] * far * self.half[2]), 0.0]
+                });
+            }
+            let from = angle(mid[0], mid[2]);
+            return p.map(|p| {
+                let n = even(p);
+                let turn = angle(n[0], n[2]) - from;
+                let turn = if turn > PI { turn - TAU } else if turn < -PI { turn + TAU } else { turn };
+                [(from + turn) * wide * k, crate::exact::asin(n[1] as f64) as f32 * self.half[1], 0.0]
+            });
+        }
+        let r = self.round.min(self.half[0]).min(self.half[1]).min(self.half[2]);
+        let core = self.half.map(|v| v - r);
+        let quarter = r * FRAC_PI_2;
+        let k = fit((core[0] + core[2] + quarter) * 4.0);
+        let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+        let face = (0..3).fold(0, |a, b| if n[b].abs() > n[a].abs() { b } else { a });
+        let side = mid[face].signum();
+        p.map(|p| {
+            let c = [0, 1, 2].map(|i| p[i].clamp(-core[i], core[i]));
+            let n = if r > 1e-5 { [0, 1, 2].map(|i| (p[i] - c[i]) / r) } else { [0, 1, 2].map(|i| if i == face { side } else { 0.0 }) };
+            if face == 1 {
+                let out = (n[0] * n[0] + n[2] * n[2]).sqrt();
+                let far = if out > 1e-5 { r * angle(out, side * n[1]) / out } else { 0.0 };
+                return [(c[0] + n[0] * far) * k, side * (core[1] + quarter + core[2] - c[2] - n[2] * far), 0.0];
+            }
+            let (from, along, s, e) = match (face, side > 0.0) {
+                (2, true) => (0.0, c[0], n[0], n[2]),
+                (2, false) => (2.0 * (core[0] + core[2] + quarter), -c[0], -n[0], -n[2]),
+                (_, true) => (core[0] + core[2] + quarter, -c[2], -n[2], n[0]),
+                (_, false) => (-(core[0] + core[2] + quarter), c[2], n[2], -n[0]),
+            };
+            [(from + along + r * angle(s, e)) * k, c[1] + r * crate::exact::asin(n[1] as f64) as f32, 0.0]
+        })
+    }
 }
 
 impl Surface {
+    fn rest(&self, p: [V3; 3]) -> [V3; 3] {
+        self.wrap.as_ref().map_or(p, |w| w.flat(p, self.grain))
+    }
+
     fn along(&self) -> Option<usize> {
         match self.skin {
             Skin::Wood | Skin::Timber | Skin::Satin => Some(self.long),
@@ -773,8 +842,8 @@ impl Surface {
             }
             Skin::Worn => {
                 let k = fine(76.0);
-                let fold = if k > 0.0 { (cracks(q) - 0.86) * k } else { 0.0 };
-                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, fine(18.0), &mut None) * 0.07)
+                let fold = if k > 0.0 { (cracks(q) - 0.74) * k } else { 0.0 };
+                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, fine(18.0), &mut None) * 0.05)
             }
             Skin::Turned => {
                 let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -855,8 +924,8 @@ impl Surface {
             Skin::Leather if fine(76.0) > 0.0 => smooth(0.0, 0.46, noise_in(hide(q), &mut held[0]).abs()) * fine(76.0) * 0.0015,
             Skin::Worn => {
                 let k = fine(140.0);
-                let fold = if k > 0.0 { cracks(q) * k * 0.0042 } else { 0.0 };
-                fold + crease(q, fine(18.0), &mut held[0]) * 0.009
+                let fold = if k > 0.0 { cracks(q) * k * 0.0066 } else { 0.0 };
+                fold + crease(q, fine(18.0), &mut held[0]) * 0.0032
             }
             Skin::Timber => noise_in([l * 2.4, a * 130.0, c * 130.0], &mut held[0]) * fine(130.0) * 0.0004 - pore([l, a, c], b, &mut held[1]) * 0.0005,
             Skin::Rubber => noise_in(q.map(|v| v * 150.0), &mut held[0]) * fine(150.0) * 0.0005,
@@ -4356,8 +4425,11 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             let long = (0..3).max_by(|a, b| span[*a].total_cmp(&span[*b])).unwrap_or(0);
             let wide = span.iter().cloned().fold(0.0, f32::max);
             let long = if skin == Skin::Satin && span[0] > wide * 0.98 { 0 } else { long };
+            let shape = g("shape").unwrap_or("box");
+            let round = g("round").and_then(|v| v.parse().ok()).unwrap_or(0.0f32).max(0.0);
+            let wrap = (skin == Skin::Knit && tag == "mesh" && grows.is_none() && matches!(shape, "box" | "sphere")).then(|| Wrap { half: [0, 1, 2].map(|i| ((hi[i] - lo[i]) * 0.5).max(1e-4)), round, ball: shape == "sphere" });
             let grain = one("grain", if skin == Skin::Rock { (wide / 2.5).max(1.0) } else { 1.0 })?.max(0.01);
-            Ok(Surface { skin, grain, long, snow: g("snow").map(|_| one("snow", 0.6)).transpose()?, top: hi[1] })
+            Ok(Surface { skin, grain, long, snow: g("snow").map(|_| one("snow", 0.6)).transpose()?, top: hi[1], wrap })
         });
         let surface = surface.transpose()?;
         let wave = if g("shape") == Some("flag") { Some((nums(g("wave").unwrap_or("0.12"), 1, 0.0).map_err(|m| format!("{place} wave: {m}"))?.remove(0), mesh.pos.iter().map(|p| p[0]).fold(0.0, f32::max).max(1e-4), one("wind", 1.0)?)) } else { None };
@@ -4470,6 +4542,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             }
         }
         let pot = c.ancestors().filter_map(scraper::ElementRef::wrap).take_while(|a| a.value().name() == "group").find(|a| a.value().attr("melt").is_some());
+        let surface = surface.map(|s| Surface { wrap: s.wrap.filter(|_| pot.is_none()), ..s });
         if let Some(pot) = pot {
             melting::join(&mut melts, pot, me, &place, g("shape").filter(|_| tag == "mesh"), &|k| if k == "<skin>" { c.children().filter_map(scraper::ElementRef::wrap).any(|x| x.value().name() == "skin").then(String::new) } else { g(k).map(str::to_string) }, long)?;
         }
@@ -6038,9 +6111,10 @@ impl World {
             let mut satin = false;
             let mut flesh = false;
             if let Some(sf) = &th.surface {
-                let q = mix3(fl.rest);
+                let rest = sf.rest(fl.rest);
+                let q = mix3(rest);
                 let away = dot(sub(wp, eye), fwd).max(near);
-                let (r1, r2) = (sub(fl.rest[1], fl.rest[0]), sub(fl.rest[2], fl.rest[0]));
+                let (r1, r2) = (sub(rest[1], rest[0]), sub(rest[2], rest[0]));
                 let w1 = sub(fl.p[1], fl.p[0]);
                 let (rl, wl) = (dot(r1, r1).sqrt().max(1e-9), dot(w1, w1).sqrt().max(1e-9));
                 let blur = 2.0 * away / (f * h as f32) * (rl / wl) / dot(n, view).max(0.25);
@@ -8919,6 +8993,44 @@ mod tests {
             }
         }
         println!("leaf {:.2} flag {:.2} sea {:.2}", low(leaf([1.0, 1.0, 1.0], 0.35)), low(shape("flag", [1.0, 2.0, 1.0], 48, 0.3, 0.0, 360.0).unwrap()), low(shape("sea", [9.0, 0.5, 9.0], 48, 0.3, 0.0, 360.0).unwrap()));
+    }
+
+    #[test]
+    fn knitted_stitches_keep_their_size_around_corners_and_meet_at_the_front_edges() {
+        for (kind, size, round, least) in [("box", [1.5f32, 0.44, 1.5], 0.21f32, 0.68f32), ("box", [1.0, 1.0, 1.0], 0.12, 0.68), ("box", [1.0, 2.0, 0.6], 0.0, 0.9), ("sphere", [1.0, 1.0, 1.0], 0.0, 0.66)] {
+            let m = shape(kind, size, 48, 0.3, round, 360.0).unwrap();
+            let wrap = Wrap { half: size.map(|v| v * 0.5), round, ball: kind == "sphere" };
+            let (mut met, mut bent) = (0, 0);
+            let laid: Vec<([V3; 3], [V3; 3])> = m.tri.iter().map(|t| t.map(|k| m.pos[k as usize])).map(|p| (p, wrap.flat(p, 1.0))).collect();
+            for (p, q) in &laid {
+                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                    let long = |p: &[V3; 3]| dot(sub(p[a], p[b]), sub(p[a], p[b])).sqrt();
+                    if long(p) > 1e-3 {
+                        let k = long(q) / long(p);
+                        assert!((least..1.45).contains(&k), "{kind} {size:?} {round}: {k} at {p:?}");
+                        let straight = kind == "box" && (0..3).any(|c| p.iter().all(|v| v[c].abs() < size[c] * 0.5 - round + 1e-4));
+                        assert!(!straight || (0.94..1.06).contains(&k), "{size:?} {round}: {k} on a straight edge at {p:?}");
+                        bent += straight as usize;
+                    }
+                }
+            }
+            if kind == "box" {
+                for (p, q) in &laid {
+                    for (o, r) in &laid {
+                        for (i, j) in (0..9).map(|k| (k / 3, k % 3)) {
+                            let same = (0..3).all(|c| (p[i][c] - o[j][c]).abs() < 1e-5);
+                            let (fore, aft) = (cross(sub(p[1], p[0]), sub(p[2], p[0])), cross(sub(o[1], o[0]), sub(o[2], o[0])));
+                            let main = |n: V3| (0..3).fold(0, |a, b| if n[b].abs() > n[a].abs() { b } else { a });
+                            if same && p[i][0].abs() < size[0] * 0.5 - round - 1e-3 && main(fore) == 2 && p[0][2] + p[1][2] + p[2][2] > 0.0 && main(aft) == 1 {
+                                assert!((0..2).all(|c| (q[i][c] - r[j][c]).abs() < 1e-3), "{size:?}: {:?} {:?}", q[i], r[j]);
+                                met += 1;
+                            }
+                        }
+                    }
+                }
+                assert!(bent > 0 && (met > 0 || round == 0.0), "{size:?}");
+            }
+        }
     }
 
     #[test]

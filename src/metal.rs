@@ -751,7 +751,7 @@ pub(in super::super) fn draw(world: &World, job: &Job) -> Option<Drawn> {
         place.push(at as u32);
         let l = job.lits.at(s, job.extra, &moved);
         let many = world.things[s.who as usize].mesh.mats.len() as u32 - 1;
-        let g = GTri { scr: s.scr, p: l.p, n: l.n, rest: l.rest, uv: l.uv, area: s.area, who: s.who, mat: (skins.first[s.who as usize] + (s.mat as u32).min(many)) | (s.mat as u32).min(255) << 24 };
+        let g = GTri { scr: s.scr, p: l.p, n: l.n, rest: world.things[s.who as usize].surface.as_ref().map_or(l.rest, |x| x.rest(l.rest)), uv: l.uv, area: s.area, who: s.who, mat: (skins.first[s.who as usize] + (s.mat as u32).min(many)) | (s.mat as u32).min(255) << 24 };
         unsafe { to.add(at).write(g) };
     }
     let things: Vec<GThing> = world.things.iter().enumerate().map(|(i, th)| {
