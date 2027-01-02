@@ -9808,6 +9808,8 @@ fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() 
     };
     let boat = drafted("A small white boat sails past a wooden pier. A lighthouse stands behind the pier.");
     assert!(boat.contains("name=\"sailboat\"") && !boat.contains("data-empty=\"boat\"") && !boat.contains("<set name=\"stage\""), "{boat}");
+    let hull = boat.lines().find(|l| l.contains("name=\"sailboat\"")).and_then(|l| l.split(" id=\"").nth(1)?.split('"').next()).unwrap();
+    assert!(at(&boat, hull)[1] < 0.0 && at(&boat, hull)[2] < -3.0 && boat.contains("shape=\"sea\""), "the boat lies in the water\n{boat}");
     let late = drafted("A burger drops onto a wooden board. A glass of cola stands next to the burger and a gift behind it. The camera circles once around the burger.");
     let first: f64 = late.split(" lands=\"").nth(1).and_then(|l| l.split(['s', '"']).next()?.parse().ok()).unwrap();
     assert!(first <= 1.0, "{late}");

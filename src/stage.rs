@@ -110,6 +110,7 @@ const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car
 const OWN: [&str; 27] = ["cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
 const HOLDS: [&str; 2] = ["table", "stool"];
+const BOATS: [&str; 6] = ["sailboat", "ferry", "boat", "rowing-boat", "canoe", "kayak"];
 fn before_it(words: &[String]) -> bool {
     let Some(k) = words.iter().rposition(|w| w == "front") else { return false };
     let after = &words[k + 1..];
@@ -1887,7 +1888,7 @@ pub fn build(ask: &Ask) -> Made {
     let place = if heads.is_some_and(|c| c.1) && found.is_none() && place == Place::Plain && !bare { Place::Hill } else { place };
     let free = found.is_none() && place == Place::Plain && !bare && !under;
     let place = if free && sees(&["bicycle", "bike"]) && sees(&["ride", "cycle", "pedal"]) { Place::Street } else if free && sees(&["chair", "armchair", "sofa"]) && sees(&["sit"]) { Place::Room } else { place };
-    let own = afloat || place == Place::Street && sees(&["ride", "roll", "drive", "pass", "brake", "car"]) || place == Place::Beach && (sees(&["ride", "sail", "glide", "surf"]) || sees(&["wave"]) && !low.contains(" stands ")) || place == Place::Table && found.is_none();
+    let own = afloat || place == Place::Street && sees(&["ride", "roll", "drive", "pass", "brake", "car"]) || place == Place::Beach && (sees(&["ride", "sail", "glide", "surf", "boat", "ship", "sailboat", "yacht"]) || sees(&["wave"]) && !low.contains(" stands ")) || place == Place::Table && found.is_none();
     let ready = (!bare && !chess && !own).then(|| found.unwrap_or(match place {
         Place::Room => "living-room",
         Place::Terrace => "terrace",
@@ -1988,9 +1989,15 @@ pub fn build(ask: &Ask) -> Made {
         (s.cast[i].at, s.cast[i].k, s.cast[i].face) = (at, k, face);
     }
     if s.ready.is_some_and(|r| r.0 == "lake") && !crate::meant::afloat() {
-        for a in s.cast.iter_mut().filter(|a| ["sailboat", "boat", "rowing-boat", "canoe", "kayak"].contains(&a.kind.as_str())) {
+        for a in s.cast.iter_mut().filter(|a| BOATS.contains(&a.kind.as_str()) && a.kind != "ferry") {
             (a.at[1], a.at[2]) = (-0.4, -21.0);
             a.go[5].push("2.4*sin(t*1.5)".into());
+        }
+    }
+    if place == Place::Beach && s.ready.is_none() && !afloat {
+        for a in s.cast.iter_mut().filter(|a| BOATS.contains(&a.kind.as_str())) {
+            (a.at[1], a.at[2]) = (-0.12, a.at[2].min(0.0) - 5.4);
+            a.go[5].push("1.8*sin(t*1.4)".into());
         }
     }
     let slot = ask.main / ask.body.len().max(1) as f64;
