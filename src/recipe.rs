@@ -60,6 +60,22 @@ mod tests {
     }
 
     #[test]
+    fn the_snake_has_a_long_tail_with_a_fine_point_that_goes_through_the_same_bends() {
+        let (_, snake) = thing(&["snake".to_string()]).unwrap();
+        let said = |name: &str| snake.code.split(name).nth(1).unwrap().split('"').next().unwrap();
+        let width: Vec<f64> = snake.code.split("<mesh shape=\"strand\"").nth(1).unwrap().split("size=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
+        assert!(width[0] <= 0.01 && width[..5].windows(2).all(|w| w[0] < w[1]), "{width:?}");
+        let path: Vec<&str> = said("path=\"").split(", ").collect();
+        let xs: Vec<f64> = path[..path.len() - 1].iter().map(|p| p.split(' ').next().unwrap().parse().unwrap()).collect();
+        assert!(xs[0] <= -2.8 && path.len() == 10);
+        for (x, p) in xs.iter().zip(&path) {
+            let phase: f64 = p.split("3*t*0.22 ").nth(1).unwrap().split(')').next().unwrap().replace(' ', "").parse().unwrap();
+            assert!((phase - 3.0 * x).abs() < 0.02, "{p}");
+        }
+        assert!(snake.size.unwrap()[0] > 5.0);
+    }
+
+    #[test]
     fn a_recipe_that_is_a_thing_takes_the_empty_place() {
         let words = |s: &str| s.split(' ').map(str::to_string).collect::<Vec<_>>();
         let (word, r) = thing(&words("a lump of amber near the sea")).unwrap();
