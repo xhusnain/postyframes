@@ -42,3 +42,13 @@ a=s.index('fn read(src: &str, path: &Path)')
 b=s.index('\n',a)+1
 s=s[:b]+'    eprintln!("R {:016x}", hash(src.as_bytes()));\n'+s[b:]
 open(p,'w').write(s)
+
+p=root+'/src/physics.rs'; s=open(p).read()
+def put(a,b):
+    global s
+    if a not in s: print('MISSING',a)
+    s=s.replace(a,b,1)
+put('        bodies::ruled(all, &self.planes, self.s.gravity, long, self.s.flat, rules)\n','        let shape: Vec<(usize, usize, bool)> = all.iter().filter(|b| !b.fixed).map(|b| (b.parts.len(), b.parts.iter().map(|p| match p { crate::bodies::Part::Hull(h) => h.pts.len(), _ => 1 }).sum(), b.drive.is_some())).collect();\n        let (z, n) = (std::time::Instant::now(), all.len());\n        let out = bodies::ruled(all, &self.planes, self.s.gravity, long, self.s.flat, rules);\n        eprintln!("S {long:.1} {} {n} {shape:?} {}", z.elapsed().as_micros(), pushed);\n        out\n')
+put('        let stands = goal.what == "stands";\n','        let stands = goal.what == "stands";\n        eprintln!("G {} {} {:.1}", goal.what, goal.to, self.long);\n')
+put('        let mark = self.mark();\n','        let mark = self.mark();\n        eprintln!("M {:016x} {:.1}", mark.0, self.long);\n')
+open(p,'w').write(s)
