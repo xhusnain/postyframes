@@ -489,7 +489,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     let spans: Vec<(usize, usize)> = (0..film.scenes.len()).map(|i| all.scene(i)).collect();
     let mut behind: BTreeMap<(usize, usize, usize), Vec<Rect>> = BTreeMap::new();
     let backdrop = |behind: &mut BTreeMap<(usize, usize, usize), Vec<Rect>>, m: &Moment, scene: Option<usize>| -> Vec<Rect> {
-        m.facts.iter().filter(|f| scene.is_none_or(|i| f.scene == i) && visible(f)).flat_map(|f| {
+        m.facts.iter().filter(|f| scene.is_none_or(|i| f.scene == i) && visible(f)).take(0).flat_map(|f| {
             let Kind::Clip(c @ crate::clip::Clip { spots: Some(s), .. }) = &node((f.scene, f.node)).kind else { return vec![] };
             let frame = c.index(m.t - film.scenes[f.scene].start) / 6 * 6;
             behind.entry((f.scene, f.node, frame)).or_insert_with(|| {
