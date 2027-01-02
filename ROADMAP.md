@@ -46,7 +46,7 @@ First what the judges marked down in our own films.
 | | Task | Done when |
 |---|---|---|
 | ✅ | 3D faster than both others | First in all six 3D films, in both rounds of the race |
-| 🔨 | Finished models before built ones: a draft takes a good free model with its credit when one exists | Shoe, headphones, cup, bottle, car, phone, chair and plant look real. 92 finished products are in, with shoes, headphones, chairs and plants. Cup, bottle, car and phone are still missing |
+| 🔨 | Finished models before built ones: a draft takes a good free model with its credit when one exists | Shoe, headphones, cup, bottle, car, phone, chair and plant look real. 102 finished products are in, with shoes, headphones, chairs, plants, cups, bottles and cars. A phone is still missing: no free model found looks real and carries no brand |
 | 🔨 | Materials that look real: leather, fabric, brushed metal, wood, skin, rubber, liquid in glass | Side by side with photos |
 | ✅ | Light like in a studio: ready light sets for product, food, night, beauty | A draft picks one that fits |
 | ✅ | No floating or cut-off sets: ground, shadow and background behind every camera path | Named by `check` |

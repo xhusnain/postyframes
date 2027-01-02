@@ -487,15 +487,15 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     let mut letters: Vec<crate::over::Sample> = vec![];
     let full = Rect::new(0.0, 0.0, w, h);
     let spans: Vec<(usize, usize)> = (0..film.scenes.len()).map(|i| all.scene(i)).collect();
-    let mut behind: BTreeMap<(usize, usize, usize), Vec<Rect>> = BTreeMap::new();
-    let backdrop = |behind: &mut BTreeMap<(usize, usize, usize), Vec<Rect>>, m: &Moment, scene: Option<usize>| -> Vec<Rect> {
+    let mut behind: BTreeMap<(usize, usize, usize, bool), Vec<Rect>> = BTreeMap::new();
+    let backdrop = |behind: &mut BTreeMap<(usize, usize, usize, bool), Vec<Rect>>, m: &Moment, scene: Option<usize>, moving: bool| -> Vec<Rect> {
         m.facts.iter().filter(|f| scene.is_none_or(|i| f.scene == i) && visible(f)).flat_map(|f| {
             let Kind::Clip(c @ crate::clip::Clip { spots: Some(s), .. }) = &node((f.scene, f.node)).kind else { return vec![] };
             let frame = c.index(m.t - film.scenes[f.scene].start) / 6 * 6;
-            behind.entry((f.scene, f.node, frame)).or_insert_with(|| {
+            behind.entry((f.scene, f.node, frame, moving)).or_insert_with(|| {
                 let (cw, ch) = (c.size.0 as usize, c.size.1 as usize);
                 let (kx, ky) = (f.rect.width() / cw as f64, f.rect.height() / ch as f64);
-                let seen = s.world.get().as_ref().as_ref().map_or(vec![], |x| x.backdrop(frame as f64 / c.fps, cw, ch));
+                let seen = s.world.get().as_ref().as_ref().map_or(vec![], |x| x.backdrop(frame as f64 / c.fps, cw, ch, moving));
                 seen.iter().map(|b| Rect::new(f.rect.x0 + b[0] as f64 * kx, f.rect.y0 + b[1] as f64 * ky, f.rect.x0 + b[2] as f64 * kx, f.rect.y0 + b[3] as f64 * ky).intersect(full)).collect()
             }).clone()
         }).collect()
@@ -842,9 +842,18 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 if found.0 <= h * 0.38 && found.1 == 0.0 {
                     return found;
                 }
-                let before = rects.len();
-                rects.extend(backdrop(&mut behind, m, None));
-                if rects.len() == before { found } else { measured(&rects) }
+                let (before, mut now) = (rects.len(), found);
+                for moving in [false, true] {
+                    rects.truncate(before);
+                    rects.extend(backdrop(&mut behind, m, None, moving));
+                    if rects.len() > before {
+                        now = measured(&rects);
+                    }
+                    if now.0 <= h * 0.38 && now.1 == 0.0 {
+                        break;
+                    }
+                }
+                now
             });
             match (m, hangs) {
                 (Some(m), None) if tilt != 0.0 => hangs = Some((m.t, tilt.abs(), tilt > 0.0)),
@@ -1308,19 +1317,21 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     for (i, s) in film.scenes.iter().enumerate() {
         let mut best = bests[i];
         let close = i > 0 && i + 1 == film.scenes.len() && s.dur < 4.0;
-        if best.0 > 0.0 && best.0 < 0.42 && !close {
-            for (_, m) in all.numbered(spans[i].0, spans[i].1).step_by(6).filter(|(_, m)| !m.mixing) {
-                let mut seen = backdrop(&mut behind, &m, Some(i));
-                let broad: Vec<u64> = seen.iter().map(|r| r.y0.to_bits()).filter(|y| seen.iter().filter(|r| r.y0.to_bits() == *y).map(|r| r.width()).sum::<f64>() > w * 0.15).collect();
-                seen.retain(|r| broad.contains(&r.y0.to_bits()));
-                if seen.is_empty() {
-                    continue;
-                }
-                let own = m.facts.iter().filter(|f| f.scene == i && visible(f)).flat_map(|f| parts(f)).map(|r| r.intersect(full)).filter(|r| area(*r) > 0.0 && area(*r) < w * h * 0.8);
-                if let Some(r) = own.chain(seen).reduce(|a, b| a.union(b)) {
-                    let k = (r.height() / h).min(1.0).max(if w > h * 1.2 { r.width() / w * 0.7 } else { 0.0 });
-                    if k > best.0 {
-                        best = (k, m.t, r.width() / w);
+        for moving in [false, true] {
+            if best.0 > 0.0 && best.0 < 0.42 && !close {
+                for (_, m) in all.numbered(spans[i].0, spans[i].1).step_by(6).filter(|(_, m)| !m.mixing) {
+                    let mut seen = backdrop(&mut behind, &m, Some(i), moving);
+                    let broad: Vec<u64> = seen.iter().map(|r| r.y0.to_bits()).filter(|y| seen.iter().filter(|r| r.y0.to_bits() == *y).map(|r| r.width()).sum::<f64>() > w * 0.15).collect();
+                    seen.retain(|r| broad.contains(&r.y0.to_bits()));
+                    if seen.is_empty() {
+                        continue;
+                    }
+                    let own = m.facts.iter().filter(|f| f.scene == i && visible(f)).flat_map(|f| parts(f)).map(|r| r.intersect(full)).filter(|r| area(*r) > 0.0 && area(*r) < w * h * 0.8);
+                    if let Some(r) = own.chain(seen).reduce(|a, b| a.union(b)) {
+                        let k = (r.height() / h).min(1.0).max(if w > h * 1.2 { r.width() / w * 0.7 } else { 0.0 });
+                        if k > best.0 {
+                            best = (k, m.t, r.width() / w);
+                        }
                     }
                 }
             }

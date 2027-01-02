@@ -3964,7 +3964,7 @@ fn a_shot_on_a_person_keeps_hands_and_feet_in_the_picture() {
         assert!(text.contains(" 0 errors") && cut(&text).is_empty(), "{who}\n{text}");
     }
     assert!(!cut(&said(r#"pos="0 0 0""#, "ana-body", "")).is_empty(), "a shot on the body alone still leaves the legs out");
-    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 2 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 1.1 0" color="#F2B636"/>"##;
+    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 4 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 2.8 0" color="#F2B636"/>"##;
     assert!(cut(&said(r#"pos="0 0 0""#, "bot", other)).iter().any(|l| l.contains("bot-left-leg")), "only a <person> brings its limbs along");
     let _ = std::fs::remove_dir_all(d);
 }
@@ -9894,6 +9894,8 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     assert!(!checked.contains("out-of-reach"), "{checked}");
     let (_, film) = drafted("A postman stops in front of a yellow mailbox. A house stands behind it. The postman opens the box.");
     assert!(!film.contains("cardboard-box") && film.contains("<person id=\"postman\""), "{film}");
+    let (said, film) = drafted("A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. The drawer of the register slides open.");
+    assert!(film.contains("<person id=\"boy\"") && film.contains("<person id=\"shopkeeper\"") && !film.contains("data-empty=\"shopkeeper\"") && !film.contains("Empty place. Meant as"), "{said}\n{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
     assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);
@@ -22213,7 +22215,7 @@ fn a_figure_in_a_world_puts_its_hands_and_feet_where_it_is_told_from_every_side(
     assert!(twice.pixels().filter(|p| p[0] > 180 && p[1] < 110 && p[2] < 80).count() > 1500);
     for (inner, say) in [
         (r##"<person right-hand="#cap"/>"##, "#cap is not a thing in this world"),
-        (r##"<person does="wave"/>"##, "say where the hands and feet go"),
+        (r##"<person does="wave"/>"##, "say where they stand: goes="),
         (r##"<person look="punk"/>"##, "There are: short, long, bun"),
         (r##"<person face="smile, wow"/>"##, "needs its time"),
         (r##"<person rihgt-hand="0 1 0"/>"##, "right-hand"),
