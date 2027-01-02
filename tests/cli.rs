@@ -24359,4 +24359,10 @@ fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line
     let said = film("", keys, "animation: turn 1s linear both");
     assert!(said.contains("In @keyframes write translate first, then rotateX, then rotateY"), "{said}");
     assert!(!said.contains("write transform:"), "{said}");
+
+    let beside = |other: &str| film("", "", &format!("transform: perspective(400px) rotateY(50deg)\"></div><div id=\"other\" style=\"position: absolute; left: 20px; top: 20px; width: 100px; height: 100px; background: #228855; {other}"));
+    let said = beside("transform: rotateY(30deg)");
+    assert!(said.contains("That would give #other the perspective too: put this element alone into a box"), "{said}");
+    let said = beside("transform: rotate(30deg)");
+    assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
 }
