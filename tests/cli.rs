@@ -23912,7 +23912,7 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
 
 #[test]
 fn a_name_that_comes_too_late_to_be_read_is_named() {
-    let d = temp("late-close");
+    let d = temp("closing");
     let f = d.join("f.html");
     let see = |dur: &str, body: &str| {
         std::fs::write(&f, format!(r##"<film width="1000" height="1000"><style>h1, p {{ position: absolute; margin: 0; left: 100px; width: 800px; color: #fff; line-height: 1 }} h1 {{ top: 300px; font-size: 110px }} p {{ top: 600px; font-size: 50px }} .o {{ position: absolute; left: 300px; top: 700px; width: 400px; height: 200px; background: #e83 }}</style><scene duration="{dur}" camera="1.06" style="background: #123"><div class="o"></div>{body}</scene></film>"##)).unwrap();
