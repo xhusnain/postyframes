@@ -25273,7 +25273,6 @@ fn a_time_made_for_one_thing_and_read_by_another_stays_written() {
     }
 }
 
-#[test]
 const TUMBLER: &str = r##"<mesh shape="plane" size="40 1 40" color="#e9d8bf"/><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"/>"##;
 
 fn tumbler_with(d: &std::path::Path, name: &str, inside: &str) -> image::RgbImage {
