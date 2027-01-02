@@ -24515,7 +24515,7 @@ export const Ad: React.FC = () => <AbsoluteFill style={{fontSize: 40, padding: 4
 }
 
 #[test]
-fn the_flat_examples_and_templates_close_early_enough() {
+fn the_flat_examples_and_templates_close_early_enough_and_squeeze_nothing_flat() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut films = vec![];
     let mut folders = vec![root.join("examples"), root.join("templates")];
@@ -24531,7 +24531,7 @@ fn the_flat_examples_and_templates_close_early_enough() {
     assert!(films.len() > 20, "{}", films.len());
     for f in films {
         let told = run(&["check", f.to_str().unwrap()]).1;
-        assert!(!told.contains("late-close"), "{}\n{told}", f.display());
+        assert!(!told.contains("late-close") && !told.contains("warning squash"), "{}\n{told}", f.display());
     }
 }
 
