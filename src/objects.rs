@@ -440,7 +440,7 @@ pub fn list(words: &str) -> Option<String> {
     let first = found[0];
     let shown: Vec<&Object> = real.iter().take(4).chain(low.iter().take(4)).copied().collect();
     let mut out = String::from("Can be fetched, once, one at a time:\n");
-    if let Some(what) = first.toy().filter(|_| first.name != words.trim() && shown.iter().all(|o| o.toy().is_some()) && !crate::things::find_solids(words).iter().any(|s| s.name == words.trim())) {
+    if let Some(what) = first.toy().filter(|_| first.name != words.trim() && shown.iter().all(|o| o.toy().is_some()) && !crate::things::find_solids(words).iter().any(|s| s.name == words.trim()) && crate::recipe::named(words).is_empty()) {
         out = format!("There is no natural \"{}\". The nearest is {}, {what}. {}\n", words.trim(), first.name, rather(first.name.starts_with("character-")));
     }
     shown.iter().for_each(|o| out += &o.about());
@@ -917,10 +917,10 @@ mod tests {
         for word in ["horse", "pony", "bison", "bird", "barn", "shark", "sheep", "dragon", "farmer"] {
             assert!(names(word).is_empty(), "{word}: {:?}", names(word));
         }
-        for word in ["person", "people", "woman", "man", "cow", "cat"] {
+        for word in ["person", "people", "woman", "man", "cow"] {
             assert!(list(word).unwrap().starts_with(&format!("There is no natural \"{word}\"")), "{word}");
         }
-        for word in ["dog", "tree", "fish", "boat"] {
+        for word in ["dog", "cat", "tree", "fish", "boat"] {
             assert!(!list(word).unwrap().contains("There is no natural"), "{word}");
         }
         for (word, wrong) in [("dog", "hot-"), ("person", "vampire"), ("man", "gingerbread"), ("fish", "bones"), ("tree", "decorated"), ("sailing ship", "cargo")] {

@@ -24768,3 +24768,16 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     assert!(!checked.contains("is not known"), "{checked}\n{}", std::fs::read_to_string(&f).unwrap());
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn who_asks_for_an_animal_or_gears_gets_the_recipe_the_engine_has() {
+    for (word, has) in [("cat", "a cat that walks"), ("walking dog", "a dog that walks"), ("octopus", "eight soft arms"), ("gears", "three gears that mesh"), ("snake", "a snake that crawls"), ("noodles", "a bowl full of soft noodles")] {
+        let mut ask = vec!["things", "3d"];
+        ask.extend(word.split(' '));
+        let (code, said) = run(&ask);
+        assert!(code == 0 && said.contains("Ready recipe") && said.contains(has) && said.contains("<group"), "{word}\n{said}");
+        assert!(!said.contains("There is no natural"), "{word}\n{said}");
+    }
+    let (_, said) = run(&["things", "3d", "horse"]);
+    assert!(!said.contains("Ready recipe"), "{said}");
+}

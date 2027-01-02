@@ -55,6 +55,12 @@ pub fn thing(said: &[String]) -> Option<(String, Recipe)> {
     all.into_iter().nth(k).map(|r| (word, r))
 }
 
+pub fn named(asked: &str) -> String {
+    let low = asked.to_lowercase();
+    let said: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    all().iter().filter(|r| r.size.is_some() && said.iter().any(|w| r.words.contains(w))).map(|r| format!("Ready recipe, copy it into the <world> and change the numbers: {}.\n{}\n", r.what, r.code)).collect()
+}
+
 pub fn told(brief: &str, film: &str) -> String {
     let low = brief.to_lowercase();
     let said: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();

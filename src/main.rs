@@ -1616,10 +1616,12 @@ fn run() -> Result<bool, String> {
                 let (mut found, more) = (things::find_solids(&words), objects::list(&words));
                 found.retain(|s| !objects::other(&words, s.name));
                 let made = things::made_3d(&words);
+                let ready = recipe::named(&words);
+                print!("{ready}");
                 if let Some(m) = &made {
                     println!("{m}");
                 }
-                if made.is_some() && found.is_empty() && more.is_none() {
+                if (made.is_some() || !ready.is_empty()) && found.is_empty() && more.is_none() {
                     return Ok(true);
                 }
                 if found.is_empty() && more.is_none() {
