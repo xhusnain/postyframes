@@ -101,6 +101,7 @@ pub struct Main {
     said: Vec<String>,
     own: Option<(&'static crate::objects::Object, f32)>,
     room: Option<(&'static str, [f64; 3], &'static str)>,
+    goes: bool,
 }
 
 thread_local! {
@@ -269,7 +270,10 @@ pub fn main(part: &str, seen: &str) -> Main {
     let all = split(part);
     BRIEF.set(all);
     MAIN.set(Main::default());
-    let out = choose(part, seen);
+    let mut out = choose(part, seen);
+    if out.word.split(' ').next_back().is_some_and(|w| crate::recipe::walks(seen, w)) {
+        (out.ready, out.like, out.form, out.goes) = (None, None, None, true);
+    }
     MAIN.set(out.clone());
     out
 }
@@ -479,7 +483,7 @@ impl Main {
     fn made(&self) -> Option<(String, crate::recipe::Recipe)> {
         let word = self.word.split(' ').next_back()?;
         let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![crate::stage::one(word), word.to_string()] };
-        crate::recipe::thing(&said).filter(|_| self.own.is_none())
+        crate::recipe::thing(&said).filter(|r| self.own.is_none() && (!r.1.goes || self.goes))
     }
 
     pub fn stand(&self) -> Option<(String, String, [f64; 3])> {
@@ -850,6 +854,10 @@ pub fn first(mut ready: Vec<(bool, crate::things::Solid)>) -> Vec<(bool, crate::
 
 pub fn kin() -> Option<(&'static str, String)> {
     MAIN.with_borrow(|m| m.ready.filter(|_| m.like.is_some()).map(|k| (k, m.id.clone())))
+}
+
+pub fn going() -> bool {
+    MAIN.with_borrow(|m| m.goes)
 }
 
 pub fn nothing() -> (String, String, [f64; 3]) {

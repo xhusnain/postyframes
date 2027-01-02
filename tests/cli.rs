@@ -22089,6 +22089,22 @@ fn a_recipe_of_a_city_keeps_its_towers_in_the_picture() {
 }
 
 #[test]
+fn a_draft_for_a_dog_that_walks_has_the_walking_dog_and_one_that_sits_keeps_its_dog() {
+    let d = temp("walking-dog");
+    let (text, walks, _) = draft_of(&d, "3D", "meadow", "A brown dog walks over a meadow.");
+    assert!(walks.contains("id=\"dog-body\"") && walks.contains("as=\"s\"") && !walks.contains("<thing name=\"dog\"") && !text.contains("EMPTY PLACE") && text.contains("made from a recipe of the engine") && !text.contains("No movement of the brief") && !text.contains("nothing in the draft moves") && !walks.contains("*t}\" "), "{text}\n{walks}");
+    let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("out-of-reach") && !said.contains("silent"), "{said}\n{walks}");
+    let (text, cat, _) = draft_of(&d, "3D", "garden", "A grey cat walks along a garden path.");
+    assert!(cat.contains("id=\"cat-body\"") && !text.contains("EMPTY PLACE"), "{text}\n{cat}");
+    let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("silent"), "{said}\n{cat}");
+    let (text, sits, _) = draft_of(&d, "3D", "chair", "A dog sits beside a chair.");
+    assert!(sits.contains("<thing name=\"dog\"") && !sits.contains("dog-body"), "{text}\n{sits}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn a_limb_goes_from_one_thing_to_another_also_when_one_of_them_falls() {
     let film = |inner: &str| format!(r##"<film width="600" height="600" fps="30" background="#ffffff"><scene duration="2s"><world light="day" background="#ffffff" camera="0 2 8" look="0 2 0" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 60" color="#ffffff"/>{inner}</world></scene></film>"##);
     let dir = temp("limb");
@@ -24283,6 +24299,76 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
     green(&card, &[(160, 90), (5, 90), (280, 90)]);
     let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
     assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
+}
+
+#[test]
+fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part() {
+    let d = temp("set-fills");
+    let f = d.join("f.html");
+    let film = |set: &str| format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="night" sun="-1 1.2 1.5" background="sky #141a38 #3a3f78" fov="34" style="position: absolute; inset: 0px">{set}<thing name="car" id="car" pos="0 0 0" turn="0 -12 0" colors="#d62828 #2a1c14"/><shot on="car" move="approach" by="24" angle="-28" height="9" clear="top 28%" fill="0.95"/></world></scene></film>"##);
+    let check = |set: &str| {
+        std::fs::write(&f, film(set)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let city = check(r#"<set name="city" avoid="words"/>"#);
+    assert!(city.is_empty(), "{city:?}");
+    let alone = check("");
+    assert!(alone.iter().any(|l| l.starts_with("warning hollow")) && alone.iter().any(|l| l.starts_with("warning lopsided")), "{alone:?}");
+    let seen = |behind: &str| {
+        std::fs::write(&f, format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="day" background="sky #141a38 #3a3f78" fov="34" camera="0 3 12" look="0 3 0" style="position: absolute; inset: 0px">{behind}<thing name="car" pos="0 0 0" colors="#d62828 #2a1c14"/></world></scene></film>"##)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).count()
+    };
+    assert!(seen("") > 0, "a car alone at the bottom");
+    assert!(seen(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 4 -1" color="#f2c14e"/></group>"##) > 0, "a small ball fills no part of the frame");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="sphere" size="3.8 3.8 3.8" pos="0 3.4 -1" color="#f2c14e"/></group>"##), 0, "a large ball");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1" color="#2f6b3a"/></group>"##), 0, "a row of firs");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn words_with_nested_elements_from_another_maker_stay_one_paragraph() {
+    let d = temp("nested-words");
+    std::fs::create_dir_all(d.join("frames")).unwrap();
+    std::fs::create_dir_all(d.join("react/src")).unwrap();
+    std::fs::write(d.join("frames/index.html"), r##"<html><head><style>#root { width: 640px; height: 360px; background: #101820; color: #ffffff; padding: 40px; font-size: 40px } div.say { width: 560px; margin-bottom: 40px } b { color: #ffd166 }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><div class="say">Get <b>20 <i>percent</i></b> off <span>today</span></div><div class="say"><span>Get </span><b>20 <i>percent</i></b><span> off </span><span>today</span></div></div></body></html>"##).unwrap();
+    std::fs::write(d.join("react/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(d.join("react/src/Root.tsx"), r#"import {Composition} from "remotion";
+import {Ad} from "./Ad";
+export const Root: React.FC = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={60} />;
+"#).unwrap();
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{backgroundColor: "#101820", color: "#ffffff", fontSize: 40, padding: 40}}>
+  <div style={{width: 560, marginBottom: 40}}>Get <b style={{color: "#ffd166"}}>20 <i>percent</i></b> off <span>today</span></div>
+  <div style={{width: 560, marginBottom: 40}}><span>Get </span><b style={{color: "#ffd166"}}>20 <i>percent</i></b><span> off </span><span>today</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    for kind in ["frames", "react"] {
+        let film = d.join(format!("{kind}.html"));
+        let (code, said) = run(&["start", d.join(kind).to_str().unwrap(), "-o", film.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let made = std::fs::read_to_string(&film).unwrap();
+        let (code, checked) = run(&["check", film.to_str().unwrap()]);
+        assert!(code == 0 && !checked.contains("no-effect"), "{kind}: {checked}\n{made}");
+        let (_, facts) = run(&["facts", film.to_str().unwrap(), "--at", "1"]);
+        assert_eq!(facts.matches("\"Get 20 percent off today\"").count(), 2, "{kind}: {facts}\n{made}");
+        assert!(!made.contains("flex-wrap") && made.contains("<i>percent</i></b>") && made.contains("#ffd166"), "{kind}: {made}");
+    }
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{fontSize: 40, padding: 40}}>
+  <div><span>Get </span><span style={{display: "inline-block"}}>more</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    let film = d.join("boxed.html");
+    let (code, said) = run(&["start", d.join("react").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(std::fs::read_to_string(&film).unwrap().contains("flex-wrap"), "a word that is a box of its own keeps its place");
+    let _ = std::fs::remove_dir_all(d);
 }
 
 #[test]
