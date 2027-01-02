@@ -1,4 +1,5 @@
-use super::{V3, World};
+use super::{clash::{Bounds, Still, Wall}, V3, World};
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 const CELLS: usize = 48;
@@ -50,7 +51,6 @@ struct Unit {
     name: String,
 }
 
-type Bounds = (V3, V3);
 #[derive(Clone, Default)]
 struct Found {
     ties: Vec<usize>,
@@ -61,12 +61,13 @@ struct Found {
 
 type Side = Vec<BTreeMap<usize, Vec<f32>>>;
 
-fn grid(all: &[(usize, [V3; 3])], area: &Bounds, axis: usize) -> Side {
+fn grid(all: &[Wall], area: &Bounds, axis: usize) -> Side {
     let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
     let n = CELLS as f32;
     let step = [u, v].map(|c| ((area.1[c] - area.0[c]) / n).max(1e-6));
     let mut out: Side = vec![BTreeMap::new(); CELLS * CELLS];
-    for (who, p) in all {
+    let meets = |w: &&Wall| [u, v].iter().all(|c| { let by = 1e-3 * (1.0 + w.around.0[*c].abs().max(w.around.1[*c].abs())); w.around.0[*c] <= area.1[*c] + by && area.0[*c] <= w.around.1[*c] + by });
+    for (who, p) in all.iter().filter(meets).flat_map(|w| w.tri.iter().map(|p| (w.who, p))) {
         let q = p.map(|p| [(p[u] - area.0[u]) / step[0] - 0.5013, (p[v] - area.0[v]) / step[1] - 0.4987]);
         let full = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
         if full.abs() < 1e-9 {
@@ -86,7 +87,7 @@ fn grid(all: &[(usize, [V3; 3])], area: &Bounds, axis: usize) -> Side {
                 let b = ((d[0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (d[1] - q[0][1])) / full;
                 let c = ((q[1][0] - q[0][0]) * (d[1] - q[0][1]) - (d[0] - q[0][0]) * (q[1][1] - q[0][1])) / full;
                 if b >= 0.0 && c >= 0.0 && b + c <= 1.0 {
-                    out[y * CELLS + x].entry(*who).or_default().push(p[0][axis] * (1.0 - b - c) + p[1][axis] * b + p[2][axis] * c);
+                    out[y * CELLS + x].entry(who).or_default().push(p[0][axis] * (1.0 - b - c) + p[1][axis] * b + p[2][axis] * c);
                 }
             }
         }
@@ -144,14 +145,14 @@ impl World {
         }).collect()
     }
 
-    fn walls(&self, t: f64, units: &[Unit], want: &[usize]) -> BTreeMap<usize, Vec<(usize, [V3; 3])>> {
+    fn walls<'a>(&self, t: f64, units: &[Unit], want: &[usize], still: &'a mut Still) -> BTreeMap<usize, Vec<Wall<'a>>> {
         let mut of = vec![usize::MAX; self.things.len()];
         want.iter().for_each(|u| units[*u].who.iter().for_each(|k| of[*k] = *u));
         let fades = self.fades(t);
-        let pick: Vec<bool> = (0..of.len()).map(|k| of[k] != usize::MAX && fades[k] > 0.5).collect();
-        let mut out: BTreeMap<usize, Vec<(usize, [V3; 3])>> = BTreeMap::new();
-        for l in self.set_of(t, false, Some(&pick)).iter() {
-            out.entry(of[l.who]).or_default().push((l.who, l.p));
+        let pick: Vec<usize> = (0..of.len()).filter(|k| of[*k] != usize::MAX && fades[*k] > 0.5).collect();
+        let mut out: BTreeMap<usize, Vec<Wall>> = BTreeMap::new();
+        for w in self.walls_at(t, &pick, still) {
+            out.entry(of[w.who]).or_default().push(w);
         }
         out
     }
@@ -227,7 +228,7 @@ impl World {
                 r.deep = r.deep.map(|d| {
                     let t = r.from + 0.02;
                     let boxed = self.bodies(std::slice::from_ref(unit), t)[0].map_or(0.0, |b| b.0[1]);
-                    let real = self.walls(t, &units, &[u]).get(&u).map_or(boxed, |w| w.iter().flat_map(|w| w.1).map(|p| p[1]).fold(f32::MAX, f32::min));
+                    let real = self.walls(t, &units, &[u], &mut self.still(&[])).get(&u).map_or(boxed, |w| w.iter().flat_map(|w| w.tri.iter().flatten()).map(|p| p[1]).fold(f32::MAX, f32::min));
                     let base = self.things[unit.who[0]].inside.iter().map(|g| &self.groups[*g]).find(|g| g.thing.is_some()).map_or(real, |g| g.pos[1].at(t) as f32);
                     let low = if (0.0..0.1).contains(&(base - real)) { base } else { real };
                     (d - (low - boxed)).max(0.0)
@@ -240,11 +241,12 @@ impl World {
 
     pub fn resting(&self, long: f64) -> (Vec<Loose>, Vec<Inside>, Vec<Edge>) {
         let mut units = self.units();
+        let mut settled = self.still(&[]);
         let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).collect();
         if times.is_empty() {
             return (vec![], vec![], vec![]);
         }
-        let all: Vec<Vec<Option<Bounds>>> = times.iter().map(|t| self.bodies(&units, *t)).collect();
+        let all: Vec<Vec<Option<Bounds>>> = times.par_iter().map(|t| self.bodies(&units, *t)).collect();
         if !units.iter().any(|u| u.solid || u.ready) {
             let flat = |b: &Bounds| (b.1[0] - b.0[0]).min(b.1[2] - b.0[2]) > (b.1[1] - b.0[1]) * SLAB;
             let slab: Vec<bool> = (0..units.len()).map(|u| { let mut own = all.iter().filter_map(|a| a[u]).peekable(); own.peek().is_some() && own.all(|b| flat(&b)) }).collect();
@@ -284,8 +286,8 @@ impl World {
             }
             let want: BTreeSet<usize> = todo.iter().flat_map(|t| t.1.iter().map(|r| r.0)).collect();
             let want: Vec<usize> = want.into_iter().collect();
-            let walls = if want.is_empty() { BTreeMap::new() } else { self.walls(*t, &units, &want) };
-            for (u, round) in todo {
+            let walls = if want.is_empty() { BTreeMap::new() } else { self.walls(*t, &units, &want, &mut settled) };
+            let found: Vec<(usize, Vec<(usize, Bounds)>, Found)> = todo.into_par_iter().map(|(u, round)| {
                 let u = &u;
                 let mut now = Found::default();
                 if let (Some(a), Some(own)) = (body[*u], walls.get(u)) {
@@ -360,8 +362,9 @@ impl World {
                         now.foot = Some((borne.iter().filter(|b| **b).count() as f32 / foot.len() as f32, most.1));
                     }
                 }
-                memo.insert(*u, (round, now));
-            }
+                (*u, round, now)
+            }).collect();
+            found.into_iter().for_each(|(u, round, now)| { memo.insert(u, (round, now)); });
             let (view, at) = (self.view_by(*t, 1000, (1000.0 / self.wide).round() as usize, &Default::default()), self.at_all(*t));
             let shown = |u: usize| units[u].who.iter().any(|k| World::frame_of(&view, &self.corners(*k, *t, &at)).is_some_and(|b| super::keep::meets(&b.0, &[0.0, 0.0, 1.0, 1.0]) && (b.0[2] - b.0[0]).max(b.0[3] - b.0[1]) > 0.02));
             let large = |u: usize| {

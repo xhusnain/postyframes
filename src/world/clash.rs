@@ -14,17 +14,18 @@ const MOMENTS: usize = 60;
 const INSIDE: f32 = 0.5;
 const MOST: [usize; 2] = [120, 40];
 
-type Bounds = (V3, V3);
+pub(super) type Bounds = (V3, V3);
 type Spans = Vec<Vec<(f32, f32)>>;
 
-struct Wall<'a> {
-    who: usize,
-    tri: Cow<'a, [[V3; 3]]>,
-    around: Bounds,
+pub(super) struct Wall<'a> {
+    pub who: usize,
+    pub tri: Cow<'a, [[V3; 3]]>,
+    pub around: Bounds,
 }
 
-struct Still {
+pub(super) struct Still {
     held: Vec<bool>,
+    known: Vec<bool>,
     walls: Vec<Option<Wall<'static>>>,
     bulks: Mutex<BTreeMap<Vec<usize>, f32>>,
 }
@@ -169,16 +170,31 @@ impl World {
         }).collect()
     }
 
-    fn still(&self, firm: &[usize]) -> Still {
-        let mut held = vec![false; self.things.len()];
-        if !self.busy() {
-            firm.iter().for_each(|k| held[*k] = self.firm(&self.things[*k]) && !self.heats.iter().any(|h| h.me == *k));
+    pub(super) fn still(&self, who: &[usize]) -> Still {
+        let busy = self.busy();
+        let held = self.things.iter().enumerate().map(|(k, th)| !busy && self.firm(th) && !self.heats.iter().any(|h| h.me == k)).collect();
+        let mut out = Still { held, known: vec![false; self.things.len()], walls: self.things.iter().map(|_| None).collect(), bulks: Mutex::default() };
+        self.keep(&mut out, who);
+        out
+    }
+
+    fn keep(&self, still: &mut Still, who: &[usize]) {
+        let new: Vec<usize> = who.iter().copied().filter(|k| still.held[*k] && !std::mem::replace(&mut still.known[*k], true)).collect();
+        let some = new.len().div_ceil(rayon::current_num_threads()).max(1);
+        for w in new.par_chunks(some).flat_map_iter(|w| self.laid_out(0.0, w, true)).collect::<Vec<_>>() {
+            let k = w.who;
+            still.walls[k] = Some(w);
         }
-        let who: Vec<usize> = (0..held.len()).filter(|k| held[*k]).collect();
-        let some = who.len().div_ceil(rayon::current_num_threads()).max(1);
-        let mut walls: Vec<Option<Wall<'static>>> = held.iter().map(|_| None).collect();
-        who.par_chunks(some).flat_map_iter(|w| self.laid_out(0.0, w, true)).collect::<Vec<_>>().into_iter().for_each(|w| { let k = w.who; walls[k] = Some(w) });
-        Still { held, walls, bulks: Mutex::default() }
+    }
+
+    pub(super) fn walls_at<'a>(&self, t: f64, who: &[usize], still: &'a mut Still) -> Vec<Wall<'a>> {
+        self.keep(still, who);
+        let still = &*still;
+        let moving: Vec<usize> = who.iter().copied().filter(|k| !still.held[*k]).collect();
+        let mut out: Vec<Wall<'a>> = if moving.is_empty() { vec![] } else { self.laid_out(t, &moving, false) };
+        out.extend(who.iter().filter_map(|k| still.walls[*k].as_ref()).map(|w| Wall { who: w.who, tri: Cow::Borrowed(&w.tri), around: w.around }));
+        out.sort_by_key(|w| w.who);
+        out
     }
 
     fn laid_out(&self, t: f64, who: &[usize], faded: bool) -> Vec<Wall<'static>> {
