@@ -259,6 +259,24 @@ fn braked(film: &Film) -> Vec<Problem> {
     out
 }
 
+fn adrift(film: &Film) -> Vec<Problem> {
+    let mut out = vec![];
+    for s in &film.scenes {
+        for n in &s.nodes {
+            let Kind::Clip(c) = &n.kind else { continue };
+            let Some(spots) = c.spots.as_ref() else { continue };
+            let held = spots.world.get();
+            let Some(w) = held.as_ref().as_ref() else { continue };
+            for a in w.apart(film.reads(s)).into_iter().take(4) {
+                let by = a.way.map(|v| crate::travel::neat((v as f64 * 100.0).round() / 100.0)).join(" ");
+                let text = format!("{} floats {:.2} away from {} for {:.1} s and touches nothing, so it looks broken off. Move it by {by} (x y z in the world), or put a part between them. If it is meant to float, let it move a little by itself", a.who, a.gap, a.from_what, a.to - a.from);
+                out.push(Problem { error: false, code: "apart-3d", text, place: s.id.clone(), time: Some((s.start + a.from, s.start + a.to)) });
+            }
+        }
+    }
+    out
+}
+
 pub fn problems(film: &Film) -> Vec<Problem> {
     let mut out = lost(film);
     out.extend(stumps(film));
@@ -266,6 +284,7 @@ pub fn problems(film: &Film) -> Vec<Problem> {
         return out;
     }
     out.extend(braked(film));
+    out.extend(adrift(film));
     let all = read(film);
     let last = film.scenes.len() - 1;
     for l in &all {

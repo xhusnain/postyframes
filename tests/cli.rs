@@ -4869,6 +4869,33 @@ fn a_shot_that_looks_at_a_place_says_what_it_lacks_or_has_too_much() {
 }
 
 #[test]
+fn check_names_a_part_that_floats_beside_its_thing_and_the_way_back() {
+    let d = temp("apart3d");
+    let f = d.join("f.html");
+    let said = |inside: &str| {
+        std::fs::write(&f, format!(r##"<film width="360" height="360" fps="10"><scene id="a" duration="5s" style="padding:0px"><world camera="{{0.3*t}} 1.5 5" look="0 1 0" background="#101010" style="position:absolute; inset:0px"><mesh shape="plane" size="30 1 30" color="#334433"/>{inside}</world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let lamp = |crank: &str| format!(r##"<group id="lamp" turn="0 {{t*20}} 0"><mesh shape="cylinder" size="1 1.6 1" pos="0 0.8 0" color="#cc3322"/><mesh shape="box" size="0.4 0.12 0.12" pos="{crank}" color="#dddddd"/></group>"##);
+    let off = said(&lamp("0.86 0.9 0"));
+    assert!(off.contains("apart-3d") && off.contains("floats 0.16 away from #lamp"), "{off}");
+    let on = said(&lamp("0.68 0.9 0"));
+    assert!(!on.contains("apart-3d"), "{on}");
+    let bell = said(r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 0.45 0" color="#ddaa22"/>"##);
+    assert!(bell.contains("apart-3d") && bell.contains("Move it by 0 -0.1 0"), "{bell}");
+    for fine in [
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.45 + 0.06*sin(t*3)} 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 2.2 -3" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="1 1 1" pos="0 0.5 0" color="#cc3322"/><mesh shape="box" size="0.4" pos="0.85 0.2 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="sphere" size="2" pos="0 1 0" color="#cc3322" glass/><mesh shape="sphere" size="0.5" pos="0 1 0" color="#ddaa22"/>"##,
+    ] {
+        let text = said(fine);
+        assert!(!text.contains("apart-3d"), "{fine}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn check_names_a_product_without_an_id_that_is_cut_at_the_close_but_no_table() {
     let d = temp("shorn3d");
     let f = d.join("f.html");

@@ -1660,6 +1660,7 @@ fn decide(a: &Answer) -> &'static str {
         "sudden-3d" => "how the thing gets there: carried, dropped, rolled in, grown, or shown by a cut",
         "let-twice" => "are these two moves or one: two names, or one line that holds both",
         "small-3d" => "what the shot is about: go near that one thing, or give it a shot of its own",
+        "apart-3d" => "what holds this part on the real thing: a hinge, a rod, a rim. Build that, or let the two touch",
         "camera-brakes" => "which one way leads past all these places, and at which second the camera passes each",
         "camera-jumps" => "how a person would walk from the one place to the other: that is the way of the camera",
         "still-camera" | "still-start" => "what should live here: the camera, or one thing in the scene",
