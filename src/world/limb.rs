@@ -190,7 +190,7 @@ impl Limb {
         self.ends[1] = End { on: None, at, frames: vec![], back: vec![] };
     }
 
-    fn kind(&self) -> &'static str {
+    pub(super) fn kind(&self) -> &'static str {
         if self.line.is_some() { "strand" } else { "limb" }
     }
 
