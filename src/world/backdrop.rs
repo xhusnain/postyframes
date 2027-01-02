@@ -4,7 +4,6 @@ const GRID: usize = 48;
 
 impl World {
     pub fn backdrop(&self, t: f64, w: usize, h: usize) -> Vec<[f32; 4]> {
-        let began = std::time::Instant::now();
         let v = self.view(t, w, h);
         let pick: Vec<bool> = self.things.iter().map(|th| !th.ground && th.inside.iter().any(|g| self.groups[*g].scenery)).collect();
         if !pick.contains(&true) {
@@ -12,7 +11,7 @@ impl World {
         }
         let mut hit = [[false; GRID]; GRID];
         let cells = GRID as f32;
-        for tri in self.set_of(t, std::env::var_os("PB_ROUGH").is_some(), Some(&pick)).iter() {
+        for tri in self.set_of(t, false, Some(&pick)).iter() {
             let depth = tri.p.map(|p| dot(sub(p, v.eye), v.fwd));
             if depth.iter().any(|z| *z < 0.05) {
                 continue;
@@ -59,7 +58,6 @@ impl World {
                 x += 1;
             }
         }
-        eprintln!("BACK {:.1}", began.elapsed().as_secs_f64() * 1000.0);
         out
     }
 }

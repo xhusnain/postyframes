@@ -826,7 +826,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 if filled.iter().any(|f| *f) { (h * most as f64 / n as f64, tilt) } else { (0.0, 0.0) }
                 };
                 let found = measured(&rects);
-                if found.0 <= h * 0.38 && found.1 == 0.0 || std::env::var_os("PB_NONE").is_some() {
+                if found.0 <= h * 0.38 && found.1 == 0.0 {
                     return found;
                 }
                 let before = rects.len();
