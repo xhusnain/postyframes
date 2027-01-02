@@ -431,7 +431,8 @@ pub fn laid<'a>(world: &World, job: &'a Job, p: Parts, mats_at: u32, room: usize
     let kinds_at = far_at + nook.map_or(0, |n| n.far.len());
     let sides_at = kinds_at + glass.map_or(0, |g| g.kinds.len());
     let boxes_at = sides_at + glass.map_or(0, |g| g.sides.len());
-    let pond_at = boxes_at + glass.map_or(0, |g| g.boxes.len());
+    let fall_at = boxes_at + glass.map_or(0, |g| g.boxes.len());
+    let pond_at = fall_at + glass.map_or(0, |g| g.fall.len());
     let live_at = pond_at + job.pond.map_or(0, |p| p.px.len().div_ceil(16));
     let (skin, faces, end) = worn(job, live_at);
     let grown = hold(QUADS, end.max(1) * 16)?;
@@ -449,6 +450,9 @@ pub fn laid<'a>(world: &World, job: &'a Job, p: Parts, mats_at: u32, room: usize
         loads.push((QUADS, kinds_at * 16, Box::new(Lent(&g.kinds))));
         loads.push((QUADS, sides_at * 16, Box::new(Lent(&g.sides))));
         loads.push((QUADS, boxes_at * 16, Box::new(Lent(&g.boxes))));
+        if !g.fall.is_empty() {
+            loads.push((QUADS, fall_at * 16, Box::new(Lent(&g.fall))));
+        }
     }
     if grown || new_shadow {
         if let Some(s) = shadow {
@@ -502,7 +506,7 @@ pub fn laid<'a>(world: &World, job: &'a Job, p: Parts, mats_at: u32, room: usize
         sizes: [w, h, ss, bw, bh, 0, strips.tall, bits(&flags) as usize, shadow.map_or(16, |s| s.size), many, hw].map(|x| x as u32),
         blend: job.sides.map_or(0.0, |s| s.2),
         at: [least_at, near_at, cones_at, rough_at, mid_at, far_at, mats_at as usize, kept_at, halo_at, nodes_at, 0, kinds_at, sides_at, boxes_at, glass.is_some_and(|g| g.busy) as usize, rings.len()].map(|x| x as u32),
-        sizes_of_glass: glass.map_or([0.0; 4], |g| [g.tiny, g.small, 0.0, 0.0]),
+        sizes_of_glass: glass.map_or([0.0; 4], |g| [g.tiny, g.small, if g.fall.is_empty() { 0.0 } else { fall_at as f32 }, 0.0]),
         fill: four((job.fill, 0.0)),
         more: [pond_at, job.pond.map_or(1, |p| p.w), job.pond.map_or(1, |p| p.h), 0, 0, strips.span, deep_at, live_at].map(|x| x as u32),
         panes: job.pane.map_or([[0.0; 4]; 6], |p| p.packed()),

@@ -826,6 +826,7 @@ pub(super) fn twin(th: &Thing, mats: Vec<Mat>, shine: Option<f32>, surface: Opti
         letters: None,
         lamps: (0, 0),
         glass: None,
+        cloud: 0.0,
         pool: th.pool,
         wet: th.wet,
         air: 0.0,

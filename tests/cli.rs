@@ -9146,6 +9146,7 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
         ("falls", r#"light="soft""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="box" size="0.7" pos="0 1.6 0" turn="20 30 0" color="#e4572e" falls="0.1s"/><mesh shape="box" size="0.7" pos="0.2 0.35 0" color="#2f6fed" falls/>"##.to_string()),
         ("avoid", r#"light="day""#, r##"<mesh shape="plane" size="30 1 30" color="#c9b79c"/><mesh shape="sphere" size="0.7" pos="{t*0.4 - 0.4} 1.5 0" color="#e4572e" avoid="words"/><mesh shape="box" size="0.8" pos="0 0.4 0" color="#2f6fed"/>"##.to_string()),
         ("real-glass", r#"light="soft""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="box" size="0.6 2 0.6" pos="-0.6 1 -1.4" color="#e4572e"/><mesh shape="sphere" size="1.4" pos="0 0.7 0" color="#ffffff" glass/>"##.to_string()),
+        ("drink", r#"light="food""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="lathe" scale="2.6" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="64" glass color="#ffffff"/><mesh shape="lathe" scale="2.6" profile="0 0.069, 0.247 0.069, 0.2785 0.61, 0.272 0.6, 0 0.6" detail="64" glass="juice" color="#ff9d1c"/>"##.to_string()),
         ("filmed", r#"light="product""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d6d0"/><mesh shape="box" size="1.2 0.8 0.8" pos="-1.3 0.4 0" color="#c99a62" surface="wood"/><mesh shape="sphere" size="1" pos="0 0.5 0" color="#efece6" surface="marble"/><mesh shape="sphere" size="0.8" pos="1.1 0.4 0" color="#222224" surface="rubber"/><mesh shape="sphere" size="0.6" pos="0.6 0.3 1.2" color="#dca184" surface="skin"/><mesh shape="cylinder" size="0.7 0.9 0.7" pos="-0.7 0.45 1.2" color="#c9ccd2" metal="1" surface="brushed"/>"##.to_string()),
         ("cloth", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.2 0.9 0.9" pos="-1.4 0.45 0" round="0.12" color="#8a4b2a" surface="leather"/><mesh shape="box" size="1.2 0.9 0.9" pos="0 0.45 0" round="0.12" color="#cfc3ae" surface="fabric"/><mesh shape="cylinder" size="1.1 0.8 1.1" pos="1.4 0.4 0" color="#8d9094" metal="1" surface="brushed"/><mesh shape="box" size="1 0.5 0.6" pos="-0.7 0.25 1.4" color="#a9713f" surface="wood"/><mesh shape="sphere" size="0.6" pos="0.7 0.3 1.4" color="#d9a07e" surface="skin"/>"##.to_string()),
         ("points", r#"light="night" aa="3""#, r##"<mesh shape="sphere" size="1.1" pos="-1 0.9 0" color="#ffb040" glow/><mesh shape="torus" size="1.2" pos="0.9 0.8 0" turn="70 20 0" color="#d8b040" metal="1" shine="0.8"/><mesh shape="box" size="4 0.2 2" pos="0 0.1 0" color="#4a5a48" surface="grass"/>"##.to_string()),
@@ -24767,4 +24768,45 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     let checked = run(&["check", f.to_str().unwrap()]).1;
     assert!(!checked.contains("is not known"), "{checked}\n{}", std::fs::read_to_string(&f).unwrap());
     std::fs::remove_dir_all(d).unwrap();
+}
+
+const TUMBLER: &str = r##"<mesh shape="plane" size="40 1 40" color="#e9d8bf"/><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"/>"##;
+
+fn tumbler_with(d: &std::path::Path, name: &str, inside: &str) -> image::RgbImage {
+    let (f, o) = (d.join(format!("{name}.html")), d.join(format!("{name}.png")));
+    std::fs::write(&f, format!(r##"<film width="480" height="480" fps="30"><scene duration="1s" style="padding:0px"><world light="food" finish="filmed" aa="4" background="#f3e9da" camera="-0.75 1.1 1.7" look="0 0.38 0" fov="30" style="position:absolute; inset:0px">{TUMBLER}{inside}</world></scene></film>"##)).unwrap();
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    image::open(&o).unwrap().to_rgb8()
+}
+
+#[test]
+fn glass_has_smooth_rims_and_no_comb_of_lone_points() {
+    let d = temp("glass-rims");
+    let p = tumbler_with(&d, "water", r##"<mesh shape="lathe" profile="0 0.069, 0.247 0.069, 0.2775 0.6, 0 0.6" detail="96" glass="water" color="#f4fbff"/>"##);
+    let lone = (2..478u32).flat_map(|y| (2..478u32).map(move |x| (x, y))).filter(|&(x, y)| {
+        let at = |x: u32, y: u32| p.get_pixel(x, y)[2] as i32;
+        let v = at(x, y);
+        [[at(x - 1, y), at(x + 1, y)], [at(x, y - 1), at(x, y + 1)]].iter().any(|n| n.iter().all(|o| v - o > 24) || n.iter().all(|o| o - v > 24))
+    }).count();
+    println!("lone points {lone}");
+    assert!(lone < 750, "{lone} lone points");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn juice_is_lit_from_one_side_and_glass_lets_coloured_light_onto_the_table() {
+    let d = temp("glass-juice");
+    let drink = |how: &str| format!(r##"<mesh shape="lathe" profile="0 0.069, 0.247 0.069, 0.2785 0.61, 0.272 0.6, 0 0.6" detail="96" glass="{how}" color="#ff9d1c"/>"##);
+    let (juice, tea, none) = (tumbler_with(&d, "juice", &drink("juice")), tumbler_with(&d, "tea", &drink("water")), tumbler_with(&d, "none", ""));
+    let row = |p: &image::RgbImage| (140..340u32).map(|x| p.get_pixel(x, 270).0.map(|v| v as i32)).collect::<Vec<_>>();
+    let (left, right) = (row(&juice)[4], row(&juice)[195]);
+    println!("juice {left:?} {right:?}");
+    assert!(right[1] > left[1] + 20, "{left:?} {right:?}");
+    let blue = row(&juice).iter().map(|c| c[2]).max().unwrap();
+    assert!(blue < 90, "what stands behind shows through the juice: {blue}");
+    let yellow = |p: &image::RgbImage| (0..480u32).flat_map(|y| (0..480u32).map(move |x| (x, y))).filter(|(x, y)| (*y > 200 && !(88..392).contains(x)) && { let (a, b) = (p.get_pixel(*x, *y), none.get_pixel(*x, *y)); (a[0] as i32 - a[2] as i32) - (b[0] as i32 - b[2] as i32) > 12 }).count();
+    println!("yellow {} {}", yellow(&tea), yellow(&juice));
+    assert!(yellow(&tea) > 300, "{}", yellow(&tea));
+    let _ = std::fs::remove_dir_all(d);
 }
