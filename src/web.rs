@@ -9,6 +9,7 @@ mod carried;
 mod carry;
 mod cause;
 mod check;
+mod lensed;
 mod close;
 mod clear;
 mod cloth;

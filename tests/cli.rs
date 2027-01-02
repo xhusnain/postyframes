@@ -24128,3 +24128,56 @@ fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
     assert!(single.contains("name=\"camera\""), "{single}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line_that_draws_it() {
+    let d = temp("lensed");
+    let f = d.join("f.html");
+    let film = |scene: &str, css: &str, element: &str| {
+        std::fs::write(&f, format!(r##"<film width="960" height="540" fps="30"><style>{css}</style><scene duration="1s" style="background: #eeeeee; padding: 0px; {scene}"><div id="card" style="position: absolute; left: 450px; top: 200px; width: 300px; height: 200px; background: #228855; {element}"></div></scene></film>"##)).unwrap();
+        let (_, said) = run(&["check", f.to_str().unwrap()]);
+        said.lines().filter(|l| l.contains("perspective() in transform")).collect::<Vec<_>>().join("\n")
+    };
+    let turned = "transform: perspective(700px) rotateY(-35deg) rotateX(40deg)";
+    let said = film("", "", turned);
+    assert!(said.starts_with("warning"), "{said}");
+    assert!(said.contains("distance: 700px is written, the engine uses 1056px") && said.contains("order:"), "{said}");
+    assert!(said.contains("perspective: 700px; perspective-origin: 600px 300px on the element around it, and write transform: rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "{said}");
+
+    let corners = |scene: &str, element: &str, want: [(f64, f64); 4]| {
+        assert_eq!(film(scene, "", element), "", "the advice has to end the warning");
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert!(code == 0, "{said}");
+        let p = image::open(o).unwrap().to_rgb8();
+        let green: Vec<(f64, f64)> = p.enumerate_pixels().filter(|x| x.2.0[1] > x.2.0[0].saturating_add(50)).map(|x| (x.0 as f64 + 0.5, x.1 as f64 + 0.5)).collect();
+        for c in want {
+            let near = green.iter().map(|g| (g.0 - c.0).hypot(g.1 - c.1)).fold(f64::MAX, f64::min);
+            assert!(near < 2.5, "no corner at {c:?}, the nearest pixel is {near:.1} px away");
+        }
+        let most = |v: fn(&(f64, f64)) -> f64| [green.iter().map(v).fold(f64::MAX, f64::min), green.iter().map(v).fold(f64::MIN, f64::max)];
+        let asked = |v: fn(&(f64, f64)) -> f64| [want.iter().map(v).fold(f64::MAX, f64::min), want.iter().map(v).fold(f64::MIN, f64::max)];
+        for (a, b) in most(|p| p.0).into_iter().chain(most(|p| p.1)).zip(asked(|p| p.0).into_iter().chain(asked(|p| p.1))) {
+            assert!((a - b).abs() < 2.0, "the box reaches {a}, a browser {b}");
+        }
+    };
+    let line = "transform: rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)";
+    corners("perspective: 700px; perspective-origin: 600px 300px", line, [(528.2, 236.1), (767.7, 219.6), (707.3, 395.5), (447.5, 373.1)]);
+    corners("perspective: 700px", line, [(508.4, 231.1), (773.8, 221.1), (736.9, 402.9), (442.1, 371.8)]);
+
+    let said = film("", "", "transform: perspective(400px) rotateY(50deg)");
+    assert!(said.contains("distance: 400px") && !said.contains("order:") && !said.contains("centre:") && said.contains("perspective: 400px; perspective-origin: 600px 300px"), "{said}");
+    let said = film("", "", "transform: perspective(1056px) translate(250px, 0px) rotateY(45deg)");
+    assert!(said.contains("centre:") && !said.contains("distance:") && !said.contains("order:"), "{said}");
+    let said = film("", "", "transform: perspective(1056px) rotateY(-35deg) rotateX(40deg)");
+    assert!(said.contains("order:") && !said.contains("distance:") && said.contains("Write transform: perspective(1056px) rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "{said}");
+    assert_eq!(film("", "", "transform: perspective(1056px) rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "");
+
+    assert_eq!(film("", "", "transform: perspective(1200px) rotateY(8deg)"), "", "nobody sees this one");
+    assert_eq!(film("", "", "transform: rotateY(-35deg) rotateX(40deg)"), "", "no perspective() is written");
+
+    let keys = "@keyframes turn { from { transform: perspective(700px) rotateY(0deg) rotateX(0deg) } to { transform: perspective(700px) rotateY(-35deg) rotateX(40deg) } }";
+    let said = film("", keys, "animation: turn 1s linear both");
+    assert!(said.contains("In @keyframes write translate first, then rotateX, then rotateY"), "{said}");
+    assert!(!said.contains("write transform:"), "{said}");
+}

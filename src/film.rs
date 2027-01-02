@@ -42,6 +42,7 @@ pub struct Frame {
     pub at: f64,
     pub opacity: Option<f64>,
     pub tf: Option<Vec<Tf>>,
+    pub lens: Option<(usize, f64)>,
     pub own: [Option<Tf>; 3],
     pub color: Option<Color>,
     pub ground: Option<Color>,
@@ -1587,7 +1588,7 @@ impl Loader<'_> {
                     };
                     let r = match d.name.as_str() {
                         "opacity" => v.parse().map(|x: f64| f.opacity = Some(x.clamp(0.0, 1.0))).map_err(|_| format!("\"{v}\" is not an opacity")),
-                        "transform" => transform(&v, &u).map(|x| f.tf = Some(x)),
+                        "transform" => transform(&v, &u).map(|x| (f.tf, f.lens) = (Some(x), style::lens(&v, &u))),
                         "translate" | "rotate" | "scale" => style::own(&d.name, &v, &u).map(|(i, x)| f.own[i] = x.or(Some([Tf::Move(style::Len::Px(0.0), style::Len::Px(0.0)), Tf::Rotate(0.0), Tf::Scale(1.0, 1.0)][i]))),
                         n if crate::short::quiet(n) => Ok(()),
                         n @ ("width" | "height") if boxed => style::Side::read(&v, &u).map(|x| f.size[usize::from(n == "height")] = Some(x)),

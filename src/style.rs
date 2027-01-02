@@ -253,6 +253,7 @@ pub struct Style {
     pub small: bool,
     pub inks: [Option<String>; 2],
     pub tf: Vec<Tf>,
+    pub lens: Option<(usize, f64)>,
     pub own: [Option<Tf>; 3],
     pub hidden: bool,
     pub order: i32,
@@ -344,6 +345,7 @@ impl Style {
             clamp: 0,
             snug: false,
             tf: vec![],
+            lens: None,
             own: [None; 3],
             order: 0,
             room: (0.0, 0.0),
@@ -409,6 +411,7 @@ impl Style {
             clamp: 0,
             snug: false,
             tf: vec![],
+            lens: None,
             own: [None; 3],
             order: 0,
             room: (0.0, 0.0),
@@ -894,6 +897,13 @@ pub fn own(name: &str, v: &str, u: &Units) -> Result<(usize, Option<Tf>), String
         "rotate" => (1, if none { None } else { flat(1, Tf::Rotate(degrees(&p[0]).or_else(|m| flat(1, Tf::Rotate(0.0)).and(Err(m)))?))? }),
         _ => (2, if none { None } else { flat(2, Tf::Scale(ratio(&p[0])?, p.get(1).map_or_else(|| ratio(&p[0]), ratio)?))? }),
     })
+}
+
+pub fn lens(v: &str, u: &Units) -> Option<(usize, f64)> {
+    let all: Vec<&str> = calls(v).into_iter().map(str::trim).filter(|f| !f.is_empty()).collect();
+    let k = all.iter().position(|f| f.starts_with("perspective("))?;
+    let Ok(Len::Px(d)) = u.len(all[k].strip_prefix("perspective(")?.strip_suffix(')')?.trim()) else { return None };
+    (d >= 1.0).then_some((transform(&all[..k].join(" "), u).ok()?.len(), d))
 }
 
 pub fn transform(v: &str, u: &Units) -> Result<Vec<Tf>, String> {
@@ -1666,7 +1676,7 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
             let words = if turned { vec![words[1].clone(), words[0].clone()] } else { words };
             s.spot = position(&words, u).map_err(|_| wrong())?;
         }
-        "transform" => s.tf = transform(v, u)?,
+        "transform" => (s.tf, s.lens) = (transform(v, u)?, lens(v, u)),
         "transform-style" => s.solid = match v {
             "preserve-3d" => true,
             "flat" => false,
