@@ -28,14 +28,16 @@ pub struct Way {
     pub o: V3,
     pub d: V3,
     pub left: V3,
+    pub gain: V3,
     pub kind: u32,
     pub solid: bool,
+    pub full: bool,
 }
 
 impl Way {
     pub fn between(w: &[Way; 4], x: f32, y: f32) -> Way {
         let mix = |k: fn(&Way) -> V3| [0, 1, 2].map(|c| (k(&w[0])[c] * (1.0 - x) + k(&w[1])[c] * x) * (1.0 - y) + (k(&w[2])[c] * (1.0 - x) + k(&w[3])[c] * x) * y);
-        Way { o: mix(|w| w.o), d: norm(mix(|w| w.d)), left: mix(|w| w.left), kind: w[0].kind, solid: w[0].solid }
+        Way { o: mix(|w| w.o), d: norm(mix(|w| w.d)), left: mix(|w| w.left), gain: mix(|w| w.gain), kind: w[0].kind, solid: w[0].solid, full: w[0].full }
     }
 
     pub fn close(w: &[Way; 4]) -> bool {
@@ -61,7 +63,7 @@ impl Seen {
         let w = [(1.0 - x) * (1.0 - y), x * (1.0 - y), (1.0 - x) * y, x * y];
         let sum = |k: &dyn Fn(usize) -> f32| (0..4).map(|i| w[i] * k(i)).sum::<f32>();
         let spots = [a, b, c, d];
-        Some((sum(&|i| spots[i].0), sum(&|i| spots[i].1), [0, 1, 2].map(|c| sum(&|i| s[i].way.left[c] * s[i].pass)), [0, 1, 2].map(|c| sum(&|i| s[i].shine[c]))))
+        Some((sum(&|i| spots[i].0), sum(&|i| spots[i].1), [0, 1, 2].map(|c| sum(&|i| s[i].way.left[c] * s[i].pass)), [0, 1, 2].map(|c| sum(&|i| s[i].shine[c] + s[i].way.gain[c] * s[i].pass))))
     }
 }
 
@@ -69,6 +71,40 @@ pub struct Kind {
     pub bend: f32,
     pub tint: V3,
     pub thick: f32,
+    pub cloud: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Inside {
+    who: u32,
+    bend: f32,
+    tint: V3,
+    thick: f32,
+    cloud: f32,
+    lit: V3,
+}
+
+impl Inside {
+    fn drink(&self, left: &mut V3, gain: &mut V3, t: f32) {
+        if self.cloud > 0.0 {
+            let stays = (-t * self.cloud / self.thick).exp();
+            *gain = [0, 1, 2].map(|c| gain[c] + left[c] * self.lit[c] * (1.0 - stays));
+            *left = left.map(|v| v * stays);
+        }
+        *left = [0, 1, 2].map(|c| left[c] * self.tint[c].max(0.004).powf(t / self.thick));
+    }
+}
+
+const SPOTS: [&[usize]; 5] = [&[], &[0], &[0, 3, 1, 2], &[0, 5, 7, 4, 2, 6, 1, 3, 8], &[1, 7, 8, 14, 3, 5, 10, 12, 0, 6, 9, 15, 2, 4, 11, 13]];
+
+pub fn spots(ss: usize, covered: impl Fn(usize) -> bool) -> Vec<usize> {
+    SPOTS[ss.min(4)].iter().copied().filter(|k| covered(*k)).take(RAYS).collect()
+}
+
+const RAYS: usize = 8;
+
+pub fn differs(a: V3, b: V3) -> bool {
+    (0..3).any(|c| (a[c] - b[c]).abs() > 0.03 + 0.06 * a[c].max(b[c]))
 }
 
 impl Panes {
@@ -171,11 +207,13 @@ impl Panes {
         best
     }
 
-    pub fn through(&self, eye: V3, d: V3, kinds: &dyn Fn(u32) -> Kind, stop: &dyn Fn(V3, V3, f32) -> Option<f32>) -> Option<(Way, V3, V3, u32)> {
+    pub fn through(&self, eye: V3, d: V3, kinds: &dyn Fn(u32) -> Kind, lit: &dyn Fn(V3, V3, u32) -> V3, stop: &dyn Fn(V3, V3, f32) -> Option<f32>) -> Option<(Way, V3, V3, u32)> {
         let (mut o, mut d) = (eye, d);
-        let mut inside: [(u32, f32, V3, f32); 6] = [(u32::MAX, 1.0, [1.0; 3], 1.0); 6];
+        let mut inside = [Inside { who: u32::MAX, bend: 1.0, tint: [1.0; 3], thick: 1.0, cloud: 0.0, lit: [0.0; 3] }; 6];
         let mut depth = 0usize;
         let mut left = [1.0f32; 3];
+        let mut gain = [0.0f32; 3];
+        let mut full = false;
         let mut first = None;
         let mut kind = 17u32;
         let mut solid = false;
@@ -183,8 +221,7 @@ impl Panes {
             let Some((t, k, u, v)) = self.meet(o, d, first.is_some()) else { break };
             if self.sides[k].solid {
                 if depth > 0 {
-                    let (_, _, tint, thick) = inside[depth - 1];
-                    left = [0, 1, 2].map(|c| left[c] * tint[c].max(0.004).powf(t / thick));
+                    inside[depth - 1].drink(&mut left, &mut gain, t);
                 }
                 o = add(o, mul(d, t));
                 solid = true;
@@ -192,9 +229,8 @@ impl Panes {
                 break;
             }
             if let Some(t) = if turn > 0 { stop(o, d, t) } else { None } {
-                let (_, _, tint, thick) = inside[depth.max(1) - 1];
                 if depth > 0 {
-                    left = [0, 1, 2].map(|c| left[c] * tint[c].max(0.004).powf(t / thick));
+                    inside[depth - 1].drink(&mut left, &mut gain, t);
                 }
                 o = add(o, mul(d, t * 0.98 - self.tiny));
                 kind = kind.wrapping_mul(31).wrapping_add(3);
@@ -203,8 +239,12 @@ impl Panes {
             let s = &self.sides[k];
             let at = add(o, mul(d, t));
             if depth > 0 {
-                let (_, _, tint, thick) = inside[depth - 1];
-                left = [0, 1, 2].map(|c| left[c] * tint[c].max(0.004).powf(t / thick));
+                inside[depth - 1].drink(&mut left, &mut gain, t);
+                if left.iter().all(|v| *v < 0.01) {
+                    (o, full) = (at, true);
+                    kind = kind.wrapping_mul(31).wrapping_add(9);
+                    break;
+                }
             }
             let w = 1.0 - u - v;
             let mut n = norm([0, 1, 2].map(|c| s.n[0][c] * w + s.n[1][c] * u + s.n[2][c] * v));
@@ -219,20 +259,20 @@ impl Panes {
             if entering != (dot(n, d) < 0.0) {
                 n = norm(sub(n, mul(d, dot(n, d) * 1.02)));
             }
-            let now = if depth > 0 { inside[depth - 1].1 } else { 1.0 };
-            let place = (0..depth).rposition(|i| inside[i].0 == s.who);
+            let now = if depth > 0 { inside[depth - 1].bend } else { 1.0 };
+            let place = (0..depth).rposition(|i| inside[i].who == s.who);
             let mut after = (inside, depth);
             if entering {
                 if depth < 6 {
                     let g = kinds(s.who);
-                    after.0[depth] = (s.who, g.bend, g.tint, g.thick);
+                    after.0[depth] = Inside { who: s.who, bend: g.bend, tint: if g.cloud > 0.0 { [1.0; 3] } else { g.tint }, thick: g.thick, cloud: g.cloud, lit: if g.cloud > 0.0 { lit(at, n, s.who) } else { [0.0; 3] } };
                     after.1 += 1;
                 }
             } else if let Some(i) = place {
                 (i..depth - 1).for_each(|j| after.0[j] = after.0[j + 1]);
                 after.1 -= 1;
             }
-            let next = if after.1 > 0 { after.0[after.1 - 1].1 } else { 1.0 };
+            let next = if after.1 > 0 { after.0[after.1 - 1].bend } else { 1.0 };
             let n = if entering { n } else { mul(n, -1.0) };
             let e = now / next;
             let c = -dot(n, d);
@@ -253,7 +293,7 @@ impl Panes {
             }
             o = add(at, mul(d, self.tiny * 2.0));
         }
-        first.map(|(at, n, who)| (Way { o, d, left, kind, solid }, at, n, who))
+        first.map(|(at, n, who)| (Way { o, d, left, gain, kind, solid, full }, at, n, who))
     }
 }
 
