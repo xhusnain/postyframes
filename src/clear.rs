@@ -297,7 +297,7 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
                 let n = &s.nodes[*k];
                 Info { label: n.label.clone(), place: [n.rect.x0, n.rect.y0, n.rect.width(), n.rect.height()], fit: matches!(&n.kind, Kind::Text(x) if x.fit), free: n.parents.len() <= 1 }
             }).collect();
-            let faults: Vec<_> = world.faults(&said, step, &Default::default()).into_iter().filter(|f| world.shows(f, &said)).collect();
+            let faults: Vec<_> = world.faults(&said, step, &Default::default()).into_par_iter().filter(|f| world.shows(f, &said)).collect();
             let kept = std::cell::OnceCell::new();
             for f in &faults {
                 let quick = f.secs < 0.5 && !f.veil && f.things.iter().all(|k| world.lands_later(*k, f.from));
@@ -358,9 +358,12 @@ fn trouble(src: &str, path: &Path, limit: f64) -> Option<Vec<(f64, f64, f64)>> {
             let mut order: Vec<usize> = (0..found.len()).collect();
             order.sort_by(|a, b| weigh(&found[*b]).total_cmp(&weigh(&found[*a])));
             let mut seen = vec![false; found.len()];
-            for k in order {
-                seen[k] = world.shows(&found[k], &said);
-                whole += if seen[k] { weigh(&found[k]) } else { 0.0 };
+            for some in order.chunks(rayon::current_num_threads().max(1)) {
+                let own: Vec<bool> = some.par_iter().map(|k| world.shows(&found[*k], &said)).collect();
+                for (k, shown) in some.iter().zip(own) {
+                    seen[*k] = shown;
+                    whole += if shown { weigh(&found[*k]) } else { 0.0 };
+                }
                 if whole > limit {
                     return None;
                 }

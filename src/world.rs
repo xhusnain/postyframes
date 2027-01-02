@@ -5150,6 +5150,10 @@ impl World {
     }
 
     fn placed(&self, t: f64, fades: &[f32]) -> Lits<'_> {
+        self.placed_as(t, fades, false)
+    }
+
+    fn placed_as(&self, t: f64, fades: &[f32], rough: bool) -> Lits<'_> {
         let furry = self.things.iter().any(|th| th.fur.is_some());
         if self.busy() {
             let all = self.worn(t, false, None, false);
@@ -5157,7 +5161,7 @@ impl World {
         }
         let fixed = self.fixed.get_or_init(|| self.still_parts(t));
         let all = self.laid(t, false, Some(fixed), &|who| fades[who] > 0.0 && self.things[who].fur.is_none() && !self.things[who].melts);
-        let all = self.grown_over(t, fades, all);
+        let all = self.grown_over(t, fades, rough, all);
         let all = self.warm(t, false, None, fades, all);
         if furry { self.haired(t, all, fades) } else { all }
     }
@@ -5222,7 +5226,7 @@ impl World {
         }
         let whole = pick.is_none() && !rough;
         let all = self.laid(t, rough, None, &|who| (faded || fades[who] > 0.0) && pick.is_none_or(|p| p[who]) && !(whole && self.things[who].melts));
-        let all = if whole { self.grown_over(t, &fades, all) } else { all };
+        let all = if whole { self.grown_over(t, &fades, false, all) } else { all };
         self.warm(t, rough, pick, &fades, all)
     }
 
@@ -5239,7 +5243,7 @@ impl World {
         let mut loose = self.moved(t, self.bare(t, rough, own.as_deref().or(pick), faded));
         if pick.is_none() && !rough && !self.melts.is_empty() {
             loose.retain(|l| !self.things[l.who].melts);
-            loose.extend(self.melted(t, &self.fades(t)));
+            loose.extend(self.melted(t, &self.fades(t), false));
         }
         self.morphed(t, rough, pick, &mut loose);
         self.carried(t, &mut loose);
@@ -5561,7 +5565,7 @@ impl World {
             Some(u) => (u.tris, u.fades),
             None => {
                 fades_own = self.fades(t);
-                tris_own = self.placed(t, &fades_own);
+                tris_own = self.placed_as(t, &fades_own, rough);
                 (&tris_own, &fades_own)
             }
         };

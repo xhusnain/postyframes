@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 
 const FINE: f32 = 120.0;
 const PIECE: f32 = 2.5;
+const ROUGH: f32 = 2.5;
 const THIN: f32 = 1.0;
 const DOT: f32 = 10.0;
 const FINEST: [f32; 2] = [70.0, 160.0];
@@ -141,13 +142,12 @@ impl World {
         Ok(())
     }
 
-    fn skin_of(&self, m: &Melt, t: f64, fades: &[f32]) -> Vec<Lit> {
+    fn skin_of(&self, m: &Melt, t: f64, fades: &[f32], cell: f32) -> Vec<Lit> {
         let at = self.poses(t);
-        let mut bones: Vec<melt::Bone> = m.parts.iter().enumerate().filter(|(_, p)| fades[p.0] > 0.0).flat_map(|(k, (who, lump))| self.lump(*who, lump, (k, m.cell), t, &at)).collect();
+        let mut bones: Vec<melt::Bone> = m.parts.iter().enumerate().filter(|(_, p)| fades[p.0] > 0.0).flat_map(|(k, (who, lump))| self.lump(*who, lump, (k, cell), t, &at)).collect();
         if bones.is_empty() {
             return vec![];
         }
-        let cell = m.cell;
         bones.iter_mut().filter(|b| b.round.is_none()).for_each(|b| b.thick = b.thick.map(|r| r.max(cell * THIN)));
         let home = bones[0].from;
         let s = melt::skin(&bones, m.soft / 3.0, cell);
@@ -162,19 +162,19 @@ impl World {
         out
     }
 
-    pub(super) fn melted(&self, t: f64, fades: &[f32]) -> Vec<Lit> {
+    pub(super) fn melted(&self, t: f64, fades: &[f32], rough: bool) -> Vec<Lit> {
         let first = self.fades(0.0);
         self.melts.iter().flat_map(|m| {
             let rests = m.parts.iter().all(|(who, _)| self.steady(&self.things[*who]) && fades[*who] == first[*who] && self.things[*who].show.is_none());
-            if rests { m.still.get_or_init(|| self.skin_of(m, t, fades)).clone() } else { self.skin_of(m, t, fades) }
+            if rough { self.skin_of(m, t, fades, m.cell * ROUGH) } else if rests { m.still.get_or_init(|| self.skin_of(m, t, fades, m.cell)).clone() } else { self.skin_of(m, t, fades, m.cell) }
         }).collect()
     }
 
-    pub(super) fn grown_over<'a>(&'a self, t: f64, fades: &[f32], mut all: Lits<'a>) -> Lits<'a> {
+    pub(super) fn grown_over<'a>(&'a self, t: f64, fades: &[f32], rough: bool, mut all: Lits<'a>) -> Lits<'a> {
         if self.melts.is_empty() {
             return all;
         }
-        let own = self.melted(t, fades);
+        let own = self.melted(t, fades, rough);
         let mut from = all.loose.len();
         for run in own.chunk_by(|a, b| a.who == b.who) {
             all.runs.push(Run::Loose(from..from + run.len()));
