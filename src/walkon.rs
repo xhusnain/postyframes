@@ -191,7 +191,7 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
     let kind = cast.iter().find(|c| c.0 == scale).map_or("", |c| c.1[0].as_str());
     let high = measure.1[1] - measure.0[1];
     let tall = match kind {
-        "bicycle" => high * 1.34,
+        "bicycle" => high * 1.68,
         "chair" => high * 1.75,
         "armchair" | "bench" | "sofa" => high * 1.9,
         "stool" => high * 2.3,
@@ -285,9 +285,11 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
     let line = format!("    <person id=\"{word}\" goes=\"{}\" size=\"{}\" face=\"smile\"{look}/>\n", goes.join(", "), num(tall));
     let Some(i) = text.find("    <shot ") else { return same(text, lacks) };
     let mut made = format!("{}{line}{}", &text[..i], &text[i..]);
-    for l in text.lines().filter(|l| l.trim_start().starts_with("<shot ")) {
+    let shots = text.lines().filter(|l| l.trim_start().starts_with("<shot ")).count();
+    for (k, l) in text.lines().filter(|l| l.trim_start().starts_with("<shot ")).enumerate() {
         if let Some(on) = value(l, "on") {
-            made = made.replacen(l, &l.replacen(&format!(" on=\"{on}\""), &format!(" on=\"{on} {word}\""), 1), 1);
+            let close = sat.as_ref().filter(|s| k > 0 && k + 1 < shots && on.split_whitespace().any(|o| o == s.as_str()));
+            made = made.replacen(l, &l.replacen(&format!(" on=\"{on}\""), &format!(" on=\"{} {word}\"", close.map_or(on, |s| s)), 1), 1);
         }
     }
     match crate::film::read(&made, out) {

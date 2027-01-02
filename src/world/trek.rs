@@ -14,7 +14,7 @@ struct Ridden {
     grips: Option<[V3; 2]>,
 }
 
-const RIDDEN: [Ridden; 1] = [Ridden { name: "bicycle", seat: [-0.44, 1.33, 0.0], pedals: Some(("crank", [[0.0, -0.15, 0.16], [0.0, 0.21, -0.16]])), grips: Some([[0.49, 1.44, 0.35], [0.49, 1.44, -0.35]]) }];
+const RIDDEN: [Ridden; 1] = [Ridden { name: "bicycle", seat: [-0.41, 1.3, 0.0], pedals: Some(("crank", [[0.0, -0.15, 0.16], [0.0, 0.21, -0.16]])), grips: Some([[0.49, 1.44, 0.35], [0.49, 1.44, -0.35]]) }];
 
 #[derive(Clone)]
 enum Goal {
