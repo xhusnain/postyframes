@@ -4655,7 +4655,7 @@ fn product_objects_move_their_joints() {
         ("espresso-machine", "pour", "0", "0.6"), ("yoga-mat", "unroll", "0", "1"), ("basketball", "spin", "0", "60"), ("tennis-racket", "hit", "0", "1"), ("pet-bowl", "fill", "0", "1"),
         ("dog", "look", "-40", "40"), ("turntable", "play", "0", "1"), ("microphone", "tilt", "-20", "40"), ("loudspeaker", "beat", "0", "1"), ("credit-card", "spin", "0", "60"),
         ("piggy-bank", "coin", "0", "1"), ("watering-can", "tilt", "0", "1"), ("sunflower", "grow", "0.2", "1"), ("drone", "spin", "0", "60"), ("game-controller", "play", "0", "0.25"),
-        ("teddy-bear", "wave", "0", "1"), ("globe", "spin", "0", "90"), ("pizza", "slice", "0", "1"),
+        ("teddy-bear", "wave", "0", "1"), ("globe", "spin", "0", "90"), ("pizza", "slice", "0", "1"), ("burger", "stack", "0", "1"),
     ] {
         assert!(shot(&format!("\"{name}\" {joint}=\"{from}\"")) != shot(&format!("\"{name}\" {joint}=\"{to}\"")), "{name}: {joint} changes nothing");
     }
@@ -9833,6 +9833,8 @@ fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() 
     let first: f64 = late.split(" lands=\"").nth(1).and_then(|l| l.split(['s', '"']).next()?.parse().ok()).unwrap();
     assert!(first <= 1.0, "{late}");
     assert!(at(&late, "gift")[2] < -0.3 && at(&late, "glass")[2] > -0.3, "{late}");
+    let built = drafted("A burger builds itself on a wooden board: bottom bun, patty, cheese, tomato and top bun drop one after another. A glass of cola stands next to the board.");
+    assert!(built.contains(" stack=\"{stack_up}\"") && !built.contains(" lands=\""), "{built}");
     let empty = drafted("A conveyor belt hums. A lamp stands next to the belt and a suitcase behind it.");
     let shot = empty.lines().find(|l| l.trim_start().starts_with("<shot ")).unwrap();
     assert!(shot.contains("lamp") && shot.contains("suitcase"), "{empty}");

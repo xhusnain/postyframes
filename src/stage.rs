@@ -109,8 +109,13 @@ struct Leg {
 const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car", "van", "truck", "bus", "bicycle", "sneaker", "shopping-cart", "airplane", "sailboat", "deck-chair"];
 const OWN: [&str; 28] = ["sunflower", "cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
+const LAYERS: [&str; 11] = ["burger", "cheeseburger", "hamburger", "bun", "buns", "patty", "cheese", "tomato", "lettuce", "layer", "layers"];
 const HOLDS: [&str; 2] = ["table", "stool"];
 const BOATS: [&str; 6] = ["sailboat", "ferry", "boat", "rowing-boat", "canoe", "kayak"];
+fn builds(low: &str) -> bool {
+    told(low, &["builds itself", "builds up", "one after another", "layer by layer", "stacks itself", "stacks up", "comes together"])
+}
+
 fn before_it(words: &[String]) -> bool {
     let Some(k) = words.iter().rposition(|w| w == "front") else { return false };
     let after = &words[k + 1..];
@@ -1286,6 +1291,15 @@ impl Stage<'_> {
             }
         }
         let behind = subject.is_some() && met.first().is_some_and(|m| all[..m.0].iter().any(|w| ["behind", "beside", "near", "under", "above"].contains(&w.as_str())));
+        if let Some(h) = self.cast.iter().position(|a| a.kind == "burger").filter(|_| builds(&self.ask.seen.to_lowercase()) && all.iter().any(|w| LAYERS.contains(&w.as_str()))) {
+            if !self.did.iter().any(|d| d == "stacks") {
+                self.did.push("stacks".into());
+                let from = a.max(0.3);
+                let go = self.beat("stack_up", from, (from + 3.2).min(self.ask.main - 1.2).max(from + 1.2));
+                self.joint(h, &["stack"], go);
+            }
+            return Some(h);
+        }
         if subject.is_none() && stranger(&all, chess) || (subject.is_none() || behind) && outsider(&all, chess) {
             self.strange.push(clause.trim().to_string());
             return None;
