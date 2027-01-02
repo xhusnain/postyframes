@@ -3964,7 +3964,7 @@ fn a_shot_on_a_person_keeps_hands_and_feet_in_the_picture() {
         assert!(text.contains(" 0 errors") && cut(&text).is_empty(), "{who}\n{text}");
     }
     assert!(!cut(&said(r#"pos="0 0 0""#, "ana-body", "")).is_empty(), "a shot on the body alone still leaves the legs out");
-    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 2 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 1.1 0" color="#F2B636"/>"##;
+    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 4 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 2.8 0" color="#F2B636"/>"##;
     assert!(cut(&said(r#"pos="0 0 0""#, "bot", other)).iter().any(|l| l.contains("bot-left-leg")), "only a <person> brings its limbs along");
     let _ = std::fs::remove_dir_all(d);
 }
@@ -4991,6 +4991,13 @@ fn check_names_a_part_that_floats_beside_its_thing_and_the_way_back() {
     assert!(!on.contains("apart-3d"), "{on}");
     let bell = said(r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 0.45 0" color="#ddaa22"/>"##);
     assert!(bell.contains("apart-3d") && bell.contains("Move it by 0 -0.1 0"), "{bell}");
+    for later in [
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.35 + 0.1*line(t, 2, 2.2)} 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><group pos="0 {0.1*line(t, 2, 2.2)} 0"><mesh shape="sphere" size="0.3" pos="0.6 0.35 0" color="#ddaa22"/></group>"##,
+    ] {
+        let text = said(later);
+        assert!(text.contains("floats 0.10 away from") && text.contains("for 2.6 s"), "{later}: {text}");
+    }
     for fine in [
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.45 + 0.06*sin(t*3)} 0" color="#ddaa22"/>"##,
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 2.2 -3" color="#ddaa22"/>"##,
@@ -9894,6 +9901,8 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     assert!(!checked.contains("out-of-reach"), "{checked}");
     let (_, film) = drafted("A postman stops in front of a yellow mailbox. A house stands behind it. The postman opens the box.");
     assert!(!film.contains("cardboard-box") && film.contains("<person id=\"postman\""), "{film}");
+    let (said, film) = drafted("A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. The drawer of the register slides open.");
+    assert!(film.contains("<person id=\"boy\"") && film.contains("<person id=\"shopkeeper\"") && !film.contains("data-empty=\"shopkeeper\"") && !film.contains("Empty place. Meant as"), "{said}\n{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
     assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);
@@ -22213,7 +22222,7 @@ fn a_figure_in_a_world_puts_its_hands_and_feet_where_it_is_told_from_every_side(
     assert!(twice.pixels().filter(|p| p[0] > 180 && p[1] < 110 && p[2] < 80).count() > 1500);
     for (inner, say) in [
         (r##"<person right-hand="#cap"/>"##, "#cap is not a thing in this world"),
-        (r##"<person does="wave"/>"##, "say where the hands and feet go"),
+        (r##"<person does="wave"/>"##, "say where they stand: goes="),
         (r##"<person look="punk"/>"##, "There are: short, long, bun"),
         (r##"<person face="smile, wow"/>"##, "needs its time"),
         (r##"<person rihgt-hand="0 1 0"/>"##, "right-hand"),
@@ -24319,6 +24328,14 @@ fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part
     assert!(seen(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 4 -1" color="#f2c14e"/></group>"##) > 0, "a small ball fills no part of the frame");
     assert_eq!(seen(r##"<group scenery="on"><mesh shape="sphere" size="3.8 3.8 3.8" pos="0 3.4 -1" color="#f2c14e"/></group>"##), 0, "a large ball");
     assert_eq!(seen(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1" color="#2f6b3a"/></group>"##), 0, "a row of firs");
+    assert_eq!(seen(r#"<set name="meadow"/>"#), 0, "a ready place with round trees and hills");
+    let small = |behind: &str| {
+        std::fs::write(&f, format!(r##"<film width="1080" height="1920" fps="30"><scene duration="3s" style="padding: 0px"><world light="day" background="sky #141a38 #3a3f78" fov="34" camera="0 3 12" look="0 3 0" style="position: absolute; inset: 0px">{behind}<thing name="car" pos="0 0 0"/></world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().any(|l| l.starts_with("warning small ["))
+    };
+    assert!(small(""), "a car alone is small");
+    assert!(small(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 6 -1"/></group>"##), "a small ball far above it does not make it large");
+    assert!(!small(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1"/></group>"##), "firs that fill the frame");
     let _ = std::fs::remove_dir_all(d);
 }
 

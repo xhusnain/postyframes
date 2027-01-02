@@ -6,7 +6,11 @@ const NONE: [&str; 93] = [
     "title", "line", "text", "logo", "letter", "headline", "time", "way", "edge", "air", "front", "back", "left", "right", "center", "centre", "moment", "second", "shadow", "film", "view", "shape", "form", "movement", "glow", "brand", "viewer",
     "off", "another", "evening", "morning", "snap", "shake", "meet", "swing", "turn", "pace", "floor", "table", "desk", "shelf", "app", "world", "advert", "video", "clip", "question", "price", "address", "brief", "viewer", "double", "whole", "little", "gap", "darkness", "silence", "distance", "first", "last", "next", "rest", "other", "place", "thing", "start", "beginning", "bit",
 ];
-pub const PEOPLE: [&str; 21] = ["shopkeeper", "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "children", "figure", "character", "climber", "runner", "walker", "worker", "customer", "friend", "friends", "human"];
+pub const PEOPLE: [&str; 20] = ["person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "children", "figure", "character", "climber", "runner", "walker", "worker", "customer", "friend", "friends", "human"];
+
+fn folk(w: &str) -> bool {
+    PEOPLE.contains(&w) || crate::walkon::human(w)
+}
 const MOST: usize = 6;
 
 pub struct Thing {
@@ -119,7 +123,7 @@ fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
         return false;
     }
     let there = |t: &Thing| t.drawn.is_some() || film.contains(&format!(" id=\"{}", t.word)) || film.contains(&format!("data-stand-in=\"{}", t.word));
-    let drawn = all.iter().filter(|t| there(t) || !film.contains("<world") && PEOPLE.contains(&t.word.as_str())).count();
+    let drawn = all.iter().filter(|t| there(t) || !film.contains("<world") && folk(&t.word)).count();
     !own && all.len() > 1 && !there(&all[0]) && drawn * 2 < all.len()
 }
 
@@ -175,7 +179,7 @@ fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let floor = (h * 0.88).round();
     let line = (stage + floor) / full;
     let clear = if words / full < line { words / full + 0.03 } else { 0.03 };
-    let person = |t: &&Thing| t.drawn.is_none() && PEOPLE.contains(&t.word.as_str());
+    let person = |t: &&Thing| t.drawn.is_none() && folk(&t.word);
     let known = |t: &&Thing| t.drawn.is_some() || person(t);
     let high = |t: &&Thing| t.drawn.as_ref().is_some_and(|n| HIGH.contains(&n.as_str()));
     let pair = ["two people", "two friends", "two children", "two men", "two women"].iter().any(|p| seen.to_lowercase().contains(p));
@@ -252,7 +256,7 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let dur = number(film.split("<scene ").nth(1)?, "duration")?;
     let main = dur - (dur * 0.24).clamp(2.4, 3.4);
     let ground = film.split("background: #").nth(1)?.split([' ', ';', '}']).next()?;
-    let person = |t: &Thing| t.drawn.is_none() && t.line.is_none() && PEOPLE.contains(&t.word.as_str());
+    let person = |t: &Thing| t.drawn.is_none() && t.line.is_none() && folk(&t.word);
     let set = crate::sets::seen(seen).filter(|set| !(all.iter().any(person) && AT_TABLE.contains(&set.name)));
     let ground_is = set.as_ref().and_then(|set| all.iter().find(|t| t.drawn.is_none() && set.place.contains(&t.word.as_str())).map(|t| t.word.clone()));
     let place = set.and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
@@ -273,8 +277,10 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
             };
         } else if let Some(name) = &t.drawn {
             let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{at}\"/>", t.word);
-        } else if PEOPLE.contains(&t.word.as_str()) {
-            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\"/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
+        } else if folk(&t.word) {
+            let nth = all.iter().filter(|o| o.drawn.is_none() && o.line.is_none() && folk(&o.word)).position(|o| o.word == t.word).unwrap_or(0);
+            let own = format!("{}{}", if crate::actor::woman(&t.word) { " look=\"bun\"" } else { "" }, ["", " top=\"#2f7f86\" skin=\"2\"", " top=\"#e8b04a\" skin=\"5\""][nth.min(2)]);
+            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\" face=\"smile\"{own}/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
         } else {
             let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{at}\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"{1} {2} {3}\" pos=\"0 {4} 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word, crate::plot::num(spot.size[0]), crate::plot::num(spot.size[1]), crate::plot::num(spot.size[2]), crate::plot::num(spot.size[1] / 2.0));
         }
@@ -299,7 +305,7 @@ fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> Vec<crate::stand
     let solids = crate::things::solids();
     let size = |t: &Thing| match t.drawn.as_ref().and_then(|n| solids.iter().find(|s| s.name == *n)) {
         Some(s) => crate::stage::measured(s),
-        None if PEOPLE.contains(&t.word.as_str()) => [0.7, 1.75, 0.5],
+        None if folk(&t.word) => [0.7, 1.75, 0.5],
         None if ground_is == Some(t.word.as_str()) => [2.6, 0.0, 0.9],
         None if t.word == "counter" => [2.6, 1.0, 0.9],
         None => [1.2, 1.4, 1.2],
@@ -307,7 +313,7 @@ fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> Vec<crate::stand
     let named = |said: &[String], i: usize| -> Vec<usize> { all.iter().position(|t| t.word == singular(&said[i])).into_iter().collect() };
     let ties = crate::stands::told(seen, &named);
     let row: Vec<usize> = (0..all.len()).filter(|i| ties.iter().all(|t| t.who != *i)).collect();
-    let small = |i: usize, t: &Thing| t.drawn.is_none() && !PEOPLE.contains(&t.word.as_str()) && ties.iter().any(|tie| tie.who == i && matches!(tie.how, crate::stands::Where::On));
+    let small = |i: usize, t: &Thing| t.drawn.is_none() && !folk(&t.word) && ties.iter().any(|tie| tie.who == i && matches!(tie.how, crate::stands::Where::On));
     let mut spots: Vec<crate::stands::Spot> = all.iter().enumerate().map(|(i, t)| crate::stands::Spot { at: [0.0; 3], size: if small(i, t) { [0.7, 0.55, 0.6] } else { size(t) } }).collect();
     for (n, i) in row.iter().enumerate() {
         spots[*i].at[0] = (n as f64 - (row.len() - 1) as f64 / 2.0) * if ties.is_empty() { 1.5 } else { 2.2 };
@@ -352,10 +358,10 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
     let out = if world { solid(film, seen, &all)? } else { flat(film, seen, &all)? };
     let out: String = out.split_inclusive('\n').filter(|l| {
         let l = l.trim_start();
-        !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && l.contains("Stand-in."))
+        !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && (l.contains("Stand-in.") || l.contains(">Empty place. Meant as:")))
     }).collect();
     let ready: Vec<&str> = all.iter().filter(|t| t.drawn.is_some()).map(|t| t.word.as_str()).collect();
-    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !PEOPLE.contains(&t.word.as_str())).map(|t| t.word.as_str()).collect();
+    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !folk(&t.word)).map(|t| t.word.as_str()).collect();
     let count = beats(seen, 1.0, "").1;
     let first = said.lines().next().unwrap_or("").split(". ").next().unwrap_or("").split(", 3D world").next().unwrap_or("").to_string();
     let plan: String = said.split_inclusive('\n').filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()) && l.contains('–')).collect();
