@@ -797,11 +797,13 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 }
             }
         }
+        let mut behind: BTreeMap<(usize, usize, usize), Vec<Rect>> = BTreeMap::new();
         for m in all.span(from, to).map(Some).chain((to == all.len()).then_some(None)) {
             let m = m.as_ref();
             let (gap, tilt) = m.filter(|m| !m.mixing && h > w * 1.2 && !staged(m)).map_or((0.0, 0.0), |m| {
                 let full = Rect::new(0.0, 0.0, w, h);
-                let rects: Vec<Rect> = m.facts.iter().filter(|f| visible(f)).flat_map(|f| parts(f)).map(|r| r.intersect(full)).filter(|r| area(*r) > 0.0 && area(*r) < w * h * 0.8).collect();
+                let mut rects: Vec<Rect> = m.facts.iter().filter(|f| visible(f)).flat_map(|f| parts(f)).map(|r| r.intersect(full)).filter(|r| area(*r) > 0.0 && area(*r) < w * h * 0.8).collect();
+                let measured = |rects: &[Rect]| {
                 let n = 48usize;
                 let filled: Vec<bool> = (0..n).map(|k| {
                     let (y0, y1) = (h * k as f64 / n as f64, h * (k + 1) as f64 / n as f64);
@@ -822,6 +824,23 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
                 let (top, low) = (filled.iter().position(|f| *f).unwrap_or(0) as f64 / n as f64, filled.iter().rev().position(|f| *f).unwrap_or(0) as f64 / n as f64);
                 let tilt = if low > 0.26 && low - top > 0.16 { low } else if top > 0.26 && top - low > 0.16 { -top } else { 0.0 };
                 if filled.iter().any(|f| *f) { (h * most as f64 / n as f64, tilt) } else { (0.0, 0.0) }
+                };
+                let found = measured(&rects);
+                if found.0 <= h * 0.38 && found.1 == 0.0 {
+                    return found;
+                }
+                let before = rects.len();
+                rects.extend(m.facts.iter().filter(|f| visible(f)).flat_map(|f| {
+                    let Kind::Clip(c @ crate::clip::Clip { spots: Some(s), .. }) = &node((f.scene, f.node)).kind else { return vec![] };
+                    let frame = c.index(m.t - film.scenes[f.scene].start) / 6 * 6;
+                    behind.entry((f.scene, f.node, frame)).or_insert_with(|| {
+                        let (cw, ch) = (c.size.0 as usize, c.size.1 as usize);
+                        let (kx, ky) = (f.rect.width() / cw as f64, f.rect.height() / ch as f64);
+                        let seen = s.world.get().as_ref().as_ref().map_or(vec![], |x| x.backdrop(frame as f64 / c.fps, cw, ch));
+                        seen.iter().map(|b| Rect::new(f.rect.x0 + b[0] as f64 * kx, f.rect.y0 + b[1] as f64 * ky, f.rect.x0 + b[2] as f64 * kx, f.rect.y0 + b[3] as f64 * ky).intersect(full)).collect()
+                    }).clone()
+                }));
+                if rects.len() == before { found } else { measured(&rects) }
             });
             match (m, hangs) {
                 (Some(m), None) if tilt != 0.0 => hangs = Some((m.t, tilt.abs(), tilt > 0.0)),

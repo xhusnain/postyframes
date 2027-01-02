@@ -24032,3 +24032,21 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
     let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
     assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
 }
+
+#[test]
+fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part() {
+    let d = temp("set-fills");
+    let f = d.join("f.html");
+    let film = |set: &str| format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="night" sun="-1 1.2 1.5" background="sky #141a38 #3a3f78" fov="34" style="position: absolute; inset: 0px">{set}<thing name="car" id="car" pos="0 0 0" turn="0 -12 0" colors="#d62828 #2a1c14"/><shot on="car" move="approach" by="24" angle="-28" height="9" clear="top 28%" fill="0.95"/></world></scene></film>"##);
+    let check = |set: &str| {
+        std::fs::write(&f, film(set)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let city = check(r#"<set name="city" avoid="words"/>"#);
+    assert!(city.is_empty(), "{city:?}");
+    let alone = check("");
+    assert!(alone.iter().any(|l| l.starts_with("warning hollow")) && alone.iter().any(|l| l.starts_with("warning lopsided")), "{alone:?}");
+    let _ = std::fs::remove_dir_all(d);
+}
