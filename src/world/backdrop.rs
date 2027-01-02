@@ -20,6 +20,12 @@ impl World {
                 let d = sub(tri.p[k], v.eye);
                 ((dot(d, v.right) * v.f / v.aspect / depth[k] + 1.0) * 0.5 * cells, (1.0 - dot(d, v.up) * v.f / depth[k]) * 0.5 * cells)
             });
+            let middle = ((on[0].0 + on[1].0 + on[2].0) / 3.0, (on[0].1 + on[1].1 + on[2].1) / 3.0);
+            for (x, y) in on.into_iter().chain([middle]) {
+                if x >= 0.0 && y >= 0.0 && x < cells && y < cells {
+                    hit[y as usize][x as usize] = true;
+                }
+            }
             let span = |all: [f32; 3]| {
                 let (lo, hi) = (all.iter().copied().fold(f32::MAX, f32::min), all.iter().copied().fold(f32::MIN, f32::max));
                 (lo - 0.5).ceil().clamp(0.0, cells) as usize..(hi + 0.5).floor().clamp(0.0, cells) as usize
