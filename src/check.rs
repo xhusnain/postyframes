@@ -428,6 +428,8 @@ pub fn pictured(film: &Film, facts: &[crate::draw::Fact]) -> bool {
 }
 
 pub fn whole(film: &Film, keep: bool) -> Whole {
+    let began = std::time::Instant::now();
+    eprintln!("WATCH whole begins, hints {}", HINTS.get());
     let all = Moments { keep, ..moments(film) };
     let step = 1.0 / film.fps as f64;
     let (w, h) = (film.w as f64, film.h as f64);
@@ -1183,11 +1185,12 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
         }
     }
     if HINTS.get() {
-        out.extend(crate::clear::problems(film, ears));
+        out.extend(crate::lens::watch("clear", || crate::clear::problems(film, ears)));
     }
-    out.extend(crate::lens::problems(film));
+    eprintln!("WATCH so-far {} ms", began.elapsed().as_millis());
+    out.extend(crate::lens::watch("lens", || crate::lens::problems(film)));
     if HINTS.get() {
-        out.extend(crate::travel::problems(film));
+        out.extend(crate::lens::watch("travel", || crate::travel::problems(film)));
     }
     let mut strayed: Vec<(Id, String)> = vec![];
     for (i, scene) in film.scenes.iter().enumerate() {
@@ -1240,6 +1243,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
             }
         }
     }
+    eprintln!("WATCH before-screens {} ms", began.elapsed().as_millis());
     for (i, s) in crate::clear::screens(film) {
         let (place, from) = (film.scenes[i].id.clone(), film.scenes[i].start);
         if let Some((t, size, words)) = s.words.filter(|x| x.1 < w.min(h) * 0.024) {
