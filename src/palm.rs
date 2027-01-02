@@ -333,10 +333,10 @@ fn sheet(which: usize) -> (u32, Vec<[u8; 3]>) {
     (p.width(), p.into_raw().as_chunks::<3>().0.to_vec())
 }
 
-fn sheets() -> &'static Sheets {
-    static KEPT: OnceLock<Sheets> = OnceLock::new();
-    KEPT.get_or_init(|| {
-        let ((side, tone), (_, mark)) = both(|| sheet(1), || sheet(2));
+fn sheets(filmed: bool) -> &'static Sheets {
+    static KEPT: [OnceLock<Sheets>; 2] = [OnceLock::new(), OnceLock::new()];
+    KEPT[filmed as usize].get_or_init(|| {
+        let ((side, tone), (_, mark)) = both(|| sheet(1), || sheet(if filmed { 3 } else { 2 }));
         Sheets { side, tone, mark }
     })
 }
@@ -344,7 +344,7 @@ fn sheets() -> &'static Sheets {
 fn relief() -> &'static (Arc<Tex>, Arc<Tex>) {
     static KEPT: OnceLock<(Arc<Tex>, Arc<Tex>)> = OnceLock::new();
     KEPT.get_or_init(|| {
-        let ((side, form), s) = both(|| sheet(0), sheets);
+        let ((side, form), s) = both(|| sheet(0), || sheets(true));
         let feel = || Tex::feel(side, side, form.iter().zip(&s.mark).map(|(f, m)| [f[2], 0, 255 - (m[2] as f32 * 0.45) as u8]).collect(), 1.0, 1.0);
         let bump = || Tex::bump(side, side, form.iter().map(|f| {
             let [x, y] = [f[0], f[1]].map(|v| v as f32 / 127.5 - 1.0);
@@ -355,14 +355,14 @@ fn relief() -> &'static (Arc<Tex>, Arc<Tex>) {
     })
 }
 
-fn toned(skin: V) -> Vec<[u8; 3]> {
+fn toned(skin: V, filmed: bool) -> Vec<[u8; 3]> {
     let light = 0.3 * skin[0] + 0.59 * skin[1] + 0.11 * skin[2];
     let mix = |a: V, b: V, k: f32| -> V { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k) };
     let palm = mix(skin, [0.9, 0.68, 0.6], 0.1 + 0.95 * (1.0 - light).powi(2));
     let blood = if light > 0.5 { [1.0, 0.8, 0.87] } else { [1.1, 0.92, 0.92] };
     let bed = mix(skin, [0.93, 0.7, 0.66], 0.35 + 0.25 * (1.0 - light));
     let edge = mix(skin, [0.97, 0.91, 0.85], 0.75);
-    let s = sheets();
+    let s = sheets(filmed);
     let paint = |from: usize, to: usize| s.tone[from..to].iter().zip(&s.mark[from..to]).map(|(t, m)| {
         let ([inner, red, bright], [nail, tip, fold]) = (t.map(|v| v as f32 / 255.0), m.map(|v| v as f32 / 255.0));
         let (red, bright) = (red * 3.03 - 1.0, 1.0 + (bright - 0.5) * 0.625);
@@ -377,19 +377,19 @@ fn toned(skin: V) -> Vec<[u8; 3]> {
 }
 
 pub fn dress(mat: &mut Mat, skin: V, filmed: bool) {
-    static WORN: Mutex<Vec<(V, Arc<Tex>)>> = Mutex::new(Vec::new());
+    static WORN: Mutex<Vec<((V, bool), Arc<Tex>)>> = Mutex::new(Vec::new());
     if filmed {
         let (feel, bump) = relief();
         (mat.feel, mat.bump) = (Some(feel.clone()), Some(bump.clone()));
     }
-    let s = sheets();
+    let s = sheets(filmed);
     let mut worn = WORN.lock().unwrap_or_else(|e| e.into_inner());
-    let known = worn.iter().find(|w| w.0 == skin).map(|w| w.1.clone());
+    let known = worn.iter().find(|w| w.0 == (skin, filmed)).map(|w| w.1.clone());
     let paint = known.unwrap_or_else(|| {
-        let px = crate::world::levels(s.side, s.side, toned(skin));
+        let px = crate::world::levels(s.side, s.side, toned(skin, filmed));
         let made = Arc::new(Tex { w: s.side, h: s.side, px: Ink::small(Arc::new(px), [1.0; 3]), a: None });
         worn.truncate(3);
-        worn.insert(0, (skin, made.clone()));
+        worn.insert(0, ((skin, filmed), made.clone()));
         made
     });
     mat.texture = Some(paint);

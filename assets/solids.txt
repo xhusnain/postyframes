@@ -386,6 +386,10 @@ note: A soft armchair with rounded arms, loose seat and back cushions and short 
 <mesh shape="box" size="0.46 0.44 0.16" round="0.079" color="$d" shine="0.08"/>
 <mesh shape="sphere" size="0.06 0.06 0.03" pos="0 0 0.08" color="$a"/>
 </group>
+= cushion | pillow throw scatter soft linen fabric
+colors: #c9bfae #efe6d2
+note: A soft cushion lying flat, 0.56 high and 1.64 wide and deep: a full belly, a cord around the seam and uneven stitches beside it. To lay one on another give both an id, sink the upper one a little into the lower one and add a <press on="#lower" by="#upper"/>. Colours: cover, stitches.
+<mesh shape="cushion" size="1.6 0.56 1.6" pos="0 0.28 0" color="$a" edge="$b" surface="fabric" shine="0.08"/>
 = table | dining desk wooden furniture kitchen
 colors: #c08a55 #8f5f38
 note: A wooden table with turned tapered legs, 1.2 high, 2.4 wide and 1.3 deep; its top surface is at y 1.2. Colours: top, legs and frame.

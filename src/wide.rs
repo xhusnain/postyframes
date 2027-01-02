@@ -383,9 +383,9 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
             [0.96 + w * 0.09 + fog(times(q, [3.0; 3]), 3, b * 3.0) * 0.1; 3]
         }
         Skin::Linen => {
-            let (x, y) = cloth(q, n);
-            let w = wave(s, x * 460.0) * wave(s, y * 460.0) * fine(180.0);
-            [0.99 + w * 0.08 + slub(s, x, y, fine(150.0), fine(46.0)) + fog(times(q, [3.0; 3]), 3, b * 3.0) * 0.05; 3]
+            let k = longer(fine(72.0));
+            let [tone, high] = if k.simd_le(0.0).all_true() { [all(s, 0.0); 2] } else { woven(s, q, n) };
+            [0.97 + (tone * 0.11 + (high - 0.54) * 0.3) * k + fog(times(q, [3.0; 3]), 3, b * 3.0) * 0.05; 3]
         }
         Skin::Rock => {
             let big = fog(times(q, [2.2; 3]), 5, b * 2.2);
@@ -405,9 +405,9 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
             [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.22 + fold * 0.15; 3]
         }
         Skin::Worn => {
-            let k = fine(76.0);
+            let k = longer(fine(76.0));
             let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (cracks(s, q) - 0.74) * k };
-            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(s, q, fine(18.0), &mut None) * 0.05; 3]
+            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.05 + fold * 0.5 + crease(s, q, fine(18.0), &mut None) * 0.05; 3]
         }
         Skin::Turned => {
             let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -422,7 +422,7 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
             let f = r - year;
             let seen = fine(22.0);
             let late = ramp(s, 0.42, 0.93, f) * (1.0 - ramp(s, 0.93, 1.0, f)) * seen + 0.27 * (1.0 - seen);
-            let v = 1.03 - late * (0.17 + 0.1 * cell(s, year, Err(3), 9)) + cell(s, year, Err(1), 4) * 0.025 + sway * 0.1 + hair([l * 2.4, a * 130.0, c * 130.0], 130.0) * 0.13 + hair([l * 1.3, a * 38.0, c * 38.0], 38.0) * 0.08 + close(s, [l, a, c], b) - grain(s, [l, a, c], fine(128.0)) * 0.17;
+            let v = 1.03 - late * (0.17 + 0.1 * cell(s, year, Err(3), 9)) + cell(s, year, Err(1), 4) * 0.025 + sway * 0.1 + hair([l * 2.4, a * 130.0, c * 130.0], 130.0) * 0.13 + hair([l * 1.3, a * 38.0, c * 38.0], 38.0) * 0.08 + close(s, [l, a, c], b) - grain(s, [l, a, c], fine(128.0)) * 0.17 - ramp(s, 0.55, 0.9, n[sf.long].abs()) * (0.16 - hair([l * 6.0, a * 60.0, c * 60.0], 60.0) * 0.24);
             [v, v * (1.0 - late * 0.06), v * (0.98 - late * 0.12)]
         }
         Skin::Vein => {
@@ -461,13 +461,31 @@ fn hide<S: Simd>(q: V<S>) -> V<S> {
     times([q[0] * 0.8 + q[2] * 0.6, q[1] * 0.8 - q[0] * 0.36 + q[2] * 0.48, q[2] * 0.64 - q[1] * 0.6 - q[0] * 0.48], [76.0; 3])
 }
 
-fn slub<S: Simd>(s: S, x: F<S>, y: F<S>, k: F<S>, far: F<S>) -> F<S> {
-    let thread = |a: F<S>, b: F<S>, z: f32| {
-        let v = noise(s, [a * 150.0, b * 5.0, all(s, z)], &mut None);
-        v * 0.07 + ramp(s, 0.28, 0.5, v) * 0.1
-    };
-    let near = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (thread(x, y, 3.0) + thread(y, x, 9.0)) * k };
-    if far.simd_le(0.0).all_true() { near } else { near + (noise(s, [x * 46.0, y * 3.0, all(s, 5.0)], &mut None) + noise(s, [x * 3.0, y * 46.0, all(s, 7.0)], &mut None)) * far * 0.045 }
+#[inline(always)]
+fn longer<S: Simd>(k: F<S>) -> F<S> {
+    k * (2.0 - k)
+}
+
+#[inline(always)]
+fn faced<S: Simd>(q: V<S>, n: V<S>) -> (F<S>, F<S>) {
+    let m = [n[0].abs(), n[1].abs(), n[2].abs()];
+    let (top, side) = (m[1].simd_gt(m[0]) & m[1].simd_gt(m[2]), m[0].simd_gt(m[2]));
+    (top.select(q[0], side.select(q[2], q[0])), top.select(q[2], q[1]))
+}
+
+#[inline(always)]
+fn woven<S: Simd>(s: S, q: V<S>, n: V<S>) -> [F<S>; 2] {
+    let (x, y) = faced(q, n);
+    let u = x * 90.0 + noise(s, [x * 9.0, y * 9.0, all(s, 5.0)], &mut None) * 0.7;
+    let v = y * 90.0 + noise(s, [x * 9.0, y * 9.0, all(s, 11.0)], &mut None) * 0.7;
+    let (i, j) = (u.floor(), v.floor());
+    let (a, c) = ((u - i) * 2.0 - 1.0, (v - j) * 2.0 - 1.0);
+    let half = (i + j) * 0.5;
+    let over = half.simd_eq(half.floor());
+    let (id, along, z) = (over.select(i, j), over.select(v, u), over.select(all(s, 3.0), all(s, 9.0)));
+    let (a, c) = (over.select(a, c), over.select(c, a));
+    let tone = noise(s, [id * 7.31 + 0.37, along * 0.055, z], &mut None);
+    [tone + ramp(s, 0.25, 0.6, tone) * 1.1, (1.0 - a * a) * (1.0 - c * c * 0.55)]
 }
 
 fn grain<S: Simd>(s: S, q: V<S>, k: F<S>) -> F<S> {
@@ -516,9 +534,7 @@ fn crease<S: Simd>(s: S, q: V<S>, k: F<S>, held: &mut Option<Cube<S>>) -> F<S> {
 
 #[inline(always)]
 fn stitch<S: Simd>(q: V<S>, n: V<S>) -> F<S> {
-    let m = [n[0].abs(), n[1].abs(), n[2].abs()];
-    let (top, side) = (m[1].simd_gt(m[0]) & m[1].simd_gt(m[2]), m[0].simd_gt(m[2]));
-    let (x, y) = (top.select(q[0], side.select(q[2], q[0])), top.select(q[2], q[1]));
+    let (x, y) = faced(q, n);
     let u = x * 14.0;
     let e = ((u - u.floor()) * 2.0 - 1.0).abs();
     let v = y * 18.0 - e * 0.9;
@@ -563,8 +579,9 @@ fn high<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>, held: &mut Cu
         Skin::Brick => brick(s, q, n, b)[0] * 0.015,
         Skin::Grass => hair(times(q, [38.0, 8.0, 38.0]), 38.0, 0.012),
         Skin::Linen => {
-            let (x, y) = cloth(q, n);
-            wave(s, x * 460.0) * wave(s, y * 460.0) * fine(180.0) * 0.0006 + slub(s, x, y, fine(150.0), fine(46.0)) * 0.004
+            let k = longer(fine(72.0));
+            let [tone, high] = if k.simd_le(0.0).all_true() { [all(s, 0.0); 2] } else { woven(s, q, n) };
+            high * (1.0 + tone * 0.5) * k * 0.0016
         }
         Skin::Fabric => {
             let (x, y) = cloth(q, n);
@@ -574,8 +591,8 @@ fn high<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>, held: &mut Cu
         Skin::Knit => stitch(q, n) * fine(36.0) * 0.012,
         Skin::Velvet => hair(times(q, [70.0; 3]), 70.0, 0.0006),
         Skin::Worn => {
-            let k = fine(140.0);
-            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0066 };
+            let k = longer(fine(110.0));
+            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0045 };
             fold + crease(s, q, fine(18.0), &mut held[0]) * 0.0032
         }
         Skin::Leather => {

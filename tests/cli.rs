@@ -9091,6 +9091,20 @@ fn filmed_leather_has_grain_without_ripples_and_rubber_a_soft_light_at_its_edge(
     let swell = (0..39).flat_map(|i| (0..39).map(move |j| (i, j))).map(|(i, j)| (block(i, j) - block(i + 1, j)).abs() + (block(i, j) - block(i, j + 1)).abs()).sum::<f64>() / 39.0 / 39.0;
     let fine = (150..549).flat_map(|x| (150..549).map(move |y| (x, y))).map(|(x, y)| (at(x, y) - at(x + 1, y)).abs()).sum::<f64>() / 399.0 / 399.0;
     assert!(swell < 4.8 && fine > 2.5, "ripples {swell}, grain {fine}");
+    let crisp = |p: &image::GrayImage, far: u32| (250..450).flat_map(|y| (150..550 - far).map(move |x| (x, y))).map(|(x, y)| (p.get_pixel(x, y)[0] as f64 - p.get_pixel(x + far, y)[0] as f64).abs()).sum::<f64>() / 200.0 / (400 - far) as f64;
+    let aslant = draw("aslant", r#"camera="0 2.8 4.8""#, r##"<mesh shape="box" size="4 0.4 4" color="#9a5a34" surface="leather"/>"##);
+    assert!(crisp(&aslant, 1) > 2.3, "leather seen aslant loses its grain: {}", crisp(&aslant, 1));
+    for (name, view, least) in [("linen", r#"camera="0 5 2.4""#, 3.0), ("linen-aslant", r#"camera="0 2.8 4.8""#, 1.0)] {
+        let p = draw(name, view, r##"<mesh shape="box" size="4 0.4 4" color="#c9bfae" surface="fabric"/>"##);
+        let (one, six) = (crisp(&p, 1), crisp(&p, 6));
+        assert!(one > least && one > six * 0.7, "{name}: threads {one}, streaks {six}");
+    }
+    let face = |name: &str, size: &str| {
+        let p = draw(name, r#"camera="0 0 5""#, &format!(r##"<mesh shape="box" size="{size}" color="#a9744a" surface="wood"/>"##));
+        (280..420).flat_map(|y| (280..420).map(move |x| (x, y))).map(|(x, y)| p.get_pixel(x, y)[0] as f64).sum::<f64>() / 19600.0
+    };
+    let (end, side) = (face("end", r##"1 1 1.01"##), face("side", "1 1.01 1"));
+    assert!(end < side * 0.96, "the end of a board is as light as its side: {end} {side}");
     let rim = |name: &str, more: &str| {
         let p = draw(name, r#"camera="0 0 6""#, &format!(r##"<mesh shape="sphere" size="2" color="#1d1e21" shine="0.16" {more}/>"##));
         let left = (0..350).find(|x| p.get_pixel(*x, 350)[0] < 120).unwrap();
@@ -9193,6 +9207,7 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
         ("drink", r#"light="food""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="lathe" scale="2.6" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="64" glass color="#ffffff"/><mesh shape="lathe" scale="2.6" profile="0 0.069, 0.247 0.069, 0.2785 0.61, 0.272 0.6, 0 0.6" detail="64" glass="juice" color="#ff9d1c"/>"##.to_string()),
         ("filmed", r#"light="product""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d6d0"/><mesh shape="box" size="1.2 0.8 0.8" pos="-1.3 0.4 0" color="#c99a62" surface="wood"/><mesh shape="sphere" size="1" pos="0 0.5 0" color="#efece6" surface="marble"/><mesh shape="sphere" size="0.8" pos="1.1 0.4 0" color="#222224" surface="rubber"/><mesh shape="sphere" size="0.6" pos="0.6 0.3 1.2" color="#dca184" surface="skin"/><mesh shape="cylinder" size="0.7 0.9 0.7" pos="-0.7 0.45 1.2" color="#c9ccd2" metal="1" surface="brushed"/>"##.to_string()),
         ("cloth", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.2 0.9 0.9" pos="-1.4 0.45 0" round="0.12" color="#8a4b2a" surface="leather"/><mesh shape="box" size="1.2 0.9 0.9" pos="0 0.45 0" round="0.12" color="#cfc3ae" surface="fabric"/><mesh shape="cylinder" size="1.1 0.8 1.1" pos="1.4 0.4 0" color="#8d9094" metal="1" surface="brushed"/><mesh shape="box" size="1 0.5 0.6" pos="-0.7 0.25 1.4" color="#a9713f" surface="wood"/><mesh shape="sphere" size="0.6" pos="0.7 0.3 1.4" color="#d9a07e" surface="skin"/>"##.to_string()),
+        ("covers", r#"light="product" finish="filmed""#, r##"<mesh id="low" shape="cushion" size="2 0.7 2" pos="-0.6 0.35 0" color="#8a4a26" edge="#e6cfa6" surface="leather"/><mesh id="top" shape="cushion" size="1.6 0.6 1.6" pos="-0.5 0.86 0" turn="0 14 0" color="#c9bfae" surface="fabric"/><press on="#low" by="#top"/><mesh shape="box" size="0.9 0.8 1.6" pos="1.3 0.4 0.4" color="#a9744a" surface="wood"/>"##.to_string()),
         ("wool", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.5 0.6 1.2" pos="-0.8 0.3 0" turn="0 24 0" round="0.24" color="#3f6a78" surface="knit"/><mesh shape="sphere" size="1.1" pos="0.9 0.55 0.2" color="#c9574a" surface="knit"/><mesh shape="torus" size="1" pos="0.2 0.15 1.5" color="#1d1e21" surface="rubber"/>"##.to_string()),
         ("points", r#"light="night" aa="3""#, r##"<mesh shape="sphere" size="1.1" pos="-1 0.9 0" color="#ffb040" glow/><mesh shape="torus" size="1.2" pos="0.9 0.8 0" turn="70 20 0" color="#d8b040" metal="1" shine="0.8"/><mesh shape="box" size="4 0.2 2" pos="0 0.1 0" color="#4a5a48" surface="grass"/>"##.to_string()),
         ("points-glass", r#"light="day" aa="3""#, format!(r##"{ground}<mesh shape="sphere" size="0.5" pos="-0.9 1.9 0" color="#ffb040" glow/><mesh shape="sphere" size="1.4" pos="0.3 0.9 0.4" color="#cfe8ff" opacity="0.3" shine="0.95"/>"##)),
@@ -18502,6 +18517,34 @@ fn sound_tools_do_what_they_say_and_hear_measures_them() {
 }
 
 #[test]
+fn a_cushion_shape_has_stitches_in_their_own_colour_and_gives_way_under_another() {
+    let d = temp("covers");
+    let draw = |body: &str| {
+        let (f, png) = (d.join("c.html"), d.join("c.png"));
+        std::fs::write(&f, format!(r##"<film width="600" height="400" fps="30"><scene duration="1s" style="padding:0px"><world light="soft" background="#ffffff" camera="0 1.6 6" look="0 0.5 0" fov="24" style="position:absolute; inset:0px">{body}</world></scene></film>"##)).unwrap();
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", png.to_str().unwrap()]);
+        (code, text, (code == 0).then(|| image::open(&png).unwrap().to_rgb8()))
+    };
+    let green = |p: &image::RgbImage| p.pixels().filter(|c| c[1] as i32 > c[0] as i32 + 40 && c[1] as i32 > c[2] as i32 + 40).count();
+    let low = r##"<mesh id="low" shape="cushion" size="1.8 0.6 1.8" pos="0 0.3 0" color="#8a2338""##;
+    let (plain, sewn) = (draw(&format!("{low}/>")).2.unwrap(), draw(&format!(r##"{low} edge="#10d020"/>"##)).2.unwrap());
+    assert!(green(&plain) == 0 && green(&sewn) > 60, "{} {}", green(&plain), green(&sewn));
+    let top = r##"<mesh id="top" shape="cushion" size="1.5 0.5 1.5" pos="0 0.72 0" color="#10d020"/>"##;
+    let (over, sunk) = (draw(&format!("{low}/>{top}")).2.unwrap(), draw(&format!(r##"{low}/>{top}<press on="#low" by="#top"/>"##)).2.unwrap());
+    let moved = over.pixels().zip(sunk.pixels()).filter(|(a, b)| a.0.iter().zip(&b.0).any(|(a, b)| a.abs_diff(*b) > 12)).count();
+    assert!(moved > 300, "the lower cushion stays as it was: {moved}");
+    let ready = draw(r##"<thing name="cushion" colors="#8a2338 #10d020"/>"##).2.unwrap();
+    assert!(green(&ready) > 60, "{}", green(&ready));
+    for (body, says) in [(r##"<mesh shape="box" edge="#10d020"/>"##, "edge"), (r##"<mesh shape="cushion" edge="greenish"/>"##, "edge"), (r##"<mesh shape="cushion" round="0.1"/>"##, "round")] {
+        let f = d.join("c.html");
+        let _ = draw(body);
+        let text = run(&["check", f.to_str().unwrap()]).1;
+        assert!(text.lines().any(|l| l.contains(says) && (l.contains("warning") || l.contains("error"))), "{body}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_cushion_takes_the_shape_of_what_presses_it_and_comes_back() {
     let d = temp("press");
     let film = |more: &str| {
@@ -23077,6 +23120,12 @@ fn the_skin_of_a_hand_in_a_world_has_folds_and_redder_fingertips() {
             assert!(mean < 0.5, "{way} {skin} {side}: mean {mean}");
         }
     }
+    let plain = |finish: &str| {
+        let p = { std::fs::write(&f, format!(r##"<film width="640" height="640" fps="30"><scene duration="2s"><world light="day" {finish} fov="26" camera="0 0.66 1.9" look="0 0.66 0" style="position:absolute;inset:0"><hand skin="2"/></world></scene></film>"##)).unwrap(); let png = d.join("p.png"); let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "1", "--big", "-o", png.to_str().unwrap()]); assert_eq!(code, 0, "{text}"); image::open(&png).unwrap().to_luma8() };
+        (420..520).flat_map(|y| (290..369).map(move |x| (x, y))).map(|(x, y)| p.get_pixel(x, y)[0].abs_diff(p.get_pixel(x + 1, y)[0]) as f64).sum::<f64>() / 7900.0
+    };
+    let (filmed, old) = (plain(r#"finish="filmed""#), plain(""));
+    assert!(filmed > 2.05 && old < 1.6, "fine lines of the skin: {filmed} filmed, {old} without");
     let _ = std::fs::remove_dir_all(d);
 }
 

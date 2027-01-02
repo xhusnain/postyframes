@@ -11,6 +11,7 @@ ww = m[..., 6:]
 fin = np.stack([ww[..., f * 3:f * 3 + 3].sum(2) for f in range(5)], 2)
 ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1))
 rng = np.random.default_rng(7)
+fine = globals().get('fine', False)
 
 def noise(q, f, seed, oct=1):
     out = np.zeros(q.shape[:2])
@@ -43,8 +44,16 @@ rough = np.full_like(h, 0.7)
 nail = np.zeros_like(h)
 tip = np.zeros_like(h)
 
+if fine:
+    uneven = np.clip(0.9 + 1.2 * noise(p, 24, 70, 2) + 0.7 * noise(p, 90, 71, 2), 0.45, 1.35)
+    jolt = noise(p, 85, 72, 2) * 0.0016 + noise(p, 30, 73, 2) * 0.0022
+
 def groove(d, wide, deep, ink, mask, bulge=0.22):
     global h, dark
+    if fine:
+        d = d + jolt
+        wide = wide * (0.7 + 0.35 * uneven)
+        mask = mask * uneven
     g = np.exp(-(d / wide) ** 2) * mask
     h -= g * deep
     h += np.exp(-((np.abs(d) - 2.6 * wide) / (1.5 * wide)) ** 2) * mask * deep * bulge
@@ -184,6 +193,31 @@ mesh = np.minimum(fam(0.5, 150, 50), np.minimum(fam(2.0, 135, 51), fam(1.2, 105,
 skinl = 1 - ss(0, 0.38, mesh)
 h -= skinl * (0.00026 * back + 0.00012 * front) * (0.8 + 0.8 * n1) * (1 - nail)
 dark = np.maximum(dark, skinl * (0.05 * back + 0.035 * front) * (1 - nail))
+def cells(f, seed):
+    g = np.random.default_rng(seed).uniform(0.08, 0.92, (32, 32, 32, 3))
+    q = p * f
+    at = np.floor(q).astype(int)
+    one = np.full(h.shape, 9.0)
+    two = np.full(h.shape, 9.0)
+    for k in range(27):
+        o = np.array([k % 3 - 1, k // 3 % 3 - 1, k // 9 - 1])
+        c = at + o
+        e = ((c + g[c[..., 0] % 32, c[..., 1] % 32, c[..., 2] % 32] - q) ** 2).sum(-1)
+        two = np.minimum(two, np.maximum(one, e))
+        one = np.minimum(one, e)
+    return np.sqrt(one), np.sqrt(two)
+pits = np.zeros_like(h)
+if fine:
+    grow = np.clip(0.75 + 0.9 * n1 + 0.5 * n2, 0.25, 1.3) * (1 - nail)
+    near, next_ = cells(95, 80)
+    h -= (1 - ss(0, 0.3, next_ - near)) * grow * (0.0005 * back + 0.00034 * front)
+    near, next_ = cells(175, 81)
+    h -= (1 - ss(0, 0.35, next_ - near)) * grow * (0.00022 * back + 0.00024 * front)
+    near, _ = cells(84, 82)
+    pits = (1 - ss(0.1, 0.27, near)) * grow * back
+    h -= pits * 0.0005
+    h += noise(p, 38, 83, 2) * 0.0011 * (1 - nail)
+    dark = np.maximum(dark, pits * 0.11)
 b = lambda x, y, r, s=1: np.exp(-(((p[..., 0] - x) ** 2 + ((p[..., 1] - y) * s) ** 2) / r ** 2))
 palmish = palmf * (1 - ss(0.4, 0.8, fin[..., 1:].max(2))) * ss(-0.02, 0.06, p[..., 1])
 red += palmish * (0.42 * b(-0.17, 0.2, 0.14) + 0.42 * b(0.15, 0.22, 0.14, 0.8) + 0.36 * (b(-0.11, 0.5, 0.06) + b(0.01, 0.5, 0.06) + b(0.1, 0.47, 0.06) + b(0.18, 0.42, 0.05)) - 0.28 * b(-0.01, 0.28, 0.1))
@@ -210,6 +244,7 @@ vein([(0.15, 0.02), (0.13, 0.15), (0.15, 0.28), (0.155, 0.4), (0.16, 0.5)], 0.01
 vein([(0.13, 0.15), (0.07, 0.25), (0.055, 0.36), (0.05, 0.47)], 0.015, 0.9)
 vein([(-0.02, 0.0), (-0.03, 0.14), (-0.06, 0.26), (-0.07, 0.38), (-0.065, 0.48)], 0.016, 1)
 rough = np.where(1, 0.7 - 0.05 * back + 0.07 * n2 + 0.05 * n1, 0) + dark * 0.18 + 0.05 * palmish
+rough = rough + pits * 0.08 + (noise(p, 50, 84, 2) * 0.1 if fine else 0)
 rough = rough - 0.05 * np.clip(red, 0, 1) * front
 rough = rough * (1 - nail) + 0.36 * nail + nail * tip * 0.1
 red *= 1 - nail

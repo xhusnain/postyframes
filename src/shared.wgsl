@@ -215,18 +215,19 @@ fn fan(groove: vec3f, n: vec3f, view: vec3f, light: vec3f) -> f32 {
 fn hide(q: vec3f) -> vec3f {
     return vec3f(q.x * 0.8 + q.z * 0.6, q.y * 0.8 - q.x * 0.36 + q.z * 0.48, q.z * 0.64 - q.y * 0.6 - q.x * 0.48) * 76.0;
 }
-fn thread(a: f32, b: f32, z: f32) -> f32 {
-    let v = noise(vec3f(a * 150.0, b * 5.0, z));
-    return v * 0.07 + ease(0.28, 0.5, v) * 0.1;
-}
-
-fn slub(x: f32, y: f32, b: f32) -> f32 {
-    let k = fine(b, 150.0);
-    let far = fine(b, 46.0);
-    var sum = 0.0;
-    if (k > 0.0) { sum = (thread(x, y, 3.0) + thread(y, x, 9.0)) * k; }
-    if (far > 0.0) { sum += (noise(vec3f(x * 46.0, y * 3.0, 5.0)) + noise(vec3f(x * 3.0, y * 46.0, 7.0))) * far * 0.045; }
-    return sum;
+fn longer(k: f32) -> f32 { return k * (2.0 - k); }
+fn woven(q: vec3f, n: vec3f) -> vec2f {
+    let p = bricks(q, n);
+    let u = p.x * 90.0 + noise(vec3f(p.x * 9.0, p.y * 9.0, 5.0)) * 0.7;
+    let v = p.y * 90.0 + noise(vec3f(p.x * 9.0, p.y * 9.0, 11.0)) * 0.7;
+    let i = floor(u);
+    let j = floor(v);
+    let half = (i + j) * 0.5;
+    let over = half == floor(half);
+    let own = vec2f(u - i, v - j) * 2.0 - 1.0;
+    let e = select(own.yx, own, over);
+    let tone = noise(select(vec3f(j * 7.31 + 0.37, u * 0.055, 9.0), vec3f(i * 7.31 + 0.37, v * 0.055, 3.0), over));
+    return vec2f(tone + ease(0.25, 0.6, tone) * 1.1, (1.0 - e.x * e.x) * (1.0 - 0.55 * e.y * e.y));
 }
 
 fn pores(q: vec3f, b: f32) -> f32 {
@@ -333,14 +334,16 @@ fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
             return vec3f(0.96 + w * 0.09 + cloud(q * 3.0, 3, b * 3.0) * 0.1);
         }
         case 19u: {
-            let u = weave(q, n);
-            return vec3f(0.99 + sin(u.x * 460.0) * sin(u.y * 460.0) * fine(b, 180.0) * 0.08 + slub(u.x, u.y, b) + cloud(q * 3.0, 3, b * 3.0) * 0.05);
+            let k = longer(fine(b, 72.0));
+            var w = vec2f(0.0);
+            if (k > 0.0) { w = woven(q, n); }
+            return vec3f(0.97 + (w.x * 0.11 + (w.y - 0.54) * 0.3) * k + cloud(q * 3.0, 3, b * 3.0) * 0.05);
         }
         case 20u: {
-            let k = fine(b, 76.0);
+            let k = longer(fine(b, 76.0));
             var fold = 0.0;
             if (k > 0.0) { fold = (cracks(q) - 0.74) * k; }
-            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, b) * 0.05);
+            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.05 + fold * 0.5 + crease(q, b) * 0.05);
         }
         case 10u: {
             let h = 0.51 + (stitch(q, n) - 0.51) * fine(b, 36.0);
@@ -372,7 +375,7 @@ fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
             let f = r - year;
             let seen = fine(b, 22.0);
             let late = ease(0.42, 0.93, f) * (1.0 - ease(0.93, 1.0, f)) * seen + 0.27 * (1.0 - seen);
-            let v = 1.03 - late * (0.17 + 0.1 * dice(i32(year), 3, 9)) + dice(i32(year), 1, 4) * 0.025 + sway * 0.1 + hair(vec3f(l * 2.4, a * 130.0, c * 130.0), b, 130.0) * 0.13 + hair(vec3f(l * 1.3, a * 38.0, c * 38.0), b, 38.0) * 0.08 + close(vec3f(l, a, c), b) - pores(vec3f(l, a, c), b) * 0.17;
+            let v = 1.03 - late * (0.17 + 0.1 * dice(i32(year), 3, 9)) + dice(i32(year), 1, 4) * 0.025 + sway * 0.1 + hair(vec3f(l * 2.4, a * 130.0, c * 130.0), b, 130.0) * 0.13 + hair(vec3f(l * 1.3, a * 38.0, c * 38.0), b, 38.0) * 0.08 + close(vec3f(l, a, c), b) - pores(vec3f(l, a, c), b) * 0.17 - ease(0.55, 0.9, abs(n[along])) * (0.16 - hair(vec3f(l * 6.0, a * 60.0, c * 60.0), b, 60.0) * 0.24);
             return vec3f(v, v * (1.0 - late * 0.06), v * (0.98 - late * 0.12));
         }
         case 16u: {
@@ -428,14 +431,16 @@ fn high(who: u32, p: vec3f, n: vec3f, blur: f32) -> f32 {
         }
         case 7u: { return hair(vec3f(q.x * 38.0, q.y * 8.0, q.z * 38.0), b, 38.0) * 0.012; }
         case 20u: {
-            let k = fine(b, 140.0);
+            let k = longer(fine(b, 110.0));
             var fold = 0.0;
-            if (k > 0.0) { fold = cracks(q) * k * 0.0066; }
+            if (k > 0.0) { fold = cracks(q) * k * 0.0045; }
             return fold + crease(q, b) * 0.0032;
         }
         case 19u: {
-            let u = weave(q, n);
-            return sin(u.x * 460.0) * sin(u.y * 460.0) * fine(b, 180.0) * 0.0006 + slub(u.x, u.y, b) * 0.004;
+            let k = longer(fine(b, 72.0));
+            if (k <= 0.0) { return 0.0; }
+            let w = woven(q, n);
+            return w.y * (1.0 + 0.5 * w.x) * k * 0.0016;
         }
         case 8u: {
             let u = weave(q, n);

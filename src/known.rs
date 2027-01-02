@@ -48,13 +48,14 @@ pub const THING: [&str; 42] = ["screen", "screen-start", "screen-skip", "screen-
 const READY: [Row; 3] = [("name", Free), ("colors", Free), ("float", Flag)];
 const MESH: [Row; 3] = [("shape", Free), ("size", Size), ("night", Flag)];
 const MOVES: [Row; 2] = [("name", Free), ("values", Free)];
-const SHAPED: [(Row, &str); 52] = [
+const SHAPED: [(Row, &str); 53] = [
     (("round", Plain), "box cut sweep body"),
     (("tube", Number), "torus pipe rope chain"),
     (("arc", Plain), "torus"),
     (("inner", Plain), "disc"),
     (("air", Plain), "sphere"),
-    (("detail", Whole), "sphere cylinder cone capsule torus disc lathe body pipe mountain"),
+    (("edge", Colour), "cushion"),
+    (("detail", Whole), "cushion sphere cylinder cone capsule torus disc lathe body pipe mountain"),
     (("profile", Free), "lathe"),
     (("does", Free), "hand"),
     (("side", Free), "hand sleeve"),
@@ -76,7 +77,7 @@ const SHAPED: [(Row, &str); 52] = [
     (("length", Plain), "sea plane"),
     (("shore", Flag), "sea plane"),
     (("rings", Free), "sea plane cut cylinder"),
-    (("seed", Number), "mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
+    (("seed", Number), "cushion mountain grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
     (("tones", Free), "grass flowers ferns stones leaves fir hills woods panes curtain sweep cave crystals sphere box cylinder capsule cone torus wedge pyramid body lathe pipe"),
     (("n", Plain), "grass flowers ferns stones leaves fir hills woods curtain cave crystals"),
     (("clear", Plain), "grass flowers ferns stones cave crystals"),

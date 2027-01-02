@@ -153,15 +153,15 @@ static float3 hide(float3 q) {
 
 constant float2 SMEAR[7] = {{-0.45f, 0.054f}, {-0.3f, 0.123f}, {-0.15f, 0.203f}, {0.0f, 0.24f}, {0.15f, 0.203f}, {0.3f, 0.123f}, {0.45f, 0.054f}};
 
-static float yarn(float a, float b, float z) {
-    float v = noise(float3(a * 150.0f, b * 5.0f, z));
-    return v * 0.07f + smooth(0.28f, 0.5f, v) * 0.1f;
-}
-
-static float slub(float x, float y, float b) {
-    float k = fine(b, 150.0f), far = fine(b, 46.0f);
-    float near = k > 0.0f ? (yarn(x, y, 3.0f) + yarn(y, x, 9.0f)) * k : 0.0f;
-    return far > 0.0f ? near + (noise(float3(x * 46.0f, y * 3.0f, 5.0f)) + noise(float3(x * 3.0f, y * 46.0f, 7.0f))) * far * 0.045f : near;
+static float longer(float k) { return k * (2.0f - k); }
+static float2 woven(float3 q, float3 n) {
+    float2 p = bricks(q, n);
+    float u = p.x * 90.0f + noise(float3(p.x * 9.0f, p.y * 9.0f, 5.0f)) * 0.7f, v = p.y * 90.0f + noise(float3(p.x * 9.0f, p.y * 9.0f, 11.0f)) * 0.7f;
+    float i = floor(u), j = floor(v), middle = (i + j) * 0.5f;
+    bool over = middle == floor(middle);
+    float2 own = float2(u - i, v - j) * 2.0f - 1.0f, e = over ? own : own.yx;
+    float tone = noise(over ? float3(i * 7.31f + 0.37f, v * 0.055f, 3.0f) : float3(j * 7.31f + 0.37f, u * 0.055f, 9.0f));
+    return float2(tone + smooth(0.25f, 0.6f, tone) * 1.1f, (1.0f - e.x * e.x) * (1.0f - 0.55f * e.y * e.y));
 }
 
 static float grain(float3 q, float b) {
@@ -257,13 +257,14 @@ static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
             return float3(0.96f + w * 0.09f + cloud(q * 3.0f, 3, b * 3.0f) * 0.1f);
         }
         case 19: {
-            float2 u = abs(n.y) > 0.7f ? q.xz : float2(q.x + q.z, q.y);
-            return float3(0.99f + fast::sin(u.x * 460.0f) * fast::sin(u.y * 460.0f) * fine(b, 180.0f) * 0.08f + slub(u.x, u.y, b) + cloud(q * 3.0f, 3, b * 3.0f) * 0.05f);
+            float k = longer(fine(b, 72.0f));
+            float2 w = k > 0.0f ? woven(q, n) : float2(0.0f);
+            return float3(0.97f + (w.x * 0.11f + (w.y - 0.54f) * 0.3f) * k + cloud(q * 3.0f, 3, b * 3.0f) * 0.05f);
         }
         case 20: {
-            float k = fine(b, 76.0f);
+            float k = longer(fine(b, 76.0f));
             float fold = k > 0.0f ? (cracks(q) - 0.74f) * k : 0.0f;
-            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.1f + fold * 0.5f + crease(q, b) * 0.05f);
+            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.05f + fold * 0.5f + crease(q, b) * 0.05f);
         }
         case 10: {
             float h = 0.51f + (stitch(q, n) - 0.51f) * fine(b, 36.0f);
@@ -290,7 +291,7 @@ static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
             r += cloud(float3(r * 0.45f, 7.3f, 3.1f), 1, 0.0f) * 1.1f;
             float year = floor(r), f = r - year, seen = fine(b, 22.0f);
             float late = smooth(0.42f, 0.93f, f) * (1.0f - smooth(0.93f, 1.0f, f)) * seen + 0.27f * (1.0f - seen);
-            float v = 1.03f - late * (0.17f + 0.1f * dice(int(year), 3, 9)) + dice(int(year), 1, 4) * 0.025f + sway * 0.1f + hair(float3(l * 2.4f, a * 130.0f, c * 130.0f), b, 130.0f) * 0.13f + hair(float3(l * 1.3f, a * 38.0f, c * 38.0f), b, 38.0f) * 0.08f + close(float3(l, a, c), b) - grain(float3(l, a, c), b) * 0.17f;
+            float v = 1.03f - late * (0.17f + 0.1f * dice(int(year), 3, 9)) + dice(int(year), 1, 4) * 0.025f + sway * 0.1f + hair(float3(l * 2.4f, a * 130.0f, c * 130.0f), b, 130.0f) * 0.13f + hair(float3(l * 1.3f, a * 38.0f, c * 38.0f), b, 38.0f) * 0.08f + close(float3(l, a, c), b) - grain(float3(l, a, c), b) * 0.17f - smooth(0.55f, 0.9f, abs(n[th.along])) * (0.16f - hair(float3(l * 6.0f, a * 60.0f, c * 60.0f), b, 60.0f) * 0.24f);
             return float3(v, v * (1.0f - late * 0.06f), v * (0.98f - late * 0.12f));
         }
         case 16: {
@@ -338,12 +339,13 @@ static float high(const device Thing &th, float3 p, float3 n, float blur) {
         }
         case 7: return hair(float3(q.x * 38.0f, q.y * 8.0f, q.z * 38.0f), b, 38.0f) * 0.012f;
         case 20: {
-            float k = fine(b, 140.0f);
-            return (k > 0.0f ? cracks(q) * k * 0.0066f : 0.0f) + crease(q, b) * 0.0032f;
+            float k = longer(fine(b, 110.0f));
+            return (k > 0.0f ? cracks(q) * k * 0.0045f : 0.0f) + crease(q, b) * 0.0032f;
         }
         case 19: {
-            float2 u = abs(n.y) > 0.7f ? q.xz : float2(q.x + q.z, q.y);
-            return fast::sin(u.x * 460.0f) * fast::sin(u.y * 460.0f) * fine(b, 180.0f) * 0.0006f + slub(u.x, u.y, b) * 0.004f;
+            float k = longer(fine(b, 72.0f));
+            float2 w = k > 0.0f ? woven(q, n) : float2(0.0f);
+            return w.y * (1.0f + 0.5f * w.x) * k * 0.0016f;
         }
         case 8: {
             float2 u = abs(n.y) > 0.7f ? q.xz : float2(q.x + q.z, q.y);

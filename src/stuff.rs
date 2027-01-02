@@ -35,7 +35,7 @@ const OF: [(&str, &str); 12] = [
     ("paper", "book cardboard-box box gift shopping-bag bag takeaway-cup envelope receipt calendar ticket tag price-tag"),
     ("rubber", "basketball sneaker boot tennis-racket tyre"),
     ("leather", "football"),
-    ("cloth", "teddy-bear backpack sofa bed armchair sock mitten hat dress shirt flag umbrella tent yoga-mat dog cat beanie yarn t-shirt bird"),
+    ("cloth", "teddy-bear backpack sofa cushion bed armchair sock mitten hat dress shirt flag umbrella tent yoga-mat dog cat beanie yarn t-shirt bird"),
     ("food", "loaf burger pizza ice-cream icecream donut birthday-cake cake apple cupcake croissant sushi noodles flower leaf sunflower ice-lolly bouquet bush"),
     ("air", "balloon beach-ball"),
 ];

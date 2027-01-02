@@ -515,13 +515,25 @@ fn hide(q: V3) -> V3 {
     [q[0] * 0.8 + q[2] * 0.6, q[1] * 0.8 - q[0] * 0.36 + q[2] * 0.48, q[2] * 0.64 - q[1] * 0.6 - q[0] * 0.48].map(|v| v * 76.0)
 }
 
-fn slub(x: f32, y: f32, k: f32, far: f32) -> f32 {
-    let thread = |a: f32, b: f32, z: f32| {
-        let v = noise([a * 150.0, b * 5.0, z]);
-        v * 0.07 + smooth(0.28, 0.5, v) * 0.1
-    };
-    let near = if k > 0.0 { (thread(x, y, 3.0) + thread(y, x, 9.0)) * k } else { 0.0 };
-    if far > 0.0 { near + (noise([x * 46.0, y * 3.0, 5.0]) + noise([x * 3.0, y * 46.0, 7.0])) * far * 0.045 } else { near }
+fn longer(k: f32) -> f32 {
+    k * (2.0 - k)
+}
+
+fn faced(q: V3, n: V3) -> (f32, f32) {
+    let m = n.map(f32::abs);
+    if m[1] > m[0] && m[1] > m[2] { (q[0], q[2]) } else if m[0] > m[2] { (q[2], q[1]) } else { (q[0], q[1]) }
+}
+
+fn woven(q: V3, n: V3) -> [f32; 2] {
+    let (x, y) = faced(q, n);
+    let (u, v) = (x * 90.0 + noise([x * 9.0, y * 9.0, 5.0]) * 0.7, y * 90.0 + noise([x * 9.0, y * 9.0, 11.0]) * 0.7);
+    let (i, j) = (u.floor(), v.floor());
+    let (a, c) = ((u - i) * 2.0 - 1.0, (v - j) * 2.0 - 1.0);
+    let half = (i + j) * 0.5;
+    let over = half == half.floor();
+    let [id, along, z, a, c] = if over { [i, v, 3.0, a, c] } else { [j, u, 9.0, c, a] };
+    let tone = noise([id * 7.31 + 0.37, along * 0.055, z]);
+    [tone + smooth(0.25, 0.6, tone) * 1.1, (1.0 - a * a) * (1.0 - 0.55 * c * c)]
 }
 
 fn cracks(q: V3) -> f32 {
@@ -551,8 +563,7 @@ fn crease(q: V3, k: f32, held: &mut Option<Cube>) -> f32 {
 }
 
 fn stitch(q: V3, n: V3) -> f32 {
-    let m = n.map(f32::abs);
-    let (x, y) = if m[1] > m[0] && m[1] > m[2] { (q[0], q[2]) } else if m[0] > m[2] { (q[2], q[1]) } else { (q[0], q[1]) };
+    let (x, y) = faced(q, n);
     let u = x * 14.0;
     let e = ((u - u.floor()) * 2.0 - 1.0).abs();
     let v = y * 18.0 - e * 0.9;
@@ -819,9 +830,9 @@ impl Surface {
                 grey(0.96 + w * 0.09 + cloud(q.map(|v| v * 3.0), 3, b * 3.0) * 0.1)
             }
             Skin::Linen => {
-                let (x, y) = if n[1].abs() > 0.7 { (q[0], q[2]) } else { (q[0] + q[2], q[1]) };
-                let w = wave(x * 460.0) * wave(y * 460.0) * fine(180.0);
-                grey(0.99 + w * 0.08 + slub(x, y, fine(150.0), fine(46.0)) + cloud(q.map(|v| v * 3.0), 3, b * 3.0) * 0.05)
+                let k = longer(fine(72.0));
+                let [tone, high] = if k > 0.0 { woven(q, n) } else { [0.0; 2] };
+                grey(0.97 + (tone * 0.11 + (high - 0.54) * 0.3) * k + cloud(q.map(|v| v * 3.0), 3, b * 3.0) * 0.05)
             }
             Skin::Rock => {
                 let big = cloud(q.map(|v| v * 2.2), 5, b * 2.2);
@@ -841,9 +852,9 @@ impl Surface {
                 grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.22 + fold * 0.15)
             }
             Skin::Worn => {
-                let k = fine(76.0);
+                let k = longer(fine(76.0));
                 let fold = if k > 0.0 { (cracks(q) - 0.74) * k } else { 0.0 };
-                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, fine(18.0), &mut None) * 0.05)
+                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.05 + fold * 0.5 + crease(q, fine(18.0), &mut None) * 0.05)
             }
             Skin::Turned => {
                 let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -857,7 +868,7 @@ impl Surface {
                 let year = r.floor();
                 let f = r - year;
                 let late = smooth(0.42, 0.93, f) * (1.0 - smooth(0.93, 1.0, f)) * fine(22.0) + 0.27 * (1.0 - fine(22.0));
-                let v = 1.03 - late * (0.17 + 0.1 * cell(year as i32, 3, 9)) + cell(year as i32, 1, 4) * 0.025 + sway * 0.1 + hair([l * 2.4, a * 130.0, c * 130.0], 130.0) * 0.13 + hair([l * 1.3, a * 38.0, c * 38.0], 38.0) * 0.08 + close([l, a, c], b) - grain([l, a, c], fine(128.0)) * 0.17;
+                let v = 1.03 - late * (0.17 + 0.1 * cell(year as i32, 3, 9)) + cell(year as i32, 1, 4) * 0.025 + sway * 0.1 + hair([l * 2.4, a * 130.0, c * 130.0], 130.0) * 0.13 + hair([l * 1.3, a * 38.0, c * 38.0], 38.0) * 0.08 + close([l, a, c], b) - grain([l, a, c], fine(128.0)) * 0.17 - smooth(0.55, 0.9, n[self.long].abs()) * (0.16 - hair([l * 6.0, a * 60.0, c * 60.0], 60.0) * 0.24);
                 [v, v * (1.0 - late * 0.06), v * (0.98 - late * 0.12)]
             }
             Skin::Vein => {
@@ -910,8 +921,9 @@ impl Surface {
             }
             Skin::Grass => noise_in([q[0] * 38.0, q[1] * 8.0, q[2] * 38.0], &mut held[0]) * fine(38.0) * 0.012,
             Skin::Linen => {
-                let (x, y) = if n[1].abs() > 0.7 { (q[0], q[2]) } else { (q[0] + q[2], q[1]) };
-                wave(x * 460.0) * wave(y * 460.0) * fine(180.0) * 0.0006 + slub(x, y, fine(150.0), fine(46.0)) * 0.004
+                let k = longer(fine(72.0));
+                let [tone, high] = if k > 0.0 { woven(q, n) } else { [0.0; 2] };
+                high * (1.0 + 0.5 * tone) * k * 0.0016
             }
             Skin::Fabric => {
                 let (x, y) = if n[1].abs() > 0.7 { (q[0], q[2]) } else { (q[0] + q[2], q[1]) };
@@ -923,8 +935,8 @@ impl Surface {
             Skin::Velvet => 0.0,
             Skin::Leather if fine(76.0) > 0.0 => smooth(0.0, 0.46, noise_in(hide(q), &mut held[0]).abs()) * fine(76.0) * 0.0015,
             Skin::Worn => {
-                let k = fine(140.0);
-                let fold = if k > 0.0 { cracks(q) * k * 0.0066 } else { 0.0 };
+                let k = longer(fine(110.0));
+                let fold = if k > 0.0 { cracks(q) * k * 0.0045 } else { 0.0 };
                 fold + crease(q, fine(18.0), &mut held[0]) * 0.0032
             }
             Skin::Timber => noise_in([l * 2.4, a * 130.0, c * 130.0], &mut held[0]) * fine(130.0) * 0.0004 - pore([l, a, c], b, &mut held[1]) * 0.0005,
@@ -2590,6 +2602,7 @@ pub struct World {
 
 pub mod keep;
 mod press;
+mod cushion;
 mod pour;
 pub mod carry;
 pub mod rest;
@@ -3693,7 +3706,7 @@ fn shape(kind: &str, size: [f32; 3], n: usize, tube: f32, round: f32, arc: f32) 
             }
             caps = Some(side);
         }
-        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain, sweep, cave or crystals")),
+        _ => return Err(format!("shape=\"{kind}\" is not known. Use box, sphere, cylinder, capsule, cone, torus, disc (flat, inner=\"0.6\" makes it a ring), wedge, pyramid, cushion, plane, lathe (with profile=), body (with cuts=), mountain, flag, sea, pipe (with path=), leaf, cut (with d=), grass, flowers, ferns, stones, leaves, fir, hills, woods, panes, curtain, sweep, cave or crystals")),
     }
     if kind == "torus" && arc < 360.0 {
         let small = w * tube;
@@ -3742,7 +3755,7 @@ fn line_of(e: scraper::ElementRef) -> Option<String> {
 fn named(e: scraper::ElementRef) -> &'static str {
     let tag = e.value().name();
     let kind = if tag == "mesh" { e.value().attr("shape").unwrap_or("box") } else { tag };
-    ["sphere", "cylinder", "capsule", "cone", "torus", "disc", "wedge", "pyramid", "plane", "lathe", "body", "pipe", "leaf", "cut", "mountain", "flag", "rope", "chain", "cloth", "sea", "hand", "sleeve", "limb", "strand", "text", "model", "flame", "particles"].into_iter().chain(crate::scenery::SHAPES).find(|k| *k == kind).unwrap_or("box")
+    ["sphere", "cylinder", "capsule", "cone", "torus", "disc", "wedge", "pyramid", "cushion", "plane", "lathe", "body", "pipe", "leaf", "cut", "mountain", "flag", "rope", "chain", "cloth", "sea", "hand", "sleeve", "limb", "strand", "text", "model", "flame", "particles"].into_iter().chain(crate::scenery::SHAPES).find(|k| *k == kind).unwrap_or("box")
 }
 
 pub type Lettered = (vello_cpu::kurbo::BezPath, Vec<(String, vello_cpu::kurbo::BezPath)>);
@@ -4201,6 +4214,14 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                     "sleeve" => crate::palm::sleeve(size[0], g("side") == Some("left")),
                     "raw" => raw(g("data-raw").unwrap_or("")).map_err(|x| format!("{place} {x}"))?,
                     k if crate::scenery::SHAPES.contains(&k) => crate::scenery::shape(k, size, &g, &colour).map_err(|x| format!("{place} {x}"))?,
+                    "cushion" => {
+                        let sewn = g("edge").map(colour).transpose().map_err(|x| format!("{place} edge: {x}"))?;
+                        let mut made = cushion::cushion(size, detail, g("seed").and_then(|v| v.parse().ok()).unwrap_or(1.0), sewn.is_some());
+                        if let Some(c) = sewn {
+                            made.mats[1].color = c;
+                        }
+                        made
+                    }
                     "mountain" => mountain(size, g("detail").map_or(110, |_| detail), g("seed").and_then(|v| v.parse().ok()).unwrap_or(1.0)),
                     _ => shape(kind, size, detail, tube, round, arc).map_err(|x| format!("{place} {x}"))?,
                 }
@@ -4265,7 +4286,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         let grown = tag == "mesh" && g("shape").is_some_and(|k| crate::scenery::SHAPES.contains(&k));
         let dyed = g("shape") == Some("raw") && mesh.mats.len() > 1;
         if let Some(cv) = g("color").filter(|_| !grown && !dyed) {
-            let keep = if tag == "text" && g("edge").is_some() || limb.is_some() { 1 } else { usize::MAX };
+            let keep = if (tag == "text" || g("shape") == Some("cushion")) && g("edge").is_some() || limb.is_some() { 1 } else { usize::MAX };
             let c = if let Some(s) = formula::tracked(cv.trim()) {
                 let seen = formula::steps(s).into_iter().filter_map(|(t, v)| v.map(|v| colour(v.trim()).map(|c| (t, c)))).collect::<Result<Vec<_>, _>>().map_err(|m| format!("{place} color: {m}"))?;
                 let fps = formula::CLOCK.get().0;
@@ -8715,7 +8736,7 @@ pub fn schema() -> serde_json::Value {
         "units": "y is up, floor 0, 1 unit: one object. pos, turn (degrees), scale: \"x y z\". pos: bottom of thing model text flame lathe cut pressed mountain; middle of box, torus, plain: y = half their height",
         "formulas": "turn=\"0 {t*40} 0\". Also pos scale opacity sway, mesh size bend wave, light to reach cone beam, light, flame power, particles rate speed spread size, model speed, shot angle height look far, camera look fov sun haze spot stars, joints",
         "world": {"light": "day golden studio soft product food beauty night space: sets sun to spot", "sun": "x y z", "sunlight, sky, ground": "colours", "background": "#a, sky #above #horizon, sky:name (photo)", "haze": "distance", "stars": "0-6", "finish": "filmed: real metal", "spot": "pool of light", "window": "sunlit 3x3 panes, blinds or door; window-on, -size \"w h\", -soft 2", "wet": "0 to 1", "focus": "soft: far blurs", "camera, look": "x y z, if no shot", "orbit": "8s", "fov": "35", "shadows": "off", "aa": "1-4"},
-        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera", "over": "seconds", "angle, by": "degrees", "height": "low eye high top, degrees", "clear": "top 30%, left 45%, words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s, words", "time": "seconds, 0 cuts, or through", "still": "stays", "drift": "degrees/s", "look, far": "0 1 0, 8"},
+        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera", "over": "seconds", "angle, by": "degrees", "height": "low eye high top, degrees", "clear": "top 30%, left 45%, words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s, words", "time": "seconds, 0 cuts, through", "still": "stays", "drift": "degrees/s", "look, far": "0 1 0, 8"},
         "mood": "<mood at=\"3s\" over=\"4s\" light=\"golden\"/> or sun to spot",
         "morph": "<morph on=\"ball\" to=\"vase\" at=\"2s\"/>",
         "coat": "<coat on color at over way edge/>",
@@ -8723,7 +8744,7 @@ pub fn schema() -> serde_json::Value {
         "press": "<press on by soft/>: dent",
         "set": "<set name=\"meadow\" colors seed without light wind/> postyframes sets",
         "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> smartphone, laptop: screen=\"app.mp4\" (or .png; screen-start -skip -loop -volume -glare -fit=contain) or <skin> inside. postyframes things 3d [name]",
-        "mesh": {"shape": {"box": "round=0.08", "torus": "tube=0.1 arc=180", "disc": "inner=0.6", "for places": "grass flowers ferns stones (n, tones, clear) leaves fir hills woods curtain sweep", "lathe": "profile=\"radius height, …\"", "body": "cuts=\"x wide high lift, …\" round", "limb": "path=\"#body 0.3 1 0, #cup\" size bend tip; strand: many bends, wave curl", "pipe": "path=\"x y z, …\" tube sharp", "leaf": "bend", "cut": "d=\"M0 0 …\" round", "pressed": "d=outline, then shapes, deep=0.04 ink=#floor", "mountain": "seed snow", "cloth, rope, chain": "moves=\"flag\": guide falls", "flag": "wave wind", "sea": "length wind shore", "plain": "sphere cylinder capsule cone wedge pyramid plane"}, "size": "wide high deep", "detail": "8 to 256", "surface": surfaces, "wet": "plane", "grain": "pattern size", "texture": "label.png", "fur": "0.03", "flat": "sharp faces", "thin": "light passes", "inside it": "<skin width=\"1024\" height=\"512\">HTML</skin>"},
+        "mesh": {"shape": {"box": "round=0.08", "torus": "tube=0.1 arc=180", "disc": "inner=0.6", "for places": "grass flowers ferns stones (n, tones, clear) leaves fir hills woods curtain sweep", "lathe": "profile=\"radius height, …\"", "body": "cuts=\"x wide high lift, …\" round", "limb": "path=\"#body 0.3 1 0, #cup\" size bend tip; strand: bends, wave curl", "pipe": "path=\"x y z, …\" tube sharp", "leaf": "bend", "cut": "d=\"M0 0 …\" round", "pressed": "d=outline, then shapes, deep=0.04 ink=#floor", "mountain": "seed snow", "cloth, rope, chain": "moves=\"flag\": guide falls", "flag": "wave wind", "sea": "length wind shore", "plain": "sphere cylinder capsule cone wedge pyramid plane cushion (edge)"}, "size": "wide high deep", "detail": "8 to 256", "surface": surfaces, "wet": "plane", "grain": "pattern size", "texture": "label.png", "fur": "0.03", "flat": "facets", "thin": "light passes", "inside it": "<skin width=\"1024\" height=\"512\">HTML</skin>"},
         "mesh, model, text": {"color": "#a, or #a #b {ramp(t, 1, 2)}", "shine, metal, opacity": "0 to 1", "glass": "water/juice", "glow": "bright, or {0 to 1}", "from, to": "seconds/words", "avoid": "words: keeps off", "id": "name"},
         "path": "on any thing: path=\"0 0 0, 3 0 1 2s, #id\" time at loop ease, turn: faces its way (front +x), lean: into curves, ground: over hills. A point twice waits. {travelled}",
         "model": "<model src=\"x.glb\" play=\"Run, Walk 6s\" speed=\"1\"/> 1 unit large; fit=\"none\": own size. does=\"walk, look #a 2s, hold #a 3s\": steps under its path",
