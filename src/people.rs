@@ -360,7 +360,8 @@ impl Trip {
     fn travelled(&self, ph: f64) -> f64 {
         let n = self.steps as f64;
         let steps = if ph <= 1.0 { ph * ph / 2.0 } else if ph < n { ph - 0.5 } else { n - (n + 1.0 - ph).powi(2) / 2.0 };
-        steps.clamp(0.0, n) * (self.to - self.from).abs() / n
+        let ahead = if self.run { 0.25 * soft(ph / 1.5).min(soft((n - ph) / 1.5)) } else { 0.0 };
+        (steps + ahead).clamp(0.0, n) * (self.to - self.from).abs() / n
     }
 }
 
@@ -396,11 +397,12 @@ impl Person {
             view = 1.0 - much * if w.run { 0.6 } else { 0.55 };
             front *= 1.0 - much;
             lean = much * if w.run { 16.0 } else if w.hurry { 13.0 } else { 3.0 };
-            let high = if w.run { 0.04 - 0.14 * (2.0 * PI * (ph + 0.1)).cos() } else { -0.05 * long * (2.0 * PI * ph).cos() };
+            let high = if w.run { 0.13 * (2.0 * PI * (ph + 0.16)).cos() - 0.02 } else { -0.05 * long * (2.0 * PI * ph).cos() };
             hip = Point::new(0.0, -3.295 + 0.025 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
-            let (s, l) = (-(PI * ph).cos() * much * long, -(PI * (ph - 0.13)).cos() * much * long);
+            let beat = if w.run { ph + 0.16 } else { ph };
+            let (s, l) = (-(PI * beat).cos() * much * long, -(PI * (beat - 0.13)).cos() * much * long);
             let swing = if w.run {
                 [Arm { up: -14.0 - 46.0 * s, bend: 90.0 - 24.0 * l, hand: FIST }, Arm { up: -12.0 + 46.0 * s, bend: 90.0 + 24.0 * l, hand: FIST }]
             } else {
