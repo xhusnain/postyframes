@@ -83,6 +83,10 @@ struct Actor {
     near: String,
 }
 
+fn since(now: &[String], before: usize) -> usize {
+    if before > now.len() { 0 } else { before }
+}
+
 struct Mark {
     lets: usize,
     props: usize,
@@ -1685,7 +1689,7 @@ impl Stage<'_> {
     fn link(&mut self, was: &Mark, i: usize, caused: bool) {
         let mut spans: Vec<(f64, f64)> = self.lets[was.lets..].iter().flat_map(|l| crate::plot::times(&l.1)).collect();
         for (a, m) in self.cast.iter().zip(&was.cast) {
-            (0..6).for_each(|k| spans.extend(a.go[k][m.0[k]..].iter().flat_map(|g| crate::plot::times(g))));
+            (0..6).for_each(|k| spans.extend(a.go[k][since(&a.go[k], m.0[k])..].iter().flat_map(|g| crate::plot::times(g))));
         }
         let moves = self.cast.get(i).zip(was.cast.get(i)).is_some_and(|(a, m)| (0..6).any(|k| a.go[k].len() > m.0[k]) || a.grow != m.1 || a.joints.iter().any(|j| !["light", "power", "fire", "lit", "flame", "spin", "wheel"].contains(&j.0.as_str()) && !m.2.contains(j)));
         let tail = self.props[was.props..].to_string();
@@ -1727,7 +1731,8 @@ impl Stage<'_> {
             for (k, a) in self.cast.iter_mut().enumerate() {
                 let Some(m) = was.cast.get(k) else { continue };
                 for n in 0..6 {
-                    a.go[n][m.0[n]..].iter_mut().for_each(|g| *g = crate::plot::shift(g, base, &name));
+                    let from = since(&a.go[n], m.0[n]);
+                    a.go[n][from..].iter_mut().for_each(|g| *g = crate::plot::shift(g, base, &name));
                 }
                 if let Some(v) = a.from.filter(|_| a.from != m.3) {
                     let d = v.abs() - base;

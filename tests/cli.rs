@@ -24726,3 +24726,13 @@ fn a_draft_asks_only_for_what_has_an_empty_place_in_the_film() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn a_thing_that_moves_first_and_then_pours_still_gets_a_draft() {
+    let d = temp("moves-then-pours");
+    for seen in ["A blue kettle stands on a stove next to two cups. The kettle whistles and steam comes out. A woman lifts the kettle and pours.", "A kettle rocks on a table beside a cup. Then the kettle pours."] {
+        let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", seen);
+        assert!(film.contains("<world") && film.contains("id=\"kettle\""), "{said}\n{film}");
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
