@@ -44,6 +44,16 @@ const even = path.replace(/round\s+([\d.]+)px\s+([\d.]+)px\s+([\d.]+)px\s+([\d.]
 if (even !== path) e.style.clipPath = even;
 }
 }
+for (const e of document.querySelectorAll("[style]")) {
+const all = e.style.cssText;
+if (!/\dch\b/.test(all)) continue;
+const cs = getComputedStyle(e), family = String(cs.fontFamily).replace(/var\((--[\w-]+)[^)]*\)/g, (_, n) => n + cs.getPropertyValue(n));
+const wide = /mono|code|courier|consol|menlo/i.test(family) ? 0.6 : 0.5;
+for (const d of all.split(";")) {
+const i = d.indexOf(":"), v = d.slice(i + 1).trim();
+if (i > 0 && /\dch\b/.test(v)) e.style.setProperty(d.slice(0, i).trim(), v.replace(/(-?[\d.]+)ch\b/g, (_, n) => `${+(n * wide).toFixed(3)}em`));
+}
+}
 for (const e of clips) e.classList.toggle("pf-off", t < e.getAttribute("data-pf-from") - 1e-6 || t >= e.getAttribute("data-pf-to") - 1e-6);
 });
 })();"#;
@@ -768,6 +778,63 @@ fn evened(film: &str) -> String {
     out
 }
 
+fn measured(text: &str) -> bool {
+    text.match_indices("ch").any(|(i, _)| text[..i].ends_with(|c: char| c.is_ascii_digit() || c == '}') && !text[i + 2..].starts_with(|c: char| c.is_alphanumeric()))
+}
+
+fn in_ems(value: &str, wide: f64) -> String {
+    let (mut out, mut from) = (String::new(), 0);
+    for (i, _) in value.match_indices("ch") {
+        let start = value[from..i].rfind(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).map_or(from, |k| from + k + value[from + k..].chars().next().map_or(1, char::len_utf8));
+        let Some(n) = value[start..i].parse::<f64>().ok().filter(|_| !value[i + 2..].starts_with(|c: char| c.is_alphanumeric())) else { continue };
+        out += &value[from..start];
+        out += &format!("{}em", short(n * wide));
+        from = i + 2;
+    }
+    out + &value[from..]
+}
+
+fn ems(mut film: String) -> String {
+    let doc = scraper::Html::parse_document(&film);
+    let Ok(styles) = scraper::Selector::parse("style") else { return film };
+    let mut rules: Vec<(String, String)> = vec![];
+    for sheet in doc.select(&styles) {
+        pieces(&sheet.text().collect::<String>(), |head, body| {
+            if let Some(body) = body.filter(|_| !head.starts_with('@')) {
+                rules.push((head.to_string(), body.to_string()));
+            }
+        });
+    }
+    let named = |body: &str| {
+        let mut family = declared(body, "font-family").or_else(|| declared(body, "font"))?;
+        if let Some(name) = family.split_once("var(").and_then(|x| x.1.split([')', ',']).next()).map(str::to_string) {
+            family += &rules.iter().rev().find_map(|r| declared(&r.1, name.trim())).unwrap_or_default();
+        }
+        let family = family.to_lowercase();
+        Some(["mono", "code", "courier", "consol", "menlo"].iter().any(|w| family.contains(w)))
+    };
+    let fonts: Vec<(scraper::Selector, bool)> = rules.iter().filter_map(|r| Some((scraper::Selector::parse(&r.0).ok()?, named(&r.1)?))).collect();
+    let wide = |e: scraper::ElementRef| {
+        let mono = std::iter::once(e).chain(e.ancestors().filter_map(scraper::ElementRef::wrap)).find_map(|a| a.value().attr("style").and_then(named).or_else(|| fonts.iter().rev().find(|f| f.0.matches(&a)).map(|f| f.1)));
+        if mono == Some(true) { 0.6 } else { 0.5 }
+    };
+    let mut changes: Vec<(String, String)> = vec![];
+    for (head, body) in rules.iter().filter(|r| measured(&r.1)) {
+        let found = named(body).map(|mono| if mono { 0.6 } else { 0.5 }).or_else(|| scraper::Selector::parse(head).ok().and_then(|s| doc.select(&s).next()).map(wide));
+        changes.push((format!("{{{body}}}"), format!("{{{}}}", in_ems(body, found.unwrap_or(0.5)))));
+    }
+    let Ok(inline) = scraper::Selector::parse("[style]") else { return film };
+    for e in doc.select(&inline) {
+        if let Some(old) = e.value().attr("style").filter(|v| measured(v)) {
+            changes.push((format!("style=\"{old}\""), format!("style=\"{}\"", in_ems(old, wide(e)))));
+        }
+    }
+    for (old, new) in changes {
+        film = film.replacen(&old, &new, 1);
+    }
+    film
+}
+
 fn search(dir: &Path, name: &str, deep: usize) -> Option<String> {
     let mut all: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().take(2000).collect();
     all.sort_by_key(|e| e.file_name());
@@ -868,6 +935,10 @@ pub fn start(index: &Path, to: &Path) -> Result<String, String> {
         room.report.lose("rounded clips with four corner sizes (inset(… round a b c d)): all corners get the largest");
     }
     film = evened(&film);
+    if measured(&film) {
+        room.report.change("ch, the width of a 0, taken as 0.6em in a monospace font and 0.5em in others");
+        film = ems(film);
+    }
     let lines = serde_json::to_string(&room.timelines).unwrap_or("[]".into()).replace("</", "<\\/");
     film += &format!("\n<script>\n{}\n</script>\n</scene>\n</film>\n", SHIM.replace("TIMELINES", &lines));
     for (from, to) in &room.fonts {

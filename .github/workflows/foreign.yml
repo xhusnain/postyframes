@@ -1,0 +1,84 @@
+name: foreign
+on:
+  push:
+    branches: [help/cards]
+permissions:
+  contents: read
+concurrency:
+  group: foreign-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install the fixed Rust
+        id: rust
+        run: |
+          rustup toolchain install --no-self-update
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: built-libraries-${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
+          restore-keys: |
+            built-libraries-${{ hashFiles('Cargo.lock') }}-
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
+      - run: CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
+      - name: Bring in the foreign projects
+        shell: bash
+        run: |
+          pf=$PWD/target/release/postyframes
+          work=$RUNNER_TEMP/foreign
+          seen=$PWD/seen
+          mkdir -p "$work" "$seen"
+          get() {
+            git init -q "$work/$1"
+            git -C "$work/$1" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+            git -C "$work/$1" checkout -q FETCH_HEAD
+          }
+          get jevgrep nassim-arifette/jevgrep 78f105ffe3748349d73a432afb98a16f42f4d549
+          get skerry DRAGOX7/skerry 0263ad361eef33b56ed1e4a9dd70923ebf7a70df
+          get emaki N283T/emaki 727f1cd0d1e624aa55366108cf9bc00538ef75d7
+          get perfekt lekterable/perfekt ecbf9089646c45570aa4691020c698a30daa8225
+          get glyphdown SawyerHood/glyphdown faf98d07c1aa939a3ee5b3d29cc600bde12a38e6
+          get secureinput r69shabh/secureinput afaf2d35b564b7eaa564fbb628809c2575f7a4fe
+          get reel erickcxc/remotion-showcase-reel 8713442f8f24de51067f7373da9fbf793687226a
+          get creativly naveen-annam/creativly.ai-brand-video-remotion 3b16948cc68df78870c52b2ed9620adeecd28a32
+          get heron hallee9000/heron-handoff ca71fe3ad32bdb53317b9ee6af114aaab8e2de44
+          get mntn shagil786/FigmaForge 842f476a44946fc576e22057602137ab106c7bf7
+          get tasks Tomdieu/FigmaToReact 91b0a39538d9f3d4196332c18067eec7d5cee94a
+          get izum fedorabakumets/telegram-bot-builder 47240ddb60fdad23d809224bd90d2bae840e62c4
+          curl -sfL -o "$work/perfekt/demo/gsap.min.js" https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js
+          one() {
+            mkdir -p "$seen/$1" "$work/out/$1"
+            echo "=== $1"
+            timeout 900 "$pf" start "$work/$2" -o "$work/out/$1/film.html" > "$seen/$1/start.txt" 2>&1 || echo "start ended with $?"
+            timeout 900 "$pf" check "$work/out/$1/film.html" > "$seen/$1/check.txt" 2>&1 || true
+            timeout 900 "$pf" sheet "$work/out/$1/film.html" -o "$seen/$1.png" > "$seen/$1/sheet.txt" 2>&1 || echo "no sheet"
+            grep -E '^(Wrote|The film|- )' "$seen/$1/start.txt" | cut -c1-200 || true
+            grep -E '[0-9]+ errors?, ' "$seen/$1/check.txt" | grep -oE '[0-9]+ errors?, [0-9]+ warnings?' || true
+          }
+          one jevgrep jevgrep/demo/video
+          one skerry skerry/videos/skerry-launch
+          one emaki emaki/ecfp
+          one perfekt perfekt/demo
+          one glyphdown glyphdown/trailer
+          one secureinput secureinput/launch-video
+          one reel reel
+          one creativly creativly
+          one heron heron/public/data/file.json
+          one mntn mntn/mntn_landing.json
+          one tasks tasks/atl_help/response.json
+          one izum izum/logs/figma-raw.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: foreign
+          path: seen
+          retention-days: 5
