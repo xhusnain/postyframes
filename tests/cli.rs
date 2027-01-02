@@ -23945,3 +23945,59 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
     assert!(said.contains("note.svg: another file of this name"), "{said}");
     assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
 }
+
+#[test]
+fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_them() {
+    let d = temp("unparted");
+    let f = d.join("f.html");
+    let check = |body: &str| {
+        std::fs::write(&f, format!(r#"<film width="640" height="360"><scene duration="2s">{body}</scene></film>"#)).unwrap();
+        run(&["check", f.to_str().unwrap()])
+    };
+    let row = |style: &str, inside: &str| format!(r#"<div style="width: 500px; font-size: 40px; {style}">{inside}</div>"#);
+    for (style, what) in [("display: flex; gap: 20px", "gap does nothing here"), ("display: flex; justify-content: space-between", "justify-content: space-between does nothing here"), ("display: flex; flex-direction: column", "flex-direction: column does nothing here"), ("display: flex; flex-direction: row-reverse", "flex-direction: row-reverse does nothing here")] {
+        let (code, text) = check(&row(style, "Total <b>42</b>"));
+        assert!(code == 0 && text.contains("no-effect") && text.contains(what) && text.contains("the words beside <b>") && text.contains("into a <span>"), "{style}\n{text}");
+    }
+    let spaced = "display: flex; gap: 20px; justify-content: space-between";
+    for body in [row(spaced, "<span>Total</span> <b>42</b>"), row(spaced, "Total 42"), row(spaced, "  <b>42</b>  "), row(spaced, "Total<br>42"), row("display: flex; align-items: center; justify-content: center", "Total <b>42</b>"), row("gap: 20px", "Total <b>42</b>"), "<button>Press <b>Go</b></button>".to_string(), "Total <b>42</b>".to_string()] {
+        let (code, text) = check(&body);
+        assert!(code == 0 && !text.contains("no-effect"), "{body}\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_curve_example_in_the_guide_is_ready_to_copy() {
+    let guide = include_str!("../GUIDE.md");
+    let example = guide.split("`<curve>` draws one line from formulas").nth(1).unwrap().split("```html").nth(1).unwrap().split("```").next().unwrap();
+    assert!(example.contains("<curve u=\"0 1\"") && example.contains("sin("), "{example}");
+    let d = temp("curve-example");
+    let f = d.join("f.html");
+    std::fs::write(&f, format!(r#"<film width="800" height="400"><scene duration="2s">{example}</scene></film>"#)).unwrap();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 0 && text.contains(" 0 errors") && !text.contains("no-effect"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_git_lfs_stand_in_in_a_project_is_named_and_not_copied() {
+    let d = temp("from-lfs");
+    let p = d.join("shop");
+    std::fs::create_dir_all(p.join("assets")).unwrap();
+    let stand_in = "version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 12345\n";
+    for name in ["photo.png", "ground.png", "song.wav"] {
+        std::fs::write(p.join("assets").join(name), stand_in).unwrap();
+    }
+    std::fs::write(p.join("index.html"), r#"<html><head><style>#root { width: 640px; height: 360px; padding: 40px; background-image: url(assets/ground.png) }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><h1>Open late</h1><img src="assets/photo.png"><audio src="assets/song.wav" data-start="0" data-duration="1"></audio></div></body></html>"#).unwrap();
+    let out = d.join("out/film.html");
+    let (code, said) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    for name in ["photo.png", "ground.png", "song.wav"] {
+        assert!(said.contains(&format!("assets/{name}: it is only a Git LFS pointer. Run git lfs pull there")), "{name}\n{said}");
+        assert!(!d.join("out/assets").join(name).exists(), "{name} was copied\n{said}");
+    }
+    let (code, said) = run(&["check", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let _ = std::fs::remove_dir_all(d);
+}

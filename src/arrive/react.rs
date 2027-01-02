@@ -597,6 +597,9 @@ impl Track {
     }
 }
 
+#[cfg(test)]
+thread_local!(static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: usize, kept: &mut usize) {
     let mut after = 0;
     let mut used = std::collections::HashSet::new();
@@ -607,7 +610,11 @@ fn merge(into: &mut Vec<Track>, keys: &mut Vec<String>, all: Vec<Dom>, frame: us
             n += 1;
             key = format!("{}#{}#{n}", d.key, d.tag);
         }
-        let i = match keys.get(after).filter(|k| **k == key).map(|_| after).or_else(|| keys.iter().position(|k| *k == key)) {
+        let i = match keys.get(after).filter(|k| **k == key).map(|_| after).or_else(|| keys.iter().position(|k| {
+            #[cfg(test)]
+            LOOKED.set(LOOKED.get() + 1);
+            *k == key
+        })) {
             Some(i) => i,
             None => {
                 let at = after.min(keys.len());
@@ -1167,4 +1174,19 @@ pub fn start(file: &Path, to: &Path) -> Result<String, String> {
     }
     out += &format!("Next: postyframes check {0}, then postyframes sheet {0}", to.display());
     Ok(out + "\n")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_later_frame_finds_each_element_in_its_place_without_a_search() {
+        let frame = || (0..2000).map(|i| super::Dom { key: i.to_string(), tag: "div".into(), ..Default::default() }).collect::<Vec<_>>();
+        let (mut tracks, mut keys, mut kept) = (vec![], vec![], 0);
+        super::merge(&mut tracks, &mut keys, frame(), 0, &mut kept);
+        super::LOOKED.set(0);
+        for f in 1..4 {
+            super::merge(&mut tracks, &mut keys, frame(), f, &mut kept);
+        }
+        assert_eq!((tracks.len(), super::LOOKED.get()), (2000, 0));
+    }
 }
