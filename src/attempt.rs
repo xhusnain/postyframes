@@ -72,7 +72,7 @@ impl Base {
     pub fn bare(path: &Path, size: Size) -> Result<Base, String> {
         let files = source::gather(path)?;
         let (film, _) = build(&files, path, size)?;
-        let found = Found { list: vec![], extra: 0, quiet: vec![], moments: vec![], reads: vec![], covers: vec![], unread: None, fine: true, took: 0.0, sheet: None, line: String::new(), kept: vec![], aside: None };
+        let found = Found { list: vec![], extra: 0, close: None, quiet: vec![], moments: vec![], reads: vec![], covers: vec![], unread: None, fine: true, took: 0.0, sheet: None, line: String::new(), kept: vec![], aside: None };
         Ok(Base { path: path.into(), size, src: Source::read(files), film, found, trace: OnceCell::new() })
     }
 
