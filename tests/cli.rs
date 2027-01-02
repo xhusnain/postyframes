@@ -18651,6 +18651,14 @@ fn a_figure_or_card_pressed_flat_is_named_by_any_route_and_a_blink_is_not() {
 }
 
 #[test]
+fn no_film_of_the_format_is_named_as_pressed_flat() {
+    for e in std::fs::read_dir("tests/format-1/films").unwrap().filter_map(|e| e.ok()).filter(|e| e.path().extension().is_some_and(|x| x == "html")) {
+        let (_, text) = run(&["check", e.path().to_str().unwrap()]);
+        assert!(!text.contains("of its width while") && !text.contains("of its height while"), "{}: {text}", e.path().display());
+    }
+}
+
+#[test]
 fn rows_go_from_one_list_to_the_other_and_never_cross() {
     let d = temp("transfer");
     let f = d.join("f.html");
