@@ -21798,23 +21798,59 @@ fn every_recipe_can_be_copied_into_a_world() {
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code == 0 && !text.contains("silent") && !text.contains("unknown"), "{l}\n{text}");
     }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_the_brief_names_stands_in_the_draft() {
+    let d = temp("recipes");
     let (text, amber, _) = draft_of(&d, "3D", "amber", "A lump of amber lies on a dark cloth and glows from inside.");
     assert!(text.contains("#main-thing is amber, made from a recipe of the engine") && !text.contains("EMPTY PLACE") && !text.contains("  amber: "), "{text}");
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
-    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\""), ("lunch", "A plate of hot spaghetti stands on a table.", "n=\"46\""), ("desert", "A green snake crawls over sand.", "#snake-head")] {
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_with_arms_or_noodles_stands_in_the_draft() {
+    let d = temp("recipes");
+    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\"")] {
         let (text, soft, _) = draft_of(&d, "3D", name, brief);
         assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
         let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
         assert!(checked.0 == 0, "{}\n{soft}", checked.1);
     }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_of_spaghetti_or_a_snake_stands_in_the_draft() {
+    let d = temp("recipes");
+    for (name, brief, many) in [("lunch", "A plate of hot spaghetti stands on a table.", "n=\"46\""), ("desert", "A green snake crawls over sand.", "#snake-head")] {
+        let (text, soft, _) = draft_of(&d, "3D", name, brief);
+        assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
+        let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
+        assert!(checked.0 == 0, "{}\n{soft}", checked.1);
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_keeps_to_the_things_the_brief_names() {
+    let d = temp("recipes");
     let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
     assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\"") && !text.contains("\"swings open\""), "{text}\n{lockers}");
     let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops. Then the bell on the handlebar rings once.");
     assert!(bike.contains("name=\"bicycle\"") && !bike.contains("name=\"tyre\"") && !bike.contains("#1fa38a") && bike.contains(" front=\"{1440*") && !text.contains("No movement of the brief") && text.contains("bell on the handlebar rings once\""), "{text}\n{bike}");
     let (text, reef, _) = draft_of(&d, "3D", "night dives", "A diver's torch shines through dark water. In its beam a sea turtle swims past.");
     assert!(reef.contains("<set name=\"underwater\" light=\"0.12\"") && reef.contains("#04141f") && !reef.contains("<set name=\"beach\""), "{text}\n{reef}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_recipe_of_a_city_keeps_its_towers_in_the_picture() {
+    let d = temp("recipes");
     let (_, film, _) = draft_of(&d, "3D", "night", "A red car stands in the city at night.");
     assert!(film.contains("<set name=\"city\"") && film.contains("clear=\"top") && !film.contains("clear=\"bottom"), "{film}");
     std::fs::write(d.join("tall.md"), "# 3D\n\n## 1. night\nLength: 6 s. Size: 1080 x 1350.\nA red car stands in the city at night. The camera goes slowly around it.\nWords: \"The city stays up\"\n").unwrap();
