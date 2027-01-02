@@ -379,7 +379,7 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             }
             f.1 = out + rest;
         }
-        return if done { Ok(format!("{name} is now {to}")) } else { no(format!("there is no value called {name}")) };
+        return if done { Ok(if colour(&to) { format!("{} is now {to}", name.replace('_', " ")) } else { format!("the words are now “{}”", crate::tree::short(&to, 60)) }) } else { no(format!("there is no value called {name}")) };
     }
     if what == "recolor" {
         let (from, to) = (v["from"].as_str().unwrap_or(""), v["to"].as_str().unwrap_or(""));
