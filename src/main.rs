@@ -1505,28 +1505,47 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let (film, told) = if film.contains("<world") { objects::polished(&part, film, &|w| asked::HUES.iter().any(|h| h.0 == w)) } else { (film, vec![]) };
     cause::keep(true);
     world::trying(true);
+    let mut step = Instant::now();
     let mut done = vec![];
+    println!("STEP {} {} ms", "x", step.elapsed().as_millis()); step = Instant::now();
     let film = loft::raise(film, &plot.deeds, &mut done, out);
+    println!("STEP {} {} ms", "loft::raise", step.elapsed().as_millis()); step = Instant::now();
     let (film, who) = walkon::enter(film, &brief::labelled(&part, "seen"), &mut plot, out);
+    println!("STEP {} {} ms", "brief::labelled", step.elapsed().as_millis()); step = Instant::now();
     if let Some(id) = who.strip_prefix("  The ").and_then(|w| w.split_once(" is a <person>")).map(|w| w.0) {
         said = said.lines().filter(|l| !(l.starts_with("  EMPTY PLACE") && l.contains(&format!("#{id} ")))).map(|l| format!("{l}\n")).collect();
     }
     said += &who;
     let film = plot::settle(film, &plot, out);
+    println!("STEP {} {} ms", "plot::settle", step.elapsed().as_millis()); step = Instant::now();
     let (film, laid) = grounds::lay(film, out, sets::stands(&crate::actor::quiet(&brief::labelled(&part, "seen"))), &sets::journey(&brief::labelled(&part, "seen")));
+    println!("STEP {} {} ms", "brief::labelled", step.elapsed().as_millis()); step = Instant::now();
     let (film, wishes) = wish::first(&film, &asked::around(text, pick)?, &part);
+    println!("STEP {} {} ms", "asked::around", step.elapsed().as_millis()); step = Instant::now();
     let film = loft::seen_at_rest(clear::broad(alive::swings(&film, out), out), out, |f, p| clear::mend(f, p, stage::opened()));
+    println!("STEP {} {} ms", "stage::opened", step.elapsed().as_millis()); step = Instant::now();
     let (film, lively) = alive::start(&film, out);
+    println!("STEP {} {} ms", "alive::start", step.elapsed().as_millis()); step = Instant::now();
     let film = grounds::hand_over(film, out);
+    println!("STEP {} {} ms", "grounds::hand_over", step.elapsed().as_millis()); step = Instant::now();
     let film = if stage::opened() { film } else { clear::close_up(film, out) };
+    println!("STEP {} {} ms", "clear::close_up", step.elapsed().as_millis()); step = Instant::now();
     let film = clear::broad(film, out);
+    println!("STEP {} {} ms", "clear::broad", step.elapsed().as_millis()); step = Instant::now();
     let (film, lost) = loft::prove(film, &plot.deeds, done, out);
+    println!("STEP {} {} ms", "loft::prove", step.elapsed().as_millis()); step = Instant::now();
     let film = clear::firm(film, out);
+    println!("STEP {} {} ms", "clear::firm", step.elapsed().as_millis()); step = Instant::now();
     let film = natural::clear_of_ground(&film);
+    println!("STEP {} {} ms", "natural::clear_of_ground", step.elapsed().as_millis()); step = Instant::now();
     let (film, more) = plot::renew(film, out);
+    println!("STEP {} {} ms", "plot::renew", step.elapsed().as_millis()); step = Instant::now();
     let more = lost + &more;
+    println!("STEP {} {} ms", "x", step.elapsed().as_millis()); step = Instant::now();
     let (film, faint) = vapor::clear(film, out);
+    println!("STEP {} {} ms", "vapor::clear", step.elapsed().as_millis()); step = Instant::now();
     let lively = laid + &lively + &faint;
+    println!("STEP {} {} ms", "x", step.elapsed().as_millis()); step = Instant::now();
     world::trying(false);
     cause::keep(false);
     Ok(Drafted { film, said, lively, more, wishes, told })
