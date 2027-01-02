@@ -3964,7 +3964,7 @@ fn a_shot_on_a_person_keeps_hands_and_feet_in_the_picture() {
         assert!(text.contains(" 0 errors") && cut(&text).is_empty(), "{who}\n{text}");
     }
     assert!(!cut(&said(r#"pos="0 0 0""#, "ana-body", "")).is_empty(), "a shot on the body alone still leaves the legs out");
-    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 2 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 1.1 0" color="#F2B636"/>"##;
+    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 4 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 2.8 0" color="#F2B636"/>"##;
     assert!(cut(&said(r#"pos="0 0 0""#, "bot", other)).iter().any(|l| l.contains("bot-left-leg")), "only a <person> brings its limbs along");
     let _ = std::fs::remove_dir_all(d);
 }
