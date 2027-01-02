@@ -377,7 +377,7 @@
     } else {
       const i = pick, zero = i.scene != null ? map.scenes[i.scene]?.from ?? 0 : 0
       if (i.value) top.append(el('h2', '', i.name), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to: to.replace(/\s*\n\s*/g, ' ') }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done'))
-      else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}, ${i.line}`))
+      else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}`))
       if (i.tag != null && !i.loose) {
         if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done, Shift+Enter for a new line'))
         if (i.words == null && i.kind === 'words') top.append(el('p', 'hint', 'These words come from a data file or hold parts of their own, so they can’t be typed here. Write a note, your agent can change them.'))
