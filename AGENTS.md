@@ -62,6 +62,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/story.rs` | `<story>`: one line for each event, the engine works out places, times and curves |
 | `src/check.rs` | finds mistakes without rendering |
 | `src/mist.rs` | reads the `<filter>` of an SVG file: shadows and blurs, anything else is named |
+| `src/thin.rs` | finds a figure or a card that is pressed flat where it should turn |
 | `src/silent.rs` | names every attribute, element and CSS value that would do nothing: a new attribute goes into its tables |
 | `src/zones.rs` | the free boxes of TikTok, Reels, Stories and Shorts, each with its date and source; which words and logos lie outside |
 | `src/world.rs` | 3D: shapes, light, camera, shading |

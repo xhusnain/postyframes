@@ -18605,6 +18605,51 @@ fn a_door_squeezed_shut_is_named_and_a_bar_that_shrinks_is_not() {
 }
 
 #[test]
+fn a_figure_or_card_pressed_flat_is_named_by_any_route_and_a_blink_is_not() {
+    let d = temp("pressed-flat");
+    let f = d.join("f.html");
+    let p = f.to_str().unwrap();
+    let said = |more: &str, inner: &str| {
+        std::fs::write(&f, format!(r##"<film width="600" height="600" fps="30">{more}<scene id="s" duration="3s" style="padding: 0px; background: #ffffff">{inner}</scene></film>"##)).unwrap();
+        let (_, text) = run(&["check", p]);
+        assert!(text.contains(" 0 errors"), "{inner}: {text}");
+        text
+    };
+    let svg = |inner: &str| format!(r##"<svg id="art" viewBox="0 0 600 600" style="position: absolute; left: 0px; top: 0px; width: 600px; height: 600px">{inner}</svg>"##);
+    let body = r##"<circle cx="0" cy="-150" r="50" fill="#f2c19e"/><circle cx="-18" cy="-150" r="6"/><circle cx="18" cy="-150" r="6"/><path d="M-60 -100H60L90 80H-90Z" fill="#f48fb1"/><rect x="-40" y="80" width="25" height="90" fill="#333333"/><rect x="15" y="80" width="25" height="90" fill="#333333"/>"##;
+    let card = r##"<rect x="-100" y="-140" width="200" height="280" rx="12" fill="#3355cc"/><circle r="50" fill="#ffffff"/>"##;
+    let turn = "max(0.62, abs(1 - 2*ramp(t, 1, 1.8)))";
+    let script = |drawn: &str| format!("<script>const body = `{drawn}`; function whirl(t) {{ const p = Math.max(0, Math.min(1, (t - 1) / 0.9)); const k = Math.max(0.62, Math.abs(Math.cos(p * Math.PI * 4))); const arm = `<circle cx=\"${{90 * Math.sin(t * 3)}}\" cy=\"-60\" r=\"12\"/>`; return `<g transform=\"translate(300 300)\">` + (k < 1 ? `<g transform=\"translate(10 0) scale(${{k}} 1) translate(-10 0)\">${{body}}${{arm}}</g>` : body + arm) + `</g>`; }}</script>");
+    for (more, inner, cure) in [
+        (script(body), svg("<draw js=\"whirl\"/>"), "shows its other sides"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="translate(300 300) scale({{{turn}}} 1)">{body}</g>"##)), "shows its other sides"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="matrix({{{turn}}} 0 0 1 300 300)">{body}</g>"##)), "shows its other sides"),
+        ("<style>@keyframes whirl { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.5) } 100% { transform: scaleX(1) } } #ana { animation: whirl 0.8s 1s both }</style>".into(), svg(&format!(r##"<g transform="translate(300 300)"><g id="ana">{body}</g></g>"##)), "shows its other sides"),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale(1 {{{turn}}})">{card}</g>"##)), "flip="),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale({{1 - ramp(t, 1, 1.4)}} 1)">{card}</g><g transform="translate(300 300) scale({{ramp(t, 1.4, 1.8)}} 1)">{card}</g>"##)), "flip="),
+        ("<style>@keyframes half { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.4) } 100% { transform: scaleX(1) } } .c { position: absolute; left: 150px; top: 150px; width: 300px; height: 300px; background: #cc2020; color: #ffffff; animation: half 1s 1s both }</style>".into(), "<div class=\"c\"><p>Hello</p></div>".into(), "preserve-3d"),
+    ] {
+        let text = said(&more, &inner);
+        assert_eq!(text.matches("warning squash").count(), 1, "{inner}: {text}");
+        assert!(text.contains(cure), "{inner}: {text}");
+    }
+    let eye = r##"<ellipse rx="70" ry="50" fill="#ffffff" stroke="#000000"/><circle r="34" fill="#4477aa"/><circle r="18"/><circle cx="8" cy="-8" r="6" fill="#ffffff"/><path d="M-70 -30Q0 -80 70 -30" stroke="#000000" fill="none"/>"##;
+    for fine in [
+        format!(r##"<g transform="translate(300 300) scale(1 {{1 - 0.95*ramp(t, 1, 1.08) + 0.95*ramp(t, 1.1, 1.2)}})">{eye}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{1 - 0.18*sin(t*6)}} {{1 + 0.18*sin(t*6)}})">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{{turn}}})">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{t < 1.5 ? 1 : -1}} 1)">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{0.1 + 0.9*ramp(t, 0.5, 1)}} 1)">{body}</g>"##),
+        r##"<g transform="translate(300 500) scale({1 - 0.6*ramp(t, 1, 1.5) + 0.6*ramp(t, 1.5, 2)} 1)"><ellipse rx="180" ry="20" fill="#cccccc"/></g>"##.to_string(),
+        r##"<g transform="translate(60 100) scale({1 - 0.6*ramp(t, 1, 2)} 1)"><rect width="400" height="100" fill="#cc2020"/><rect y="120" width="380" height="100" fill="#20cc20"/><rect y="240" width="300" height="100" fill="#2020cc"/><rect y="360" width="200" height="40"/><rect y="410" width="100" height="40"/></g>"##.to_string(),
+    ] {
+        let text = said("", &svg(&fine));
+        assert!(!text.contains("squash"), "{fine}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn rows_go_from_one_list_to_the_other_and_never_cross() {
     let d = temp("transfer");
     let f = d.join("f.html");

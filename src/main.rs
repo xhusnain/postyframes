@@ -133,6 +133,7 @@ mod tidy;
 mod same;
 mod reuse;
 mod stretch;
+mod thin;
 mod tint;
 mod scenery;
 mod script;
