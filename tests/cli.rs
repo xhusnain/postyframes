@@ -27,7 +27,7 @@ const FILM: &str = r#"<film width="320" height="568" fps="30"><style>film { back
 #[test]
 fn a_file_saved_by_windows_is_read_or_told_how_to_save_it() {
     let d = temp("windows-files");
-    let film = r#"<film width="320" height="240"><scene duration="1s"><h1>Gr\u{fc}n</h1></scene></film>"#;
+    let film = r#"<film width="320" height="240"><scene duration="1s"><h1>Grün</h1></scene></film>"#;
     let brief = "# Film 1: Harbor\nSquare, 4 seconds.\nWords in order: \"Invoices, sent.\" \"Harbor\"\n";
     let put = |name: &str, data: Vec<u8>| {
         let at = d.join(name);
