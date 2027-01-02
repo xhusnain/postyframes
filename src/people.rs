@@ -24,10 +24,10 @@ const BACK: f64 = 1.25;
 
 type Fingers = [(f64, f64); 5];
 const REST: Fingers = [(3.0, 0.29), (0.0, 0.33), (-3.0, 0.3), (-7.0, 0.24), (24.0, 0.25)];
-const OPEN: Fingers = [(11.0, 0.32), (2.0, 0.36), (-7.0, 0.33), (-17.0, 0.26), (48.0, 0.29)];
+const OPEN: Fingers = [(12.0, 0.31), (3.0, 0.345), (-6.0, 0.32), (-16.0, 0.255), (46.0, 0.27)];
 const FIST: Fingers = [(2.0, 0.1), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
 const POINT: Fingers = [(3.0, 0.37), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
-const KNUCKLES: [(f64, f64, f64); 5] = [(0.125, 0.27, 0.112), (0.035, 0.285, 0.118), (-0.055, 0.28, 0.112), (-0.14, 0.26, 0.098), (0.1, 0.1, 0.14)];
+const KNUCKLES: [(f64, f64, f64); 5] = [(0.135, 0.28, 0.13), (0.04, 0.3, 0.135), (-0.06, 0.295, 0.13), (-0.152, 0.265, 0.115), (0.1, 0.1, 0.16)];
 
 #[derive(Clone, Copy)]
 struct Arm {
@@ -402,7 +402,7 @@ impl Person {
             feet.iter_mut().for_each(|f| f.at.x -= gone);
             let (s, l) = (-(PI * ph).cos() * much * long, -(PI * (ph - 0.13)).cos() * much * long);
             let swing = if w.run {
-                [Arm { up: -14.0 - 46.0 * s, bend: 96.0 - 12.0 * l, hand: FIST }, Arm { up: -12.0 + 46.0 * s, bend: 96.0 + 12.0 * l, hand: FIST }]
+                [Arm { up: -14.0 - 46.0 * s, bend: 90.0 - 24.0 * l, hand: FIST }, Arm { up: -12.0 + 46.0 * s, bend: 90.0 + 24.0 * l, hand: FIST }]
             } else {
                 let bent = if w.hurry { 34.0 } else { 0.0 };
                 [Arm { up: 1.0 - 24.0 * s, bend: bent + 18.0 - 9.0 * l, hand: REST }, Arm { up: 4.0 + 24.0 * s, bend: bent + 18.0 + 9.0 * l, hand: REST }]
@@ -483,7 +483,7 @@ impl Person {
                 }
                 Deed::Talk => {
                     let beat = (gone * 2.0 * PI * 0.55).sin();
-                    arms[0] = blend(arms[0], Arm { up: 2.0 + 5.0 * beat, bend: 98.0 + 14.0 * beat, hand: OPEN }, k);
+                    arms[0] = blend(arms[0], Arm { up: 2.0 + 5.0 * beat, bend: 108.0 + 11.0 * beat, hand: OPEN }, k);
                     arms[1] = blend(arms[1], Arm { up: 14.0, bend: 42.0 - 9.0 * beat, hand: REST }, k);
                     talk = talk.max(calm * ((gone * 2.0 * PI * 2.2).sin().abs() * (0.62 + 0.38 * (gone * 2.0 * PI * 0.83).sin())));
                     head += 3.0 * calm * (gone * 2.0 * PI * 0.4).sin();
@@ -491,7 +491,7 @@ impl Person {
                 Deed::Say => {
                     let beat = (gone * 2.0 * PI * 0.43).sin() + 0.4 * (gone * 2.0 * PI * 0.71 + 1.0).sin();
                     let hit = self.speech.as_ref().map_or(0.0, |s| s.nod(t));
-                    arms[0] = blend(arms[0], Arm { up: 2.0 + 4.0 * beat + 5.0 * hit, bend: 96.0 + 11.0 * beat + 10.0 * hit, hand: OPEN }, k);
+                    arms[0] = blend(arms[0], Arm { up: 2.0 + 4.0 * beat + 5.0 * hit, bend: 106.0 + 9.0 * beat + 8.0 * hit, hand: OPEN }, k);
                     arms[1] = blend(arms[1], Arm { up: 14.0, bend: 42.0 - 7.0 * beat, hand: REST }, k);
                     head += calm * (1.6 * (gone * 2.0 * PI * 0.31).sin() + 1.1 * (gone * 2.0 * PI * 0.53 + 2.0).sin() - 4.0 * hit);
                     stress = stress.max(calm * hit);
@@ -674,7 +674,7 @@ impl Person {
         let mut far = vec![];
         let dim = 1.0 - 0.75 * p.front;
         self.leg(&mut far, p, 1, darker(legs, 0.14 * dim), shaded(skin, 0.14 * dim), darker(shoes, 0.14 * dim));
-        self.arm(&mut far, p, 1, on(1.8, 0.37 * v), darker(top, 0.17 * dim), shaded(skin, 0.14 * dim));
+        self.arm(&mut far, p, 1, on(1.8, 0.37 * v), darker(top, 0.17 * dim), shaded(skin, 0.08 * dim));
         self.leg(&mut far, p, 0, legs, skin, shoes);
         let mut out = far;
         let centre = on(2.36, 0.0) + across * ((0.12 + 0.1 * (1.0 - v)) * (1.0 - 0.9 * p.front));
@@ -727,7 +727,7 @@ impl Person {
         let [r, g, b, _] = shoe.components;
         let sole = if r + g + b > 2.0 { darker(shoe, 0.16) } else { darker(Color::new([1.0, 0.97, 0.92, 1.0]), if i == 0 { 0.0 } else { 0.14 }) };
         fill(out, flat(&[(-0.25, 0.17), (0.0, 0.17), (0.3, 0.17), (0.46, 0.17), (0.64, 0.17), (0.64, 0.25), (0.46, 0.25), (0.3, 0.25), (0.0, 0.25), (-0.25, 0.25)].map(bent)), sole);
-        fill(out, limb(joint, knee, end, &[0.7, 0.7, 0.52, 0.47, 0.43], 0.2, 0.93, true), cloth);
+        fill(out, limb(joint, knee, end, &[0.7, 0.7, 0.52, 0.47, 0.43], 0.12, 0.93, true), cloth);
     }
 
     fn arm(&self, out: &mut Vec<Part>, p: &Pose, i: usize, s: Point, cloth: Color, skin: Color) {
@@ -745,18 +745,18 @@ impl Person {
             fill(out, at * RoundedRect::new(-0.16, -0.25, 0.16, 0.47, 0.03).to_path(0.01), Color::new([0.835, 0.94, 0.925, 1.0]));
         }
         if self.short {
-            fill(out, limb(s, e, w, &[0.4, 0.33, 0.29, 0.25, 0.2], 0.2, 1.0, true), skin);
-            fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.2, 0.33, true), cloth);
+            fill(out, limb(s, e, w, &[0.4, 0.33, 0.29, 0.25, 0.2], 0.1, 1.0, true), skin);
+            fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.1, 0.33, true), cloth);
         }
         let put = |x: f64, y: f64| hand + turned(Point::new(x, y), -turn);
-        let mut whole = round(&[(-0.1, -0.12), (-0.165, 0.06), (-0.19, 0.18), (-0.185, 0.29), (-0.06, 0.325), (0.08, 0.32), (0.17, 0.29), (0.18, 0.16), (0.155, 0.04), (0.095, -0.12)].map(|(x, y)| put(x, y)));
+        let mut whole = round(&[(-0.11, -0.12), (-0.175, 0.05), (-0.208, 0.18), (-0.203, 0.3), (-0.06, 0.345), (0.08, 0.34), (0.19, 0.305), (0.2, 0.17), (0.17, 0.04), (0.105, -0.12)].map(|(x, y)| put(x, y)));
         let mut folds = BezPath::new();
         for (n, ((x, y, wide), (way, long))) in KNUCKLES.into_iter().zip(a.hand).enumerate() {
             let u = down(way);
             let across = Vec2::new(u.y, -u.x);
             let base = Point::new(x, y);
             let (back, tip) = (base - u * 0.03, base + u * long);
-            let r = wide * 0.44;
+            let r = wide * 0.46;
             let (l, m) = (tip + across * r, tip - across * r);
             let [q0, q1, q2, q3, q4, q5] = [back + across * (wide / 2.0), back - across * (wide / 2.0), m, m + u * (r * 1.33), l + u * (r * 1.33), l].map(|q| put(q.x, q.y));
             let mut finger = BezPath::new();
@@ -782,7 +782,7 @@ impl Person {
         fill(out, whole, skin);
         fill(out, folds, shaded(skin, 0.24));
         if !self.short {
-            fill(out, limb(s, e, w, &[0.5, 0.44, 0.38, 0.33, 0.29], 0.2, 0.97, true), cloth);
+            fill(out, limb(s, e, w, &[0.5, 0.44, 0.38, 0.33, 0.29], 0.1, 0.97, true), cloth);
         }
     }
 
