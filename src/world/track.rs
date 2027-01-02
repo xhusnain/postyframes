@@ -115,7 +115,7 @@ impl World {
                         let side = |a: f32, b: f32| (b.min(1.0) - a.max(-1.0)).max(0.0) / (b - a);
                         Some(if behind { 0.0 } else { side(b[0], b[2]) * side(b[1], b[3]) })
                     };
-                    let k = ((t - s.at) * SHOT_RATE).round() as usize;
+                    let k = ((t - s.from) * SHOT_RATE).round() as usize;
                     let planned = s.sets.iter().filter_map(|x| x.get(k.min(x.len().saturating_sub(1)))).flatten().copied();
                     if shown(&mut { planned }).is_none_or(|v| v < 0.95) {
                         continue;

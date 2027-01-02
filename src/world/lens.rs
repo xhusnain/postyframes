@@ -14,7 +14,7 @@ impl World {
         let mid = dot(sub(focus, eye), fwd).max(0.05);
         let reach = |k: usize| {
             let s = &self.shots[k];
-            let at = ((t - s.at).max(0.0) * super::SHOT_RATE).round() as usize;
+            let at = ((t - s.from).max(0.0) * super::SHOT_RATE).round() as usize;
             s.sets.iter().filter_map(|key| key.get(at.min(key.len().saturating_sub(1)))).flatten().map(|p| dot(sub(*p, eye), fwd)).fold(mid, f32::max)
         };
         let far = match self.shots.iter().rposition(|s| t >= s.at).or((!self.shots.is_empty()).then_some(0)) {

@@ -4846,6 +4846,29 @@ fn check_names_a_camera_that_brakes_between_its_moves_or_jumps_inside_one_world(
 }
 
 #[test]
+fn a_shot_that_looks_at_a_place_says_what_it_lacks_or_has_too_much() {
+    let d = temp("through3d");
+    let f = d.join("f.html");
+    let said = |shots: &str| {
+        std::fs::write(&f, format!(r##"<film width="360" height="360" fps="10"><scene id="a" duration="6s" style="padding:0px"><world background="#101010" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 40" color="#334433"/><mesh id="ball" shape="box" size="1" color="#ff0000" pos="{{t}} 0.5 0"/>{shots}</world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()])
+    };
+    for (shots, want) in [
+        (r##"<shot look="0 1 0"/>"##, "needs far"),
+        (r##"<shot on="ball" look="0 1 0" far="5"/>"##, "on and look"),
+        (r##"<shot on="ball" far="5" fill="0.5"/>"##, "far and fill"),
+        (r##"<shot on="ball"/><shot at="2s" time="through" on="ball" move="orbit"/>"##, "has move and time"),
+        (r##"<shot path="0 2 9, 3 2 7" on="ball"/><shot at="2s" time="through" on="ball"/>"##, "right after a <shot path>"),
+    ] {
+        let (code, text) = said(shots);
+        assert!(code != 0 && text.contains(want), "{shots}: {text}");
+    }
+    let (code, text) = said(r##"<shot at="-0.5s" look="0 0.5 0" far="6" angle="-20"/><shot at="3s" time="through" on="ball" far="5" angle="0"/><shot at="5s" time="through" on="ball" angle="15"/>"##);
+    assert!(code == 0 && !text.contains("takes a plain number") && !text.contains("does nothing"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn check_names_a_product_without_an_id_that_is_cut_at_the_close_but_no_table() {
     let d = temp("shorn3d");
     let f = d.join("f.html");

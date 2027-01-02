@@ -252,7 +252,7 @@ fn braked(film: &Film) -> Vec<Problem> {
                 say("camera-jumps", format!("the camera jumps to another place at {} s, inside one world. Viewers lose where they are. Let it travel there in 0.8 s or more, through the door or past the things between, and start that travel before the last action ends. For a cut that you want, end the scene there", list(&b.jumps)), &b.jumps);
             }
             if b.stops.len() > 1 {
-                say("camera-brakes", format!("the camera stops between two moves {} times, at {} s. It looks like a slide show. Write one keys(t, second, value, …) for each number of camera and look: it runs through a point without a stop as long as the values go on the same way. Added ramps stop at each end, and so does a value that turns back", b.stops.len(), list(&b.stops)), &b.stops);
+                say("camera-brakes", format!("the camera stops between two moves {} times, at {} s. It looks like a slide show. Say each place once and let the camera run through them: <shot look=\"0 1 0\" far=\"8\" angle=\"20\" height=\"15\"/> <shot at=\"2s\" time=\"through\" look=\"3 1 0\" far=\"6\" angle=\"-10\" height=\"12\"/>. With your own camera and look: one keys(t, second, value, …) for each number, because added ramps stop at each end", b.stops.len(), list(&b.stops)), &b.stops);
             }
         }
     }

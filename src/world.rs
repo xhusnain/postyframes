@@ -1281,6 +1281,10 @@ fn the_quick_way_to_a_shade_gives_the_very_same_shade() {
 #[derive(Clone)]
 struct Shot {
     at: f64,
+    from: f64,
+    run: bool,
+    point: Option<Vec<Num>>,
+    far: Option<Num>,
     clear: bool,
     auto: Option<keep::Auto>,
     end: f64,
@@ -1323,6 +1327,17 @@ const PATHS: [(&str, Course, f32, &str); 8] = [
     ("reveal", Course::Reveal, 24.0, "12"),
     ("handover", Course::Handover, 18.0, "10"),
 ];
+
+fn span(shots: &[Shot], k: usize) -> (f64, f64) {
+    let s = &shots[k];
+    let from = if !s.run { s.at } else if shots[k - 1].run { shots[k - 2].at } else { shots[k - 1].at };
+    let to = match (shots.get(k + 1), shots.get(k + 2)) {
+        (Some(a), Some(b)) if a.run && b.run => b.at,
+        (Some(a), _) => a.at + a.time,
+        _ => s.end,
+    };
+    (from, to)
+}
 
 struct Prop {
     name: String,
@@ -4471,7 +4486,23 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
             who.extend(&p.who);
             each.push(p.who.clone());
         }
-        if who.is_empty() {
+        let run = g("time").is_some_and(|v| v.trim() == "through");
+        let point = g("look").map(|v| nums(v, 3, 0.0).map_err(|m| format!("<shot> look: {m}. It is the place the camera looks at, like look=\"0 1 0\""))).transpose()?;
+        let far = g("far").map(|v| nums(v, 1, 0.0).map_err(|m| format!("<shot> far: {m}. It is how far the camera stands from what it looks at, like far=\"8\""))).transpose()?.map(|mut v| v.remove(0));
+        if point.is_some() && g("on").is_some() {
+            return Err("<shot> has on and look. on=\"lamp\" looks at a thing, look=\"0 1 0\" at a place: keep one of them".into());
+        }
+        if point.is_some() && far.is_none() {
+            return Err("<shot look> needs far, the distance of the camera from that place: <shot look=\"0 1 0\" far=\"8\" angle=\"20\" height=\"12\"/>".into());
+        }
+        if let Some(k) = ["fill", "push", "clear"].into_iter().find(|k| far.is_some() && g(k).is_some()) {
+            return Err(format!("<shot> has far and {k}. far is already the whole distance: take {k} out, or leave far out and the camera finds the distance itself"));
+        }
+        if let Some(k) = ["move", "path"].into_iter().find(|k| (point.is_some() || far.is_some() || run) && g(k).is_some()) {
+            let other = if run { "time=\"through\"" } else if point.is_some() { "look" } else { "far" };
+            return Err(format!("<shot> has {k} and {other}. {other} says one place the camera passes, {k} is a whole way: give them to two shots, one after the other"));
+        }
+        if point.is_none() && who.is_empty() {
             who = whole.clone();
         }
         let keys = match path.map(|p| p.1) {
@@ -4503,9 +4534,17 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         }
         let fly = flight(c, &aims, long, (secs("at", 0.0)?, g("over").map(|_| secs("over", 0.0)).transpose()?))?;
         trips.extend(fly.clone());
-        shots.push(Shot { clear: g("clear").is_some(), auto, at: secs("at", 0.0)?, end: long, time: secs("time", 1.2)?.max(0.0), angle: nums(g("angle").unwrap_or("20"), 1, 0.0).map_err(|m| format!("<shot> angle: {m}"))?.remove(0), height: nums(level, 1, 0.0).map_err(|m| format!("<shot> height: {m}. Or use low, eye, high or top"))?.remove(0), free, fill: part("fill", 0.95)?, push: part("push", 1.0)?, still: g("still").is_some(), fly, path: path.map(|p| p.1), over: g("over").map(|_| secs("over", 0.0)).transpose()?, by: part("by", path.map_or(0.0, |p| p.2))?, keys, lead: g("on").and_then(|v| v.split_whitespace().next()).map(|v| format!("#{}", v.trim_start_matches('#'))), sets: vec![], drift: g("drift").map(|_| part("drift", 0.0)).transpose()? });
+        shots.push(Shot { clear: g("clear").is_some(), auto, at: secs("at", 0.0)?, from: 0.0, run, point, far, end: long, time: if run { 0.0 } else { secs("time", 1.2)?.max(0.0) }, angle: nums(g("angle").unwrap_or("20"), 1, 0.0).map_err(|m| format!("<shot> angle: {m}"))?.remove(0), height: nums(level, 1, 0.0).map_err(|m| format!("<shot> height: {m}. Or use low, eye, high or top"))?.remove(0), free, fill: part("fill", 0.95)?, push: part("push", 1.0)?, still: g("still").is_some(), fly, path: path.map(|p| p.1), over: g("over").map(|_| secs("over", 0.0)).transpose()?, by: part("by", path.map_or(0.0, |p| p.2))?, keys, lead: g("on").and_then(|v| v.split_whitespace().next()).map(|v| format!("#{}", v.trim_start_matches('#'))), sets: vec![], drift: g("drift").map(|_| part("drift", 0.0)).transpose()? });
     }
     shots.sort_by(|a, b| a.at.total_cmp(&b.at));
+    if let Some(s) = shots.first_mut() {
+        s.run = false;
+    }
+    if shots.windows(2).any(|p| p[0].fly.is_some() && p[1].run) {
+        return Err("<shot time=\"through\"> comes right after a <shot path>. The path is a way of its own: put its places into it as more points, or give this shot a time of its own".into());
+    }
+    let begins: Vec<f64> = (0..shots.len()).map(|k| span(&shots, k).0).collect();
+    shots.iter_mut().zip(begins).for_each(|(s, from)| s.from = from);
     let slow = e.value().attr("drift").map(|v| v.trim().parse::<f32>().ok().filter(|v| v.abs() <= 40.0).ok_or_else(|| format!("drift=\"{v}\" is how many degrees a second the camera goes on turning, like drift=\"3\", and 0 stands still"))).transpose()?;
     let ends = shots.len().saturating_sub(1);
     for (k, s) in shots.iter_mut().enumerate().filter(|(_, s)| s.drift.is_none() && !s.still) {
@@ -7252,7 +7291,8 @@ impl World {
     fn stand(&self, t: f64, f: f32, aspect: f32, shots: &[Shot], lift: f32) -> View {
         let (eye, look, focus) = match shots.iter().rposition(|s| t >= s.at).or((!shots.is_empty()).then_some(0)) {
             Some(k) => {
-                let mut a = self.aim(shots, k, t, f, aspect);
+                let passing = shots.get(k + 1).is_some_and(|n| n.run);
+                let mut a = if passing { self.passed(shots, k, t, f, aspect) } else { self.aim(shots, k, t, f, aspect) };
                 let s = &shots[k];
                 if k > 0 && t < s.at + s.time {
                     let b = self.aim(shots, k - 1, t, f, aspect);
@@ -7291,14 +7331,23 @@ impl World {
         View { eye, focus, fwd, right, up: cross(right, fwd), f, aspect }
     }
 
+    fn passed(&self, shots: &[Shot], k: usize, t: f64, f: f32, aspect: f32) -> [f32; 8] {
+        let first = (0..=k).rev().find(|i| !shots[*i].run).unwrap_or(0);
+        let last = (k + 1..shots.len()).take_while(|i| shots[*i].run).last().unwrap_or(k);
+        let low = k.saturating_sub(1).max(first);
+        let near: Vec<[f32; 8]> = (low..=(k + 2).min(last)).map(|i| self.aim(shots, i, t, f, aspect)).collect();
+        std::array::from_fn(|c| formula::through(t, last - first + 1, &|i| shots[first + i].at, &|i| f64::from(near[(first + i).clamp(low, low + near.len() - 1) - low][c])) as f32)
+    }
+
     fn aim(&self, shots: &[Shot], k: usize, t: f64, f: f32, aspect: f32) -> [f32; 8] {
         let s = &shots[k];
         let end = shots.get(k + 1).map_or(s.end, |n| n.at + n.time);
-        let t = t.clamp(s.at, end.max(s.at));
+        let (from, to) = span(shots, k);
+        let t = t.clamp(from, to.max(from));
         if let Some(r) = &s.fly {
             return self.flown(s, r, t, f, aspect);
         }
-        let gone = ((t - s.at) / (end - s.at).max(1e-3)) as f32;
+        let gone = ((t - s.at) / (end - s.at).max(1e-3)).clamp(0.0, 1.0) as f32;
         let mut fill = s.fill * (1.0 + (s.push - 1.0) * gone);
         let mut height = s.height.at(t);
         let mut angle = s.angle.at(t);
@@ -7323,7 +7372,8 @@ impl World {
             }
         }
         if let Some(d) = s.drift.filter(|_| s.path.is_none()) {
-            angle += d * (end - t) as f32;
+            let passing = shots.get(k + 1).is_some_and(|n| n.run);
+            angle += d * if passing { 0.0 } else if s.run { -(t - s.at).max(0.0) } else { end - t } as f32;
         }
         let fill = fill.clamp(0.05, 3.0);
         let mut height = height.clamp(-30.0, 88.0);
@@ -7331,11 +7381,15 @@ impl World {
         let spot = part * (s.keys.len() - 1) as f32;
         let near = (spot as usize).min(s.keys.len() - 1);
         let share = spot - near as f32;
+        let far = s.far.as_ref().map(|v| v.at(t).max(0.1));
         let pose = |height: f32| {
             let one = |key: usize| {
+                if let Some(p) = &s.point {
+                    return [p[0].at(t), p[1].at(t), p[2].at(t), angle, height.to_radians(), far.unwrap_or(1.0), 0.0, 0.0];
+                }
                 let sets = &s.sets[key];
                 let last = sets.len() - 1;
-                let x = (t - s.at) * SHOT_RATE;
+                let x = (t - s.from) * SHOT_RATE;
                 let (mut sum, mut weight) = ([0.0f32; 8], 0.0f32);
                 let from = (x - 5.0).ceil().max(0.0) as usize;
                 for i in from.min(last)..=((x + 5.0).floor() as usize).min(last) {
@@ -7344,7 +7398,12 @@ impl World {
                     (0..8).for_each(|c| sum[c] += a[c] * w);
                     weight += w;
                 }
-                sum.map(|v| v / weight)
+                let mut a = sum.map(|v| v / weight);
+                if let Some(d) = far {
+                    let k = d / a[5].max(1e-4);
+                    (a[5], a[6], a[7]) = (d, a[6] * k, a[7] * k);
+                }
+                a
             };
             let a = one(near);
             if share <= 0.0 {
@@ -7379,13 +7438,13 @@ impl World {
         let sets: Vec<Vec<Vec<Vec<V3>>>> = (0..self.shots.len())
             .map(|k| {
                 let s = &self.shots[k];
-                let end = self.shots.get(k + 1).map_or(s.end, |n| n.at + n.time);
-                let n = ((end - s.at).max(0.0) * SHOT_RATE).ceil() as usize + 1;
-                let key = same.map(|w| crate::film::hash(format!("{w}|{}|{}|{n}|{:?}", s.at, s.end, s.keys).as_bytes()));
+                let (from, to) = span(&self.shots, k);
+                let n = ((to - from).max(0.0) * SHOT_RATE).ceil() as usize + 1;
+                let key = same.map(|w| crate::film::hash(format!("{w}|{from}|{}|{n}|{:?}", s.end, s.keys).as_bytes()));
                 let old = key.and_then(|k| TRIED.with_borrow(|t| t.as_ref().and_then(|t| t.seen.get(&k).cloned())));
                 let pick: Vec<bool> = (0..self.things.len()).map(|w| s.keys.iter().any(|k| k.contains(&w))).collect();
                 let outer = old.unwrap_or_else(|| std::sync::Arc::new((0..n).into_par_iter().map(|i| {
-                    let lits = self.set_of((s.at + i as f64 / SHOT_RATE).min(s.end - 1e-3), true, Some(&pick));
+                    let lits = self.set_of((from + i as f64 / SHOT_RATE).min(s.end - 1e-3), true, Some(&pick));
                     s.keys.iter().map(|who| {
                         let mut best = vec![(f32::MIN, [0.0f32; 3]); dirs.len()];
                         for l in lits.iter().filter(|l| who.contains(&l.who)) {
@@ -8387,21 +8446,21 @@ pub fn schema() -> serde_json::Value {
     let surfaces = SKINS.map(|s| s.0).join(" ") + ", water (plane)";
     serde_json::json!({
         "units": "y is up, floor 0, 1 unit: one object. pos, turn (degrees), scale: \"x y z\". pos: bottom of thing model text flame lathe cut pressed mountain; middle of box, torus, plain: y = half their height",
-        "formulas": "turn=\"0 {t*40} 0\". Also pos scale opacity sway, mesh size bend wave, light to reach cone beam, light, flame power, particles rate speed spread size, model speed, shot angle height, camera look fov sun haze spot stars, joints",
-        "world": {"light": "day golden studio soft product food beauty night space: sets sun to spot", "sun": "x y z", "sunlight, sky, ground": "colours", "background": "#a, sky #above #horizon, sky:name (photo)", "haze": "distance", "stars": "0 to 6", "finish": "filmed: real metal", "spot": "pool of light", "window": "sunlit 3x3 panes, blinds or door; window-on, -size \"w h\", -soft 2", "wet": "0 to 1, floors", "focus": "soft: far blurs", "camera, look": "x y z, if no shot", "orbit": "8s", "fov": "35", "shadows": "off", "aa": "1 to 4"},
-        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera", "over": "seconds", "angle, by": "degrees", "height": "low, eye, high, top or degrees", "clear": "top 30%, left 45%, or words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s or words", "time": "seconds, 0 cuts", "still": "stays", "drift": "degrees/s after"},
+        "formulas": "turn=\"0 {t*40} 0\". Also pos scale opacity sway, mesh size bend wave, light to reach cone beam, light, flame power, particles rate speed spread size, model speed, shot angle height look far, camera look fov sun haze spot stars, joints",
+        "world": {"light": "day golden studio soft product food beauty night space: sets sun to spot", "sun": "x y z", "sunlight, sky, ground": "colours", "background": "#a, sky #above #horizon, sky:name (photo)", "haze": "distance", "stars": "0-6", "finish": "filmed: real metal", "spot": "pool of light", "window": "sunlit 3x3 panes, blinds or door; window-on, -size \"w h\", -soft 2", "wet": "0 to 1", "focus": "soft: far blurs", "camera, look": "x y z, if no shot", "orbit": "8s", "fov": "35", "shadows": "off", "aa": "1-4"},
+        "shot": {"on": "ids", "move": "approach orbit rise lower fly-over follow reveal handover", "path": "0 2 9, 4 2 5: camera", "over": "seconds", "angle, by": "degrees", "height": "low eye high top, degrees", "clear": "top 30%, left 45%, words; also on world", "fill": "0.95", "push": "zoom, 1.1", "at": "2s, words", "time": "seconds, 0 cuts, or through", "still": "stays", "drift": "degrees/s", "look, far": "0 1 0, 8"},
         "mood": "<mood at=\"3s\" over=\"4s\" light=\"golden\"/> or sun to spot",
         "morph": "<morph on=\"ball\" to=\"vase\" at=\"2s\"/>",
         "coat": "<coat on color at over way edge/>",
         "pour": "<pour from into at over color/>",
         "press": "<press on by soft/>: dent",
-        "set": "<set name=\"meadow\" colors seed without light wind/> List: postyframes sets",
-        "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> phone, laptop: screen=\"app.mp4\" (or .png; also screen-start -skip -loop -volume -glare -fit=contain) or <skin> inside. Lists: postyframes things 3d [name]",
+        "set": "<set name=\"meadow\" colors seed without light wind/> postyframes sets",
+        "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> phone, laptop: screen=\"app.mp4\" (or .png; also screen-start -skip -loop -volume -glare -fit=contain) or <skin> inside. postyframes things 3d [name]",
         "mesh": {"shape": {"box": "round=0.08", "torus": "tube=0.1 arc=180", "disc": "inner=0.6", "for places": "grass flowers ferns stones (n, tones, clear) leaves fir hills woods curtain sweep", "lathe": "profile=\"radius height, …\"", "body": "cuts=\"x wide high lift, …\" round", "limb": "path=\"#body 0.3 1 0, #cup\" size bend tip; strand: many bends, wave curl", "pipe": "path=\"x y z, …\" tube sharp", "leaf": "bend", "cut": "d=\"M0 0 …\" round", "pressed": "d=outline, then shapes, deep=0.04 ink=#floor", "mountain": "seed snow", "cloth, rope, chain": "moves=\"flag\": guide falls", "flag": "wave wind", "sea": "length wind shore", "plain": "sphere cylinder capsule cone wedge pyramid plane"}, "size": "wide high deep", "detail": "8 to 256", "surface": surfaces, "wet": "plane", "grain": "pattern size", "texture": "label.png", "fur": "0.03", "flat": "sharp faces", "thin": "light passes", "inside it": "<skin width=\"1024\" height=\"512\">HTML</skin>"},
         "mesh, model, text": {"color": "#a, or #a #b {ramp(t, 1, 2)}", "shine, metal, opacity": "0 to 1", "glass": "or glass=water", "glow": "bright, or {0 to 1}", "from, to": "seconds/words", "avoid": "words: keeps off", "id": "name"},
         "path": "on any thing: path=\"0 0 0, 3 0 1 2s, #id\" time at loop ease, turn: faces its way (front +x), lean: into curves, ground: over hills. A point twice waits. {travelled}",
         "model": "<model src=\"x.glb\" play=\"Run, Walk 6s\" speed=\"1\"/> 1 unit large; fit=\"none\": own size. does=\"walk, look #a 2s, hold #a 3s\": steps under its path",
-        "text": "<text size=\"1\" fit=\"6 widest\" depth=\"0.2\" edge=\"#side\" round font weight>Halo</text>",
+        "text": "<text size=\"1\" fit=\"6 widest\" depth=\"0.2\" edge=\"#side\" round font weight>Hi</text>",
         "group": "<group id pos turn scale opacity from to>; melt=\"0.1\": one skin over its parts; float: on the sea; join=\"#cup\": from last scene",
         "light": "<light pos color power reach/>; to cone=\"50\" beam=\"0.3\": spotlight",
         "flame": "<flame pos size power ring light=\"off\"/>",
@@ -8421,6 +8480,29 @@ mod tests {
         let page = scraper::Html::parse_fragment(&format!("<world camera=\"0 2 8\" look=\"0 1 0\">{inside}</world>"));
         let e = page.root_element().descendants().filter_map(scraper::ElementRef::wrap).find(|e| e.value().name() == "world").unwrap();
         read(e, Path::new("."), 3.0, (1620, 1080, 30.0), &[]).unwrap_or_else(|m| panic!("{m}"))
+    }
+
+    #[test]
+    fn a_camera_runs_through_its_places_without_a_stop_and_is_there_on_time() {
+        let eye = |w: &World, t: f64| w.view(t, 1620, 1080).eye;
+        let far = |a: V3, b: V3| dot(sub(a, b), sub(a, b)).sqrt();
+        let pace = |w: &World, t: f64| far(eye(w, t + 0.02), eye(w, t - 0.02)) / 0.04;
+        let shots = |how: &str| world(&format!("<mesh id=\"ball\" shape=\"sphere\" size=\"1\" pos=\"{{t}} 1 0\"/><shot look=\"0 1 0\" far=\"6\" angle=\"0\" height=\"10\"></shot><shot at=\"1s\" {how} look=\"2 1 0\" far=\"5\" angle=\"10\" height=\"12\"></shot><shot at=\"2s\" {how} look=\"4 1 0\" far=\"4\" angle=\"20\" height=\"14\"></shot>"));
+        let run = shots("time=\"through\"");
+        for (t, look, d, a, h) in [(0.0, [0.0, 1.0, 0.0], 6.0, 0.0f32, 10.0f32), (1.0, [2.0, 1.0, 0.0], 5.0, 10.0, 12.0), (2.0, [4.0, 1.0, 0.0], 4.0, 20.0, 14.0), (2.9, [4.0, 1.0, 0.0], 4.0, 20.0, 14.0)] {
+            let want = sub(look, mul(axes(a.to_radians(), h.to_radians()).2, d));
+            assert!(far(eye(&run, t), want) < 0.01, "{t}: {:?} {want:?}", eye(&run, t));
+        }
+        assert!([0.5, 1.0, 1.5].iter().all(|t| pace(&run, *t) > 1.5), "{} {} {}", pace(&run, 0.5), pace(&run, 1.0), pace(&run, 1.5));
+        assert!((pace(&run, 0.97) - pace(&run, 1.03)).abs() < 0.4);
+        assert!(pace(&shots("time=\"1s\""), 1.0) < 0.2);
+        let after = world("<mesh id=\"ball\" shape=\"sphere\" size=\"1\" pos=\"{2*t} 1 0\"/><shot on=\"ball\" far=\"7\" angle=\"0\"></shot><shot at=\"1.5s\" time=\"through\" on=\"ball\" far=\"5\" angle=\"0\"></shot>");
+        for t in [0.4, 0.9, 1.5, 2.2] {
+            let v = after.view(t, 1620, 1080);
+            assert!((v.eye[0] - 2.0 * t as f32).abs() < 0.3, "{t}: {:?}", v.eye);
+        }
+        let d = |t: f64| after.view(t, 1620, 1080).eye[2];
+        assert!(d(0.0) > d(0.7) && d(0.7) > d(1.5) && (d(1.5) - d(2.5)).abs() < 0.05);
     }
 
     #[test]

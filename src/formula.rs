@@ -70,7 +70,7 @@ const CALLS: [(&str, usize, usize); 26] = [
 
 const KEYS: &str = "keys(t, 0, 5, 2, 8, 3.5, 8) is the time, then a second and its value, again and again: 5 at second 0, 8 at second 2, still 8 at second 3.5";
 
-fn through(x: f64, n: usize, when: &dyn Fn(usize) -> f64, what: &dyn Fn(usize) -> f64) -> f64 {
+pub fn through(x: f64, n: usize, when: &dyn Fn(usize) -> f64, what: &dyn Fn(usize) -> f64) -> f64 {
     let k = (0..n).take_while(|k| when(*k) <= x).count();
     if k == 0 || k == n {
         return what(if k == 0 { 0 } else { n - 1 });
