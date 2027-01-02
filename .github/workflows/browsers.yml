@@ -53,6 +53,8 @@ jobs:
           - os: macos-26
             list: safari firefox chrome
             chip: firefox chrome
+          - os: macos-15-intel
+            list: safari
           - os: ubuntu-24.04
             list: firefox
     runs-on: ${{ matrix.os }}
@@ -65,6 +67,8 @@ jobs:
         with:
           name: pages
           path: pages
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: runner.os == 'macOS'
         run: sudo safaridriver --enable && sw_vers
       - run: |
