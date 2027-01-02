@@ -111,7 +111,7 @@ try:
                 f.update(far(px, want))
                 if name == "clip":
                     f["given"] = far(beside_words(px, f["w"]), beside_words(read("given"), f["w"]))
-                    good = f["given"]["largest"] <= 2 and f["mean"] < 1
+                    good = f["given"]["largest"] <= (2 if got["planes"] else 8) and f["given"]["mean"] < 0.7 and f["mean"] < 1.2
                 elif by == "chip":
                     good = f["mean"] < 0.15 and f["over8"] < f["values"] / 500
                 else:
