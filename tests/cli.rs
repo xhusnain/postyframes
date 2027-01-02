@@ -4991,6 +4991,13 @@ fn check_names_a_part_that_floats_beside_its_thing_and_the_way_back() {
     assert!(!on.contains("apart-3d"), "{on}");
     let bell = said(r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 0.45 0" color="#ddaa22"/>"##);
     assert!(bell.contains("apart-3d") && bell.contains("Move it by 0 -0.1 0"), "{bell}");
+    for later in [
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.35 + 0.1*line(t, 2, 2.2)} 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><group pos="0 {0.1*line(t, 2, 2.2)} 0"><mesh shape="sphere" size="0.3" pos="0.6 0.35 0" color="#ddaa22"/></group>"##,
+    ] {
+        let text = said(later);
+        assert!(text.contains("floats 0.10 away from") && text.contains("for 2.6 s"), "{later}: {text}");
+    }
     for fine in [
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.45 + 0.06*sin(t*3)} 0" color="#ddaa22"/>"##,
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 2.2 -3" color="#ddaa22"/>"##,
