@@ -4834,9 +4834,9 @@ fn check_names_a_camera_that_brakes_between_its_moves_or_jumps_inside_one_world(
         std::fs::write(&f, format!(r##"<film width="360" height="360" fps="10"><scene id="a" duration="7s" style="padding:0px"><world camera="{camera}" look="{look}" background="#101010" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 40" color="#334433"/><mesh id="ball" shape="box" size="1" color="#ff0000" pos="{{t}} 0.5 0"/>{more}</world></scene></film>"##)).unwrap();
         run(&["check", f.to_str().unwrap()]).1
     };
-    let ramps = said("{2*ramp(t,0,2) + 2*ramp(t,2,4) + 3*ramp(t,4,7)} 1.5 7", "{2*ramp(t,0,2) + 2*ramp(t,2,4) + 3*ramp(t,4,7)} 0.5 0", "");
+    let ramps = said("{6*ramp(t,0,2) + 6*ramp(t,2,4) + 9*ramp(t,4,7)} 1.5 7", "{6*ramp(t,0,2) + 6*ramp(t,2,4) + 9*ramp(t,4,7)} 0.5 0", "");
     assert!(ramps.contains("camera-brakes") && ramps.contains("2 times, at 2, 4 s") && !ramps.contains("camera-jumps"), "{ramps}");
-    let keys = said("{keys(t,0,0,2,2,4,4,7,7)} 1.5 7", "{keys(t,0,0,2,2,4,4,7,7)} 0.5 0", "");
+    let keys = said("{keys(t,0,0,2,6,4,12,7,21)} 1.5 7", "{keys(t,0,0,2,6,4,12,7,21)} 0.5 0", "");
     assert!(!keys.contains("camera-brakes") && !keys.contains("camera-jumps"), "{keys}");
     let cut = said("{t < 3.5 ? 0.4*t : 12 + 0.4*t} 1.5 7", "{t} 0.5 0", "");
     assert!(cut.contains("camera-jumps") && cut.contains("at 3.5 s") && !cut.contains("camera-brakes"), "{cut}");
