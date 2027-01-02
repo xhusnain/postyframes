@@ -24044,3 +24044,14 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
     let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
     assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
 }
+
+#[test]
+fn zz_draft_to_look_at() {
+    let d = temp("zz-draft");
+    let (text, film, _) = draft_of(&d, "3D", "meadow", "A brown dog walks over a meadow.");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    std::fs::create_dir_all(root.join("seen")).unwrap();
+    std::fs::write(root.join("seen/draft.html"), &film).unwrap();
+    std::fs::write(root.join("seen/draft.txt"), &text).unwrap();
+    std::fs::write(root.join("examples/zz-draft.html"), &film).unwrap();
+}
