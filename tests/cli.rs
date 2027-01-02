@@ -24768,3 +24768,112 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     assert!(!checked.contains("is not known"), "{checked}\n{}", std::fs::read_to_string(&f).unwrap());
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn look_at_glass() {
+    use std::process::Command;
+    let d = temp("glass-look");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let sh = |what: &str| {
+        let out = Command::new("bash").args(["-c", what]).current_dir(root).output().unwrap();
+        (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+    };
+    let built = sh("git fetch -q --depth 1 origin d01b44aa67744e3e4de58b2ef971239d35242aa1 2>/dev/null || git fetch -q --depth 60 origin work/h-glass; rm -rf /tmp/old; git worktree add -q --detach /tmp/old d01b44aa67744e3e4de58b2ef971239d35242aa1 && cd /tmp/old && CARGO_TARGET_DIR=/tmp/old-target cargo build --release -q 2>&1 | tail -5");
+    let old = "/tmp/old-target/release/postyframes";
+    assert!(std::path::Path::new(old).exists(), "{}", built.1);
+    let new = env!("CARGO_BIN_EXE_postyframes");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="800" height="800" fps="30">
+<scene id="v0" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v1" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v2" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v3" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v4" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v5" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="box" size="0.6 0.8 0.6" pos="0 0.4 0" opacity="0"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v6" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" glass="water" color="#ffcf6b"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v7" duration="1s"><world light="food" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v8" duration="1s"><world light="food" finish="filmed" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+</film>
+"##).unwrap();
+    let f = f.to_str().unwrap().to_string();
+    let mut said = String::new();
+    for i in [0u32, 3, 4, 6] {
+        let pics: Vec<image::RgbImage> = [old, new].iter().enumerate().map(|(k, bin)| {
+            let png = d.join(format!("g{i}-{k}.png"));
+            let (code, text) = sh(&format!("{bin} still {f} --at {i}.5 --big -o {}", png.to_str().unwrap()));
+            assert_eq!(code, 0, "{text}");
+            image::open(&png).unwrap().to_rgb8()
+        }).collect();
+        for (k, p) in pics.iter().enumerate() {
+            let lone = (300..620u32).flat_map(|y| (232..590u32).map(move |x| (x, y))).filter(|&(x, y)| {
+                let at = |x: u32, y: u32| p.get_pixel(x, y)[2] as i32;
+                let v = at(x, y);
+                [[at(x - 2, y), at(x + 2, y)], [at(x, y - 2), at(x, y + 2)]].iter().any(|n| n.iter().all(|o| v - o > 45))
+            }).count();
+            said += &format!("LOOK scene {i} {} lone bright points {lone}\n", ["old", "new"][k]);
+        }
+        let mut sheet = image::RgbImage::from_pixel(1140, 760, image::Rgb([40, 40, 40]));
+        let mut put = |img: &image::RgbImage, at: (u32, u32), c: (u32, u32, u32, u32)| {
+            let part = image::imageops::crop_imm(img, c.0, c.1, c.2, c.3).to_image();
+            let big = image::imageops::resize(&part, c.2 * 2, c.3 * 2, image::imageops::FilterType::Nearest);
+            image::imageops::replace(&mut sheet, &big, at.0 as i64, at.1 as i64);
+        };
+        for (k, p) in pics.iter().enumerate() {
+            put(p, (0, k as u32 * 130), (210, 105, 380, 60));
+            put(p, (0, 270 + k as u32 * 170), (240, 585, 320, 80));
+            put(p, (770 + k as u32 * 190, 0), (210, 250, 90, 370));
+        }
+        let jpg = d.join("g.jpg");
+        image::codecs::jpeg::JpegEncoder::new_with_quality(std::fs::File::create(&jpg).unwrap(), 88).encode_image(&sheet).unwrap();
+        let hex: String = std::fs::read(&jpg).unwrap().iter().map(|b| format!("{b:02x}")).collect();
+        for c in hex.as_bytes().chunks(6000) { said += &format!("PICT{:02}|{}\n", i, std::str::from_utf8(c).unwrap()); }
+    }
+    let juice = d.join("juice.html");
+    std::fs::write(&juice, r##"<film width="800" height="800" fps="30">
+<scene id="v0" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v1" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ffa51f" glow="0.45" shine="0.3"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v2" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" glass="water" color="#ffcf6b"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v3" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" glass="water" color="#ffe2a6"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+</film>
+"##).unwrap();
+    for round in 0..3 {
+        for (k, bin) in [old, new].iter().enumerate() {
+            let (code, text) = sh(&format!("{bin} render {} -o {}/r{round}-{k}.mp4 >/dev/null 2>&1; code=$?; times; exit $code", juice.to_str().unwrap(), d.to_str().unwrap()));
+            said += &format!("LOOK time round {round} {} exit {code} {}\n", ["old", "new"][k], text.trim().replace('\n', " | "));
+        }
+    }
+    let mut films = vec![];
+    for at in ["tests/format-1/films", "examples", "templates"] {
+        let mut open = vec![root.join(at)];
+        while let Some(p) = open.pop() {
+            for e in std::fs::read_dir(p).unwrap().flatten() {
+                if e.path().is_dir() { open.push(e.path()); } else if e.path().extension().is_some_and(|x| x == "html") { films.push(e.path()); }
+            }
+        }
+    }
+    films.sort();
+    let (mut same, next) = (0, std::sync::atomic::AtomicUsize::new(0));
+    let found = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| loop {
+                let n = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let Some(film) = films.get(n) else { break };
+                let got: Vec<(i32, Vec<u8>)> = [old, new].iter().enumerate().map(|(k, bin)| {
+                    let png = d.join(format!("s{n}-{k}.png"));
+                    let code = sh(&format!("PF_CORES=2 {bin} sheet {} -o {}", film.to_str().unwrap(), png.to_str().unwrap())).0;
+                    (code, std::fs::read(&png).unwrap_or_default())
+                }).collect();
+                found.lock().unwrap().push((film.strip_prefix(root).unwrap().display().to_string(), got[0] == got[1], got[0].0, got[1].0));
+            });
+        }
+    });
+    let mut all = found.into_inner().unwrap();
+    all.sort();
+    for (name, equal, a, b) in &all {
+        if *equal { same += 1; }
+        if !*equal || *a != 0 || *b != 0 { said += &format!("LOOK film {name} equal {equal} exit {a} {b}\n"); }
+    }
+    said += &format!("LOOK films {} same {same}\n", all.len());
+    panic!("printed on purpose\n{said}");
+}
