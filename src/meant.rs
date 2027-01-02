@@ -471,7 +471,7 @@ impl Main {
 
     fn made(&self) -> Option<(String, crate::recipe::Recipe)> {
         let word = self.word.split(' ').next_back()?;
-        let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![word.to_string(), crate::stage::one(word)] };
+        let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![crate::stage::one(word), word.to_string()] };
         crate::recipe::thing(&said).filter(|_| self.own.is_none())
     }
 
