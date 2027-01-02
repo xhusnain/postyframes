@@ -13,7 +13,6 @@ const SOLID: [&str; 12] = [
     "- **Something that travels gets a `path`",
     "- **One camera without a stop:**",
     "- **Give every object the brief names an `id`**",
-    "- Start every world from a light mood:",
     "- **Words stay clear.**",
 ];
 const APART: [(&str, &[&str]); 15] = [
