@@ -340,7 +340,7 @@ It needs no download and no network. The model is Stepout 0.1, our own (Apache 2
 
 ## Things that move together
 
-In an `<svg>` any number of a shape, `transform`, `opacity` and `stroke-width` can be a `{ }` formula, colours too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? '#d9c27e' : '#ffb000'}"`.
+In an `<svg>` any number of a shape, `transform`, `opacity`, `stroke-width` and `stroke-dashoffset` can be a `{ }` formula, colours too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? 'gold' : '#ffb000'}"`. Running dashes: `stroke-dasharray="20 12" stroke-dashoffset="{-60*t}"`.
 
 ```html
 <svg viewBox="0 0 800 800">
@@ -1085,12 +1085,12 @@ Beside what "CSS that works" names:
 - Old `-webkit-` spellings of `animation`, `transform`, `box-shadow`, `border-radius` and `@keyframes` are read.
 - Boxes: `overflow-x`, `overflow-y`, `flex: auto`, `grid-gap`, `display: flow-root`, `clip-path: path()`.
 - `display: contents`; `position: fixed` on a direct child of the scene; `width`, `max-width`, `min-width: fit-content`; `object-fit: none` and `scale-down`; `background-position-x` and `-y`; `fill` and `stroke: url(#id)`.
-- `border` and `outline: double`, `border: groove` (square corners), `text-decoration: overline`, `font-variant: small-caps`, `text-overflow: ellipsis` (with `nowrap` and `overflow: hidden`), `-webkit-line-clamp`.
+- `border` and `outline: double`, `border: groove` (square corners), `text-decoration: overline`, `font-variant: small-caps`, `white-space: pre`, `pre-wrap`, `pre-line`, `text-overflow: ellipsis` (with `nowrap` and `overflow: hidden`), `-webkit-line-clamp`.
 - `list-style: disc`, `circle`, `square`, `decimal` on lists of plain items: the sign stands inside the item. Without `list-style` there is none.
 - `@keyframes` may move `left`, `top`, `right`, `bottom` of a positioned element and `margin` of an absolute one, in px, vw or vh.
 - `float` and `table` values of `display` are errors that say what to write instead.
 
-Not as in a browser: loose words beside a `<b>` or `<span>` in a flex box stay one line with it (`check` names it where `gap` or spacing would part them: put the words into a `<span>`), a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
+Not as in a browser: loose words beside a `<b>` or `<span>` in a flex box stay one line with it (`check` names it where `gap`, spacing, `grid`, `align-items` or a `margin` or `flex` on the `<b>` would part them: put the words into a `<span>`), a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
 
 ## Good films
 

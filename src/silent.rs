@@ -201,7 +201,6 @@ fn used(name: &str, (code, css): &(String, String)) -> bool {
 
 fn idle(name: &str, value: &str) -> Option<String> {
     Some(match (name, value) {
-        ("white-space", v) if v.starts_with("pre") || v == "break-spaces" => format!("white-space: {v} does nothing: spaces and line ends count as one space. Use <pre>, which keeps them, or write <br> where a line ends"),
         ("text-decoration" | "text-decoration-line", v) if !["none", "inherit"].contains(&v) && !v.contains("underline") && !v.contains("line-through") && !v.contains("overline") && !v.contains("var(") => format!("{name}: {v} does nothing. Lines are underline, overline and line-through"),
         ("filter", v) => return crate::effects::useless(v),
         _ => return None,
@@ -351,7 +350,11 @@ pub fn read(src: &str, path: &Path) -> Vec<Problem> {
             if flat && d.name == "filter" && files[t.file].1[d.value.clone()].trim() != "none" && !crate::cloth::NAMES.iter().any(|n| files[t.file].1[d.value.clone()].contains(&format!("{n}("))) {
                 tell(format!("filter in the style of a <{name}> inside <svg> does nothing. {}", if files[t.file].1[d.value.clone()].contains("shadow") || files[t.file].1[d.value.clone()].contains("glow") { "Write shadow=\"0 12 30 #0006\" or glow=\"40 #ffb347\" on it" } else { "Put it on the whole <svg>, or give this part an <svg> of its own" }));
             }
-            if let Some(m) = idle(&d.name, &files[t.file].1[d.value.clone()]).filter(|_| (name != "pre" || d.name != "white-space") && (d.name != "filter" || !moves)) {
+            let value = files[t.file].1[d.value.clone()].trim();
+            if flat && d.name == "white-space" && (value.starts_with("pre") || value == "break-spaces") {
+                tell(format!("white-space: {value} does nothing in an <svg>: spaces and line ends count as one space there. Write one <text> for each line"));
+            }
+            if let Some(m) = idle(&d.name, &files[t.file].1[d.value.clone()]).filter(|_| d.name != "filter" || !moves) {
                 tell(m);
             }
         }

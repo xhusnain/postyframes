@@ -12034,7 +12034,7 @@ fn an_attribute_that_does_nothing_is_named_with_the_right_one() {
         ("<svg viewBox=\"0 0 9 9\"><circle cx=\"4\" cy=\"4\" r=\"3\"><path d=\"M0 0h9\"/></circle></svg>", "<path> inside <circle> is not drawn"),
         ("<svg viewBox=\"0 0 9 9\" width=\"60\"><circle cx=\"4\" cy=\"4\" r=\"3\"/></svg>", "width= on <svg> does nothing. It belongs in style: style=\"width: 60px\""),
         ("<svg viewBox=\"0 0 9 9\"><circle cx=\"4\" cy=\"4\" r=\"3\" style=\"filter: blur(2px)\"/></svg>", "filter in the style of a <circle> inside <svg> does nothing"),
-        ("<h1 style=\"white-space: pre\">Hello  there</h1>", "white-space: pre does nothing"),
+        ("<svg viewBox=\"0 0 90 90\"><text x=\"1\" y=\"50\" style=\"white-space: pre\">Hello  there</text></svg>", "white-space: pre does nothing in an <svg>"),
     ] {
         let (_, text) = check("", body);
         assert!(text.lines().any(|l| l.starts_with("warning no-effect [line 3]") && l.contains(told)), "{told} missing in\n{text}");
@@ -24367,6 +24367,114 @@ fn a_figma_plugin_export_finds_its_pictures_and_draws_straight_lines() {
 }
 
 #[test]
+fn figma_pictures_keep_their_round_shape_and_their_crop() {
+    let dir = temp("from-figma-round");
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    image::RgbImage::from_fn(300, 200, |x, _| image::Rgb(if x < 150 { [220, 30, 30] } else { [30, 30, 220] })).save(dir.join("images/two.png")).unwrap();
+    let full = r#""fills":[{"type":"IMAGE","imageRef":"two","scaleMode":"FILL"}]"#;
+    let at = |x: u32, y: u32, w: u32, h: u32| format!(r#""absoluteBoundingBox":{{"x":{x},"y":{y},"width":{w},"height":{h}}}"#);
+    let ink = r#"{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}"#;
+    std::fs::write(dir.join("file.json"), format!(r#"{{"document":{{"type":"DOCUMENT","children":[{{"type":"CANVAS","children":[{{"type":"FRAME","name":"One",{},"fills":[{{"type":"SOLID","color":{{"r":1,"g":1,"b":1,"a":1}}}}],"children":[
+{{"type":"ELLIPSE","name":"Oval",{},{full}}},
+{{"type":"RECTANGLE","name":"Crop",{},"cornerRadius":40,"fills":[{{"type":"IMAGE","imageRef":"two","scaleMode":"STRETCH","imageTransform":[[0.5,0,0.5],[0,1,0]]}}]}},
+{{"type":"GROUP","name":"Cut",{},"fills":[],"children":[{{"type":"ELLIPSE","name":"Hole","isMask":true,{},"fills":[{ink}]}},{{"type":"RECTANGLE","name":"Photo",{},{full}}}]}},
+{{"type":"ELLIPSE","name":"Ringed",{},{full},"strokes":[{ink}],"strokeWeight":10,"strokeAlign":"INSIDE"}}]}}]}}]}}}}"#, at(0, 0, 640, 480), at(20, 20, 300, 160), at(340, 20, 200, 200), at(20, 240, 300, 200), at(70, 240, 200, 200), at(20, 240, 300, 200), at(340, 240, 200, 200))).unwrap();
+    let film = dir.join("out/film.html");
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("mask"), "{said}");
+    std::fs::write(&film, std::fs::read_to_string(&film).unwrap().replace(" camera=\"1.04\"", "")).unwrap();
+    let shot = dir.join("a.png");
+    let (code, said) = run(&["still", film.to_str().unwrap(), "--at", "0", "-o", shot.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let p = image::open(&shot).unwrap().to_rgb8();
+    let (white, red, blue, black) = ([255, 255, 255], [220, 30, 30], [30, 30, 220], [0, 0, 0]);
+    for (what, x, y, want) in [
+        ("the oval is no pill", 55, 40, white), ("the oval", 60, 100, red), ("the oval", 280, 100, blue),
+        ("the round corner of the crop", 346, 26, white), ("the crop shows the right half", 360, 120, blue),
+        ("outside the mask", 30, 340, white), ("the corner of the mask", 85, 255, white), ("inside the mask", 100, 340, red), ("inside the mask", 240, 340, blue),
+        ("the corner of the ringed one", 355, 255, white), ("the ring", 345, 340, black), ("the picture in the ring", 360, 340, red),
+        ("the ring is round", 440 - 67, 340 - 67, black),
+    ] {
+        let got = p.get_pixel(x, y).0;
+        assert!((0..3).all(|i| got[i].abs_diff(want[i]) < 12), "{what} at {x},{y}: {got:?}, not {want:?}");
+    }
+}
+
+#[test]
+fn white_space_keeps_spaces_and_line_ends_as_in_a_browser() {
+    let d = temp("white-space");
+    let f = d.join("f.html");
+    let seen = |inside: &str, who: &str| -> (Vec<f64>, f64) {
+        std::fs::write(&f, format!("<film width=\"900\" height=\"900\"><style>film {{ background: #fff; color: #111 }} .w {{ position: absolute; left: 20px; top: 20px; width: 300px; margin: 0; font-family: Inter; font-size: 40px; line-height: 1 }}</style><scene duration=\"2s\" style=\"padding: 0px\">{inside}</scene></film>")).unwrap();
+        let (_, told) = run(&["check", f.to_str().unwrap()]);
+        assert!(!told.contains("no-effect"), "{told}");
+        let (code, facts) = run(&["facts", f.to_str().unwrap(), "--at", "1", "--json"]);
+        assert_eq!(code, 0, "{facts}");
+        let v: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        let e = v["elements"].as_array().unwrap().iter().find(|e| e["element"].as_str().unwrap().contains(who) && !e["baselines"].as_array().unwrap().is_empty()).unwrap_or_else(|| panic!("no {who} in {facts}"));
+        (e["baselines"].as_array().unwrap().iter().map(|b| b.as_f64().unwrap()).collect(), e["width"].as_f64().unwrap())
+    };
+    let words = "One   two\nthree four five six seven";
+    let with = |way: &str| seen(&format!("<div class=\"w\" style=\"white-space: {way}\">{words}</div>"), "One");
+    let kept = seen(&format!("<pre class=\"w\">{words}</pre>"), "One");
+    let lined = seen("<div class=\"w\">One two<br>three four five six seven</div>", "One");
+    let pre = with("pre");
+    assert!(pre.0.len() == 2 && pre.1 > 400.0, "{pre:?}");
+    assert!(kept.0.len() > 2 && with("pre-wrap") == kept, "{:?} {kept:?}", with("pre-wrap"));
+    assert_eq!(with("break-spaces"), kept);
+    assert_eq!(with("pre-line"), lined);
+    let short = |way: &str, words: &str| seen(&format!("<div class=\"w\" style=\"white-space: {way}\">{words}</div>"), "a");
+    assert!(short("pre", "a     b").1 > short("normal", "a     b").1 + 20.0);
+    assert_eq!(short("pre-line", "a     b"), short("normal", "a     b"));
+    assert!(short("pre", "a\tb").1 > short("pre", "a b").1 + 20.0);
+    assert_eq!(seen("<div class=\"w\" style=\"white-space: pre\"><span>a\nb</span> c</div>", "a").0.len(), 2);
+    assert_eq!(seen("<div class=\"w\" style=\"white-space: pre-line\">Loose\nwords<p>Block</p></div>", "Loose").0.len(), 2);
+    assert_eq!(seen("<div class=\"w\" style=\"white-space: pre\"><div style=\"white-space: normal\">a\nb</div></div>", "a").0.len(), 1);
+
+    std::fs::write(d.join("file.json"), r##"{"document":{"type":"DOCUMENT","children":[{"type":"CANVAS","children":[{"type":"FRAME","name":"One","absoluteBoundingBox":{"x":0,"y":0,"width":640,"height":360},"fills":[{"type":"SOLID","color":{"r":1,"g":1,"b":1,"a":1}}],"children":[
+{"type":"TEXT","name":"Title","characters":"Open late tonight","absoluteBoundingBox":{"x":40,"y":40,"width":200,"height":50},"style":{"fontFamily":"Inter","fontSize":40,"fontWeight":700,"textAutoResize":"WIDTH_AND_HEIGHT"}}]}]}]}}"##).unwrap();
+    let film = d.join("out/film.html");
+    let (code, said) = run(&["start", d.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let (_, facts) = run(&["facts", film.to_str().unwrap(), "--at", "0"]);
+    assert!(facts.lines().any(|l| l.contains("Open late tonight") && l.contains("on baseline ")), "{facts}");
+}
+
+#[test]
+fn a_formula_moves_the_dashes_of_a_line_and_picks_one_of_two_colour_words() {
+    let d = temp("dash-formula");
+    let f = d.join("f.html");
+    let film = |inside: &str| std::fs::write(&f, format!("<film width=\"400\" height=\"100\" fps=\"10\"><style>film {{ background: #fff }}</style><scene duration=\"4s\" style=\"padding: 0px\"><svg viewBox=\"0 0 400 100\" style=\"width: 400px\">{inside}</svg></scene></film>")).unwrap();
+    let dots = |inside: &str, at: &str| -> Vec<[u8; 3]> {
+        film(inside);
+        let o = d.join("a.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", at, "-o", o.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let p = image::open(&o).unwrap().to_rgb8();
+        [50, 150, 250].map(|x| p.get_pixel(x, 50).0).to_vec()
+    };
+    let (ink, bare) = ([0, 0, 0], [255, 255, 255]);
+    let line = |more: &str| format!("<path d=\"M0 50H400\" stroke=\"#000\" stroke-width=\"20\" fill=\"none\" {more}/>");
+    for gaps in ["100", "100 100"] {
+        let moved = line(&format!("stroke-dasharray=\"{gaps}\" stroke-dashoffset=\"{{100*t}}\""));
+        assert_eq!(dots(&moved, "0"), [ink, bare, ink], "{gaps}");
+        assert_eq!(dots(&moved, "1"), [bare, ink, bare], "{gaps}");
+        assert_eq!(dots(&line(&format!("stroke-dasharray=\"{gaps}\" stroke-dashoffset=\"100\"")), "0"), [bare, ink, bare], "{gaps}");
+    }
+    let held = format!("<let far=\"100*t\"/><g stroke-dasharray=\"100\" stroke-dashoffset=\"{{-far}}px\">{}</g>", line(""));
+    assert_eq!(dots(&held, "1"), [bare, ink, bare]);
+    let (_, text) = { film(&line("stroke-dashoffset=\"{100*t}\"")); run(&["check", f.to_str().unwrap()]) };
+    assert!(text.contains("without stroke-dasharray"), "{text}");
+
+    let picks = "<path d=\"M0 50H400\" stroke=\"{t > 2 ? 'red' : 'blue'}\" stroke-width=\"20\" fill=\"none\"/>";
+    assert_eq!(dots(picks, "1")[0], [0, 0, 255]);
+    assert_eq!(dots(picks, "3")[0], [255, 0, 0]);
+    film("<path d=\"M0 50H400\" style=\"stroke: {t > 2 ? 'red' : 'blue'}\"/>");
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && text.contains("Write it as an attribute of the shape: stroke="), "{text}");
+}
+
+#[test]
 fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
     let dir = temp("from-greedy");
     std::fs::create_dir_all(&dir).unwrap();
@@ -24459,6 +24567,23 @@ fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_t
         let (code, text) = check(&row(style, "Total <b>42</b>"));
         assert!(code == 0 && text.contains("no-effect") && text.contains(what) && text.contains("the words beside <b>") && text.contains("into a <span>"), "{style}\n{text}");
     }
+    for (style, b, what) in [
+        ("display: grid; grid-template-columns: 1fr 1fr", "", "display: grid does nothing here"),
+        ("display: flex", "margin-left: auto", "margin on <b> does nothing here"),
+        ("display: flex", "flex: 1", "flex on <b> does nothing here"),
+        ("display: flex", "width: 200px", "width on <b> does nothing here"),
+        ("display: flex", "align-self: flex-end", "align-self on <b> does nothing here"),
+        ("display: flex", "order: -1", "order on <b> does nothing here"),
+        ("display: flex; align-items: center", "font-size: 90px", "align-items: center does nothing here"),
+        ("display: flex; align-items: flex-end", "font-size: 90px", "align-items: flex-end does nothing here"),
+    ] {
+        let (code, text) = check(&row(style, &format!("Total <b style=\"{b}\">42</b>")));
+        assert!(code == 0 && text.contains("no-effect") && text.contains(what) && text.contains("into a <span>"), "{style} {b}\n{text}");
+        let (_, text) = check(&row(style, &format!("<span>Total</span> <b style=\"{b}\">42</b>")));
+        assert!(!text.contains("no-effect"), "{style} {b}\n{text}");
+    }
+    let (_, text) = check(&row("display: flex; align-items: baseline", "Total <b style=\"font-size: 90px\">42</b>"));
+    assert!(!text.contains("no-effect"), "{text}");
     let spaced = "display: flex; gap: 20px; justify-content: space-between";
     for body in [row(spaced, "<span>Total</span> <b>42</b>"), row(spaced, "Total 42"), row(spaced, "  <b>42</b>  "), row(spaced, "Total<br>42"), row("display: flex; align-items: center; justify-content: center", "Total <b>42</b>"), row("gap: 20px", "Total <b>42</b>"), "<button>Press <b>Go</b></button>".to_string(), "Total <b>42</b>".to_string()] {
         let (code, text) = check(&body);

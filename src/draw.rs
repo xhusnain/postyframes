@@ -1561,7 +1561,7 @@ impl Walk<'_> {
                             let a = l.at(&now_at);
                             let gaps: Vec<f64> = a.get("dash").map_or("", String::as_str).split([' ', ',']).filter_map(|v| v.parse::<f64>().ok()).filter(|v| *v >= 0.0).collect();
                             let sum: f64 = gaps.iter().sum();
-                            let slide = a.get("slide").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+                            let slide = a.get("slide").and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok()).unwrap_or(0.0);
                             if sum <= 1e-6 { line } else { crate::vector::dashed(line, slide.rem_euclid(sum), &gaps) }
                         } else if x.dash.is_empty() { line } else { crate::vector::dashed(line, 0.0, &x.dash) };
                         let line = match &bend {
