@@ -106,6 +106,33 @@ impl World {
         vec![melt::Bone { from: here, to: here, thick: [most; 2], of, mark: 0, along: [[0.0; 3]; 2], round: (most > least * 1.01).then_some(axes) }]
     }
 
+    pub(super) fn rounds(&mut self, long: f64) {
+        let strands: Vec<usize> = (0..self.things.len()).filter(|k| self.things[*k].limb.as_ref().is_some_and(|l| l.kind() == "strand")).collect();
+        if strands.is_empty() {
+            return;
+        }
+        let mut pixels = vec![0.0f32; strands.len()];
+        for k in 0..=LOOKS {
+            let t = long * k as f64 / LOOKS as f64;
+            let (at, v) = (self.poses(t), self.view(t, 1000, 1000));
+            for (who, most) in strands.iter().zip(&mut pixels) {
+                for b in self.lump(*who, &Lump::Line, (0, 0.0), t, &at) {
+                    for (p, r) in [(b.from, b.thick[0]), (b.to, b.thick[1])] {
+                        let gap = sub(v.eye, p);
+                        *most = most.max(1000.0 * v.f * r / dot(gap, gap).sqrt().max(1e-6));
+                    }
+                }
+            }
+        }
+        for (who, pixels) in strands.into_iter().zip(pixels) {
+            let th = &mut self.things[who];
+            if let Some(l) = th.limb.as_mut() {
+                l.seen(pixels);
+                th.mesh = super::Mesh { mats: std::mem::take(&mut th.mesh.mats), ..l.mesh(None) };
+            }
+        }
+    }
+
     pub(super) fn wefts(&mut self, near: bool) {
         let cells: Vec<f32> = self.melts.iter().map(|m| {
             let looks: Vec<(f32, f32)> = (0..=LOOKS).filter_map(|k| {

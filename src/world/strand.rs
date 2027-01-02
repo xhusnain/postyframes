@@ -3,6 +3,8 @@ use super::{Num, V3, add, cross, dot, mul, norm, nums, sub};
 
 pub const ROWS: usize = 80;
 const FINE: usize = 24;
+const ROUND: [(f32, usize); 3] = [(32.0, 10), (70.0, 14), (200.0, 20)];
+const MOST: usize = 28;
 pub const TOLD: &str = "a strand is one soft line with many bends, for a tentacle, a tail, a noodle, a hose: path=\"0 0 0, 0.6 0.4 0, 1.4 0.1 0.3\" size=\"0.3 0.2 0.04\". Its points are places or places on things, like a limb's";
 
 #[derive(Clone)]
@@ -11,6 +13,7 @@ pub struct Strand {
     thick: Vec<f32>,
     wave: Option<([Num; 2], f32)>,
     curl: Option<Num>,
+    sides: usize,
 }
 
 fn smooth(pts: &[V3]) -> Vec<V3> {
@@ -101,7 +104,9 @@ impl Strand {
         if held && curl.is_some() {
             return Err("curl rolls up the free end, and this end is held by a thing. Leave curl out, or end the path at a place".into());
         }
-        Ok(Strand { mid, thick, wave, curl })
+        let most = thick.iter().fold(0.0, |a: f32, r| a.max(r * 2.0));
+        let sides = if most <= 0.08 { 10 } else if most <= 0.16 { 14 } else { 20 };
+        Ok(Strand { mid, thick, wave, curl, sides })
     }
 
     pub fn moves(&self) -> bool {
@@ -110,12 +115,15 @@ impl Strand {
     }
 
     pub fn sides(&self) -> usize {
-        let most = self.thick.iter().fold(0.0, |a: f32, r| a.max(r * 2.0));
-        if most <= 0.08 { 10 } else if most <= 0.16 { 14 } else { 20 }
+        self.sides
+    }
+
+    pub fn seen(&mut self, pixels: f32) {
+        self.sides = ROUND.iter().find(|r| pixels <= r.0).map_or(MOST, |r| r.1);
     }
 
     pub fn calm(&self) -> bool {
-        self.sides() < 20 && self.curl.is_none() && self.mid.len() < 4 && self.wave.as_ref().is_none_or(|(n, _)| matches!(n[1], Num::Still(v) if v.abs() <= 2.0))
+        self.sides < 20 && self.curl.is_none() && self.mid.len() < 4 && self.wave.as_ref().is_none_or(|(n, _)| matches!(n[1], Num::Still(v) if v.abs() <= 2.0))
     }
 
     pub fn ends(&self) -> [f32; 3] {
