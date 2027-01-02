@@ -957,7 +957,7 @@ mod tests {
         assert_eq!((all.len(), FINISHED.lines().count()), (102, 102));
         let hosts = ["https://dl.polyhaven.org/", "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/", "https://raw.githubusercontent.com/KhronosGroup/", "https://huggingface.co/datasets/allenai/objaverse/resolve/"];
         for o in &all {
-            assert!(SHELF.all.iter().filter(|x| x.name == o.name).count() == 1 && crate::things::solids().iter().all(|s| s.name != o.name), "{}", o.name);
+            assert!(SHELF.all.iter().filter(|x| x.name == o.name).count() == 1 && crate::things::every().iter().all(|s| s.name != o.name), "{}", o.name);
             assert!(o.credit().contains("CC0 1.0") || o.credit().contains("CC BY 4.0") && o.credit().contains("changed"), "{}", o.name);
             assert!(o.files.iter().all(|f| hosts.iter().any(|h| f.url.starts_with(h)) && f.sum.len() == 64 && f.bytes > 0) && o.files.iter().map(|f| f.bytes).sum::<u64>() == o.bytes, "{}", o.name);
             assert!(o.files.iter().skip(1).all(|f| !f.at.is_empty() && !f.at.contains("..")) && o.long() > 0.04 && o.long() < 6.0 && o.turn.is_some(), "{}", o.name);

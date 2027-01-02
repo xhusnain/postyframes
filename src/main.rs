@@ -1610,7 +1610,7 @@ fn run() -> Result<bool, String> {
         }
         if asked.first().is_some_and(|a| a.eq_ignore_ascii_case("3d")) {
             asked.remove(0);
-            let all = things::solids();
+            let all = things::every();
             if !asked.is_empty() {
                 let words = asked.join(" ");
                 let (mut found, more) = (things::find_solids(&words), objects::list(&words));
@@ -1939,6 +1939,7 @@ fn run() -> Result<bool, String> {
         }
         let one = |pick: Option<usize>, out: &str| -> Result<(String, bool), String> {
             let Drafted { film, mut said, lively, more, wishes, told } = drafted(&text, pick, Path::new(out))?;
+            let film = things::newest(film);
             let solid = film.contains("<world");
             if solid {
                 let fetched = |n: &str| n.split("<thing name=\"").nth(1).and_then(|r| r.split('"').next()).is_some_and(|k| told.iter().any(|t| t.contains(&format!("name=\"{k}\""))));
