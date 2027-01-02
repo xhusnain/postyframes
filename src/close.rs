@@ -48,7 +48,7 @@ pub fn about(p: &Problem, close: Option<(f64, f64)>) -> bool {
 pub fn line(list: &[Problem], close: Option<(f64, f64)>) -> Option<String> {
     let n = list.iter().filter(|p| !p.error && about(p, close)).count();
     let (from, _) = close.filter(|_| n > 0 && n < list.len())?;
-    Some(format!("The close, from {from:.1} s on, is the picture that stays: the {} about it come{} first", if n == 1 { "warning".into() } else { format!("{n} warnings") }, if n == 1 { "s" } else { "" }))
+    Some(format!("The close, from {from:.1} s on, is the picture that stays: the {} about it stand{} before the other warnings", if n == 1 { "warning".into() } else { format!("{n} warnings") }, if n == 1 { "s" } else { "" }))
 }
 
 pub fn larger_on_two(title: &str, wide: f64, high: f64) -> bool {

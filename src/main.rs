@@ -1048,8 +1048,10 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     let doubts = doubt::lines(&doubt::ask(&film, Path::new(file), &list, true));
     let errors = list.iter().filter(|p| p.error).count();
     let head = format!("{file}: {n} frames checked in {took:.0} ms, film length {:.2} s", film.dur);
-    if !json {
-        close::line(&list, close).iter().for_each(|l| println!("{l}"));
+    match close::line(&list, close).filter(|_| !json) {
+        Some(l) if errors == 0 => println!("{l}"),
+        Some(l) => after.notes.insert(0, l),
+        None => {}
     }
     if number {
         numbered(&list);
