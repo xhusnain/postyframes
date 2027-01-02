@@ -9102,6 +9102,24 @@ fn filmed_leather_has_grain_without_ripples_and_rubber_a_soft_light_at_its_edge(
 }
 
 #[test]
+fn the_tread_of_the_ready_tyre_is_one_band_and_not_loose_blocks() {
+    let d = temp("tread");
+    let (f, png) = (d.join("tyre.html"), d.join("tyre.png"));
+    std::fs::write(&f, r##"<film width="700" height="700" fps="10"><scene duration="1s"><world light="soft" fov="26" camera="0 1.02 6" look="0 1.02 0" background="#ffffff" style="position:absolute; inset:0px"><thing name="tyre" id="tyre"/></world></scene></film>"##).unwrap();
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "-o", png.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let img = image::open(&png).unwrap().to_luma8();
+    let far = |k: u32| {
+        let (s, c) = (k as f64 / 720.0 * std::f64::consts::TAU).sin_cos();
+        (1..345).rev().find(|r| img.get_pixel((350.0 + *r as f64 * c) as u32, (350.0 + *r as f64 * s) as u32)[0] < 120).unwrap()
+    };
+    let all: Vec<u32> = (0..720).map(far).collect();
+    let (least, most) = (all.iter().min().unwrap(), all.iter().max().unwrap());
+    assert!(*most > 250 && most - least <= 8, "{least} {most}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn filmed_leather_has_no_lone_bright_specks_where_it_turns_away() {
     let d = temp("grains");
     let (f, png) = (d.join("hide.html"), d.join("hide.png"));
