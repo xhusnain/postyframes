@@ -1,5 +1,34 @@
 <!-- Before a release, on a quiet computer: `python3 tools/measure.py old/postyframes new/postyframes --json measured.json`, then `python3 tools/release_table.py measured.json`. Paste that table under the text of the new version, also when a number got worse. -->
 
+- v1.8.0: 3D drafts with people in them, soft bodies in one skin, and a `check` that sees more and takes less time.
+  Fixed: `start` stopped with an error on a 3D brief where a thing moves first and then pours ("The kettle whistles. A woman lifts the kettle and pours."). 1.7.0 has this fault too. We then tried 832 more briefs on Linux: none stopped with an error, one gave a film that could not be read (fixed), two more had an error in `check` (not fixed), eight took between 44 and 171 seconds each alone on a Linux machine. Also fixed: in a 3D draft a person who lifts a thing no longer rises into the air; on Windows a file that another program holds for a moment is waited for.
+  People in 3D: `<person goes="-2 0 0, #step at 1s, sit #bike at 3s"/>` walks, steps up, jumps and sits, with hands and feet in place. A 3D draft lets the people of the brief walk, climb, sit, ride, wave and hold; somebody with a trade is a person too, and several people in one draft look different.
+  One skin: `<group melt="0.12">` joins spheres, capsules, limbs and strands into one closed surface. `<mesh shape="strand">` is one soft line with many bends: tentacles, tails, noodles, hoses. Recipes: an octopus, a bowl of noodles, a snake that crawls, a dog and a cat that walk with a real step.
+  Camera: `<shot time="through">` runs through several places without a stop, `look` and `far` name an exact place.
+  Drawn people: natural steps, arms that swing against the legs, a run that leans and flies, fuller hands with a whole tapping finger. Two viewers who knew nothing named all eight movements.
+  3D drafts put things where the brief says, on a counter in a size that fits the people beside it, and a place the library can't fill stays visible as empty. `start` asks only for what has such a place.
+  `check` names a part that floats beside its thing and the way that brings them together, a camera that stops between its moves or jumps inside one world, a door squeezed flat, a `perspective()` that draws otherwise than a browser, a name that comes too late at the close. `<expect seen="60%">` promises that a thing is seen.
+  Speed: `check` takes 18 percent less time on the same twelve 3D films than 1.7.0 (74.6 to 61.2 s, processor 226.1 to 184.2 s, memory the same, 2.7 GB; the best of two readings each, old and new in turns on the same Linux machine). Two of the twelve took 3 and 5 percent longer. Single pictures take as long as before (18.9 and 18.6 s). `start` takes 4 percent longer over twelve 3D briefs (128.2 to 133.3 s, processor 333.4 to 356.9 s, middle of four readings, order changing). Five got faster, most of all a toy train around a tower (13.7 to 3.5 s). Four got clearly slower, all with people in the brief: two hikers on a hill take 20.1 s, before 7.7.
+  Finished videos take as much as in 1.7.0: nothing reaches our limits for a change (time and processor 5 percent, memory 7, disk 1). Measured with `tools/measure.py` on Linux at GitHub, five runs each in turns, two cores, 3D drawn by the processor, the films spread over three machines:
+
+  | Film | Time | Processor | Memory |
+  |---|---|---|---|
+  | Only words | 9.5 → 9.5 s | 26.6 → 26.8 s | 375 → 373 MB |
+  | Many shapes | 8.7 → 8.7 s | 25.2 → 25.2 s | 242 → 239 MB |
+  | 3D world | 35.5 → 35.5 s | 73.5 → 73.2 s | 144 → 144 MB |
+  | Video clip | 15.5 → 14.7 s | 37.7 → 36.2 s | 323 → 319 MB |
+  | Long, with sound | 29.0 → 29.4 s | 75.0 → 75.5 s | 490 → 490 MB |
+
+  Memory is the sum of everything that runs. The largest single process of the 3D film grew from 141 to 153 MB.
+  Import: HyperFrames pages fill the film, one value that can't be read no longer drops the rest, Remotion sentences with nested elements stay one paragraph, Figma plugin pictures and straight lines come through.
+  Gradients: `fx`, `fy` and `fr` of a radial gradient are drawn.
+  Windows: voices read their job as UTF-8 and work from folders with an umlaut, files saved by PowerShell are read, a missing ffmpeg says how to get it. A workflow makes a whole film on a clean Windows machine.
+  Agents: a tool was called from Claude Code, Codex, Antigravity, OpenCode, Cline and Qwen Code.
+  What looks different from 1.7.0: a `<shot>` on a `<person>` now shows arms and legs too, so films since 1.6 that aim at a person are framed wider. A tilted box that reaches past the frame was cut there and is now drawn whole (the app-launch template had this fault); such moments take about a quarter longer. Drawn people move and look different. We drew all 37 example and template films of 1.7.0 with both versions, four moments each: 36 are the same point for point. In the app-launch template up to 0.13 % of the points differ: the phone now reaches the lower edge of the picture, before it was cut there at a slant.
+  Blind test: twelve new briefs, made with this version, HyperFrames 0.10.87 and Remotion 4.0.553, are being judged now by viewers who do not know which film is whose. The result follows in this release, whatever it is.
+  Weak: a hand in 3D still looks like smooth plastic, glass has jagged edges at the rim and a white stripe down its side, an opaque drink in a glass looks flat. A draft's camera can come too near to an empty place.
+  Known fault, also in 1.7.0: when a menu-board "lifts out" beside another moving thing, `start` can write a film that `check` cannot read ("set_down" is not known in this formula). Two ways out: write "rises" in the brief, or put `<let set_down="ramp(t, 4.5, 5.7)"/>` as the first line into the `<world>`. The repair comes with 1.9.
+
 - v1.7.0: films go out to editing programs and to talks, flat drafts show what the brief means, and the library has many more drawings and scenes.
   Safety: a 3D model in text form (`.gltf`) could name a picture outside the film's folder, and it was read. It was so in all versions up to 1.6.0. Now it is refused, like everywhere else. Update if you open films or models from strangers.
   Out to other programs: `render film.html -o cut.fcpxml`, `.xml` or `.otio` writes a timeline for Final Cut, Premiere and Resolve: background, words, drawings and changes as layers of their own with a clear background, every sound as a clip, markers where scenes begin. We read the files back with our own reader; nobody has opened them in one of these programs yet. Tell us what you see.
