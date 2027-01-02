@@ -62,6 +62,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/story.rs` | `<story>`: one line for each event, the engine works out places, times and curves |
 | `src/check.rs` | finds mistakes without rendering |
 | `src/mist.rs` | reads the `<filter>` of an SVG file: shadows and blurs, anything else is named |
+| `src/thin.rs` | finds a figure or a card that is pressed flat where it should turn |
 | `src/silent.rs` | names every attribute, element and CSS value that would do nothing: a new attribute goes into its tables |
 | `src/zones.rs` | the free boxes of TikTok, Reels, Stories and Shorts, each with its date and source; which words and logos lie outside |
 | `src/world.rs` | 3D: shapes, light, camera, shading |
@@ -99,6 +100,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/talk.rs`, `src/reel.rs` | a film from a raw clip; the best part of it as a short |
 | `src/cams.rs`, `src/who.rs` | several cameras in one `<video>`; lining them up by sound and finding who speaks |
 | `src/recipe.rs`, `assets/recipes.txt` | finished lines of 3D for words of a brief: `start` prints those that fit. A test copies each into a world |
+| `src/edit.rs`, `src/editor.html`, `src/export.rs` | the editor for people: what each change writes into the film, its page, and the finished video it exports |
 | `src/foley.rs` | makes those sounds: struck, scraped, water, wind, steps, interface |
 | `src/cues.rs` | what the film knows about a sound: contact, speed, distance, side, moment |
 | `src/heard.rs` | the `sounds` command: a sound in numbers and plain words, compared |
@@ -135,8 +137,10 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `tools/measure.py` | renders five fixed films and writes memory, processor seconds, time and disk; compares two versions. It takes the 3D film from `examples/nursery.html` and the long one from `tools/longfilm.py`: a change there makes older numbers useless, and the line `Films:` shows it |
 | `tools/first.py` | the way of a newcomer: follows the README in an empty home folder, from nothing to the first `.mp4`, and shows time, size and every stop: `python3 tools/first.py --way npx` or `--way curl`. It downloads the released program |
 | `src/web.rs`, `src/player.js`, `src/live.html` | the engine in a browser; `<postyframes-film>`, the element that plays and changes a film in a page |
+| `tools/skin/`, `assets/skin.bin` | the folds, nails and tones of the 3D hand, painted by calculation onto the shape in `assets/palm.bin`. `python3 tools/skin/pack.py` rebuilds the file (numpy, scipy and Pillow) |
 | `tools/part.py` | builds all tests and runs one share of them, for the machines on GitHub |
 | `tools/near.py`, `tools/spread.py` | run only the tests whose names hold your words: here, or spread over several GitHub machines |
+| `.github/browsers/`, `.github/workflows/browsers.yml` | draws films with the web player in Safari, Firefox and Chrome and compares each picture with `still` |
 | `tests/cli.rs` | nearly all tests, run through the real program |
 | `GUIDE.md` | the manual that agents read before they write a film |
 

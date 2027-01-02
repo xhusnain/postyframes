@@ -95,6 +95,33 @@ struct Cache {
     corners: Mutex<HashMap<u64, std::sync::Arc<Vec<[V3; 8]>>>>,
 }
 
+pub struct Laid {
+    names: Vec<(String, bool)>,
+    seen: Vec<(Vec<Vec<[f32; 2]>>, Vec<[f32; 4]>)>,
+}
+
+impl Laid {
+    pub fn under(&self, k: usize, r: &[f32; 4]) -> Option<Vec<f32>> {
+        let (cells, faces) = &self.seen[k];
+        if faces.iter().any(|f| f[0] < r[2] && f[2] > r[0] && f[1] < r[3] && f[3] > r[1]) {
+            return None;
+        }
+        cells.iter().zip(&self.names).map(|(own, (_, head))| {
+            let under = own.iter().filter(|c| c[0] > r[0] && c[0] < r[2] && c[1] > r[1] && c[1] < r[3]).count();
+            (!head || under == 0).then(|| under as f32 / own.len().max(1) as f32)
+        }).collect()
+    }
+
+    pub fn told(&self, shares: &[f32]) -> String {
+        let mut all: Vec<(&str, f32)> = self.names.iter().map(|n| n.0.as_str()).zip(shares.iter().copied()).filter(|n| n.1 >= 0.005).collect();
+        all.sort_by(|a, b| b.1.total_cmp(&a.1));
+        if all.is_empty() {
+            return "It covers nothing the film names".to_string();
+        }
+        format!("It covers {}", all.iter().take(3).map(|n| format!("{:.0}% of {}", (n.1 * 100.0).max(1.0), n.0)).collect::<Vec<_>>().join(", "))
+    }
+}
+
 pub(super) struct Grid {
     pub(super) at: [f32; 2],
     pub(super) cell: [f32; 2],
@@ -933,6 +960,35 @@ impl World {
             sum / f32::max(n, 1.0)
         }).collect();
         at.iter().sum::<f32>() / 12.0
+    }
+
+    pub fn coverage(&self, times: &[f64]) -> Laid {
+        let n = [90usize, (90.0 / self.wide).round().max(8.0) as usize];
+        let heads = |name: &str| {
+            let name = name.trim_start_matches('#');
+            name == "head" || ["-head", "_head", ".head"].iter().any(|end| name.ends_with(end))
+        };
+        let props: Vec<&_> = self.props.iter().filter(|p| p.named).collect();
+        let seen = times.par_iter().map(|t| {
+            let v = self.view_by(*t, 1000, (1000.0 / self.wide).round() as usize, &Twist::default());
+            let fades = self.fades_by(*t, &Twist::default());
+            let pick: Vec<bool> = self.things.iter().enumerate().map(|(k, th)| fades[k] > 0.5 && th.emit.is_none() && th.flame.is_none() && !th.soft).collect();
+            let mut g = Grid { at: [0.0; 2], cell: [1.0 / n[0] as f32, 1.0 / n[1] as f32], n, inside: vec![], who: vec![0; n[0] * n[1]], near: vec![0.0; n[0] * n[1]], veil: vec![(0.0, 0); n[0] * n[1]] };
+            for l in self.set_of(*t, false, Some(&pick)).iter() {
+                let mat = self.things[l.who].mesh.mats.get(l.mat as usize).or(self.things[l.who].mesh.mats.first());
+                g.lay(&v, l.p, l.who as u32 + 1, mat.map_or(1.0, |m| m.alpha) * fades[l.who]);
+            }
+            let cells = props.iter().map(|p| (0..g.who.len()).filter(|i| (g.who[*i] as usize).checked_sub(1).is_some_and(|k| p.who.contains(&k))).map(|i| [((i % n[0]) as f32 + 0.5) / n[0] as f32, ((i / n[0]) as f32 + 0.5) / n[1] as f32]).collect()).collect();
+            let at = self.at_all(*t);
+            let faces = self.things.iter().enumerate().filter(|(k, th)| pick[*k] && th.line.as_deref().is_some_and(|l| l.contains("name=\"character-"))).filter_map(|(k, _)| {
+                let found: Vec<[f32; 3]> = self.corners(k, *t, &at).iter().filter_map(|c| World::seen(&v, *c)).collect();
+                let low = |i: usize| found.iter().map(|p| p[i]).fold(f32::MAX, f32::min);
+                let high = |i: usize| found.iter().map(|p| p[i]).fold(f32::MIN, f32::max);
+                (!found.is_empty()).then(|| [low(0), low(1), high(0), low(1) + (high(1) - low(1)) * 0.4])
+            }).collect();
+            (cells, faces)
+        }).collect();
+        Laid { names: props.iter().map(|p| (p.name.clone(), heads(&p.name))).collect(), seen }
     }
 
     pub fn offers(&self, f: &Fault, count: usize, said: &[Said], step: f64, info: &[Info], long: f64, (w, h): (f64, f64), kept: &std::cell::OnceCell<Pulled>) -> Vec<String> {

@@ -51,6 +51,7 @@ pub(super) struct Bent {
     pub tiny: f32,
     pub small: f32,
     pub busy: bool,
+    pub fall: Vec<[f32; 4]>,
 }
 
 pub(super) struct Drawn {

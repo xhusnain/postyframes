@@ -56,6 +56,19 @@ fn size(node: &J) -> (f64, f64, f64, f64) {
     (number(b, "x", 0.0), number(b, "y", 0.0), number(b, "width", 0.0), number(b, "height", 0.0))
 }
 
+fn corners(node: &J) -> String {
+    let px = |v: f64| format!("{}px", short(v));
+    if node["type"] == "ELLIPSE" {
+        "border-radius: 50% / 50%; ".into()
+    } else if let Some(r) = node["rectangleCornerRadii"].as_array() {
+        format!("border-radius: {}; ", r.iter().map(|r| px(r.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(" "))
+    } else if number(node, "cornerRadius", 0.0) > 0.0 {
+        format!("border-radius: {}; ", px(number(node, "cornerRadius", 0.0)))
+    } else {
+        String::new()
+    }
+}
+
 struct Made<'a> {
     report: &'a mut Report,
     home: Home,
@@ -88,7 +101,10 @@ impl Made<'_> {
                     let name = p["imageRef"].as_str().or(p["imageHash"].as_str()).unwrap_or("");
                     let file = ["png", "jpg", "jpeg", "webp"].iter().find_map(|end| self.home.take("", &format!("images/{name}.{end}")));
                     match file {
-                        Some(f) => layers.push(format!("url('{f}') center / cover no-repeat")),
+                        Some(f) => {
+                            let seat = self.seat(node, p, w, h);
+                            layers.push(format!("url('{f}') {seat} no-repeat"));
+                        }
                         None => {
                             self.lose(node, &format!("its picture is not on disk. Save it as images/{name}.png beside the file"));
                             layers.push("linear-gradient(#cccccc, #cccccc)".into());
@@ -105,6 +121,41 @@ impl Made<'_> {
             return picture.or(solid).map(|k| layers.swap_remove(k));
         }
         layers.pop()
+    }
+
+    fn seat(&mut self, node: &J, fill: &J, w: f64, h: f64) -> String {
+        match fill["scaleMode"].as_str() {
+            Some("FIT") => return "center / contain".into(),
+            Some("TILE") => self.lose(node, "its picture is laid as tiles: it is drawn once and fills the shape"),
+            Some("STRETCH" | "CROP") => {
+                let at = |r: usize, c: usize| fill["imageTransform"][r][c].as_f64();
+                if let (Some(across), Some(lean), Some(left), Some(slant), Some(down), Some(top)) = (at(0, 0), at(0, 1), at(0, 2), at(1, 0), at(1, 1), at(1, 2)) {
+                    if across > 1e-4 && down > 1e-4 && lean.abs() < 1e-3 && slant.abs() < 1e-3 {
+                        let (wide, high) = (w / across, h / down);
+                        return format!("{}px {}px / {}px {}px", short(-left * wide), short(-top * high), short(wide), short(high));
+                    }
+                    self.lose(node, "its picture is turned or mirrored inside the shape: it is drawn upright and fills the shape");
+                }
+            }
+            _ => {}
+        }
+        "center / cover".into()
+    }
+
+    fn mask(&mut self, node: &J, from: (f64, f64)) -> Option<String> {
+        let kind = node["type"].as_str().unwrap_or("");
+        if !matches!(kind, "ELLIPSE" | "RECTANGLE" | "ROUNDED_RECTANGLE" | "FRAME") {
+            return None;
+        }
+        if number(node, "rotation", 0.0).abs() > 0.001 {
+            self.lose(node, "the mask is turned: its upright outline is used");
+        }
+        let full = shown(&node["fills"]).any(|p| p["type"] == "IMAGE" || p["type"] == "SOLID" && number(p, "opacity", 1.0) * number(&p["color"], "a", 1.0) > 0.99);
+        if node["maskType"] == "LUMINANCE" || node["maskType"] != "VECTOR" && (!full || number(node, "opacity", 1.0) < 0.99) {
+            self.lose(node, "the mask is soft or see-through: it cuts with a hard edge");
+        }
+        let (x, y, w, h) = size(node);
+        Some(format!("position: absolute; left: {}px; top: {}px; width: {}px; height: {}px; {}overflow: hidden", short(x - from.0), short(y - from.1), short(w), short(h), corners(node)))
     }
 
     fn effects(&mut self, node: &J, words: bool) -> String {
@@ -188,15 +239,15 @@ impl Made<'_> {
         if let Some(fill) = self.paint(node, w, h) {
             css += &format!("background: {fill}; ");
         }
-        if kind == "ELLIPSE" {
-            css += "border-radius: 50%; ";
-        } else if let Some(r) = node["rectangleCornerRadii"].as_array() {
-            css += &format!("border-radius: {}; ", r.iter().map(|r| format!("{}px", short(r.as_f64().unwrap_or(0.0)))).collect::<Vec<_>>().join(" "));
-        } else if number(node, "cornerRadius", 0.0) > 0.0 {
-            css += &format!("border-radius: {}px; ", short(number(node, "cornerRadius", 0.0)));
-        }
+        css += &corners(node);
         if let Some(s) = shown(&node["strokes"]).find(|s| s["type"] == "SOLID") {
-            css += &format!("border: {}px solid {}; box-sizing: border-box; ", short(number(node, "strokeWeight", 1.0)), colour(&s["color"], number(s, "opacity", 1.0)));
+            let (wide, ink) = (number(node, "strokeWeight", 1.0), colour(&s["color"], number(s, "opacity", 1.0)));
+            let inside = match node["strokeAlign"].as_str() {
+                Some("OUTSIDE") => 0.0,
+                Some("CENTER") => wide / 2.0,
+                _ => wide,
+            };
+            css += &if css.contains("url(") { format!("outline: {}px solid {ink}; outline-offset: {}px; ", short(wide), short(-inside)) } else { format!("border: {}px solid {ink}; box-sizing: border-box; ", short(wide)) };
         }
         css += &self.effects(node, false);
         if node["clipsContent"].as_bool() == Some(true) {
@@ -204,9 +255,20 @@ impl Made<'_> {
         }
         let edge = if css.contains("border: ") { number(node, "strokeWeight", 1.0) } else { 0.0 };
         *out += &format!("<div style=\"{}\">\n", css.trim_end_matches("; "));
+        let (mut from, mut cut) = ((x + edge, y + edge), false);
         for k in node["children"].as_array().into_iter().flatten() {
-            self.node(k, (x + edge, y + edge), out, deep + 1);
+            if k["isMask"].as_bool() == Some(true) && k["visible"].as_bool() != Some(false) && let Some(css) = self.mask(k, (x + edge, y + edge)) {
+                if cut {
+                    self.lose(k, "a second mask in one group: it takes over from the first");
+                    *out += "</div>\n";
+                }
+                *out += &format!("<div style=\"{css}\">\n");
+                (from, cut) = ((size(k).0, size(k).1), true);
+                continue;
+            }
+            self.node(k, from, out, deep + 1);
         }
+        *out += if cut { "</div>\n" } else { "" };
         *out += "</div>\n";
     }
 

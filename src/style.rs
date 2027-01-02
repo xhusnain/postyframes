@@ -182,6 +182,32 @@ pub fn frame(s: &mut Style, l: &mut taffy::Style) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keep {
+    No,
+    Lines,
+    All,
+}
+
+impl Keep {
+    pub fn text(self, t: &str) -> String {
+        let t = t.replace('\r', "");
+        let kept = match self {
+            Keep::No => return t.split_whitespace().collect::<Vec<_>>().join(" "),
+            Keep::Lines => t.split('\n').map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n"),
+            Keep::All => t.split('\n').map(|l| l.chars().fold(String::new(), |mut made, c| {
+                if c == '\t' { made += &" ".repeat(tab(&made)) } else { made.push(c) }
+                made
+            })).collect::<Vec<_>>().join("\n"),
+        };
+        kept.strip_suffix('\n').map(str::to_string).unwrap_or(kept)
+    }
+}
+
+pub fn tab(before: &str) -> usize {
+    8 - before.chars().rev().take_while(|c| *c != '\n').count() % 8
+}
+
 #[derive(Clone, Debug)]
 pub struct Style {
     pub color: Color,
@@ -233,6 +259,7 @@ pub struct Style {
     pub align: Align,
     pub case: u8,
     pub nowrap: bool,
+    pub keep: Keep,
     pub balance: bool,
     pub breaks: Option<parley::WordBreak>,
     pub anywhere: bool,
@@ -325,6 +352,7 @@ impl Style {
             align: Align::Start,
             case: 0,
             nowrap: false,
+            keep: Keep::No,
             balance: false,
             breaks: None,
             anywhere: false,
@@ -1621,7 +1649,14 @@ pub fn apply(s: &mut Style, l: &mut taffy::Style, name: &str, v: &str, u: &Units
         }
         "counter-reset" | "counter-increment" => {}
         "text-decoration-skip-ink" | "background-attachment" if matches!(v, "none" | "auto" | "scroll" | "local") => {}
-        "white-space" => s.nowrap = v == "nowrap",
+        "white-space" => {
+            s.nowrap = matches!(v, "nowrap" | "pre");
+            s.keep = match v {
+                "pre" | "pre-wrap" | "break-spaces" => Keep::All,
+                "pre-line" => Keep::Lines,
+                _ => Keep::No,
+            };
+        }
         "text-overflow" => s.ellipsis = match v {
             "ellipsis" => true,
             "clip" => false,

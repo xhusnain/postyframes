@@ -434,6 +434,7 @@ const SILENT: [&str; 9] = ["steam", "moves", "style", "voice", "audio", "sound",
 const INLINE: [&str; 24] = ["s", "del", "span", "b", "strong", "em", "i", "a", "br", "u", "mark", "small", "code", "kbd", "q", "time", "cite", "abbr", "sub", "sup", "ins", "samp", "var", "dfn"];
 const BLOCK: [&str; 43] = ["world", "lottie", "captions", "div", "section", "header", "footer", "nav", "main", "article", "aside", "address", "h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "img", "figure", "figcaption", "blockquote", "scene", "label", "svg", "video", "pre", "hr", "button", "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "td", "th"];
 
+const IN_STYLE: &str = r#"style can't hold a formula with t. Write it as an attribute of the shape: stroke="{t < 2 ? 'red' : 'blue'}" stroke-width="{4 + t}""#;
 const SIZES: [&str; 15] = ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "d", "points"];
 
 pub fn inline(tag: &str) -> bool {
@@ -534,6 +535,7 @@ pub struct Loader<'a> {
     sizes: HashMap<ego_tree::NodeId, (f32, f32)>,
     ghost: bool,
     strange: bool,
+    beside: Vec<(String, f64, i32, taffy::Style)>,
     plain: Option<Html>,
     trims: Vec<Trim>,
     grows: Option<f64>,
@@ -605,6 +607,17 @@ impl Draft {
         self.runs.push((at..self.text.len(), span, 0));
     }
 
+    fn close(&mut self) {
+        let long = self.text.len();
+        while self.text.ends_with(' ') {
+            self.text.pop();
+        }
+        let len = self.text.len();
+        if long - len > 1 {
+            self.runs.iter_mut().for_each(|r| r.0 = r.0.start.min(len)..r.0.end.min(len));
+        }
+    }
+
     fn copy(&self) -> Draft {
         Draft { text: self.text.clone(), runs: self.runs.clone(), spans: self.spans.iter().map(Span::copy).collect(), stagger: self.stagger.clone(), split: self.split, count: self.count.clone(), fit: self.fit }
     }
@@ -622,10 +635,10 @@ impl Text {
     }
 }
 
-type Kin = (String, [f64; 6], [bool; 7], u8, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
+type Kin = (String, [f64; 6], [bool; 7], u8, style::Keep, Option<style::Sit>, Option<parley::WordBreak>, Option<bool>);
 
 fn kin(s: &Style) -> Kin {
-    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck, s.rule.over], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.sits, s.breaks, s.rtl)
+    (s.family.clone(), [s.size, s.weight as f64, s.line as f64, s.spacing as f64, s.word as f64, s.lift], [s.italic, s.nowrap, s.balance, s.tabular, s.underline, s.struck, s.rule.over], s.case * 4 + s.align as u8 + s.anywhere as u8 * 128 + s.rule.kind * 16, s.keep, s.sits, s.breaks, s.rtl)
 }
 
 pub fn attr_seconds(e: ElementRef, name: &str) -> Result<Option<f64>, String> {
@@ -1005,6 +1018,9 @@ impl Loader<'_> {
 
     fn joins(&self, e: ElementRef, mine: &str, other: &str) -> bool {
         let time = |x: ElementRef, k: &str| x.value().attr(k).and_then(|v| seconds(v).ok());
+        if e.value().attr("cut").is_some_and(|c| c.split_whitespace().any(|w| w == mine)) {
+            return true;
+        }
         let Some(t) = time(e, mine).filter(|_| e.value().name() == "video") else { return false };
         e.prev_siblings().chain(e.next_siblings()).filter_map(ElementRef::wrap).any(|x| x.value().name() == "video" && time(x, other).is_some_and(|o| (o - t).abs() < 0.5 / self.fps as f64))
     }
@@ -1026,6 +1042,14 @@ impl Loader<'_> {
 
     fn timing(&mut self, e: ElementRef, s: &mut Style, place: &str) -> f64 {
         let mut at = 0.0;
+        if let Some(c) = e.value().attr("cut") {
+            let all: Vec<&str> = c.split_whitespace().collect();
+            if all.is_empty() || all.iter().any(|w| !["at", "until"].contains(w)) {
+                self.fail("timing", place, format!("cut=\"{c}\" says which end is a clean cut: cut=\"at\", cut=\"until\" or cut=\"at until\""));
+            } else if let Some(w) = all.iter().find(|w| e.value().attr(w).is_none()) {
+                self.fail("timing", place, format!("cut=\"{c}\" needs {w}=\"2s\": the second of the cut"));
+            }
+        }
         let changes = ["becomes", "fold", "path"].iter().any(|k| e.value().attr(k).is_some()) && e.ancestors().filter_map(ElementRef::wrap).any(|p| p.value().name() == "svg");
         if let Some(words) = e.value().attr("at").filter(|_| !changes) {
             at = self.when_said(words, place).unwrap_or(at);
@@ -1052,7 +1076,7 @@ impl Loader<'_> {
                 Some(t) => {
                     let u = Units { em: s.size, w: self.w, h: self.h };
                     let before = std::mem::take(&mut s.anims);
-                    let leave = if self.joins(e, "until", "at") { format!("pf-out 0.001s {t:.3}s forwards") } else { format!("leave 0.22s ease-in {:.3}s", (t - 0.22).max(0.0)) };
+                    let leave = if self.joins(e, "until", "at") { format!("pf-out 0.001s {:.3}s forwards", if e.value().attr("cut").is_some() { (t - 0.002).max(0.0) } else { t }) } else { format!("leave 0.22s ease-in {:.3}s", (t - 0.22).max(0.0)) };
                     let _ = apply(s, &mut base_layout(), "animation", &leave, &u);
                     s.anims = before.into_iter().chain(std::mem::take(&mut s.anims)).collect();
                 }
@@ -1413,22 +1437,43 @@ impl Loader<'_> {
         }
     }
 
-    fn unparted(&mut self, e: ElementRef, lay: &taffy::Style, place: &str) {
-        use taffy::{FlexDirection, JustifyContent};
+    fn unparted(&mut self, e: ElementRef, lay: &taffy::Style, items: &[(String, f64, i32, taffy::Style)], size: f64, place: &str) {
+        use taffy::{AlignItems, FlexDirection, JustifyContent};
         let Some(beside) = e.child_elements().map(|c| c.value().name()).find(|n| *n != "br" && !SILENT.contains(n)) else { return };
-        if lay.display != taffy::Display::Flex {
+        let grid = lay.display == taffy::Display::Grid;
+        let own = e.value().name();
+        if !grid && lay.display != taffy::Display::Flex || table::cell(own) {
             return;
         }
-        let scene = e.value().name() == "scene";
+        let scene = own == "scene";
+        let asked = items.iter().find_map(|(tag, _, order, l)| {
+            let m = &l.margin;
+            let what = match () {
+                _ if l.flex_grow > 0.0 => "flex",
+                _ if [m.left, m.right, m.top, m.bottom].iter().any(|v| *v != taffy::prelude::zero()) => "margin",
+                _ if !l.size.width.is_auto() => "width",
+                _ if !l.size.height.is_auto() => "height",
+                _ if l.align_self.is_some() => "align-self",
+                _ if *order != 0 => "order",
+                _ => return None,
+            };
+            Some(format!("{what} on <{tag}>"))
+        });
+        let sized = items.iter().any(|x| (x.1 / size.max(0.01) - 1.0).abs() > 0.1);
+        let seat = [(AlignItems::CENTER, "align-items: center"), (AlignItems::FLEX_START, "align-items: flex-start"), (AlignItems::START, "align-items: start"), (AlignItems::FLEX_END, "align-items: flex-end"), (AlignItems::END, "align-items: end")].into_iter().find(|s| sized && !scene && own != "button" && s.0 == lay.align_items);
         let spread = [(JustifyContent::SPACE_BETWEEN, "justify-content: space-between"), (JustifyContent::SPACE_AROUND, "justify-content: space-around"), (JustifyContent::SPACE_EVENLY, "justify-content: space-evenly")].into_iter().find(|s| s.0 == lay.justify_content);
         let what = match lay.flex_direction {
             FlexDirection::Column | FlexDirection::ColumnReverse if !scene => "flex-direction: column",
             FlexDirection::RowReverse => "flex-direction: row-reverse",
             _ if spread.is_some() => spread.map_or("", |s| s.1),
             _ if !scene && lay.gap.width != taffy::prelude::zero() => "gap",
-            _ => return,
+            _ => asked.as_deref().or(seat.map(|s| s.1)).unwrap_or(""),
         };
-        self.idle(place, format!("{what} does nothing here: the words beside <{beside}> are set with it as one line, not as items of the flex box. Put the words into a <span>, like <span>Total</span> <b>42</b>"));
+        let what = if grid { "display: grid" } else { what };
+        if what.is_empty() {
+            return;
+        }
+        self.idle(place, format!("{what} does nothing here: the words beside <{beside}> are set with it as one line, not as items of the {}. Put the words into a <span>, like <span>Total</span> <b>42</b>", if grid { "grid" } else { "flex box" }));
     }
 
     fn lost(&mut self, place: &str, src: &str, c: &Clip) {
@@ -1633,9 +1678,9 @@ impl Loader<'_> {
             }
             if s.origin.0 == style::Len::Pct(0.5) && a.dur <= 3.0 && flattened(&frames) {
                 let how = if boxed {
-                    "In real depth: perspective: 1200px on the parent, transform-style: preserve-3d on the card, backface-visibility: hidden on its two faces, rotateY(180deg) on the back, and @keyframes from rotateY(0deg) to rotateY(180deg) on the card"
+                    crate::thin::BOXED
                 } else {
-                    "In real depth: <g flip=\"{180*ramp(t, 1, 1.6)}\">, with <g side=\"front\"> and <g side=\"back\"> inside"
+                    crate::thin::DRAWN
                 };
                 self.problems.push(Problem { error: false, code: "squash", text: format!("the movement \"{}\" squeezes it to a line and opens it again, which looks like paper and not like a card that turns. {how}", a.name), place: place.to_string(), time: None });
             }
@@ -2807,7 +2852,7 @@ impl Loader<'_> {
         let tag = e.value().name();
         let own: Attrs = e.value().attrs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         let mut a = above.clone();
-        for k in ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-dasharray", "fill-opacity", "stroke-opacity"] {
+        for k in ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-dasharray", "stroke-dashoffset", "fill-opacity", "stroke-opacity"] {
             if let Some(v) = own.get(k) {
                 a.insert(k.into(), if matches!(k, "fill" | "stroke") { crate::formula::hues(v).into_owned() } else { v.clone() });
             }
@@ -2849,7 +2894,7 @@ impl Loader<'_> {
             });
             let flip = own.get("flip").cloned();
             if let Some(v) = own.get("transform").filter(|v| v.contains("scale(") && { let v = v.replace(' ', ""); v.contains("abs(cos(") || v.contains("scale({cos(") }) {
-                self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" only squeezes it flat, which looks like paper and not like a card that turns. In real depth: <g flip=\"{{180*ramp(t, 1, 1.6)}}\">, with <g side=\"front\"> and <g side=\"back\"> inside"), place: name.clone(), time: None });
+                self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" only squeezes it flat, which looks like paper and not like a card that turns. {}", crate::thin::DRAWN), place: name.clone(), time: None });
             }
             let hinged = own.get("transform").filter(|v| v.contains("scale(")).and_then(|_| hinge(e)).filter(|_| live.as_ref().is_some_and(|l| {
                 let wide = |i: usize| {
@@ -2992,6 +3037,9 @@ impl Loader<'_> {
                     let (mut behind, front) = (who.parts(0.0), who.front());
                     let arm = behind.split_off(front);
                     parts(out, behind, &chain, &|i| Some(vector::Alive::Person(who.clone(), i)));
+                    if who.turns() && e.child_elements().next().is_some() {
+                        self.fail("svg", place, "<person>: what lies in the hand can't go round with somebody who does twirl or turn. Draw it beside them, or leave the turn out");
+                    }
                     if e.child_elements().next().is_some() {
                         let mut inner = chain.clone();
                         inner.push(out.groups.len());
@@ -3087,6 +3135,7 @@ impl Loader<'_> {
                     if !cut.is_empty() && vector::endless(&path, &cut) {
                         self.fail("svg", place, format!("stroke-dasharray=\"{}\" cuts this line into more than 200,000 dashes. Make the dashes longer, or let the line end near the picture", a.get("stroke-dasharray").map_or("", String::as_str)));
                     }
+                    let slide = slide.or_else(|| self.slid(&a, &cut, place));
                     out.pieces.push(Piece { path, fill, stroke, width, round, opacity: (see("fill-opacity"), see("stroke-opacity")), groups: chain.clone(), level, live, pen, word, dash: cut, even, inks, slide, under: own.contains_key("data-pf-under") })
                 }
                 Err(m) => self.fail("svg", place, m),
@@ -3253,13 +3302,42 @@ impl Loader<'_> {
         }
     }
 
+    fn slid(&mut self, a: &Attrs, cut: &[f64], place: &str) -> Option<Live> {
+        let by = a.get("stroke-dashoffset").filter(|v| !v.starts_with("{@"))?;
+        if cut.is_empty() {
+            if by.contains('{') {
+                self.idle(place, "stroke-dashoffset moves nothing on a line without stroke-dasharray. Write how long a dash and a gap are, like stroke-dasharray=\"300\"".into());
+            }
+            return None;
+        }
+        let gaps = cut.iter().cycle().take(cut.len() * (1 + cut.len() % 2)).map(f64::to_string).collect::<Vec<_>>().join(" ");
+        let both = Attrs::from([("dash".to_string(), gaps), ("slide".to_string(), by.clone())]);
+        match Live::read(&both, &["dash", "slide"], &self.names) {
+            Ok(Some(l)) => Some(l),
+            Ok(None) => match by.trim().trim_end_matches("px").parse::<f64>() {
+                Ok(x) => (x != 0.0).then(|| Live::still(&both, &["dash", "slide"])),
+                Err(_) => {
+                    self.idle(place, format!("stroke-dashoffset=\"{by}\" is not a number, so the dashes stay where they are"));
+                    None
+                }
+            },
+            Err(m) => {
+                self.fail("formula", place, m);
+                None
+            }
+        }
+    }
+
     fn alive(&mut self, e: ElementRef, tag: &str, own: &Attrs, place: &str) -> Result<Option<vector::Alive>, String> {
         const SHAPE: [&str; 16] = ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "d", "points", "morph"];
-        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "shadow" | "glow" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
+        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !SHAPE.contains(&k.as_str()) && !matches!(k.as_str(), "thick" | "transform" | "opacity" | "shadow" | "glow" | "fill" | "stroke" | "stroke-width" | "stroke-dashoffset" | "fill-opacity" | "stroke-opacity")) {
+            if k == "style" {
+                return Err(IN_STYLE.into());
+            }
             if k == "color" {
                 return Err(format!("{k} can't hold a formula. To change a colour over time, write {k}=\"currentColor\" and style=\"color: #first; animation: turn 1s 2s both\" with @keyframes turn {{ to {{ color: #next }} }}"));
             }
-            return Err(format!("{k} can't hold a formula with t. Formulas work in the numbers of a shape, in transform, opacity and stroke-width, and in the words of <text>"));
+            return Err(format!("{k} can't hold a formula with t. Formulas work in the numbers of a shape, in transform, opacity, stroke-width and stroke-dashoffset, and in the words of <text>"));
         }
         if tag == "curve" {
             let take = |k: &str| own.get(k).map(|v| v.trim().trim_start_matches('{').trim_end_matches('}')).ok_or(format!("<curve> needs {k}. Write <curve u=\"0 1\" x=\"100 * u\" y=\"50 + 10 * sin(u * 9 + t)\"/>"));
@@ -3298,7 +3376,10 @@ impl Loader<'_> {
     }
 
     fn written(&mut self, e: ElementRef, style: &Style, own: &Attrs, out: &mut Drawing) -> Result<vector::Alive, String> {
-        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !matches!(k.as_str(), "x" | "y" | "transform" | "opacity" | "fill" | "stroke" | "stroke-width" | "fill-opacity" | "stroke-opacity")) {
+        if let Some((k, _)) = own.iter().find(|(k, v)| v.contains('{') && !v.starts_with("{@") && !matches!(k.as_str(), "x" | "y" | "transform" | "opacity" | "fill" | "stroke" | "stroke-width" | "stroke-dashoffset" | "fill-opacity" | "stroke-opacity")) {
+            if k == "style" {
+                return Err(IN_STYLE.into());
+            }
             return Err(format!("{k} of <text> can't hold a formula with t. Use transform=\"scale({{...}})\" to change its size"));
         }
         let at = Live::read(&own.iter().filter(|(k, v)| matches!(k.as_str(), "x" | "y") && v.contains('{')).map(|(k, v)| (k.clone(), v.clone())).collect(), &["x", "y"], &self.names)?;
@@ -3541,6 +3622,8 @@ impl Loader<'_> {
 
     fn gather(&mut self, e: ElementRef, span: usize, d: &mut Draft, place: &str, keep: bool) {
         let keep = keep || e.value().name() == "pre";
+        let all = keep || d.spans[span].style.keep == style::Keep::All;
+        let lines = !all && d.spans[span].style.keep == style::Keep::Lines;
         let quotes = (e.value().name() == "q").then(|| if e.ancestors().filter_map(ElementRef::wrap).filter(|a| a.value().name() == "q").count() % 2 == 0 { ['\u{201c}', '\u{201d}'] } else { ['\u{2018}', '\u{2019}'] });
         if let Some([open, _]) = quotes {
             d.sign(open, span);
@@ -3550,11 +3633,22 @@ impl Loader<'_> {
                 Dom::Text(t) => {
                     let case = d.spans[span].style.case;
                     for ch in t.chars() {
-                        if keep && ch == '\r' {
+                        if all && ch == '\r' {
                             continue;
                         }
-                        let ch = if !keep && ch.is_whitespace() { ' ' } else if keep && ch == '\t' { ' ' } else { ch };
-                        if !keep && ch == ' ' && (d.text.is_empty() || d.text.ends_with([' ', '\n'])) {
+                        if all && !keep && ch == '\t' {
+                            for _ in 0..style::tab(&d.text) {
+                                d.sign(' ', span);
+                            }
+                            continue;
+                        }
+                        if lines && ch == '\n' {
+                            d.close();
+                            d.sign('\n', span);
+                            continue;
+                        }
+                        let ch = if !all && ch.is_whitespace() || ch == '\t' { ' ' } else { ch };
+                        if !all && ch == ' ' && (d.text.is_empty() || d.text.ends_with([' ', '\n'])) {
                             continue;
                         }
                         let at = d.text.len();
@@ -3572,10 +3666,8 @@ impl Loader<'_> {
                     }
                 }
                 Dom::Element(x) if x.name() == "br" => {
-                    if !keep {
-                        while d.text.ends_with(' ') {
-                            d.text.pop();
-                        }
+                    if !all {
+                        d.close();
                     }
                     d.text.push('\n');
                 }
@@ -3599,6 +3691,9 @@ impl Loader<'_> {
                         _ => 0.0,
                     };
                     style.holder = span;
+                    if span == 0 && k.value().attr(crate::sides::MARK).is_none() {
+                        self.beside.push((name.to_string(), style.size, style.order, lay.clone()));
+                    }
                     if let Some(side) = k.value().attr(crate::sides::MARK) {
                         let px = |l: taffy::style::CompactLength| if l.tag() == taffy::style::CompactLength::LENGTH_TAG { l.value() } else { 0.0 };
                         let (m, p) = (&lay.margin, &lay.padding);
@@ -3675,10 +3770,19 @@ impl Loader<'_> {
         let mode = e.value().attr("split");
         let mut d = Draft { text: String::new(), runs: vec![], spans: vec![], stagger: vec![], split: false, count: None, fit: 0 };
         let inner = style.clone();
+        self.beside.clear();
         d.spans.push(Span { style: inner, moves: if mode.is_some() { moves.into_iter().filter(|m| m.anim.name != "leave").collect() } else { vec![] }, looks: vec![] });
         self.gather(e, 0, &mut d, place, false);
-        while d.text.ends_with([' ', '\n']) {
-            d.text.pop();
+        match if e.value().name() == "pre" { style::Keep::No } else { style.keep } {
+            style::Keep::No => d.text.truncate(d.text.trim_end_matches([' ', '\n']).len()),
+            keep => {
+                if keep == style::Keep::Lines {
+                    d.close();
+                }
+                if d.text.ends_with('\n') {
+                    d.text.pop();
+                }
+            }
         }
         let len = d.text.len();
         d.runs.retain_mut(|r| {
@@ -4262,12 +4366,13 @@ impl Loader<'_> {
             self.seated.push((me, seat));
         }
         if is_text && flex {
-            self.unparted(e, &full, &label);
             let inner = style.child();
             let mut parents = self.nodes[me].parents.clone();
             parents.push(me);
             let kid = self.nodes.len();
             let d = self.draft(e, &inner, moves.clone(), &label, at);
+            let beside = std::mem::take(&mut self.beside);
+            self.unparted(e, &full, &beside, style.size, &label);
             self.wrapped.iter_mut().filter(|w| w.3 == usize::MAX).for_each(|w| w.3 = kid);
             let label = format!("{label} \"{}\"", short(&d.text));
             self.nodes.push(Node { key: format!("{key} > text"), label, style: inner, moves: vec![], rect: Rect::ZERO, kids: vec![], parents, kind: Kind::Box, quiet, face: false, head: false, join: None, depth: None, shutter: None, flight: None, dom: None, track: None, hand: vec![], since: 0.0, acts: None, page: 0, board: false, called: false });
@@ -4300,8 +4405,8 @@ impl Loader<'_> {
             let around = (tag == "table").then(|| std::mem::take(&mut self.seated));
             for c in e.children() {
                 if let Dom::Text(t) = c.value() {
-                    let words = t.split_whitespace().collect::<Vec<_>>().join(" ");
-                    if !words.is_empty() {
+                    let words = style.keep.text(t);
+                    if !words.trim().is_empty() {
                         ids.push(self.loose(&words, &style, me, &key, quiet)?);
                         if let Some(n) = self.nodes.last_mut().filter(|_| !self.strange) {
                             n.dom = Some((c.id(), 2));
@@ -5835,6 +5940,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         sizes: HashMap::new(),
         ghost: false,
         strange: false,
+        beside: vec![],
         plain,
         trims: vec![],
         grows: clip::grows(raw).zip(clip::grows(&src)).map(|(a, b)| a.max(b)),
@@ -6197,6 +6303,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         film.scenes[i].frame = Some((rect, round, color));
         film.scenes[i].rush = if grow { crate::carry::speed_of(&film, i, n) } else { (0.0, 0.0) };
     }
+    crate::clear::source(raw, path);
     crate::memo::beside(l.dir, || crate::clear::finish(&mut film, &cache, raw));
     crate::carry::join(&mut film, &cache, &mut l.problems);
     for i in later {

@@ -8,10 +8,14 @@ pub fn all() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 pub fn solids() -> Vec<Solid> {
+    every().into_iter().filter(|s| s.instead.is_none()).collect()
+}
+
+pub fn every() -> Vec<Solid> {
     list(SOLID)
         .into_iter()
         .map(|(name, also, body)| {
-            let mut s = Solid { name, also, colors: vec![], joints: vec![], front: "+x", nose: false, rolls: None, steam: None, screen: None, note: "", body: "" };
+            let mut s = Solid { name, also, colors: vec![], joints: vec![], front: "+x", nose: false, rolls: None, steam: None, screen: None, instead: None, note: "", body: "" };
             let mut rest = body;
             while let Some(line) = rest.lines().next() {
                 if let Some(v) = line.strip_prefix("colors: ") {
@@ -26,6 +30,8 @@ pub fn solids() -> Vec<Solid> {
                     s.steam = Some(v.trim());
                 } else if let Some(v) = line.strip_prefix("screen: ") {
                     s.screen = Screen::read(v);
+                } else if let Some(v) = line.strip_prefix("instead: ") {
+                    s.instead = Some(v.trim());
                 } else if let Some(v) = line.strip_prefix("note: ") {
                     s.note = v;
                 } else {
@@ -49,6 +55,7 @@ pub struct Solid {
     pub rolls: Option<(&'static str, f64)>,
     pub steam: Option<&'static str>,
     pub screen: Option<Screen>,
+    pub instead: Option<&'static str>,
     pub note: &'static str,
     pub body: &'static str,
 }
@@ -84,7 +91,22 @@ const SHOWS: [&str; 7] = ["screen", "screen-start", "screen-skip", "screen-loop"
 pub const APP: &str = include_str!("../assets/screen.html");
 
 pub fn with_screens() -> String {
-    solids().iter().filter(|s| s.screen.is_some()).map(|s| s.name).collect::<Vec<_>>().join(" and ")
+    let mut names: Vec<&str> = every().iter().filter(|s| s.screen.is_some()).map(|s| s.name).collect();
+    let last = names.pop().unwrap_or("");
+    format!("{} and {last}", names.join(", "))
+}
+
+pub fn newest(film: String) -> String {
+    let newer: Vec<(String, String)> = every().iter().filter_map(|s| Some((format!("<thing name=\"{}\"", s.instead?), format!("<thing name=\"{}\"", s.name)))).collect();
+    let mut out = String::with_capacity(film.len() + 64);
+    let mut rest = film.as_str();
+    while let Some(from) = rest.find("<world") {
+        let to = rest[from..].find("</world>").map_or(rest.len(), |e| from + e);
+        out += &rest[..from];
+        out += &newer.iter().fold(rest[from..to].to_string(), |w, (old, new)| w.replace(old, new));
+        rest = &rest[to..];
+    }
+    out + rest
 }
 
 fn shown(name: &str, screen: Option<Screen>, attrs: &str, skin: Option<&str>) -> Result<Option<String>, String> {
@@ -139,7 +161,7 @@ fn heard(attrs: &str) -> Option<String> {
 
 pub fn find_solids(words: &str) -> Vec<Solid> {
     let words: Vec<String> = words.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 1).map(str::to_string).collect();
-    solids().into_iter().filter(|s| words.iter().any(|w| s.name.split('-').any(|n| n == w) || s.also.split(' ').any(|a| a == w))).collect()
+    every().into_iter().filter(|s| words.iter().any(|w| s.name.split('-').any(|n| n == w) || s.also.split(' ').any(|a| a == w))).collect()
 }
 
 pub fn seen(text: &str) -> Vec<(bool, Solid)> {
@@ -206,7 +228,7 @@ fn only_light(body: &str, joint: &str) -> bool {
 }
 
 fn solid(name: &str, attrs: &str, skin: Option<&str>, bad: &mut Vec<(String, String)>) -> Result<String, String> {
-    let found = solids().into_iter().find(|s| s.name == name);
+    let found = every().into_iter().find(|s| s.name == name);
     let screen = shown(name, found.as_ref().and_then(|s| s.screen), attrs, skin)?;
     let Some(s) = found else {
         if let Some(tag) = crate::objects::thing(name, attrs) {
@@ -435,7 +457,7 @@ mod tests {
 
     #[test]
     fn the_note_of_every_object_says_which_joints_run_from_0_to_1() {
-        for s in super::solids() {
+        for s in super::every() {
             for (j, usual) in &s.joints {
                 let clauses: Vec<&str> = s.note.split(['.', ';']).filter(|c| c.split(|c: char| !c.is_alphanumeric()).any(|w| w == *j)).collect();
                 assert!(!clauses.is_empty(), "{} {j}", s.name);

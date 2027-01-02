@@ -23,7 +23,7 @@ use Want::*;
 type Row = (&'static str, Want);
 
 const ALWAYS: [&str; 5] = ["id", "class", "style", "at", "title"];
-const PAGE: [&str; 21] = ["over", "until", "shutter", "sound", "over-music", "depth", "decorative", "join", "path", "time", "ease", "arc", "turn", "loop", "motion", "split", "stagger", "volume", "enter", "hidden", "lang"];
+const PAGE: [&str; 22] = ["over", "until", "cut", "shutter", "sound", "over-music", "depth", "decorative", "join", "path", "time", "ease", "arc", "turn", "loop", "motion", "split", "stagger", "volume", "enter", "hidden", "lang"];
 const AIR: [Row; 9] = [("sun", Live), ("sunlight", Colour), ("sky", Colour), ("ground", Colour), ("background", Colour), ("haze", Live), ("spot", Live), ("stars", Live), ("sky-turn", Live)];
 const WORLD: [Row; 18] = [("finish", Free), ("gloss", Free), ("window", Free), ("window-on", Free), ("window-size", Plain), ("window-soft", Plain), ("wet", Plain), ("focus", Free), ("drift", Number), ("clear", Free), ("light", Free), ("camera", Live), ("look", Live), ("fov", Live), ("orbit", Plain), ("shadows", Off), ("aa", Plain), ("gravity", Plain)];
 const PLACED: [Row; 8] = [("join", Free), ("avoid", Free), ("pos", Live), ("turn", Live), ("scale", Live), ("opacity", Live), ("from", Time), ("to", Time)];

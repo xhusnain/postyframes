@@ -1,6 +1,6 @@
-use crate::world::{Mat, Mesh};
+use crate::world::{Ink, Mat, Mesh, Tex};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 type V = [f32; 3];
 type Q = [f32; 4];
@@ -12,6 +12,8 @@ const GRIPS: [(f32, f32); 4] = [(0.06, 0.52), (0.18, 0.52), (0.3, 0.47), (0.42, 
 const THICK: f32 = 0.3;
 const FRONT: f32 = 0.094;
 const DATA: &[u8] = include_bytes!("../assets/palm.bin");
+const SKIN: &[u8] = include_bytes!("../assets/skin.bin");
+pub const PORES: f32 = 0.15;
 const BONES: usize = 15;
 const TIME: f64 = 0.45;
 const ROUND: usize = 64;
@@ -23,12 +25,14 @@ struct Shape {
     heads: Vec<V>,
     poses: Vec<Vec<Q>>,
     faces: Vec<Vec<u32>>,
-    nails: Vec<bool>,
     edges: Vec<[u32; 2]>,
     beside: Vec<Vec<u32>>,
     quads: Vec<[u32; 4]>,
     around: Vec<Vec<u32>>,
     joined: Vec<Vec<u32>>,
+    again: Vec<u32>,
+    spread: Vec<[f32; 2]>,
+    tiles: Vec<[u32; 4]>,
 }
 
 fn shape() -> &'static Shape {
@@ -45,8 +49,7 @@ fn shape() -> &'static Shape {
         let pos: Vec<V> = (0..points).map(|_| place(&mut two)).collect();
         let mut faces: Vec<Vec<u32>> = (0..count).map(|_| (0..4).map(|_| two() as u32).collect()).collect();
         faces.push((0..rim).map(|_| two() as u32).collect());
-        let mut nails: Vec<bool> = (0..count).map(|_| byte() == 1).collect();
-        nails.push(false);
+        (0..count).for_each(|_| { byte(); });
         let weights = (0..points).map(|_| (0..byte()).map(|_| (byte(), byte() as f32 / 255.0)).collect()).collect();
         let mut two = || i16::from_le_bytes([byte(), byte()]) as f32;
         let heads = (0..BONES).map(|_| std::array::from_fn(|_| two() / 16000.0)).collect();
@@ -78,7 +81,17 @@ fn shape() -> &'static Shape {
         }
         let (n, m) = (points as u32, edges.len() as u32);
         quads.iter_mut().for_each(|q| *q = [q[0], n + q[1], n + m + q[2], n + q[3]]);
-        Shape { pos, weights, heads, poses, faces, nails, edges, beside, quads, around, joined }
+        let word = |i: usize| u16::from_le_bytes([SKIN[i * 2], SKIN[i * 2 + 1]]) as u32;
+        let (more, moved) = (word(0) as usize, word(1) as usize);
+        let whole = points + edges.len() + faces.len() + more;
+        let again = (0..more).map(|i| word(2 + i)).collect();
+        let spread = (0..whole).map(|i| [0, 1].map(|c| word(2 + more + i * 2 + c) as f32 / 65535.0)).collect();
+        let mut tiles = quads.clone();
+        for i in 0..moved {
+            let (corner, to) = (word(2 + more + whole * 2 + i * 2) as usize, word(3 + more + whole * 2 + i * 2));
+            tiles[corner / 4][corner % 4] = to;
+        }
+        Shape { pos, weights, heads, poses, faces, edges, beside, quads, around, joined, again, spread, tiles }
     })
 }
 
@@ -268,6 +281,10 @@ impl Palm {
             q.iter().for_each(|i| nor[*i as usize] = plus(nor[*i as usize], n));
         }
         nor.iter_mut().for_each(|n| *n = times(*n, 1.0 / n.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12)));
+        for i in &s.again {
+            out.push(out[*i as usize]);
+            nor.push(nor[*i as usize]);
+        }
         (out, nor)
     }
 
@@ -278,34 +295,104 @@ impl Palm {
     pub fn mesh(&self) -> Mesh {
         let s = shape();
         let (pos, nor) = self.bend(0.0);
-        let (rest, flat) = self.smooth(s.pos.clone());
-        let nail = |k: &u32| s.nails[*k as usize] as u8 as f32;
-        let part = |of: &Vec<u32>| of.iter().map(nail).sum::<f32>() / of.len().max(1) as f32;
-        let nails = s.around.iter().map(part).chain(s.beside.iter().map(part)).chain(s.nails.iter().map(|n| *n as u8 as f32));
-        let uv = rest.iter().zip(&flat).zip(nails).map(|((p, n), nail)| {
-            let inner = ((n[2] + 0.45) / 1.0).clamp(0.0, 1.0) * ((p[1] / self.size + 0.1) / 0.2).clamp(0.0, 1.0);
-            [0.01 + inner * 0.98, 0.01 + nail * 0.98]
-        }).collect();
         let turn = |[a, b, c]: [u32; 3]| if self.left { [a, b, c] } else { [a, c, b] };
-        let tri = s.quads.iter().flat_map(|[a, b, c, d]| [turn([*a, *b, *c]), turn([*a, *c, *d])]).collect();
-        let mats = vec![Mat::plain([0.6, 0.6, 0.6])];
-        Mesh { uv, pos, nor, tri, mats, tri_mat: vec![0; s.quads.len() * 2] }
+        let tri = s.tiles.iter().flat_map(|[a, b, c, d]| [turn([*a, *b, *c]), turn([*a, *c, *d])]).collect();
+        let mats = vec![Mat { rough: 2.0 / 3.0, ..Mat::plain([0.6, 0.6, 0.6]) }];
+        Mesh { uv: s.spread.clone(), pos, nor, tri, mats, tri_mat: vec![0; s.quads.len() * 2] }
     }
 }
 
-pub const TONED: (u32, u32) = (64, 32);
+struct Sheets {
+    side: u32,
+    tone: Vec<[u8; 3]>,
+    mark: Vec<[u8; 3]>,
+}
 
-pub fn toned(skin: [f32; 3]) -> Vec<[u8; 3]> {
+fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
+    if cfg!(target_arch = "wasm32") || crate::room::cores(std::thread::available_parallelism().map_or(1, |n| n.get())) < 2 {
+        return (a(), b());
+    }
+    std::thread::scope(|s| {
+        let a = s.spawn(a);
+        let b = b();
+        (a.join().unwrap_or_else(|e| std::panic::resume_unwind(e)), b)
+    })
+}
+
+fn sheet(which: usize) -> (u32, Vec<[u8; 3]>) {
+    let s = shape();
+    let moved = u16::from_le_bytes([SKIN[2], SKIN[3]]) as usize;
+    let mut at = 4 + s.again.len() * 2 + s.spread.len() * 4 + moved * 4;
+    let mut next = || {
+        let long = u32::from_le_bytes(std::array::from_fn(|i| SKIN[at + i])) as usize;
+        at += 4 + long;
+        &SKIN[at - long..at]
+    };
+    (0..which).for_each(|_| { next(); });
+    let p = image::load_from_memory(next()).expect("the sheets of the skin open").to_rgb8();
+    (p.width(), p.into_raw().as_chunks::<3>().0.to_vec())
+}
+
+fn sheets() -> &'static Sheets {
+    static KEPT: OnceLock<Sheets> = OnceLock::new();
+    KEPT.get_or_init(|| {
+        let ((side, tone), (_, mark)) = both(|| sheet(1), || sheet(2));
+        Sheets { side, tone, mark }
+    })
+}
+
+fn relief() -> &'static (Arc<Tex>, Arc<Tex>) {
+    static KEPT: OnceLock<(Arc<Tex>, Arc<Tex>)> = OnceLock::new();
+    KEPT.get_or_init(|| {
+        let ((side, form), s) = both(|| sheet(0), sheets);
+        let feel = || Tex::feel(side, side, form.iter().zip(&s.mark).map(|(f, m)| [f[2], 0, 255 - (m[2] as f32 * 0.45) as u8]).collect(), 1.0, 1.0);
+        let bump = || Tex::bump(side, side, form.iter().map(|f| {
+            let [x, y] = [f[0], f[1]].map(|v| v as f32 / 127.5 - 1.0);
+            [f[0], f[1], (((1.0 - x * x - y * y).max(0.05).sqrt() + 1.0) * 127.5 + 0.5) as u8]
+        }).collect(), 1.0);
+        let (feel, bump) = both(feel, bump);
+        (Arc::new(feel), Arc::new(bump))
+    })
+}
+
+fn toned(skin: V) -> Vec<[u8; 3]> {
     let light = 0.3 * skin[0] + 0.59 * skin[1] + 0.11 * skin[2];
-    let mix = |a: [f32; 3], b: [f32; 3], k: f32| -> [f32; 3] { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k) };
-    let ease = |k: f32| k * k * (3.0 - 2.0 * k);
-    let palm = mix(skin, [0.9, 0.68, 0.6], 0.1 + 0.55 * (1.0 - light).powi(2));
-    let nail = mix(skin, [0.95, 0.76, 0.72], 0.3 + 0.2 * (1.0 - light));
-    (0..TONED.1).flat_map(|y| (0..TONED.0).map(move |x| (x, y))).map(|(x, y)| {
-        let inner = ease(x as f32 / (TONED.0 - 1) as f32);
-        let hard = ease(((y as f32 / (TONED.1 - 1) as f32 - 0.4) / 0.25).clamp(0.0, 1.0));
-        mix(mix(skin, palm, inner), nail, hard).map(|v| (v * 255.0 + 0.5) as u8)
-    }).collect()
+    let mix = |a: V, b: V, k: f32| -> V { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k) };
+    let palm = mix(skin, [0.9, 0.68, 0.6], 0.1 + 0.95 * (1.0 - light).powi(2));
+    let blood = if light > 0.5 { [1.0, 0.8, 0.87] } else { [1.1, 0.92, 0.92] };
+    let bed = mix(skin, [0.93, 0.7, 0.66], 0.35 + 0.25 * (1.0 - light));
+    let edge = mix(skin, [0.97, 0.91, 0.85], 0.75);
+    let s = sheets();
+    let paint = |from: usize, to: usize| s.tone[from..to].iter().zip(&s.mark[from..to]).map(|(t, m)| {
+        let ([inner, red, bright], [nail, tip, fold]) = (t.map(|v| v as f32 / 255.0), m.map(|v| v as f32 / 255.0));
+        let (red, bright) = (red * 3.03 - 1.0, 1.0 + (bright - 0.5) * 0.625);
+        let flow = if red > 0.0 { mix([1.0; 3], blood, red) } else { mix([1.0; 3], [0.94, 1.0, 0.985], -red) };
+        let deep = mix([1.0; 3], [0.5, 0.36, 0.32], fold * 0.8);
+        let base = mix(skin, palm, inner);
+        mix(std::array::from_fn(|i| base[i] * flow[i] * bright * deep[i]), mix(bed, edge, tip), nail).map(|v| (v * 255.0 + 0.5) as u8)
+    }).collect::<Vec<[u8; 3]>>();
+    let (half, all) = (s.tone.len() / 2, s.tone.len());
+    let ((a, b), (c, d)) = both(|| both(|| paint(0, half / 2), || paint(half / 2, half)), || both(|| paint(half, half + half / 2), || paint(half + half / 2, all)));
+    [a, b, c, d].concat()
+}
+
+pub fn dress(mat: &mut Mat, skin: V, filmed: bool) {
+    static WORN: Mutex<Vec<(V, Arc<Tex>)>> = Mutex::new(Vec::new());
+    if filmed {
+        let (feel, bump) = relief();
+        (mat.feel, mat.bump) = (Some(feel.clone()), Some(bump.clone()));
+    }
+    let s = sheets();
+    let mut worn = WORN.lock().unwrap_or_else(|e| e.into_inner());
+    let known = worn.iter().find(|w| w.0 == skin).map(|w| w.1.clone());
+    let paint = known.unwrap_or_else(|| {
+        let px = crate::world::levels(s.side, s.side, toned(skin));
+        let made = Arc::new(Tex { w: s.side, h: s.side, px: Ink::small(Arc::new(px), [1.0; 3]), a: None });
+        worn.truncate(3);
+        worn.insert(0, (skin, made.clone()));
+        made
+    });
+    mat.texture = Some(paint);
 }
 
 const FOLDS: [[f32; 6]; 11] = [
@@ -414,7 +501,7 @@ pub fn expand(src: &str, bad: &mut Vec<(String, String)>) -> String {
                 format!("<group pos=\"0 {:.4} {:.4}\" turn=\"0 0 {}\">{inner}</group>", up * long, (FRONT + k / 2.0) * long, if given("side").map(str::trim) == Some("left") { 90 } else { -90 })
             };
             let kept: String = own.iter().filter(|(k, _)| !["skin", "sleeve", "size", "side", "does", "thick"].contains(&&**k)).map(|(k, v)| format!(" {k}=\"{}\"", v.replace('"', "&quot;"))).collect();
-            Ok(format!("<group{kept}><mesh shape=\"hand\" size=\"{size}\"{side}{does}{about} color=\"{skin}\" surface=\"skin\"></mesh><mesh shape=\"sleeve\" size=\"{size}\"{side} color=\"{sleeve}\" surface=\"fabric\" grain=\"0.45\"></mesh>{held}</group>"))
+            Ok(format!("<group{kept}><mesh shape=\"hand\" size=\"{size}\"{side}{does}{about} color=\"{skin}\" surface=\"skin\" grain=\"{:.4}\"></mesh><mesh shape=\"sleeve\" size=\"{size}\"{side} color=\"{sleeve}\" surface=\"fabric\" grain=\"0.45\"></mesh>{held}</group>", long * PORES))
         });
         match made {
             Ok(x) => out += &x,

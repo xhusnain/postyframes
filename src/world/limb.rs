@@ -40,6 +40,7 @@ pub struct Limb {
     tip: Option<f32>,
     knob: Option<Knob>,
     line: Option<Strand>,
+    trails: Option<Num>,
 }
 
 #[derive(Clone, Copy)]
@@ -149,7 +150,7 @@ impl Limb {
             }
         }).transpose()?;
         let asked = long.map(|v| v.trim().parse::<f32>().ok().filter(|v| *v > 0.0).ok_or(format!("long=\"{v}\" is the length of the stretched limb, in units, like long=\"1.2\""))).transpose()?;
-        let mut it = Limb { steps, ends, way, side: SIDES[0], asked, loose, long: asked.unwrap_or(1.0), thick, cuts: vec![], tip: None, knob, line: None };
+        let mut it = Limb { steps, ends, way, side: SIDES[0], asked, loose, long: asked.unwrap_or(1.0), thick, cuts: vec![], tip: None, knob, line: None, trails: None };
         it.cuts = (0..=ALONG).map(|k| k as f32 / ALONG as f32).collect();
         let skin = it.dyed(tip)?;
         Ok((it, skin))
@@ -181,13 +182,17 @@ impl Limb {
         let line = Strand::read(all, size, wave, curl, last.on.is_some())?;
         let way = bend.map(|v| nums(v, 3, 0.0).map_err(|m| format!("bend=\"{v}\" is the side to which it curls, like bend=\"0 1 0\" for up: {m}"))).transpose()?;
         let cuts = (0..=strand::ROWS).map(|k| k as f32 / strand::ROWS as f32).collect();
-        let mut it = Limb { steps: vec![], ends: [first, last], way, side: [0.0, 1.0, 0.0], asked: None, loose: false, long: 1.0, thick: line.ends(), cuts, tip: None, knob: None, line: Some(line) };
+        let mut it = Limb { steps: vec![], ends: [first, last], way, side: [0.0, 1.0, 0.0], asked: None, loose: false, long: 1.0, thick: line.ends(), cuts, tip: None, knob: None, line: Some(line), trails: None };
         let skin = it.dyed(tip)?;
         Ok((it, skin))
     }
 
     pub(super) fn lead(&mut self, at: Vec<Num>) {
         self.ends[1] = End { on: None, at, frames: vec![], back: vec![] };
+    }
+
+    pub(super) fn trails(&mut self, much: Num) {
+        self.trails = Some(much);
     }
 
     pub(super) fn kind(&self) -> &'static str {
@@ -242,7 +247,17 @@ impl Limb {
             Knob::Shoe(r) => {
                 let f = self.outward(t, [0.0, 0.0, 1.0]);
                 let f = if f[0].abs() + f[2].abs() > 1e-3 { norm([f[0], 0.0, f[2]]) } else { [0.0, 0.0, 1.0] };
-                let up = [0.0, 1.0, 0.0];
+                let mut up = [0.0, 1.0, 0.0];
+                let mut f = f;
+                let much = self.trails.as_ref().map_or(0.0, |n| n.at(t));
+                if much > 0.0 {
+                    let (y, z) = (self.outward(t, [0.0, 1.0, 0.0]), self.outward(t, [0.0, 0.0, 1.0]));
+                    let (s, c) = (soft((-z[1]).max(0.0) * 1.2) * std::f32::consts::FRAC_PI_2).sin_cos();
+                    let (own, top) = (sub(mul(z, c), mul(y, s)), add(mul(y, c), mul(z, s)));
+                    f = norm(add(mul(f, 1.0 - much), mul(own, much)));
+                    up = add(mul(up, 1.0 - much), mul(top, much));
+                    up = norm(sub(up, mul(f, dot(up, f))));
+                }
                 (add(b, add(mul(up, -0.35 * r[1]), mul(f, 0.31 * r[2]))), [cross(up, f), up, f], r)
             }
         })

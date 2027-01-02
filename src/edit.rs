@@ -65,6 +65,25 @@ fn sound(src: &Source, i: usize) -> String {
     format!("<{}{all}/>", t.name)
 }
 
+fn called(src: &Source, i: usize) -> String {
+    let t = &src.tags[i];
+    if t.name == "scene" {
+        let all: Vec<usize> = (0..src.tags.len()).filter(|k| src.tags[*k].name == "scene").collect();
+        return src.attr(i, "id").map_or_else(|| format!("Scene {}", all.iter().position(|k| *k == i).unwrap_or(0) + 1), |id| format!("The scene “{id}”"));
+    }
+    if t.name == "world" {
+        return format!("The {}", solid_name(src, i));
+    }
+    let words = holder(&src.words(i)).map(|h| h.1).or_else(|| simple(src, i));
+    words.map_or_else(|| src.title(i), |w| format!("“{}”", crate::tree::short(&w.replace('\n', " "), 40)))
+}
+
+fn solid_name(src: &Source, i: usize) -> String {
+    let mut all: Vec<&str> = (0..src.tags.len()).filter(|k| src.tags[*k].name == "thing" && src.above(*k).any(|u| u == i)).filter_map(|k| src.attr(k, "name")).collect();
+    all.dedup();
+    if all.is_empty() || all.len() > 3 { "3D picture".into() } else { format!("3D {}", all.join(", ").replace('-', " ")) }
+}
+
 fn lives(film: &Film) -> HashMap<(usize, usize), (f64, f64)> {
     let begun = std::time::Instant::now();
     let least = 1.0 / film.fps as f64;
@@ -160,12 +179,16 @@ pub fn table(path: &Path, size: Size) -> Result<(Value, Trace), String> {
         let to = match &until { Ok(Some(u)) => zero + u, Ok(None) if drawn => zero + film.scenes[s].dur, _ => seen.1 };
         let name = match (&words, src.attr(i, "id"), src.attr(i, "src")) {
             (Some(w), _, _) => w.replace('\n', " "),
-            _ if kind == "words" => src.words(i),
+            _ if kind == "words" => match &part.kind {
+                Kind::Text(x) if src.words(i).contains("{{") => x.words.split_whitespace().collect::<Vec<_>>().join(" "),
+                _ => src.words(i),
+            },
+            _ if t.name == "world" && src.attr(i, "id").is_none() => solid_name(src, i),
             (_, Some(id), _) => format!("#{id}"),
             (_, _, Some(f)) => f.rsplit('/').next().unwrap_or(f).to_string(),
             _ => src.attr(i, "class").map_or(format!("{kind} on {}", src.spot(i)), |c| c.split_whitespace().next().unwrap_or("").to_string()),
         };
-        let mut v = json!({"tag": i, "scene": s, "kind": kind, "name": crate::tree::short(&name, 60), "from": from, "to": to.max(from + 0.05).min(film.dur), "at": at.clone().ok().flatten(), "until": until.clone().ok().flatten(), "tied": at.err().or(until.err()), "line": src.spot(i), "deep": src.above(i).take_while(|u| src.tags[*u].name != "scene").count(), "words": words, "value": held.map(|h| h.0)});
+        let mut v = json!({"tag": i, "scene": s, "kind": kind, "name": crate::tree::short(&name, 60), "from": from, "to": to.max(from + 0.05).min(film.dur), "at": at.clone().ok().flatten(), "until": until.clone().ok().flatten(), "tied": at.err().or(until.err()), "line": src.spot(i), "deep": src.above(i).take_while(|u| src.tags[*u].name != "scene").count(), "words": words, "value": held.map(|h| h.0), "cut": src.attr(i, "cut").is_some_and(|c| c.split_whitespace().any(|w| w == "at"))});
         if let Kind::Text(x) = &part.kind && kind == "words" {
             v["size"] = json!(x.glyphs.iter().map(|g| g.size as f64).fold(0.0, f64::max).round());
             v["color"] = json!(see::hex(std::array::from_fn(|c| part.style.color.components[c] as f64)));
@@ -238,6 +261,11 @@ impl Now {
         if value.is_some() || self.src.attr(i, name).is_some() {
             let p = self.src.put_attr(i, name, value);
             self.put(vec![p]);
+            if value.is_none() && matches!(name, "at" | "until") && let Some(c) = self.src.attr(i, "cut") {
+                let left = c.split_whitespace().filter(|w| *w != name).collect::<Vec<_>>().join(" ");
+                let p = self.src.put_attr(i, "cut", (!left.is_empty()).then_some(left.as_str()));
+                self.put(vec![p]);
+            }
         }
     }
 }
@@ -256,7 +284,7 @@ fn tied(who: &str, v: &str) -> Fail {
 
 fn slide(now: &mut Now, i: usize, d: f64, long: f64) -> Result<f64, Fail> {
     let heard = matches!(now.src.tags[i].name.as_str(), "audio" | "sound");
-    let who = now.src.title(i);
+    let who = called(&now.src, i);
     let key = if heard && now.src.attr(i, "at").is_none() { "start" } else { "at" };
     let at = number(&now.src, i, key).map_err(|v| tied(&who, &v))?.unwrap_or(0.0);
     let last = number(&now.src, i, "until").map_err(|v| tied(&who, &v))?;
@@ -284,7 +312,7 @@ fn slide(now: &mut Now, i: usize, d: f64, long: f64) -> Result<f64, Fail> {
 
 fn trim(now: &mut Now, i: usize, d: f64, long: f64) -> Result<(), Fail> {
     let name = now.src.tags[i].name.clone();
-    let who = now.src.title(i);
+    let who = called(&now.src, i);
     let heard = matches!(name.as_str(), "audio" | "sound");
     let key = if heard { "start" } else { "at" };
     let at = number(&now.src, i, key).map_err(|v| tied(&who, &v))?.unwrap_or(0.0);
@@ -311,7 +339,7 @@ fn trim(now: &mut Now, i: usize, d: f64, long: f64) -> Result<(), Fail> {
 }
 
 fn set(base: &Base, now: &mut Now, i: usize, name: &str, value: &str) -> Result<(), Fail> {
-    let (patches, _) = attempt::one(base, &now.src, &format!("#tag:{i} {name} {value}")).map_err(|m| (422, m.replace(&format!("#tag:{i}"), &now.src.title(i))))?;
+    let (patches, _) = attempt::one(base, &now.src, &format!("#tag:{i} {name} {value}")).map_err(|m| (422, m.replace(&format!("#tag:{i}"), &called(&now.src, i))))?;
     now.put(patches);
     Ok(())
 }
@@ -351,7 +379,7 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             }
             f.1 = out + rest;
         }
-        return if done { Ok(format!("{name} is now {to}")) } else { no(format!("there is no value called {name}")) };
+        return if done { Ok(if colour(&to) { format!("{} is now {to}", name.replace('_', " ")) } else { format!("the words are now “{}”", crate::tree::short(&to, 60)) }) } else { no(format!("there is no value called {name}")) };
     }
     if what == "recolor" {
         let (from, to) = (v["from"].as_str().unwrap_or(""), v["to"].as_str().unwrap_or(""));
@@ -378,7 +406,7 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
         return Ok(if name.is_empty() { format!("the marker at {} s is gone", short(at, 2)) } else { format!("marker at {} s: {name}", short(at, 2)) });
     }
     let i = v["tag"].as_u64().map(|t| t as usize).filter(|t| *t < base.src.tags.len()).ok_or((400, "this thing is not in the film any more".to_string()))?;
-    let who = base.src.title(i);
+    let who = called(&base.src, i);
     let tag = base.src.tags[i].clone();
     let scene = if tag.name == "scene" { Some(i) } else { base.src.above(i).find(|u| base.src.tags[*u].name == "scene") };
     let order: Vec<usize> = (0..base.src.tags.len()).filter(|k| base.src.tags[*k].name == "scene" && base.src.attr(*k, "src").is_none()).collect();
@@ -387,11 +415,12 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
     match what {
         "slide" => {
             let d = slide(now, i, finite(v, "by")?, long)?;
-            Ok(format!("{who} moved {} s", short(d, 2)))
+            Ok(format!("{who} comes {} s {}", short(d.abs(), 2), if d < 0.0 { "earlier" } else { "later" }))
         }
         "from" => {
             trim(now, i, finite(v, "by")?, long)?;
-            Ok(format!("{who} begins {} s later", short(finite(v, "by")?, 2)))
+            let by = finite(v, "by")?;
+            Ok(format!("{who} begins {} s {}", short(by.abs(), 2), if by < 0.0 { "earlier" } else { "later" }))
         }
         "to" => {
             let to = finite(v, "to")?;
@@ -410,7 +439,8 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
             if key == "at" && tag.name == "video" && base.src.attr(i, "start").is_some() {
                 now.attr(i, "start", Some(&sec(to.unwrap_or(0.0))));
             }
-            Ok(format!("{who}: {key} {}", to.map_or("taken out".into(), sec)))
+            let word = if key == "until" { "ends" } else { "starts" };
+            Ok(to.map_or_else(|| format!("{who} {word} with the scene"), |t| format!("{who} {word} at {} s", short(t, 2))))
         }
         "long" if tag.name == "scene" => {
             let to = finite(v, "to")?.clamp(0.2, 3600.0);
@@ -435,6 +465,9 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
         }
         "move" => {
             let (dx, dy) = (finite(v, "x")?, finite(v, "y")?);
+            if base.src.solid(i) {
+                return no("a 3D picture can't be moved by hand, its camera decides what is where. Write a note for your agent");
+            }
             base.trace.get_or_init(|| base.src.trace(film, &base.path, base.size));
             set(base, now, i, "move", &format!("{} {}", short(dx, 1), short(dy, 1)))?;
             Ok(format!("{who} moved {}", points::shift(dx, dy)))
@@ -582,7 +615,14 @@ fn made(base: &Base, v: &Value, now: &mut Now) -> Result<String, Fail> {
                 now.put(vec![still]);
             }
             now.attr(i, "until", Some(&sec(t)));
-            Ok(format!("{who} is cut at {} s. Both pieces can be moved, trimmed and removed", short(t, 2)))
+            if !heard && tag.name != "video" {
+                let was = base.src.attr(i, "cut").unwrap_or("").to_string();
+                let has = |w: &str| was.split_whitespace().any(|x| x == w);
+                now.attr(j, "cut", Some(if has("until") { "at until" } else { "at" }));
+                now.attr(i, "cut", Some(if has("at") { "at until" } else { "until" }));
+            }
+            let zero = at.filter(|_| !heard).and_then(|k| film.scenes.get(k)).map_or(0.0, |s| s.start);
+            Ok(format!("{who} is cut in two at {} s", short(zero + t, 2)))
         }
         "add" if tag.name == "scene" => {
             let text = v["to"].as_str().unwrap_or("").trim();

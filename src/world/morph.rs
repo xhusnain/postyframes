@@ -826,6 +826,7 @@ pub(super) fn twin(th: &Thing, mats: Vec<Mat>, shine: Option<f32>, surface: Opti
         letters: None,
         lamps: (0, 0),
         glass: None,
+        cloud: 0.0,
         pool: th.pool,
         wet: th.wet,
         air: 0.0,
@@ -923,7 +924,7 @@ impl World {
                     let (a, b) = self.bulk[*k];
                     let long = (0..3).max_by(|x, y| (b[*x] - a[*x]).total_cmp(&(b[*y] - a[*y]))).unwrap_or(0);
                     let grain = if kind == Some(Skin::Rock) { ((b[long] - a[long]) / 2.5).max(1.0) } else { 1.0 };
-                    made.push((*k, twin(&self.things[*k], vec![mat.clone()], Some(shine), kind.map(|skin| Surface { skin, grain, long, snow: None, top: b[1] }))));
+                    made.push((*k, twin(&self.things[*k], vec![mat.clone()], Some(shine), kind.map(|skin| Surface { skin, grain, long, snow: None, top: b[1], wrap: None }))));
                 }
                 if let Some(c) = glow {
                     who.iter().for_each(|k| made.push((*k, lit(self, *k, c))));
