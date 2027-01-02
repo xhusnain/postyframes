@@ -18574,6 +18574,30 @@ fn a_card_inside_a_drawing_turns_over_in_real_depth() {
 }
 
 #[test]
+fn a_door_squeezed_shut_is_named_and_a_bar_that_shrinks_is_not() {
+    let d = temp("door-squeeze");
+    let f = d.join("f.html");
+    let p = f.to_str().unwrap();
+    let said = |inner: &str| {
+        std::fs::write(&f, format!(r##"<film width="600" height="600" fps="30"><scene id="s" duration="3s" style="padding: 0px; background: #ffffff"><svg viewBox="0 0 600 600" style="position: absolute; left: 0px; top: 0px; width: 600px; height: 600px">{inner}</svg></scene></film>"##)).unwrap();
+        run(&["check", p]).1
+    };
+    let door = r##"<rect x="-300" y="0" width="300" height="500" fill="#6c7bff"/><circle cx="-260" cy="260" r="18" fill="#202020"/>"##;
+    let text = said(&format!(r##"<let o="ramp(t, 0.4, 1.0)"/><g transform="translate(450 50) scale({{1 - 0.86*o}} 1)">{door}</g>"##));
+    assert!(text.contains("warning squash") && text.contains("fold=\"right 80\""), "{text}");
+    for fine in [
+        format!(r##"<g transform="translate(450 50) scale({{0.2 + 0.8*ramp(t, 0.4, 1.0)}} 1)">{door}</g>"##),
+        r##"<g transform="translate(50 50) scale({1 - ramp(t, 0.4, 2.0)} 1)"><rect x="0" y="0" width="400" height="40" fill="#cc2020"/></g>"##.to_string(),
+        format!(r##"<g transform="translate(450 50) scale({{1 - 0.86*ramp(t, 0.4, 1.0)}})">{door}</g>"##),
+        format!(r##"<g fold="right 80" at="0.4s" time="0.6s" transform="translate(450 50)">{door}</g>"##),
+    ] {
+        let text = said(&fine);
+        assert!(!text.contains("squash") && text.contains(" 0 errors"), "{fine}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn rows_go_from_one_list_to_the_other_and_never_cross() {
     let d = temp("transfer");
     let f = d.join("f.html");
