@@ -10349,7 +10349,7 @@ fn start_says_when_the_main_thing_is_not_in_the_library() {
         let (code, text) = run(&["check", &f]);
         assert!(code == 0 && text.contains("warning stand-in") && text.contains(" 0 errors"), "{text}");
         assert!(text.contains(&format!("#{id} is still an empty place")) && text.matches("warning stand-in").count() == 1, "{text}");
-        let built = film.replace(&format!(" data-empty=\"{id}\""), "").replace(" opacity=\"{0}\"", "");
+        let built = film.replace(&format!(" data-empty=\"{id}\""), "").replace(" color=\"#9aa4b2\" opacity=\"0.35\"", "");
         std::fs::write(&f, &built).unwrap();
         assert!(run(&["check", &f]).1.contains("warning stand-in"), "the note alone must still remind");
         let (a, b) = (built.find("  <note for=").unwrap(), built.find("</note>").unwrap() + 7);
@@ -24463,4 +24463,34 @@ fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line
     assert!(said.contains("That would give #other the perspective too: put this element alone into a box"), "{said}");
     let said = beside("transform: rotate(30deg)");
     assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
+}
+
+#[test]
+fn a_shop_counter_with_people_stands_on_a_floor_and_the_words_stay_free() {
+    let d = temp("counter-people");
+    let (said, film, _) = draft_of(&d, "3D", "Tick and Tock", "A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. When the boy puts a coin on the counter, the drawer of the register slides open.");
+    assert!(!film.contains("<set name=\"kitchen\""), "a worktop is not a shop floor\n{said}\n{film}");
+    assert!(film.contains("<mesh shape=\"box\" size=\"2.6 1 0.9\"") && film.contains("<mesh shape=\"box\" size=\"0.7 0.55 0.6\""), "{said}\n{film}");
+    assert!(film.contains("<person id=\"shopkeeper\"") && film.contains("<person id=\"boy\""), "{film}");
+    assert!(film.contains("clear=\"top ") && !film.contains("clear=\"top\""), "{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_counter_that_is_the_set_is_not_built_again_on_top_of_it() {
+    let d = temp("counter-set");
+    let (said, film, _) = draft_of(&d, "3D", "Tick and Tock", "A kitchen counter has a register on it and a scale on it.");
+    assert!(!film.contains("data-empty=\"counter\"") && !film.contains("on=\"counter"), "{said}\n{film}");
+    assert!(film.split("data-empty=\"register\" pos=\"").nth(1).is_some_and(|p| p.split('"').next().unwrap().split(' ').nth(1) == Some("0")), "{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn slices_of_bread_come_from_one_loaf_that_every_shot_holds() {
+    let d = temp("slices");
+    let (said, film, _) = draft_of(&d, "3D", "Morning Crumb", "A toaster stands on a kitchen table between a red mug and a jar of jam. Two slices of bread pop up out of the toaster. The camera slowly moves closer to the toaster.");
+    assert!(film.contains("<thing name=\"loaf\" id=\"loaf\"") && !film.contains("id=\"loaf2\""), "{said}\n{film}");
+    assert!(film.matches("<shot ").count() > 1 && film.split("<shot ").skip(1).all(|s| s.split("on=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').any(|w| w == "loaf")), "{film}");
+    assert!(film.contains("id=\"toaster-place\"") && film.split("id=\"toaster-place\"").nth(1).unwrap().split("/>").next().unwrap().contains("opacity=\"0.35\""), "a missing thing is in the picture\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
 }

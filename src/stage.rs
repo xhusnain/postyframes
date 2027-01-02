@@ -333,6 +333,9 @@ fn place_in_row(all: &[String], i: usize) -> Option<usize> {
 }
 
 fn count(all: &[String], i: usize) -> (usize, bool) {
+    if i > 1 && all[i - 1] == "of" && one(&all[i - 2]) == "slice" {
+        return (1, false);
+    }
     let mut n = if one(&all[i]) != all[i] { 3 } else { 1 };
     let mut extra = all[i] == "others";
     if i > 1 && all[i - 1] == "of" && one(&all[i - 2]) == "stack" {
@@ -2304,6 +2307,11 @@ pub fn build(ask: &Ask) -> Made {
     let bare = ids(&stays.iter().copied().filter(|i| tall || s.cast[*i].kind != "pizza-box").collect::<Vec<_>>());
     shots.last_mut().into_iter().for_each(|v| v.on = bare.clone());
     for v in &mut shots {
+        for a in s.cast.iter().filter(|a| a.kind == "loaf" && a.joints.iter().any(|j| j.0 == "slice")) {
+            if !v.on.split(' ').any(|w| w == a.id) {
+                v.on += &format!(" {}", a.id);
+            }
+        }
         for (who, to) in &s.on {
             let has = |id: &str| v.on.split(' ').any(|w| w == id);
             if has(to) && !has(who) {
