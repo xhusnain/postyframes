@@ -962,7 +962,7 @@ impl World {
         at.iter().sum::<f32>() / 12.0
     }
 
-    pub fn laid(&self, times: &[f64]) -> Laid {
+    pub fn coverage(&self, times: &[f64]) -> Laid {
         let n = [90usize, (90.0 / self.wide).round().max(8.0) as usize];
         let heads = |name: &str| {
             let name = name.trim_start_matches('#');

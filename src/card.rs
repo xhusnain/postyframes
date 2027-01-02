@@ -249,7 +249,7 @@ pub fn card(film: &Film, (i, j): (usize, usize), node: usize, (src, path): (&str
     let world = held.as_ref().as_ref()?;
     let settled: Vec<&Moment> = seen.iter().filter(|m| own(&m.facts, i, node).is_some_and(|f| (f.scale - 1.0).abs() < 0.02 && f.opacity > 0.9)).collect();
     let times: Vec<f64> = settled.iter().map(|m| m.k as f64 * PACE).collect();
-    let laid = world.laid(&times);
+    let laid = world.coverage(&times);
     let mut ground_of = Ground { laid: &laid, place: vec![], taken: vec![], safe: Rect::new(w * edge[0], h * edge[1], w * (1.0 - edge[0]), h * (1.0 - edge[1])) };
     for m in &settled {
         let stage = own(&m.facts, i, j)?;
