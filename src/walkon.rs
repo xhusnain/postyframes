@@ -248,6 +248,19 @@ struct Place {
     to: usize,
 }
 
+fn on_the_floor(pos: &str) -> String {
+    let own = |w: &str| ["lift", "set_down", "tip", "pour"].iter().any(|k| w.trim_end_matches(|c: char| c.is_ascii_digit()) == *k);
+    if !pos.split(|c: char| !c.is_alphanumeric() && c != '_').any(own) {
+        return pos.to_string();
+    }
+    let mut out = String::new();
+    for (k, part) in pos.split('{').enumerate() {
+        out += if k == 0 { part } else { "0" };
+        out += if k == 0 { "" } else { part.split_once('}').map_or("", |p| p.1) };
+    }
+    out
+}
+
 fn kept(text: &str) -> Option<Place> {
     text.match_indices(" data-empty=\"").find_map(|(i, k)| {
         let id = text[i + k.len()..].split('"').next()?.to_string();
@@ -331,7 +344,7 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
     let free = |id: &str| !there.iter().any(|p| p.seat.as_deref() == Some(id));
     let cast: Vec<(String, Vec<String>)> = cast.iter().filter(|c| free(&c.0)).chain(cast.iter().filter(|c| !free(&c.0))).cloned().collect();
     let part = read(seen, film.scenes[0].dur, &cast, &who);
-    let spot = kept(&text).filter(|p| p.id.rsplit('-').next() == Some(&who.word) && (who.nth.unwrap_or(0) == 0));
+    let spot = kept(&text).filter(|p| p.id.rsplit('-').next() == Some(&who.word) && (who.nth.unwrap_or(0) == 0)).map(|p| Place { pos: on_the_floor(&p.pos), ..p });
     let word = spot.as_ref().map_or(who.id.clone(), |p| p.id.clone());
     let lacks = format!("  The brief shows a {word}, and the draft has none: <person id=\"{word}\" goes=\"-2 0 1, #thing at 1s, sit #chair at 3s\"/> in the <world> walks, climbs and sits (`postyframes things person`)\n");
     let (held, waves) = hands(seen, &who, &cast);
@@ -478,7 +491,8 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
         busy = at + need;
     }
     if goes.is_empty() && spot.is_none() && fixed.is_none() {
-        if !(waves || held.is_some()) {
+        let busy = |id: &String| moves(id).is_some() || text.lines().any(|l| value(l, "id") == Some(id) && l.contains("lands="));
+        if !waves && held.as_ref().is_none_or(busy) {
             return same(text, lacks);
         }
         fixed = Some(beside(&first, 0.0, if count % 2 == 0 { 1.0 } else { -1.0 }));

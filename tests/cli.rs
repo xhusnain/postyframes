@@ -24736,3 +24736,15 @@ fn a_thing_that_moves_first_and_then_pours_still_gets_a_draft() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn nobody_stands_idle_beside_a_thing_that_already_lifts_itself() {
+    let d = temp("idle-holder");
+    let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A blue kettle stands on a stove next to two cups. The kettle whistles and steam comes out. A woman lifts the kettle and pours.");
+    assert!(!film.contains("<person") && said.contains("The brief shows a woman, and the draft has none"), "{said}\n{film}");
+    let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A blue kettle stands next to a cup. A woman holds the kettle.");
+    assert!(film.contains("<person id=\"woman\"") && film.contains("-hand=\"#kettle\""), "{said}\n{film}");
+    let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A woman lifts a cup and drinks. A kettle stands beside it.");
+    assert!(film.contains("<person id=\"woman\" pos=\"0 0 0\"") && film.contains("-hand=\"#cup\""), "who lifts a thing does not rise herself\n{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
