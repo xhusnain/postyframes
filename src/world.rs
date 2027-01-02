@@ -3707,10 +3707,15 @@ thread_local! {
     static PLAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+pub fn trial() -> bool {
+    TRIED.with_borrow(Option::is_some)
+}
+
 pub fn trying(on: bool) {
     TRIED.set(on.then(Tried::default));
     if !on {
         fall::forget();
+        crate::clear::forget();
     }
 }
 
@@ -3912,6 +3917,10 @@ impl Lend {
 
     pub fn key(&self) -> u64 {
         self.tag
+    }
+
+    pub fn lasts(&self) -> Option<u64> {
+        self.script.heard.is_none().then(|| self.script.long.to_bits())
     }
 
     pub fn settled(&self, tag: u64, said: Vec<keep::Said>) -> Option<std::sync::Arc<Lend>> {

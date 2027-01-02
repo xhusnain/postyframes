@@ -11,7 +11,32 @@ thread_local! {
     pub static QUICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub static BARE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static PASSED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    static MEASURED: std::cell::RefCell<std::collections::HashMap<String, Arc<Measured>>> = Default::default();
     static WAITING: std::cell::RefCell<Vec<(u64, Arc<Lend>, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[derive(Clone)]
+struct Measured {
+    names: Vec<(String, bool)>,
+    at: Vec<Vec<[f32; 4]>>,
+    eye: Vec<[f32; 7]>,
+    lead: Option<usize>,
+    effort: Vec<f32>,
+    stir: f32,
+}
+
+pub fn forget() {
+    MEASURED.take();
+}
+
+fn measured(key: Option<String>, make: impl FnOnce() -> Measured) -> Arc<Measured> {
+    let Some(key) = key.filter(|_| crate::world::trial()) else { return Arc::new(make()) };
+    if let Some(m) = MEASURED.with_borrow(|m| m.get(&key).cloned()) {
+        return m;
+    }
+    let made = Arc::new(make());
+    MEASURED.with_borrow_mut(|m| m.insert(key, made.clone()));
+    made
 }
 
 pub fn wait(tag: u64, world: Arc<Lend>, listens: bool) {
@@ -68,13 +93,23 @@ pub fn dress(film: &mut Film, (i, j): (usize, usize), lent: Arc<Lend>, mark: u64
     });
     (c.tag, c.dir) = (mark, crate::world::folder(cache, mark));
     let quick = quick || QUICK.get() || crate::cause::draft();
-    c.spots = Some(Arc::new(crate::clip::Spots {
+    let key = lent.lasts().map(|long| format!("{mark} {long} {frames} {fps} {w} {h} {small:?} {} {quick}", crate::clip::rough()));
+    let known_so_far = measured(key, || Measured {
         names: world.names(),
         at: if quick { vec![vec![[0.0; 4]; world.names().len()]; frames] } else { crate::alive::boxes_of(world, frames, fps, w, h) },
         eye: if quick { vec![[0.0; 7]; frames] } else { (0..frames).into_par_iter().map(|i| world.eye(i as f64 / fps)).collect() },
         lead: world.lead(),
         effort: if quick { vec![0.0; world.names().len()] } else { crate::alive::effort_of(world, frames as f64 / fps) },
         stir: if quick { 0.0 } else { world.stir(0.3, small.0, small.1) },
+    });
+    let Measured { names, at, eye, lead, effort, stir } = Arc::unwrap_or_clone(known_so_far);
+    c.spots = Some(Arc::new(crate::clip::Spots {
+        names,
+        at,
+        eye,
+        lead,
+        effort,
+        stir,
         draw,
         steps: Arc::new(move || known.get().cloned().unwrap_or_else(|| {
             let held = walk.get();
@@ -549,6 +584,26 @@ mod tests {
         for (more, inside) in rare {
             assert!(!spots(&film(&world(more, inside))).world.everyday, "{more} {inside}");
         }
+    }
+
+    #[test]
+    fn a_world_read_again_while_drafting_is_measured_once_and_a_changed_one_anew() {
+        let dir = std::env::temp_dir().join(format!("pf-again-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let film = |at: &str| format!(r##"<film width="320" height="180" fps="10"><scene id="a" duration="2s"><world camera="0 2 {at}" look="0 1 0" style="position:absolute; inset:0px"><mesh shape="box" size="1 1 1" pos="{{t}} 0.5 0" id="b"/></world></scene></film>"##);
+        let seen = |at: &str| {
+            let film = crate::film::read(&film(at), &dir.join("f.html")).unwrap().0;
+            let s = film.scenes.iter().flat_map(|s| &s.nodes).find_map(|n| if let Kind::Clip(c) = &n.kind { c.spots.clone() } else { None }).unwrap();
+            s.at.clone()
+        };
+        let apart = [seen("6"), seen("9")];
+        crate::world::trying(true);
+        let drafting = [seen("6"), seen("9"), seen("6")];
+        assert_eq!(MEASURED.with_borrow(|m| m.len()), 2);
+        crate::world::trying(false);
+        assert!(MEASURED.with_borrow(|m| m.is_empty()));
+        assert_ne!(apart[0], apart[1]);
+        assert_eq!(drafting, [apart[0].clone(), apart[1].clone(), apart[0].clone()]);
     }
 
     #[test]
