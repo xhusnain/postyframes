@@ -24620,7 +24620,7 @@ fn a_round_gradient_shines_where_its_focus_is_also_when_that_lies_outside() {
     let d = temp("focus");
     let light = |focus: &str| {
         let (f, out) = (d.join("f.html"), d.join("f.png"));
-        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s"><svg viewBox="0 0 400 400"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200" {focus}><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg></scene></film>"##)).unwrap();
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s"><svg viewBox="0 0 400 400" style="position:absolute; inset:0px"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200" {focus}><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg></scene></film>"##)).unwrap();
         let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", out.to_str().unwrap()]);
         assert_eq!(code, 0, "{text}");
         let px = image::open(&out).unwrap().to_rgb8();

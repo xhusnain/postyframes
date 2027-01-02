@@ -313,7 +313,7 @@ impl Trip {
         let (off, land) = if self.run { (-42.0, 6.0) } else { (-28.0, 16.0) };
         let lifts = |k: i32| match (k, self.run) {
             (1, _) => 0.2,
-            (_, true) => k as f64 - 1.32,
+            (_, true) => k as f64 - 1.46,
             _ => k as f64 - 0.78,
         };
         let mine = (1..=last).filter(|k| (k % 2 == 1) == near);
@@ -338,8 +338,8 @@ impl Trip {
             let (p, r) = (ankle(pos(k - 2), off), ankle(pos(k), set));
             let wave = (2.0 * PI * q).sin() * if self.run { -0.1 } else { -0.07 };
             let far = (q + wave).clamp(0.0, 1.0);
-            let high = if self.run { 1.35 } else { 0.36 } * ((pos(k) - pos(k - 2)) / (2.0 * step)).clamp(0.45, 1.0) * (step / 2.6).min(1.0);
-            let hump = high * (PI * q.powf(0.75)).sin().max(0.0).powf(1.3);
+            let high = if self.run { 1.2 } else { 0.36 } * ((pos(k) - pos(k - 2)) / (2.0 * step)).clamp(0.45, 1.0) * (step / 2.6).min(1.0);
+            let hump = high * (PI * q.powf(if self.run { 0.62 } else { 0.75 })).sin().max(0.0).powf(1.3);
             let tuck = if self.run { 30.0 * (PI * q).sin() } else { 0.0 };
             let tip = off * (1.0 - soft(q / 0.55)) + set * soft((q - 0.55) / 0.45) - tuck;
             return Foot { at: Point::new(mix(p.x, r.x, far), mix(p.y, r.y, soft(q)) - hump), tip, toe: off * (1.0 - soft(q / 0.3)) };
@@ -396,15 +396,15 @@ impl Person {
             let long = ((w.to - w.from).abs() / w.steps as f64 / 2.6).clamp(0.35, 1.0);
             view = 1.0 - much * if w.run { 0.6 } else { 0.55 };
             front *= 1.0 - much;
-            lean = much * if w.run { 16.0 } else if w.hurry { 13.0 } else { 3.0 };
-            let high = if w.run { 0.13 * (2.0 * PI * (ph + 0.16)).cos() - 0.02 } else { -0.05 * long * (2.0 * PI * ph).cos() };
+            lean = much * if w.run { 19.0 } else if w.hurry { 13.0 } else { 3.0 };
+            let high = if w.run { 0.11 * (2.0 * PI * (ph + 0.23)).cos() + 0.07 } else { -0.05 * long * (2.0 * PI * ph).cos() };
             hip = Point::new(0.0, -3.308 + 0.038 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
-            let beat = if w.run { ph + 0.16 } else { ph };
+            let beat = if w.run { ph + 0.23 } else { ph };
             let (s, l) = (-(PI * beat).cos() * much * long, -(PI * (beat - 0.13)).cos() * much * long);
             let swing = if w.run {
-                [Arm { up: -14.0 - 46.0 * s, bend: 106.0 - 26.0 * l, hand: FIST }, Arm { up: -12.0 + 46.0 * s, bend: 106.0 + 26.0 * l, hand: FIST }]
+                [Arm { up: -30.0 - 48.0 * s, bend: 112.0 - 14.0 * l, hand: FIST }, Arm { up: -28.0 + 48.0 * s, bend: 112.0 + 14.0 * l, hand: FIST }]
             } else {
                 let bent = if w.hurry { 34.0 } else { 0.0 };
                 [Arm { up: -6.0 - 28.0 * s, bend: bent + 15.0 - 11.0 * l, hand: REST }, Arm { up: -4.0 + 28.0 * s, bend: bent + 15.0 + 11.0 * l, hand: REST }]
