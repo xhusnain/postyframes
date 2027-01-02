@@ -4208,7 +4208,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                 Some(v) => crate::style::color(v).map(|c| c.components).map_err(|m| format!("{place} skin: {m}"))?,
                 None => [0.75, 0.57, 0.48, 1.0],
             };
-            crate::palm::dress(&mut mesh.mats[0], [skin[0], skin[1], skin[2]]);
+            crate::palm::dress(&mut mesh.mats[0], [skin[0], skin[1], skin[2]], filmed);
         }
         let disc = g("shape") == Some("disc");
         let (mut live, mut shows) = (None, None);

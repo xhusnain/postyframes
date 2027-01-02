@@ -306,31 +306,52 @@ struct Sheets {
     side: u32,
     tone: Vec<[u8; 3]>,
     mark: Vec<[u8; 3]>,
-    feel: Arc<Tex>,
-    bump: Arc<Tex>,
+}
+
+fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
+    if cfg!(target_arch = "wasm32") || crate::room::cores(std::thread::available_parallelism().map_or(1, |n| n.get())) < 2 {
+        return (a(), b());
+    }
+    std::thread::scope(|s| {
+        let a = s.spawn(a);
+        let b = b();
+        (a.join().unwrap_or_else(|e| std::panic::resume_unwind(e)), b)
+    })
+}
+
+fn sheet(which: usize) -> (u32, Vec<[u8; 3]>) {
+    let s = shape();
+    let moved = u16::from_le_bytes([SKIN[2], SKIN[3]]) as usize;
+    let mut at = 4 + s.again.len() * 2 + s.spread.len() * 4 + moved * 4;
+    let mut next = || {
+        let long = u32::from_le_bytes(std::array::from_fn(|i| SKIN[at + i])) as usize;
+        at += 4 + long;
+        &SKIN[at - long..at]
+    };
+    (0..which).for_each(|_| { next(); });
+    let p = image::load_from_memory(next()).expect("the sheets of the skin open").to_rgb8();
+    (p.width(), p.into_raw().as_chunks::<3>().0.to_vec())
 }
 
 fn sheets() -> &'static Sheets {
     static KEPT: OnceLock<Sheets> = OnceLock::new();
     KEPT.get_or_init(|| {
-        let s = shape();
-        let moved = u16::from_le_bytes([SKIN[2], SKIN[3]]) as usize;
-        let mut at = 4 + s.again.len() * 2 + s.spread.len() * 4 + moved * 4;
-        let mut next = || {
-            let long = u32::from_le_bytes(std::array::from_fn(|i| SKIN[at + i])) as usize;
-            at += 4 + long;
-            image::load_from_memory(&SKIN[at - long..at]).expect("the sheets of the skin open").to_rgb8()
-        };
-        let [form, tone, mark] = [next(), next(), next()];
-        let side = form.width();
-        let dots = |p: image::RgbImage| p.into_raw().as_chunks::<3>().0.to_vec();
-        let (form, tone, mark) = (dots(form), dots(tone), dots(mark));
-        let feel = form.iter().zip(&mark).map(|(f, m)| [f[2], 0, 255 - (m[2] as f32 * 0.45) as u8]).collect();
-        let bump = form.iter().map(|f| {
+        let ((side, tone), (_, mark)) = both(|| sheet(1), || sheet(2));
+        Sheets { side, tone, mark }
+    })
+}
+
+fn relief() -> &'static (Arc<Tex>, Arc<Tex>) {
+    static KEPT: OnceLock<(Arc<Tex>, Arc<Tex>)> = OnceLock::new();
+    KEPT.get_or_init(|| {
+        let ((side, form), s) = both(|| sheet(0), sheets);
+        let feel = || Tex::feel(side, side, form.iter().zip(&s.mark).map(|(f, m)| [f[2], 0, 255 - (m[2] as f32 * 0.45) as u8]).collect(), 1.0, 1.0);
+        let bump = || Tex::bump(side, side, form.iter().map(|f| {
             let [x, y] = [f[0], f[1]].map(|v| v as f32 / 127.5 - 1.0);
             [f[0], f[1], (((1.0 - x * x - y * y).max(0.05).sqrt() + 1.0) * 127.5 + 0.5) as u8]
-        }).collect();
-        Sheets { side, feel: Arc::new(Tex::feel(side, side, feel, 1.0, 1.0)), bump: Arc::new(Tex::bump(side, side, bump, 1.0)), tone, mark }
+        }).collect(), 1.0);
+        let (feel, bump) = both(feel, bump);
+        (Arc::new(feel), Arc::new(bump))
     })
 }
 
@@ -342,18 +363,25 @@ fn toned(skin: V) -> Vec<[u8; 3]> {
     let bed = mix(skin, [0.93, 0.7, 0.66], 0.35 + 0.25 * (1.0 - light));
     let edge = mix(skin, [0.97, 0.91, 0.85], 0.75);
     let s = sheets();
-    s.tone.iter().zip(&s.mark).map(|(t, m)| {
+    let paint = |from: usize, to: usize| s.tone[from..to].iter().zip(&s.mark[from..to]).map(|(t, m)| {
         let ([inner, red, bright], [nail, tip, fold]) = (t.map(|v| v as f32 / 255.0), m.map(|v| v as f32 / 255.0));
         let (red, bright) = (red * 3.03 - 1.0, 1.0 + (bright - 0.5) * 0.625);
         let flow = if red > 0.0 { mix([1.0; 3], blood, red) } else { mix([1.0; 3], [0.94, 1.0, 0.985], -red) };
         let deep = mix([1.0; 3], [0.5, 0.36, 0.32], fold * 0.8);
         let base = mix(skin, palm, inner);
         mix(std::array::from_fn(|i| base[i] * flow[i] * bright * deep[i]), mix(bed, edge, tip), nail).map(|v| (v * 255.0 + 0.5) as u8)
-    }).collect()
+    }).collect::<Vec<[u8; 3]>>();
+    let (half, all) = (s.tone.len() / 2, s.tone.len());
+    let ((a, b), (c, d)) = both(|| both(|| paint(0, half / 2), || paint(half / 2, half)), || both(|| paint(half, half + half / 2), || paint(half + half / 2, all)));
+    [a, b, c, d].concat()
 }
 
-pub fn dress(mat: &mut Mat, skin: V) {
+pub fn dress(mat: &mut Mat, skin: V, filmed: bool) {
     static WORN: Mutex<Vec<(V, Weak<Tex>)>> = Mutex::new(Vec::new());
+    if filmed {
+        let (feel, bump) = relief();
+        (mat.feel, mat.bump) = (Some(feel.clone()), Some(bump.clone()));
+    }
     let s = sheets();
     let mut worn = WORN.lock().unwrap_or_else(|e| e.into_inner());
     worn.retain(|w| w.1.strong_count() > 0);
@@ -364,7 +392,7 @@ pub fn dress(mat: &mut Mat, skin: V) {
         worn.push((skin, Arc::downgrade(&made)));
         made
     });
-    (mat.texture, mat.feel, mat.bump) = (Some(paint), Some(s.feel.clone()), Some(s.bump.clone()));
+    mat.texture = Some(paint);
 }
 
 const FOLDS: [[f32; 6]; 11] = [
