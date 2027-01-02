@@ -406,8 +406,12 @@ fn one(film: &Film, p: &Pledge) -> Result<Answer, String> {
 }
 
 pub fn answers(film: &Film) -> (Vec<String>, Vec<Problem>) {
+    answers_of(film, &|_| true)
+}
+
+pub fn answers_of(film: &Film, asked: &dyn Fn(&Pledge) -> bool) -> (Vec<String>, Vec<Problem>) {
     let (mut kept, mut bad) = (vec![], vec![]);
-    for p in &film.pledges {
+    for p in film.pledges.iter().filter(|p| asked(p)) {
         let line = if p.line > 0 { format!(" (line {})", p.line) } else { String::new() };
         let place = |s: Option<usize>| s.and_then(|s| film.scenes.get(s)).map_or("film".to_string(), |s| s.id.clone());
         match one(film, p) {
