@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<postyframes-film id="film" style="width: 640px"></postyframes-film>
+<script type="module">
+const asked = new URLSearchParams(location.search), way = asked.get("way"), times = asked.get("at").split(",").map(Number);
+const told = { way, runs: 0, frames: [], about: { agent: navigator.userAgent, webgpu: !!navigator.gpu, videoDecoder: !!globalThis.VideoDecoder } };
+const send = (to, body) => fetch("/" + to, { method: "POST", body });
+try {
+  const adapter = navigator.gpu && (await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }));
+  told.about.adapter = adapter ? (adapter.info?.vendor || "unnamed") + " " + (adapter.info?.architecture || "") : null;
+  const { Engine } = await import("./postyframes.js");
+  const film = document.getElementById("film"), chip = Engine.prototype.chip;
+  let engine = null, ready = null;
+  Engine.prototype.chip = function () {
+    engine = this;
+    return (ready = way === "processor" ? Promise.resolve() : chip.call(this).then(() => {
+      if (!this.gpu) return;
+      const desk = this.gpu, run = desk.run;
+      desk.run = (...a) => { told.runs++; return run.apply(desk, a); };
+    }));
+  };
+  const canvas = film.shadowRoot.getElementById("c"), ink = canvas.getContext("2d", { willReadFrequently: true });
+  film.src = ".";
+  await film.picture(0);
+  await ready;
+  for (const t of times) {
+    const from = performance.now();
+    await new Promise((good, bad) => {
+      film.addEventListener("seeked", good, { once: true });
+      film.addEventListener("error", (e) => bad(e.detail), { once: true });
+      film.currentTime = t;
+    });
+    const ms = Math.round(performance.now() - from);
+    await send("picture/" + t, ink.getImageData(0, 0, canvas.width, canvas.height).data);
+    told.frames.push({ t, ms, w: canvas.width, h: canvas.height });
+  }
+  told.chip = !!engine.gpu;
+  told.why = engine.why || null;
+} catch (e) {
+  told.failed = String((e && e.message) || e) + " " + ((e && e.stack) || "");
+}
+await send("told", JSON.stringify(told));
+</script>

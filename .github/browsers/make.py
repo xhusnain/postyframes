@@ -1,4 +1,4 @@
-import os, shutil, subprocess, json
+import base64, json, os, shutil, subprocess
 root = os.getcwd()
 pf = os.path.join(root, "target/release/postyframes")
 src, out = os.path.join(root, "made/src"), os.path.join(root, "made/pages")
@@ -29,4 +29,36 @@ for name, film in films.items():
         png = os.path.join(out, f"{name}-{t}-program.png")
         subprocess.run([pf, "still", f, "--at", str(t), "--big", "-o", png], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", png, "-f", "rawvideo", "-pix_fmt", "rgba", png[:-4] + ".rgba"], check=True)
+info = json.load(open(os.path.join(out, "clip", "film.json")))
+look = list(info["clips"].values())[0]["look"]
+head = base64.b64decode(look["head"])
+n = int.from_bytes(head[6:8], "big")
+m = int.from_bytes(head[9 + n:11 + n], "big")
+mark = b"\0\0\0\1"
+stream = mark + head[8:8 + n] + mark + head[11 + n:11 + n + m]
+data = open(os.path.join(out, "clip", look["file"]), "rb").read()
+at = 0
+while at < len(data):
+    size = int.from_bytes(data[at:at + 4], "big")
+    stream += mark + data[at + 4:at + 4 + size]
+    at += 4 + size
+planes = subprocess.run(["ffmpeg", "-v", "error", "-f", "h264", "-i", "-", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"], input=stream, stdout=subprocess.PIPE, check=True).stdout
+w, h = info["width"], info["height"]
+full, part = w * h, w * h // 4
+
+def colours(i):
+    one = planes[i * (full + 2 * part):(i + 1) * (full + 2 * part)]
+    light, blue, red = one[:full], one[full:full + part], one[full + part:]
+    made = bytearray()
+    for y in range(h):
+        far = min(y // 2 + 1, h // 2 - 1) if y % 2 else max(y // 2 - 1, 0)
+        for x in range(w):
+            a, b = x // 2, min(x // 2 + x % 2, w // 2 - 1)
+            u, v = [(((p[y // 2 * (w // 2) + a] + p[y // 2 * (w // 2) + b]) * 3 + p[far * (w // 2) + a] + p[far * (w // 2) + b] + 4) >> 3) - 128 for p in (blue, red)]
+            l = (light[y * w + x] - 16) * 298
+            made += bytes(min(max((c + 128) >> 8, 0), 255) for c in (l + 459 * v, l - 55 * u - 136 * v, l + 541 * u)) + b"\xff"
+    return bytes(made)
+
+for t in times["clip"]:
+    open(os.path.join(out, f"clip-{t}-given.rgba"), "wb").write(colours(int(t * info["fps"] + 1e-6)))
 json.dump(times, open(os.path.join(out, "times.json"), "w"))
