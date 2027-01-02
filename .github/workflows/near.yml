@@ -37,13 +37,12 @@ jobs:
           P=$(dpkg -L linux-perf 2>/dev/null | grep -E '/perf[0-9._-]*$' | xargs -r -I{} sh -c 'test -f {} && test -x {} && echo {}' | head -1)
           [ -n "$P" ] || P=$(ls /usr/lib/linux-tools/*/perf | head -1)
           mkdir -p seen
-          for n in 0-van-clock 1-hammer-shoe 2-hammer-guitar 3-ring 4-balloon 5-bed 6-flower 7-plant; do
+          for n in 6-flower 5-bed 4-balloon 7-plant 1-hammer-shoe 3-ring 2-hammer-guitar 0-van-clock; do
             z=$(date +%s)
-            $P record -e cpu-clock -F 99 -g -o /tmp/$n.data -- target/release/postyframes start measure/b/$n.md -o /tmp/$n.html > /dev/null 2> /tmp/$n.err || true
+            $P record -e cpu-clock -F 79 -g -o /tmp/$n.data -- target/release/postyframes start measure/b/$n.md -o /tmp/$n.html > /dev/null 2> /tmp/$n.err || true
             echo "$n $(( $(date +%s) - z )) s" >> seen/secs.txt
             grep -E '^(S|M) ' /tmp/$n.err > seen/$n.steps.txt || true
-            $P report --no-inline -F overhead,symbol -i /tmp/$n.data --no-children -g none --percent-limit 0.8 2>/dev/null | grep -v '^$' | cut -c1-200 | head -60 > seen/$n.self.txt || true
-            $P script -F comm,tid,ip,sym -i /tmp/$n.data 2>/dev/null | python3 measure/fold.py > seen/$n.tree.txt || true
+            $P script --no-inline -F comm,tid,ip,sym -i /tmp/$n.data 2>/dev/null | python3 measure/fold.py > seen/$n.tree.txt || true
           done
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

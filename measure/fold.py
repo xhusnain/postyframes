@@ -15,7 +15,7 @@ def end(head, st):
         chief['x'] += 1
         for s in set(own): main[s] += 1
         names = [re.sub(r'.*postyframes::', '', s) for s in reversed(own) if 'closure' not in s]
-        paths[' > '.join(n[:28] for n in names[2:8])] += 1
+        paths[' > '.join(n[:28] for n in names[2:9])] += 1
 head, st = '', []
 for l in sys.stdin:
     if not l.strip():
@@ -27,8 +27,8 @@ for l in sys.stdin:
 end(head, st)
 print('samples', total, 'on the drafting thread', chief['x'])
 print('-- drafting thread, inclusive')
-for s, n in main.most_common(70): print('%5.1f%% %s' % (100 * n / max(chief['x'], 1), s))
+for s, n in main.most_common(95): print('%5.1f%% %s' % (100 * n / max(chief['x'], 1), s))
 print('-- drafting thread, paths')
-for s, n in paths.most_common(30): print('%5.1f%% %s' % (100 * n / max(chief['x'], 1), s))
+for s, n in paths.most_common(45): print('%5.1f%% %s' % (100 * n / max(chief['x'], 1), s))
 print('-- all threads, inclusive')
 for s, n in both.most_common(60): print('%5.1f%% %s' % (100 * n / max(total, 1), s))

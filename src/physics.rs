@@ -329,7 +329,7 @@ impl Path {
 
 const TILTS: [(f64, f64); 6] = [(15.0, 130.0), (9.0, 60.0), (5.0, 20.0), (2.0, 0.0), (0.0, 0.0), (0.0, 0.0)];
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Try {
     kind: usize,
     off: V,
@@ -632,7 +632,18 @@ impl Stage {
         let end = landing.iter().filter_map(|i| wants[*i]).fold(0.0, f64::max) + if landing.iter().any(|i| self.items[*i].ask.springs()) { 3.6 } else { 1.8 };
         let mut best: Option<(f64, Vec<Try>, Run)> = None;
         let (mut stuck, mut was) = (0, f64::MAX);
+        let mut settled: Option<u64> = None;
         for round in 0..match landing.len() { 0 => 0, 1..=24 => 16, 25..=60 => 9, 61..=150 => 6, _ => 4 } {
+            if let Some(work) = settled {
+                bodies::charge(work);
+                WORK.with_borrow_mut(|w| (w.0, w.1) = (w.0 + 1, w.1 + end));
+                stuck += 1;
+                if self.placed && stuck > 2 {
+                    break;
+                }
+                continue;
+            }
+            let begun = bodies::spent();
             let r = plan.go(end, false);
             let mut worst = 0.0f64;
             let mut next = plan.tries.clone();
@@ -678,6 +689,7 @@ impl Stage {
             if worst < 0.003 * landing.len() as f64 || self.placed && stuck > 2 {
                 break;
             }
+            settled = (next == plan.tries).then(|| bodies::spent() - begun);
             plan.tries = next;
         }
         if let Some((_, t, r)) = best {
