@@ -2314,8 +2314,9 @@ pub fn build(ask: &Ask) -> Made {
     if let Some(lamp) = s.aside().map(|i| s.cast[i].id.clone()) {
         shots.iter_mut().for_each(|v| v.on = v.on.split(' ').filter(|w| *w != lamp).collect::<Vec<_>>().join(" "));
     }
-    if ride && s.legs.is_empty() && place == Place::Street && lamp.is_none() && shots[0].on != me && s.did.iter().any(|d| d == "rides") {
-        (shots[0].on, shots[0].course, shots[0].angle) = (me.clone(), "follow", 24.0);
+    let rider = s.cast.iter().find(|a| a.go[0].iter().any(|g| g.contains("ride"))).map(|a| a.id.clone());
+    if let Some(rider) = rider.filter(|r| s.legs.is_empty() && place == Place::Street && lamp.is_none() && shots[0].on != *r && s.did.iter().any(|d| d == "rides")) {
+        (shots[0].on, shots[0].course, shots[0].angle) = (rider, "follow", 24.0);
     }
     if tall && boxed_in {
         shots.iter_mut().filter(|v| v.on.contains("pizzabox")).for_each(|v| v.height = v.height.max(36.0));

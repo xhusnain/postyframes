@@ -1,6 +1,6 @@
 use rayon::prelude::*;
 use super::{cross, dot, mul, sub, V3, World};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{borrow::Cow, collections::BTreeMap, sync::Mutex};
 
 const CELLS: usize = 40;
 const PACE: f64 = 0.25;
@@ -14,8 +14,21 @@ const MOMENTS: usize = 60;
 const INSIDE: f32 = 0.5;
 const MOST: [usize; 2] = [120, 40];
 
-type Bounds = (V3, V3);
+pub(super) type Bounds = (V3, V3);
 type Spans = Vec<Vec<(f32, f32)>>;
+
+pub(super) struct Wall<'a> {
+    pub who: usize,
+    pub tri: Cow<'a, [[V3; 3]]>,
+    pub around: Bounds,
+}
+
+pub(super) struct Still {
+    held: Vec<bool>,
+    known: Vec<bool>,
+    walls: Vec<Option<Wall<'static>>>,
+    bulks: Mutex<BTreeMap<Vec<usize>, f32>>,
+}
 
 pub struct Clash {
     pub from: f64,
@@ -64,12 +77,20 @@ fn common(a: &Bounds, b: &Bounds) -> Option<Bounds> {
     (0..3).all(|k| c.1[k] - c.0[k] > 1e-4).then_some(c)
 }
 
-fn spans(all: &[(usize, [V3; 3])], area: &Bounds, axis: usize) -> Spans {
+fn touch(a: &Bounds, b: &Bounds) -> bool {
+    (0..3).all(|c| { let by = 1e-3 * (1.0 + a.0[c].abs().max(a.1[c].abs())); a.0[c] <= b.1[c] + by && b.0[c] <= a.1[c] + by })
+}
+
+fn joined<'a>(all: impl Iterator<Item = &'a Bounds>) -> Option<Bounds> {
+    all.copied().reduce(|a, b| ([0, 1, 2].map(|c| a.0[c].min(b.0[c])), [0, 1, 2].map(|c| a.1[c].max(b.1[c]))))
+}
+
+fn spans(all: &[&Wall], area: &Bounds, axis: usize) -> Spans {
     let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
     let n = CELLS as f32;
     let step = [u, v].map(|c| ((area.1[c] - area.0[c]) / n).max(1e-6));
     let mut hits: Vec<BTreeMap<usize, Vec<f32>>> = vec![BTreeMap::new(); CELLS * CELLS];
-    for (who, p) in all {
+    for (who, p) in all.iter().flat_map(|w| w.tri.iter().map(|p| (w.who, p))) {
         let q = p.map(|p| [(p[u] - area.0[u]) / step[0] - 0.5013, (p[v] - area.0[v]) / step[1] - 0.4987]);
         let full = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
         if full.abs() < 1e-9 {
@@ -89,7 +110,7 @@ fn spans(all: &[(usize, [V3; 3])], area: &Bounds, axis: usize) -> Spans {
                 let b = ((d[0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (d[1] - q[0][1])) / full;
                 let c = ((q[1][0] - q[0][0]) * (d[1] - q[0][1]) - (d[0] - q[0][0]) * (q[1][1] - q[0][1])) / full;
                 if b >= 0.0 && c >= 0.0 && b + c <= 1.0 {
-                    hits[y * CELLS + x].entry(*who).or_default().push(p[0][axis] * (1.0 - b - c) + p[1][axis] * b + p[2][axis] * c);
+                    hits[y * CELLS + x].entry(who).or_default().push(p[0][axis] * (1.0 - b - c) + p[1][axis] * b + p[2][axis] * c);
                 }
             }
         }
@@ -114,12 +135,12 @@ fn cell(area: &Bounds, axis: usize) -> f32 {
     [(axis + 1) % 3, (axis + 2) % 3].iter().map(|c| (area.1[*c] - area.0[*c]) / CELLS as f32).product()
 }
 
-fn bulk(all: &[(usize, [V3; 3])]) -> f32 {
-    let Some(area) = bounds(all.iter().flat_map(|l| &l.1)) else { return 0.0 };
-    spans(all, &area, 1).iter().flatten().map(|s| s.1 - s.0).sum::<f32>() * cell(&area, 1)
+fn bulk(all: &[Wall]) -> f32 {
+    let Some(area) = joined(all.iter().map(|w| &w.around)) else { return 0.0 };
+    spans(&all.iter().collect::<Vec<_>>(), &area, 1).iter().flatten().map(|s| s.1 - s.0).sum::<f32>() * cell(&area, 1)
 }
 
-fn shared(a: &[(usize, [V3; 3])], b: &[(usize, [V3; 3])], area: &Bounds) -> (f32, f32) {
+fn shared(a: &[&Wall], b: &[&Wall], area: &Bounds) -> (f32, f32) {
     let mut deep = f32::MAX;
     let mut much = 0.0;
     for axis in 0..3 {
@@ -149,26 +170,82 @@ impl World {
         }).collect()
     }
 
-    fn walls_of(&self, t: f64, who: &BTreeSet<usize>) -> BTreeMap<usize, Vec<(usize, [V3; 3])>> {
-        let pick: Vec<bool> = (0..self.things.len()).map(|k| who.contains(&k)).collect();
-        let mut out: BTreeMap<usize, Vec<(usize, [V3; 3])>> = BTreeMap::new();
-        for l in self.set_of(t, false, Some(&pick)).iter() {
-            out.entry(l.who).or_default().push((l.who, l.p));
-        }
+    pub(super) fn at_rest(&self, who: &[usize]) -> Still {
+        let busy = self.busy();
+        let held = self.things.iter().enumerate().map(|(k, th)| !busy && self.firm(th) && !self.heats.iter().any(|h| h.me == k)).collect();
+        let mut out = Still { held, known: vec![false; self.things.len()], walls: self.things.iter().map(|_| None).collect(), bulks: Mutex::default() };
+        self.keep(&mut out, who);
         out
     }
 
-    fn lap(&self, t: f64, a: &[usize], b: &[usize]) -> (f32, f32, f32) {
-        let walls = self.walls_of(t, &a.iter().chain(b).copied().collect());
-        let of = |who: &[usize]| who.iter().filter_map(|k| walls.get(k)).flatten().copied().collect::<Vec<_>>();
+    fn keep(&self, still: &mut Still, who: &[usize]) {
+        let new: Vec<usize> = who.iter().copied().filter(|k| still.held[*k] && !std::mem::replace(&mut still.known[*k], true)).collect();
+        let some = new.len().div_ceil(rayon::current_num_threads()).max(1);
+        for w in new.par_chunks(some).flat_map_iter(|w| self.laid_out(0.0, w, true)).collect::<Vec<_>>() {
+            let k = w.who;
+            still.walls[k] = Some(w);
+        }
+    }
+
+    pub(super) fn walls_at<'a>(&self, t: f64, who: &[usize], still: &'a mut Still) -> Vec<Wall<'a>> {
+        self.keep(still, who);
+        let still = &*still;
+        let moving: Vec<usize> = who.iter().copied().filter(|k| !still.held[*k]).collect();
+        let mut out: Vec<Wall<'a>> = if moving.is_empty() { vec![] } else { self.laid_out(t, &moving, false) };
+        out.extend(who.iter().filter_map(|k| still.walls[*k].as_ref()).map(|w| Wall { who: w.who, tri: Cow::Borrowed(&w.tri), around: w.around }));
+        out.sort_by_key(|w| w.who);
+        out
+    }
+
+    fn laid_out(&self, t: f64, who: &[usize], faded: bool) -> Vec<Wall<'static>> {
+        let mut pick = vec![false; self.things.len()];
+        who.iter().for_each(|k| pick[*k] = true);
+        let mut out: BTreeMap<usize, Vec<[V3; 3]>> = BTreeMap::new();
+        for f in self.any_of(t, false, Some(&pick), faded).of(|_| true) {
+            out.entry(f.who).or_default().push(f.p);
+        }
+        out.into_iter().filter_map(|(who, tri)| bounds(tri.iter().flatten()).map(|around| Wall { who, tri: Cow::Owned(tri), around })).collect()
+    }
+
+    fn boxed(&self, t: f64, who: &[usize], still: &Still, at: &[super::Pose]) -> Vec<Bounds> {
+        who.iter().filter_map(|k| if still.held[*k] { still.walls[*k].as_ref().map(|w| w.around) } else { bounds(World::corners(self, *k, t, at).iter()) }).collect()
+    }
+
+    fn lap(&self, t: f64, a: &[usize], b: &[usize], still: &Still) -> (f32, f32, f32) {
+        let at = self.at_all(t);
+        let (one, two) = (self.boxed(t, a, still, &at), self.boxed(t, b, still, &at));
+        let (Some(first), Some(second)) = (joined(one.iter()), joined(two.iter())) else { return (0.0, 0.0, 0.0) };
+        let (one, two): (Vec<_>, Vec<_>) = (one.iter().filter(|x| touch(x, &second)).collect(), two.iter().filter(|x| touch(x, &first)).collect());
+        if !one.iter().any(|x| two.iter().any(|y| touch(x, y))) {
+            return (0.0, 0.0, 0.0);
+        }
+        let fades = self.fades(t);
+        let moving: Vec<usize> = a.iter().chain(b).copied().filter(|k| !still.held[*k]).collect();
+        let mut own: BTreeMap<usize, Wall> = if moving.is_empty() { BTreeMap::new() } else { self.laid_out(t, &moving, false).into_iter().map(|w| (w.who, w)).collect() };
+        let mut of = |who: &[usize]| -> Vec<Wall> {
+            who.iter().filter_map(|k| match &still.walls[*k] {
+                Some(w) if still.held[*k] => (fades[*k] > 0.0).then(|| Wall { who: *k, tri: Cow::Borrowed(&w.tri), around: w.around }),
+                _ => own.remove(k),
+            }).collect()
+        };
         let (p, q) = (of(a), of(b));
-        let around = |v: &[(usize, [V3; 3])]| bounds(v.iter().flat_map(|l| &l.1));
+        let around = |v: &[Wall]| joined(v.iter().map(|w| &w.around));
         let Some(area) = around(&p).zip(around(&q)).and_then(|(x, y)| common(&x, &y)) else { return (0.0, 0.0, 0.0) };
-        let (much, deep) = shared(&p, &q, &area);
+        let near = |v: &[Wall]| (0..v.len()).filter(|k| touch(&v[*k].around, &area)).collect::<Vec<_>>();
+        let (close, by) = (near(&p), near(&q));
+        let (much, deep) = shared(&close.iter().map(|k| &p[*k]).collect::<Vec<_>>(), &by.iter().map(|k| &q[*k]).collect::<Vec<_>>(), &area);
         if much <= 0.0 {
             return (0.0, 0.0, 0.0);
         }
-        let least = bulk(&p).min(bulk(&q)).max(1e-9);
+        let weigh = |v: &[Wall]| {
+            if v.iter().any(|w| !still.held[w.who]) {
+                return bulk(v);
+            }
+            let who: Vec<usize> = v.iter().map(|w| w.who).collect();
+            let known = still.bulks.lock().unwrap().get(&who).copied();
+            known.unwrap_or_else(|| { let much = bulk(v); still.bulks.lock().unwrap().insert(who, much); much })
+        };
+        let least = weigh(&p).min(weigh(&q)).max(1e-9);
         ((much / least).min(1.0), deep, least.cbrt())
     }
 
@@ -218,13 +295,13 @@ impl World {
         all.first().map(|k| (self.told(&[*k], false), all.len()))
     }
 
-    fn through_a_wall(&self, small: &[usize], large: &[usize], near: &[f64], long: f64) -> Option<((Option<usize>, Option<usize>), Clash)> {
+    fn through_a_wall(&self, small: &[usize], large: &[usize], near: &[f64], long: f64, still: &Still) -> Option<((Option<usize>, Option<usize>), Clash)> {
         let middle = |t: f64, at: &[super::Pose]| bounds(small.iter().flat_map(|k| World::corners(self, *k, t, at)).collect::<Vec<_>>().iter());
         let (from, to) = ((near.first()? - PACE).max(0.0), (near.last()? + PACE).min(long - 0.02));
         let count = (((to - from) / STEP) as usize).clamp(2, MOMENTS);
         let times: Vec<f64> = (0..=count).map(|i| from + (to - from) * i as f64 / count as f64).collect();
         let shown = |t: f64, who: &[usize]| { let f = self.fades(t); who.iter().all(|k| f[*k] > 0.9) };
-        let parts: Vec<(f32, f32)> = times.iter().map(|t| if shown(*t, small) { let l = self.lap(*t, small, large); (l.0, l.1) } else { (-1.0, 0.0) }).collect();
+        let parts: Vec<(f32, f32)> = times.iter().map(|t| if shown(*t, small) { let l = self.lap(*t, small, large, still); (l.0, l.1) } else { (-1.0, 0.0) }).collect();
         let far = ((PACE / ((to - from) / count as f64)).ceil() as usize).max(1);
         let (i, j, into) = (0..times.len()).flat_map(|i| (1..=far * 2).map(move |d| (i, i + d))).filter(|(_, j)| *j < times.len()).find_map(|(i, j)| {
             let (x, y) = (parts[i].0, parts[j].0);
@@ -251,7 +328,10 @@ impl World {
         }
         let whole = |k: &usize| { let c = World::corners(self, *k, times[held], &self.at_all(times[held])); bounds(c.iter()).map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0))) };
         let main = small.iter().copied().max_by(|x, y| whole(x).total_cmp(&whole(y)));
-        let wall = large.iter().copied().map(|k| (self.lap(times[held], small, &[k]).0, k)).max_by(|x, y| x.0.total_cmp(&y.0)).filter(|w| w.0 >= INSIDE)?;
+        let at = self.at_all(times[held]);
+        let body = joined(self.boxed(times[held], small, still, &at).iter())?;
+        let by = |k: &usize| self.boxed(times[held], &[*k], still, &at).iter().any(|b| touch(b, &body));
+        let wall = large.iter().copied().filter(by).map(|k| (self.lap(times[held], small, &[k], still).0, k)).max_by(|x, y| x.0.total_cmp(&y.0)).filter(|w| w.0 >= INSIDE)?;
         Some(((main, Some(wall.1)), Clash { from: times[i], to: times[j], touch: times[i], a: String::new(), b: String::new(), part: parts[held].0, deep: parts[held].1, lets: vec![], wall: Some(into) }))
     }
 
@@ -270,7 +350,7 @@ impl World {
         let fades: Vec<Vec<f32>> = times.iter().map(|t| self.fades(*t)).collect();
         let boxes: Vec<Vec<Option<Bounds>>> = (0..times.len()).map(|i| parts.iter().map(|p| bounds(p.iter().filter(|k| fades[i][firm[**k]] > 0.9).flat_map(|k| &spots[i][*k]))).collect()).collect();
         let near = |i: usize, a: usize, b: usize| boxes[i][a].zip(boxes[i][b]).is_some_and(|(x, y)| common(&x, &y).is_some());
-        let meet = |(a, b): (usize, usize)| {
+        let meet = |(a, b): (usize, usize), still: &Still| {
             let both: Vec<usize> = (0..times.len()).filter(|i| boxes[*i][a].is_some() && boxes[*i][b].is_some()).collect();
             let across = |i: usize, p: usize| boxes[i][p].map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0)).sqrt());
             let sizes = |i: usize| (across(i, a).min(across(i, b)), across(i, a).max(across(i, b)));
@@ -281,7 +361,7 @@ impl World {
             if both.iter().all(|i| uneven(*i)) {
                 let (small, large) = if across(both[0], a) < across(both[0], b) { (a, b) } else { (b, a) };
                 let whole = |p: usize| parts[p].iter().map(|k| firm[*k]).collect::<Vec<_>>();
-                return self.through_a_wall(&whole(small), &whole(large), &both.iter().filter(|i| near(**i, a, b)).map(|i| times[*i]).collect::<Vec<_>>(), long);
+                return self.through_a_wall(&whole(small), &whole(large), &both.iter().filter(|i| near(**i, a, b)).map(|i| times[*i]).collect::<Vec<_>>(), long, still);
             }
             let live = |i: usize, p: usize| parts[p].iter().map(|k| firm[*k]).filter(|k| fades[i][*k] > 0.9).collect::<Vec<_>>();
             let mut last: Option<(Vec<V3>, (f32, f32, f32))> = None;
@@ -295,7 +375,7 @@ impl World {
                     match last.as_ref().filter(|l| !pose.is_empty() && l.0.len() == pose.len() && l.0.iter().flatten().zip(pose.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-3)) {
                         Some(l) => l.1,
                         None => {
-                            let got = self.lap(times[*i], &p, &q);
+                            let got = self.lap(times[*i], &p, &q, still);
                             last = Some((pose, got));
                             got
                         }
@@ -342,7 +422,7 @@ impl World {
             let (mut lo, mut hi) = (times[free], times[found[0].0]);
             for _ in 0..5 {
                 let mid = (lo + hi) / 2.0;
-                if self.lap(mid, &p, &q).0 < APART { lo = mid } else { hi = mid }
+                if self.lap(mid, &p, &q, still).0 < APART { lo = mid } else { hi = mid }
             }
             let bigger = |who: &[usize]| {
                 let size = |k: &usize| { let c = World::corners(self, *k, times[worst.0], &ats[worst.0]); bounds(c.iter()).map_or(0.0, |b| dot(sub(b.1, b.0), sub(b.1, b.0))) };
@@ -374,7 +454,11 @@ impl World {
         let mut weighed: Vec<(bool, f32, (usize, usize))> = all.into_par_iter().filter_map(weigh).collect();
         weighed.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.2.cmp(&y.2)));
         let pairs: Vec<(usize, usize)> = [false, true].into_iter().flat_map(|u| weighed.iter().filter(move |w| w.0 == u).take(MOST[usize::from(u)])).map(|w| w.2).collect();
-        let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(meet).collect();
+        let mut used: Vec<usize> = pairs.iter().flat_map(|(a, b)| parts[*a].iter().chain(&parts[*b])).map(|k| firm[*k]).collect();
+        used.sort_unstable();
+        used.dedup();
+        let still = self.at_rest(&used);
+        let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(|p| meet(p, &still)).collect();
         let name = |k: Option<usize>| k.map_or(String::new(), |k| self.told(&[k], false));
         let kind = |n: &str| n.split([',', '(']).nth(usize::from(n.contains('('))).unwrap_or(n).split(" in line").next().unwrap_or("").to_lowercase();
         let mut out: Vec<Clash> = met.into_iter().map(|(who, c)| Clash { a: name(who.0), b: name(who.1), ..c }).filter(|c| !(c.a.contains("sphere") && kind(&c.a) == kind(&c.b))).collect();

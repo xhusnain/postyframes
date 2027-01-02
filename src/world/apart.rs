@@ -1,10 +1,12 @@
-use super::{V3, World, cross, dot, sub};
-use std::collections::BTreeMap;
+use super::{Pose, V3, World, cross, dot, sub};
+use rayon::prelude::*;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const PACE: f64 = 0.8;
 const MANY: usize = 900;
 const TOUCH: f32 = 0.08;
 const REACH: f32 = 0.35;
+const SLACK: f32 = 1e-4;
 
 pub struct Apart {
     pub who: String,
@@ -111,15 +113,17 @@ fn between(p: &[V3; 3], q: &[V3; 3], best: &mut Option<(f32, V3)>, least: &mut f
 
 struct Hive {
     faces: Vec<[V3; 3]>,
+    boxes: Vec<Bounds>,
     cells: Vec<(Bounds, usize, usize, Option<(usize, usize)>)>,
 }
 
 impl Hive {
     fn new(faces: Vec<[V3; 3]>) -> Hive {
-        let mut h = Hive { cells: Vec::with_capacity(faces.len()), faces };
+        let mut h = Hive { cells: Vec::with_capacity(faces.len()), boxes: vec![], faces };
         if !h.faces.is_empty() {
             h.split(0, h.faces.len());
         }
+        h.boxes = h.faces.iter().map(held).collect();
         h
     }
 
@@ -139,23 +143,50 @@ impl Hive {
     }
 
     fn gap(&self, other: &Hive, limit: f32, enough: f32) -> Option<(f32, V3)> {
-        if self.cells.is_empty() || other.cells.is_empty() {
-            return None;
-        }
         let (mut best, mut least) = (None, limit);
+        self.walk(other, &mut least, |i, j, least| {
+            self.pairs(other, i, j, &mut best, least);
+            *least <= enough
+        });
+        best
+    }
+
+    fn touches(&self, other: &Hive, enough: f32) -> bool {
+        let (mut best, mut least) = (None, enough.next_up());
+        self.walk(other, &mut least, |i, j, least| {
+            self.pairs(other, i, j, &mut best, least);
+            *least <= enough
+        })
+    }
+
+    fn pairs(&self, other: &Hive, i: usize, j: usize, best: &mut Option<(f32, V3)>, least: &mut f32) {
+        let (a, b) = (&self.cells[i], &other.cells[j]);
+        for (p, held) in self.faces[a.1..a.2].iter().zip(&self.boxes[a.1..a.2]) {
+            if room(held, &b.0) > *least + SLACK {
+                continue;
+            }
+            for (q, its) in other.faces[b.1..b.2].iter().zip(&other.boxes[b.1..b.2]) {
+                if room(held, its) <= *least + SLACK {
+                    between(p, q, best, least);
+                }
+            }
+        }
+    }
+
+    fn walk(&self, other: &Hive, least: &mut f32, mut leaves: impl FnMut(usize, usize, &mut f32) -> bool) -> bool {
+        if self.cells.is_empty() || other.cells.is_empty() {
+            return false;
+        }
         let mut open = vec![(room(&self.cells[0].0, &other.cells[0].0), 0, 0)];
         while let Some((off, i, j)) = open.pop() {
-            if off >= least {
+            if off >= *least {
                 continue;
             }
             let (a, b) = (&self.cells[i], &other.cells[j]);
             let pairs = match (a.3, b.3) {
                 (None, None) => {
-                    for p in &self.faces[a.1..a.2] {
-                        other.faces[b.1..b.2].iter().for_each(|q| between(p, q, &mut best, &mut least));
-                    }
-                    if least <= enough {
-                        return best;
+                    if leaves(i, j, least) {
+                        return true;
                     }
                     continue;
                 }
@@ -167,8 +198,15 @@ impl Hive {
             next.sort_by(|a, b| b.0.total_cmp(&a.0));
             open.extend(next);
         }
-        best
+        false
     }
+}
+
+#[derive(Default)]
+struct Kept {
+    hives: HashMap<Vec<usize>, (Option<Vec<u32>>, usize, Option<Hive>)>,
+    pairs: HashMap<(usize, usize, u32), Option<(f32, V3)>>,
+    made: usize,
 }
 
 fn root(up: &mut [usize], mut i: usize) -> usize {
@@ -188,7 +226,26 @@ struct Lone {
 }
 
 impl World {
-    fn lone(&self, t: f64) -> Vec<Lone> {
+    fn stamp(&self, who: &[usize], t: f64, at: &[Pose]) -> Option<Vec<u32>> {
+        if self.busy() || !self.melts.is_empty() || !self.heats.is_empty() || !self.presses.is_empty() {
+            return None;
+        }
+        let mut out = vec![];
+        for k in who {
+            let th = &self.things[*k];
+            let shifts = th.emit.is_some() || th.flame.is_some() || th.jets.is_some() || th.flow.is_some() || th.rig.is_some() || th.wave.is_some() || th.sea.is_some() || th.sway.is_some() || th.bend.is_some()
+                || th.weave.as_ref().is_some_and(|w| w.spun.is_some()) || th.palm.as_ref().is_some_and(|p| p.moves()) || th.limb.as_ref().is_some_and(|l| l.moves());
+            if shifts {
+                return None;
+            }
+            let size = th.size.as_ref().into_iter().flatten();
+            out.extend(th.pos.iter().chain(&th.turn).chain(&th.scale).chain(size).map(|v| v.at(t).to_bits()));
+            out.extend(th.inside.iter().flat_map(|g| at[*g].0).flatten().map(f32::to_bits));
+        }
+        Some(out)
+    }
+
+    fn lone(&self, t: f64, kept: &mut Kept) -> Vec<Lone> {
         let (at, fades) = (self.at_all(t), self.fades(t));
         let mut of: BTreeMap<usize, usize> = BTreeMap::new();
         let mut parts: Vec<(Vec<usize>, Bounds, bool)> = vec![];
@@ -237,14 +294,21 @@ impl World {
         }
         close.retain(|c| root(&mut up, c.1) != root(&mut up, c.2));
         close.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let picked: BTreeSet<usize> = close.iter().flat_map(|c| [c.1, c.2]).collect();
+        let fresh: Vec<(usize, Option<Vec<u32>>)> = picked.into_iter().map(|i| (i, self.stamp(&parts[i].0, t, &at))).filter(|(i, now)| now.is_none() || kept.hives.get(&parts[*i].0).is_none_or(|h| h.0 != *now)).collect();
         let mut part = vec![usize::MAX; self.things.len()];
-        close.iter().flat_map(|c| [c.1, c.2]).for_each(|i| parts[i].0.iter().for_each(|k| part[*k] = i));
+        fresh.iter().for_each(|(i, _)| parts[*i].0.iter().for_each(|k| part[*k] = *i));
         let pick: Vec<bool> = part.iter().map(|i| *i != usize::MAX).collect();
         let mut walls: BTreeMap<usize, Vec<[V3; 3]>> = BTreeMap::new();
-        if !close.is_empty() {
+        if !fresh.is_empty() {
             self.set_of(t, false, Some(&pick)).iter().filter(|l| pick[l.who]).for_each(|l| walls.entry(part[l.who]).or_default().push(l.p));
         }
-        let walls: BTreeMap<usize, Hive> = walls.into_iter().map(|(i, w)| (i, Hive::new(w))).collect();
+        let built: Vec<(usize, Option<Vec<u32>>, Option<Vec<[V3; 3]>>)> = fresh.into_iter().map(|(i, now)| (i, now, walls.remove(&i))).collect();
+        let built: Vec<(usize, Option<Vec<u32>>, Option<Hive>)> = built.into_par_iter().map(|(i, now, faces)| (i, now, faces.map(Hive::new))).collect();
+        for (i, now, hive) in built {
+            kept.made += 1;
+            kept.hives.insert(parts[i].0.clone(), (now, kept.made, hive));
+        }
         let mut near: Vec<(usize, usize, f32, V3)> = vec![];
         for (_, i, j) in close {
             let (x, y) = (root(&mut up, i), root(&mut up, j));
@@ -252,10 +316,13 @@ impl World {
                 continue;
             }
             let small = size(&parts[i].1).min(size(&parts[j].1));
-            let found = match (walls.get(&i), walls.get(&j)) {
+            let (_, first, a) = &kept.hives[&parts[i].0];
+            let (_, second, b) = &kept.hives[&parts[j].0];
+            let found = *kept.pairs.entry((*first, *second, small.to_bits())).or_insert_with(|| match (a, b) {
+                (Some(a), Some(b)) if a.touches(b, small * TOUCH) => Some((0.0, [0.0; 3])),
                 (Some(a), Some(b)) => a.gap(b, small * REACH, small * TOUCH),
                 _ => Some((0.0, [0.0; 3])),
-            };
+            });
             match found {
                 Some((gap, _)) if gap <= small * TOUCH => up[x] = y,
                 Some((gap, way)) => near.push((i, j, gap, way)),
@@ -298,7 +365,8 @@ impl World {
             return vec![];
         }
         let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).take(24).collect();
-        let all: Vec<Vec<Lone>> = times.iter().map(|t| self.lone(*t)).collect();
+        let mut kept = Kept::default();
+        let all: Vec<Vec<Lone>> = times.iter().map(|t| self.lone(*t, &mut kept)).collect();
         let mut open: Vec<(usize, usize, &Lone, f32)> = vec![];
         let mut out: Vec<(usize, usize, &Lone, f32)> = vec![];
         for (i, now) in all.iter().enumerate() {
@@ -342,7 +410,10 @@ mod tests {
             let (a, b) = (cloud(0.0), cloud(away));
             let (mut best, mut least) = (None, 9.0);
             a.iter().for_each(|p| b.iter().for_each(|q| between(p, q, &mut best, &mut least)));
-            let (gap, way) = Hive::new(a).gap(&Hive::new(b), 9.0, 0.0).unwrap();
+            let (a, b) = (Hive::new(a), Hive::new(b));
+            let least = best.map_or(9.0, |b| b.0);
+            assert!(a.touches(&b, least + 0.01) && (least < 0.02 || !a.touches(&b, least - 0.01)), "{round}: {best:?}");
+            let (gap, way) = a.gap(&b, 9.0, 0.0).unwrap();
             assert!((gap - best.unwrap().0).abs() < 1e-5 && (dot(way, way).sqrt() - gap).abs() < 1e-5, "{round}: {gap} {best:?}");
         }
     }
