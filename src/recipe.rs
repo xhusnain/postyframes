@@ -1,6 +1,6 @@
 const ALL: &str = include_str!("../assets/recipes.txt");
 const MOST: usize = 4;
-const GAIT: [&str; 11] = ["walk", "walks", "walking", "run", "runs", "running", "trot", "trots", "trotting", "stroll", "strolls"];
+pub const GAIT: [&str; 11] = ["walk", "walks", "walking", "run", "runs", "running", "trot", "trots", "trotting", "stroll", "strolls"];
 const STAYS: [&str; 16] = ["sit", "sits", "sitting", "lie", "lies", "lying", "sleep", "sleeps", "sleeping", "asleep", "man", "woman", "person", "people", "boy", "girl"];
 const PAST: [&str; 6] = ["past", "to", "by", "around", "toward", "towards"];
 
@@ -125,11 +125,12 @@ mod tests {
     }
 
     #[test]
-    fn the_paws_of_the_walking_dog_do_not_slide_and_lift_one_after_another() {
-        let (_, dog) = thing(&["dog".to_string()]).unwrap();
+    fn the_paws_of_the_walking_dog_and_cat_do_not_slide_and_lift_one_after_another() {
+        for (name, paw, ground) in [("dog", "0.23 0.14 0.18", 0.07001), ("cat", "0.19 0.12 0.15", 0.06001)] {
+        let (_, dog) = thing(&[name.to_string()]).unwrap();
         assert!(dog.goes && dog.code.matches("shape=\"limb\" path=").count() == 2);
-        let group = dog.code.split('"').nth(1).unwrap().strip_suffix(" 0 0").unwrap();
-        let paws: Vec<(&str, &str)> = dog.code.split("size=\"0.23 0.14 0.18\" pos=\"").skip(1).map(|p| {
+        let group = dog.code.split("<group pos=\"").nth(1).unwrap().split_once(" 0 0\"").unwrap().0;
+        let paws: Vec<(&str, &str)> = dog.code.split(&format!("size=\"{paw}\" pos=\"")).skip(1).map(|p| {
             let (x, rest) = p.split_once("} {").unwrap();
             (x.strip_prefix('{').unwrap(), rest.split_once('}').unwrap().0)
         }).collect();
@@ -141,8 +142,8 @@ mod tests {
             let at = |k: usize| k as f64 / 120.0;
             let (mut stood, mut up) = (0, None);
             for k in 1..=144 {
-                let down = formula(&y, at(k)) < 0.07001;
-                let was = formula(&y, at(k - 1)) < 0.07001;
+                let down = formula(&y, at(k)) < ground;
+                let was = formula(&y, at(k - 1)) < ground;
                 if down && was {
                     let place = |t: f64| formula(group, t) + formula(&x, t);
                     assert!((place(at(k)) - place(at(k - 1))).abs() < 1e-4, "leg {leg} slides at {}", at(k));
@@ -159,6 +160,7 @@ mod tests {
         let first = order.iter().position(|l| *l == 0).unwrap();
         assert_eq!((0..4).map(|k| order[(first + k) % 4]).collect::<Vec<_>>(), [0, 1, 2, 3], "left hind, left front, right hind, right front");
         assert!(lifts.windows(2).all(|w| (w[1].0 - w[0].0 - 0.3).abs() < 0.02), "{lifts:?}");
+        }
     }
 
     #[test]
