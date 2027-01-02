@@ -245,7 +245,8 @@ impl Hand {
         fill(&mut out, RoundedRect::new(-0.17, -1.22, 0.17, -1.145, 0.037).to_path(0.002), Color::new([0.106, 0.165, 0.255, 1.0]));
         let rows = [(-0.1, 0.46, 0.29), (0.19, 0.38, 0.3), (0.48, 0.42, 0.29), (0.75, 0.5, 0.25)];
         let fingers = BezPath::from_svg(FINGERS).unwrap_or_default();
-        fill(&mut out, Affine::translate((-0.03, 0.045)) * fingers.clone(), s.1);
+        let shadow = BezPath::from_svg(&FINGERS.replace("L0.63 0.87 L0.63 1.1 L0.77 1.1", "L0.66 0.87 L0.77 0.87")).unwrap_or_default();
+        fill(&mut out, Affine::translate((-0.03, 0.045)) * shadow, s.1);
         fill(&mut out, fingers, s.0);
         for (x, y) in GAPS {
             let mut gap = BezPath::new();

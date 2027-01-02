@@ -405,7 +405,7 @@ impl Person {
                 [Arm { up: -14.0 - 46.0 * s, bend: 90.0 - 24.0 * l, hand: FIST }, Arm { up: -12.0 + 46.0 * s, bend: 90.0 + 24.0 * l, hand: FIST }]
             } else {
                 let bent = if w.hurry { 34.0 } else { 0.0 };
-                [Arm { up: 1.0 - 24.0 * s, bend: bent + 18.0 - 9.0 * l, hand: REST }, Arm { up: 4.0 + 24.0 * s, bend: bent + 18.0 + 9.0 * l, hand: REST }]
+                [Arm { up: -6.0 - 28.0 * s, bend: bent + 15.0 - 11.0 * l, hand: REST }, Arm { up: -4.0 + 28.0 * s, bend: bent + 15.0 + 11.0 * l, hand: REST }]
             };
             arms = std::array::from_fn(|i| blend(stand[i], swing[i], much));
         }
