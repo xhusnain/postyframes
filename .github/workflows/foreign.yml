@@ -77,6 +77,7 @@ jobs:
           one mntn mntn/mntn_landing.json
           one tasks tasks/atl_help/response.json
           one izum izum/logs/figma-raw.json
+          timeout 600 "$pf" still "$work/out/perfekt/film.html" -t 29.5 -o "$seen/perfekt-ci.png" || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
