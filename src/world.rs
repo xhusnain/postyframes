@@ -6357,7 +6357,7 @@ impl World {
         let panes_of = || {
             let ends = ends_of();
             let within: Vec<bool> = (0..ends.len()).map(|i| !glassy(i) && opaque(i)).collect();
-            glass::Panes::new(tris.iter().filter_map(|t| {
+            glass::Panes::of(tris.iter().filter_map(|t| {
                 let solid = within[t.who] && (0..ends.len()).any(|j| glassy(j) && fades[j] > 0.0 && (0..3).all(|c| t.p.iter().any(|p| p[c] > ends[j].0[c]) && t.p.iter().any(|p| p[c] < ends[j].1[c])));
                 (solid || glassy(t.who) && fades[t.who] > 0.0).then(|| glass::Side { p: t.p, n: t.n, who: t.who as u32, solid })
             }).collect())
@@ -6375,15 +6375,14 @@ impl World {
         };
         let bent = || {
             let panes = panes_of();
-            let (sides, boxes, tiny) = panes.flat();
             let (thick, about, busy) = pieces_of();
             let small = thick.iter().enumerate().filter(|(i, _)| glassy(*i)).map(|x| *x.1).fold(f32::MAX, f32::min);
             let kinds = self.things.iter().enumerate().flat_map(|(i, th)| {
                 let c = tints[i].as_ref().map_or(th.mesh.mats[0].color, |x| x.0);
                 [[c[0], c[1], c[2], th.glass.unwrap_or(1.5)], [thick[i], th.cloud, 0.0, 0.0], about[i]]
             }).collect();
-            let fall = fall_of(&panes).map_or(vec![], |f| f.flat());
-            chip::Bent { sides, boxes, kinds, tiny, small, busy, fall }
+            let fall = fall_of(&panes);
+            chip::Bent { panes, kinds, small, busy, fall }
         };
         let far = near_out.or(under.as_ref().and_then(|u| u.far));
         let outlined = |deep: &[f32], l: &lens::Focus| -> Vec<f32> {
@@ -6504,7 +6503,7 @@ impl World {
         let mut stash: Vec<Option<Kept>> = reach.iter().map(|_| None).collect();
         let jobs: Vec<(usize, bool)> = (0..h).step_by(band).map(|b| (b, false)).chain((0..h).step_by(band).filter(|b| reach[b / band].is_some()).map(|b| (b, true))).collect();
         let pieces = panes.as_ref().map(|_| pieces_of());
-        let fall = panes.as_ref().and_then(fall_of);
+        let fall = panes.as_ref().and_then(|p| fall_of(p));
         let mut above: Vec<Option<V3>> = vec![None; if panes.is_some() { w } else { 0 }];
         for (b0, again) in jobs {
             let (x_from, x_to) = if again { reach[b0 / band].unwrap_or((0, w)) } else { (0, w) };

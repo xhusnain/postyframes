@@ -1,5 +1,7 @@
 use super::{V3, add, cross, dot, mul, norm, sub};
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const DEEP: usize = 9;
 
@@ -20,7 +22,25 @@ struct Node {
 pub struct Panes {
     sides: Vec<Side>,
     nodes: Vec<Node>,
-    tiny: f32,
+    pub tiny: f32,
+    key: u64,
+    flat: OnceLock<(Quads, Quads)>,
+}
+
+type Quads = Vec<[f32; 4]>;
+type Once<T> = Mutex<Vec<(u64, Arc<OnceLock<T>>)>>;
+
+static PANES: Once<Arc<Panes>> = Mutex::new(vec![]);
+static FALLS: Once<Option<Arc<Fall>>> = Mutex::new(vec![]);
+
+fn once<T: Clone>(all: &Once<T>, key: u64, make: impl FnOnce() -> T) -> T {
+    let Ok(mut list) = all.lock() else { return make() };
+    let at = list.iter().position(|k| k.0 == key);
+    let had = at.map_or_else(|| (key, Arc::default()), |i| list.remove(i));
+    list.truncate(11);
+    list.insert(0, had.clone());
+    drop(list);
+    had.1.get_or_init(make).clone()
 }
 
 #[derive(Clone, Copy)]
@@ -108,7 +128,17 @@ pub fn differs(a: V3, b: V3) -> bool {
 }
 
 impl Panes {
-    pub fn new(mut sides: Vec<Side>) -> Panes {
+    pub fn of(sides: Vec<Side>) -> Arc<Panes> {
+        let mut told = std::hash::DefaultHasher::new();
+        for s in &sides {
+            s.p.iter().chain(&s.n).for_each(|v| v.map(f32::to_bits).hash(&mut told));
+            (s.who, s.solid).hash(&mut told);
+        }
+        let key = told.finish();
+        once(&PANES, key, || Arc::new(Panes::new(sides, key)))
+    }
+
+    fn new(mut sides: Vec<Side>, key: u64) -> Panes {
         let mut nodes = vec![];
         let (lo, hi) = bounds(&sides);
         let size = sub(hi, lo);
@@ -132,14 +162,16 @@ impl Panes {
             (nodes[k].from, nodes[k].count) = (at as u32, 0);
             open.extend([at, at + 1]);
         }
-        Panes { sides, nodes, tiny }
+        Panes { sides, nodes, tiny, key, flat: OnceLock::new() }
     }
 
-    pub fn flat(&self) -> (Vec<[f32; 4]>, Vec<[f32; 4]>, f32) {
-        let four = |v: V3, k: u32| [v[0], v[1], v[2], f32::from_bits(k)];
-        let sides = self.sides.iter().flat_map(|s| [four(s.p[0], s.who), four(s.p[1], s.solid as u32), four(s.p[2], 0), four(s.n[0], 0), four(s.n[1], 0), four(s.n[2], 0)]).collect();
-        let boxes = self.nodes.iter().flat_map(|n| [four(n.lo, n.from), four(n.hi, n.count)]).collect();
-        (sides, boxes, self.tiny)
+    pub fn flat(&self) -> &(Quads, Quads) {
+        self.flat.get_or_init(|| {
+            let four = |v: V3, k: u32| [v[0], v[1], v[2], f32::from_bits(k)];
+            let sides = self.sides.iter().flat_map(|s| [four(s.p[0], s.who), four(s.p[1], s.solid as u32), four(s.p[2], 0), four(s.n[0], 0), four(s.n[1], 0), four(s.n[2], 0)]).collect();
+            let boxes = self.nodes.iter().flat_map(|n| [four(n.lo, n.from), four(n.hi, n.count)]).collect();
+            (sides, boxes)
+        })
     }
 
     #[inline]
@@ -156,17 +188,21 @@ impl Panes {
         };
         let mut best: Option<(f32, usize, f32, f32)> = None;
         let mut far = f32::MAX;
-        let mut stack = [0u32; 48];
+        let mut stack = [(0.0f32, 0u32); 48];
         let mut top = 1;
         while top > 0 {
             top -= 1;
-            let n = &self.nodes[stack[top] as usize];
+            let (near, k) = stack[top];
+            if near >= far {
+                continue;
+            }
+            let n = &self.nodes[k as usize];
             if n.count == 0 {
                 let (a, b) = (enter(&self.nodes[n.from as usize]), enter(&self.nodes[n.from as usize + 1]));
                 let (near, late) = if a <= b { ((a, n.from), (b, n.from + 1)) } else { ((b, n.from + 1), (a, n.from)) };
                 for (t, k) in [late, near] {
                     if t < far && top < 48 {
-                        stack[top] = k;
+                        stack[top] = (t, k);
                         top += 1;
                     }
                 }
@@ -302,42 +338,28 @@ const CELLS: usize = 64;
 const BEAMS: usize = 112;
 
 pub struct Fall {
-    pub low: [f32; 2],
-    pub wide: [f32; 2],
-    pub map: Vec<[f32; 4]>,
+    low: [f32; 2],
+    wide: [f32; 2],
+    pub flat: Quads,
 }
 
-type Falls = std::sync::Mutex<Vec<(u64, std::sync::Arc<Fall>)>>;
-static FALLS: Falls = std::sync::Mutex::new(vec![]);
-
 impl Fall {
-    pub fn of(panes: &Panes, sun: V3, ground: f32, kinds: &dyn Fn(u32) -> Kind) -> Option<std::sync::Arc<Fall>> {
-        use std::hash::{Hash, Hasher};
+    pub fn of(panes: &Panes, sun: V3, ground: f32, kinds: &dyn Fn(u32) -> Kind) -> Option<Arc<Fall>> {
         if sun[1] < 0.12 {
             return None;
         }
-        let mut told = std::collections::hash_map::DefaultHasher::new();
+        let mut told = std::hash::DefaultHasher::new();
+        panes.key.hash(&mut told);
         let mut last = u32::MAX;
-        for s in &panes.sides {
-            s.p.iter().flatten().for_each(|v| v.to_bits().hash(&mut told));
-            (s.who, s.solid).hash(&mut told);
-            if s.who != last && !s.solid {
-                let k = kinds(s.who);
-                k.tint.iter().chain(&[k.bend, k.cloud]).for_each(|v| v.to_bits().hash(&mut told));
-                last = s.who;
+        for who in panes.sides.iter().filter(|s| !s.solid).map(|s| s.who) {
+            if who != last {
+                let k = kinds(who);
+                (who, k.tint.map(f32::to_bits), [k.bend, k.cloud, k.thick].map(f32::to_bits)).hash(&mut told);
+                last = who;
             }
         }
-        sun.iter().chain(&[ground]).for_each(|v| v.to_bits().hash(&mut told));
-        let key = told.finish();
-        if let Some(had) = FALLS.lock().ok().and_then(|l| l.iter().find(|f| f.0 == key).map(|f| f.1.clone())) {
-            return Some(had);
-        }
-        let made = std::sync::Arc::new(Fall::new(panes, sun, ground, kinds)?);
-        if let Ok(mut list) = FALLS.lock() {
-            list.truncate(7);
-            list.insert(0, (key, made.clone()));
-        }
-        Some(made)
+        (sun.map(f32::to_bits), ground.to_bits()).hash(&mut told);
+        once(&FALLS, told.finish(), || Fall::new(panes, sun, ground, kinds).map(Arc::new))
     }
 
     fn new(panes: &Panes, sun: V3, ground: f32, kinds: &dyn Fn(u32) -> Kind) -> Option<Fall> {
@@ -398,7 +420,8 @@ impl Fall {
                 }
             }
         }
-        Some(Fall { low, wide, map })
+        map.insert(0, [low[0], low[1], wide[0], wide[1]]);
+        Some(Fall { low, wide, flat: map })
     }
 
     pub fn at(&self, x: f32, z: f32) -> V3 {
@@ -411,15 +434,11 @@ impl Fall {
             let (a, b) = (u.floor() + i as f32, v.floor() + j as f32);
             if a >= 0.0 && b >= 0.0 && a < CELLS as f32 && b < CELLS as f32 {
                 let k = (1.0 - (u - a).abs()) * (1.0 - (v - b).abs());
-                let c = self.map[b as usize * CELLS + a as usize];
+                let c = self.flat[1 + b as usize * CELLS + a as usize];
                 sum = [0, 1, 2].map(|n| sum[n] + c[n] * k);
             }
         }
         sum
-    }
-
-    pub fn flat(&self) -> Vec<[f32; 4]> {
-        std::iter::once([self.low[0], self.low[1], self.wide[0], self.wide[1]]).chain(self.map.iter().copied()).collect()
     }
 }
 
@@ -508,4 +527,43 @@ fn apart(sides: &mut [Side], tiny: f32) {
 
 fn bounds(s: &[Side]) -> (V3, V3) {
     s.iter().flat_map(|s| s.p).fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| ([0, 1, 2].map(|c| lo[c].min(p[c])), [0, 1, 2].map(|c| hi[c].max(p[c]))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn block(x: f32) -> Arc<Panes> {
+        let corner = |k: usize| [x + (k & 1) as f32, 0.1 + (k >> 1 & 1) as f32, (k >> 2 & 1) as f32];
+        let faces = [([0, 2, 6, 4], [-1.0, 0.0, 0.0]), ([1, 3, 7, 5], [1.0, 0.0, 0.0]), ([0, 1, 5, 4], [0.0, -1.0, 0.0]), ([2, 3, 7, 6], [0.0, 1.0, 0.0]), ([0, 1, 3, 2], [0.0, 0.0, -1.0]), ([4, 5, 7, 6], [0.0, 0.0, 1.0])];
+        Panes::of(faces.iter().flat_map(|(q, n)| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]].map(|t| Side { p: t.map(corner), n: [*n; 3], who: 0, solid: false })).collect())
+    }
+
+    #[test]
+    fn light_under_glass_is_kept_only_while_glass_and_light_stay_the_same() {
+        let kind = |tint: V3| move |_: u32| Kind { bend: 1.5, tint, thick: 0.6, cloud: 0.0 };
+        let (clear, green) = (kind([1.0; 3]), kind([0.2, 0.9, 0.3]));
+        let sun = norm([0.4, 1.0, 0.1]);
+        let first = Fall::of(&block(0.0), sun, 0.0, &clear).unwrap();
+        assert!(Arc::ptr_eq(&block(0.0), &block(0.0)));
+        assert!(Arc::ptr_eq(&first, &Fall::of(&block(0.0), sun, 0.0, &clear).unwrap()));
+        let others = [
+            ("the glass moved", Fall::of(&block(0.5), sun, 0.0, &clear)),
+            ("the light turned", Fall::of(&block(0.0), norm([-0.4, 1.0, 0.1]), 0.0, &clear)),
+            ("the table sank", Fall::of(&block(0.0), sun, -0.5, &clear)),
+            ("the glass is green", Fall::of(&block(0.0), sun, 0.0, &green)),
+        ];
+        for (why, other) in others {
+            assert!(first.flat != other.unwrap().flat, "{why}");
+        }
+        let made = std::sync::atomic::AtomicUsize::new(0);
+        let all: Once<usize> = Mutex::new(vec![]);
+        std::thread::scope(|s| (0..8).for_each(|_| {
+            s.spawn(|| once(&all, 7, || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                made.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            }));
+        }));
+        assert_eq!(made.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
 }

@@ -1920,10 +1920,13 @@ fn meet(o: vec3f, d: vec3f, all: bool) -> Hit {
     let inv = vec3f(not_flat(d.x), not_flat(d.y), not_flat(d.z));
     var best = Hit(NOWHERE, NONE, 0.0, 0.0);
     var stack: array<u32, 48>;
+    var ahead_of: array<f32, 48>;
     stack[0] = 0u;
+    ahead_of[0] = 0.0;
     var top = 1u;
     while (top > 0u) {
         top -= 1u;
+        if (ahead_of[top] >= best.t) { continue; }
         let k = stack[top];
         let start = bitcast<u32>(quad(s.boxes_at + k * 2u).w);
         let many = bitcast<u32>(quad(s.boxes_at + k * 2u + 1u).w);
@@ -1935,10 +1938,12 @@ fn meet(o: vec3f, d: vec3f, all: bool) -> Hit {
             let soon = select(b, a, first);
             if (late < best.t && top < 48u) {
                 stack[top] = select(start, start + 1u, first);
+                ahead_of[top] = late;
                 top += 1u;
             }
             if (soon < best.t && top < 48u) {
                 stack[top] = select(start + 1u, start, first);
+                ahead_of[top] = soon;
                 top += 1u;
             }
             continue;

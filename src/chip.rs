@@ -45,13 +45,11 @@ pub(super) struct Job<'a> {
 
 #[cfg_attr(not(all(feature = "shared", not(target_arch = "wasm32"))), allow(dead_code))]
 pub(super) struct Bent {
-    pub sides: Vec<[f32; 4]>,
-    pub boxes: Vec<[f32; 4]>,
+    pub panes: std::sync::Arc<super::glass::Panes>,
     pub kinds: Vec<[f32; 4]>,
-    pub tiny: f32,
     pub small: f32,
     pub busy: bool,
-    pub fall: Vec<[f32; 4]>,
+    pub fall: Option<std::sync::Arc<super::glass::Fall>>,
 }
 
 pub(super) struct Drawn {
