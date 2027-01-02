@@ -935,7 +935,17 @@ pub fn clashing(film: &Film) -> Vec<Problem> {
                 let more = if n > 1 { format!(" and {} more like it", n - 1) } else { String::new() };
                 out.push(Problem { error: false, code: "hard-shine", text: format!("{name}{more}: the lamps show in it as hard white stripes, like seams. gloss=\"soft\" on the <world> makes them broad and soft"), place: s.id.clone(), time: whole });
             }
-            let all = world.clashes(film.reads(s));
+            let long = film.reads(s);
+            let t0 = std::time::Instant::now();
+            let all = world.clashes(long);
+            let new = t0.elapsed().as_millis();
+            let t1 = std::time::Instant::now();
+            let old = world.clashes_old(long);
+            let was = t1.elapsed().as_millis();
+            let x: Vec<String> = all.iter().map(|c| format!("{:?}", (c.from, c.to, c.touch, &c.a, &c.b, c.part, c.deep, &c.lets, c.wall))).collect();
+            let y: Vec<String> = old.iter().map(|c| format!("{:?}", (c.from, c.to, c.touch, &c.a, &c.b, c.part, c.deep, &c.lets, c.wall))).collect();
+            eprintln!("TWIN {} {} found {} new {new} ms old {was} ms", s.id, if x == y { "SAME" } else { "DIFF" }, y.len());
+            if x != y { eprintln!("TWIN new {x:?}"); eprintln!("TWIN old {y:?}"); }
             let (walls, all): (Vec<_>, Vec<_>) = all.into_iter().partition(|c| c.wall.is_some());
             if let Some(c) = walls.iter().min_by(|x, y| x.from.total_cmp(&y.from)) {
                 let more = if walls.len() > 1 { format!(". {} more pass a wall like this", walls.len() - 1) } else { String::new() };
