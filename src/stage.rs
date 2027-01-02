@@ -2273,7 +2273,7 @@ pub fn build(ask: &Ask) -> Made {
         let who = if place == Place::Hill { stays.clone() } else if chair { (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "chair").collect() } else if few { stays.clone() } else if s.did.iter().any(|d| d == "rides") || !s.legs.is_empty() { vec![hero] } else { who };
         let who = if empty && who == [hero] { [who, there.clone()].concat() } else { who };
         let acts = |i: &usize| heroes.contains(i) || s.cast[*i].fall.is_some() || s.cast[*i].grow.is_some() || s.cast[*i].go.iter().any(|g| !g.is_empty());
-        let who: Vec<usize> = if tall && !empty && !chair && !few && place != Place::Hill && who.len() > 2 { who.into_iter().filter(acts).collect() } else { who };
+        let who: Vec<usize> = if tall && !empty && !chair && !few && !boxed_in && place != Place::Hill && who.len() > 2 { who.into_iter().filter(acts).collect() } else { who };
         let mid_at = mid - 0.3;
         mids.push((mid_at, ids(&who), if ride && !s.legs.is_empty() && !few { "follow" } else { "orbit" }, if chair { 9.0 } else if from_above { 34.0 } else if flat { 32.0 } else if matches!(place, Place::Hill | Place::Street) { 3.0 } else { 14.0 }, if place == Place::Street { 14.0 } else { 20.0 }));
         if chair {
@@ -2309,6 +2309,9 @@ pub fn build(ask: &Ask) -> Made {
     }
     if let Some(lamp) = s.aside().map(|i| s.cast[i].id.clone()) {
         shots.iter_mut().for_each(|v| v.on = v.on.split(' ').filter(|w| *w != lamp).collect::<Vec<_>>().join(" "));
+    }
+    if ride && s.legs.is_empty() && place == Place::Street && lamp.is_none() && shots[0].on != me && s.did.iter().any(|d| d == "rides") {
+        (shots[0].on, shots[0].course, shots[0].angle) = (me.clone(), "follow", 24.0);
     }
     if tall && boxed_in {
         shots.iter_mut().filter(|v| v.on.contains("pizzabox")).for_each(|v| v.height = v.height.max(36.0));

@@ -10314,6 +10314,18 @@ fn draft_of(d: &std::path::Path, dim: &str, head: &str, seen: &str) -> (String, 
 }
 
 #[test]
+fn a_draft_of_a_ride_goes_along_first_and_shows_who_waits_later() {
+    let d = temp("ride-along");
+    let (said, film, _) = draft_of(&d, "3D", "cycling", "A woman rides a green bicycle past a tree on a street. A cafe table with two chairs stands in front of the tree. A man sits on one chair and waves as she passes. Low camera, fixed.");
+    let shots: Vec<&str> = film.lines().filter(|l| l.contains("<shot")).collect();
+    let on = |k: usize| shots[k].split(" on=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    assert!(film.contains("ride"), "{said}\n{film}");
+    assert!(!on(0).contains("table") && !on(0).contains("tree") && shots[0].contains("move=\"follow\""), "{said}\n{film}");
+    assert!(on(shots.len() - 1).contains("table"), "{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn the_words_of_a_draft_in_the_forest_are_light_and_in_the_snow_dark() {
     let d = temp("forest-words");
     let ink = |film: &str| film.split("film { background: ").nth(1).and_then(|r| r.split("color: #").nth(1)).map(|c| u32::from_str_radix(&c[..6], 16).unwrap()).unwrap();
