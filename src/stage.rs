@@ -1814,6 +1814,8 @@ pub fn build(ask: &Ask) -> Made {
     };
     let heads = crate::meant::course().filter(|_| !chess && all.iter().any(|w| TRAVEL.contains(&w.as_str())));
     let place = if heads.is_some_and(|c| c.1) && found.is_none() && place == Place::Plain && !bare { Place::Hill } else { place };
+    let free = found.is_none() && place == Place::Plain && !bare && !under;
+    let place = if free && sees(&["bicycle", "bike"]) && sees(&["ride", "cycle", "pedal"]) { Place::Street } else if free && sees(&["chair", "armchair", "sofa"]) && sees(&["sit"]) { Place::Room } else { place };
     let own = afloat || place == Place::Street && sees(&["ride", "roll", "drive", "pass", "brake", "car"]) || place == Place::Beach && (sees(&["ride", "sail", "glide", "surf"]) || sees(&["wave"]) && !low.contains(" stands ")) || place == Place::Table && found.is_none();
     let ready = (!bare && !chess && !own).then(|| found.unwrap_or(match place {
         Place::Room => "living-room",

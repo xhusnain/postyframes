@@ -137,12 +137,15 @@ fn bounds(film: &Film, id: &str, t: f64) -> Option<Bounds> {
     (!c.is_empty()).then(|| track::bounds(&c))
 }
 
-fn free(boxes: &[Bounds], from: [f64; 3], to: [f64; 3], room: f64) -> bool {
-    (0..=12).all(|i| {
-        let k = i as f64 / 12.0;
+fn room(boxes: &[Bounds], from: [f64; 3], to: [f64; 3]) -> f64 {
+    (0..=16).flat_map(|i| {
+        let k = i as f64 / 16.0;
         let p = [0, 2].map(|c| from[c] + (to[c] - from[c]) * k);
-        !boxes.iter().any(|b| p[0] > b.0[0] - room && p[0] < b.1[0] + room && p[1] > b.0[2] - room && p[1] < b.1[2] + room)
-    })
+        boxes.iter().map(move |b| {
+            let (x, z) = ((b.0[0] - p[0]).max(p[0] - b.1[0]), (b.0[2] - p[1]).max(p[1] - b.1[2]));
+            if x > 0.0 && z > 0.0 { x.hypot(z) } else { x.max(z) }
+        })
+    }).fold(f64::MAX, f64::min)
 }
 
 fn later(text: &str, film: &Film, id: &str, least: f64) -> Option<String> {
@@ -151,16 +154,18 @@ fn later(text: &str, film: &Film, id: &str, least: f64) -> Option<String> {
     let held = text.lines().find(|l| l.trim_start().starts_with("<let "))?;
     let name = held.split_whitespace().filter_map(|w| w.split_once("=\"")).map(|w| w.0).find(|n| pos.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == *n))?;
     let was = value(held, name)?;
-    let times = was.strip_prefix("ramp(t, ")?.strip_suffix(')')?;
+    let (head, rest) = was.split_once("(t, ")?;
+    let (times, tail) = rest.split_once(')')?;
     let by = least - times.split(", ").next()?.parse().unwrap_or(go.from);
-    if go.to + by > film.scenes[0].dur * 0.75 {
+    let goal = times.split(", ").nth(1).and_then(|v| v.parse::<f64>().ok()).filter(|b| *b > least + 2.0);
+    if goal.is_none() && go.to + by > film.scenes[0].dur * 0.75 {
         return None;
     }
-    let moved: Vec<String> = times.split(", ").map(|v| match v.rsplit_once(" + ") {
+    let moved: Vec<String> = times.split(", ").enumerate().map(|(i, v)| if let Some(b) = goal.filter(|_| i == 1) { Some(num(b)) } else { match v.rsplit_once(" + ") {
         Some((a, b)) => b.parse::<f64>().ok().map(|b| format!("{a} + {}", num(b + by))),
         None => v.parse::<f64>().ok().map(|v| num(v + by)),
-    }).collect::<Option<_>>()?;
-    Some(text.replacen(held, &held.replacen(&format!(" {name}=\"{was}\""), &format!(" {name}=\"ramp(t, {})\"", moved.join(", ")), 1), 1))
+    } }).collect::<Option<_>>()?;
+    Some(text.replacen(held, &held.replacen(&format!(" {name}=\"{was}\""), &format!(" {name}=\"{head}(t, {}){tail}\"", moved.join(", ")), 1), 1))
 }
 
 pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, String) {
@@ -218,9 +223,10 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         let b = bounds(&film, id, 0.0).unwrap_or(box_);
         let to = [(b.0[0] + b.1[0]) / 2.0, 0.0, b.1[2] + tall * 0.3];
         let side = if wordy { 1.0 } else { -1.0 };
-        let tries: Vec<[f64; 3]> = [1.4, 1.1].into_iter().flat_map(|far| [side, -side].into_iter().flat_map(move |s| [0.1, 0.5, 1.0].map(|z| [to[0] + s * far * tall, 0.0, to[2] + z * tall]))).collect();
+        let front = [[0.5, 1.5], [-0.5, 1.5]].map(|[x, z]| [to[0] + x * side * tall, 0.0, to[2] + z * tall]);
+        let tries: Vec<[f64; 3]> = [1.4, 1.1].into_iter().flat_map(|far| [side, -side].into_iter().flat_map(move |s| [0.1, 0.5, 1.0].map(|z| [to[0] + s * far * tall, 0.0, to[2] + z * tall]))).chain(front).collect();
         let near = others(id, 0.0);
-        tries.iter().copied().find(|p| free(&near, *p, to, tall * 0.2)).unwrap_or(tries[1])
+        tries.iter().copied().rev().map(|p| (room(&near, p, to).min(tall * 0.16), p)).max_by(|a, b| a.0.total_cmp(&b.0)).map_or(tries[0], |x| x.1)
     };
     let place = |p: [f64; 3]| format!("{} {} {}", num(p[0]), num(p[1]), num(p[2]));
     let pace = (tall / 1.75).sqrt();
@@ -288,8 +294,10 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
     let shots = text.lines().filter(|l| l.trim_start().starts_with("<shot ")).count();
     for (k, l) in text.lines().filter(|l| l.trim_start().starts_with("<shot ")).enumerate() {
         if let Some(on) = value(l, "on") {
-            let close = sat.as_ref().filter(|s| k > 0 && k + 1 < shots && on.split_whitespace().any(|o| o == s.as_str()));
-            made = made.replacen(l, &l.replacen(&format!(" on=\"{on}\""), &format!(" on=\"{} {word}\"", close.map_or(on, |s| s)), 1), 1);
+            let close = sat.as_ref().filter(|s| k + 1 < shots && on.split_whitespace().any(|o| o == s.as_str()));
+            let high = value(l, "height").and_then(|h| h.parse::<f64>().ok()).filter(|h| *h > 16.0);
+            let level = high.map_or(l.to_string(), |h| l.replacen(&format!(" height=\"{}\"", num(h)), " height=\"13\"", 1));
+            made = made.replacen(l, &level.replacen(&format!(" on=\"{on}\""), &format!(" on=\"{} {word}\"", close.map_or(on, |s| s)), 1), 1);
         }
     }
     match crate::film::read(&made, out) {
