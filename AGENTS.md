@@ -100,6 +100,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `src/talk.rs`, `src/reel.rs` | a film from a raw clip; the best part of it as a short |
 | `src/cams.rs`, `src/who.rs` | several cameras in one `<video>`; lining them up by sound and finding who speaks |
 | `src/recipe.rs`, `assets/recipes.txt` | finished lines of 3D for words of a brief: `start` prints those that fit. A test copies each into a world |
+| `src/edit.rs`, `src/editor.html`, `src/export.rs` | the editor for people: what each change writes into the film, its page, and the finished video it exports |
 | `src/foley.rs` | makes those sounds: struck, scraped, water, wind, steps, interface |
 | `src/cues.rs` | what the film knows about a sound: contact, speed, distance, side, moment |
 | `src/heard.rs` | the `sounds` command: a sound in numbers and plain words, compared |

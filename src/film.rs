@@ -1005,6 +1005,9 @@ impl Loader<'_> {
 
     fn joins(&self, e: ElementRef, mine: &str, other: &str) -> bool {
         let time = |x: ElementRef, k: &str| x.value().attr(k).and_then(|v| seconds(v).ok());
+        if e.value().attr("cut").is_some_and(|c| c.split_whitespace().any(|w| w == mine)) {
+            return true;
+        }
         let Some(t) = time(e, mine).filter(|_| e.value().name() == "video") else { return false };
         e.prev_siblings().chain(e.next_siblings()).filter_map(ElementRef::wrap).any(|x| x.value().name() == "video" && time(x, other).is_some_and(|o| (o - t).abs() < 0.5 / self.fps as f64))
     }
@@ -1026,6 +1029,14 @@ impl Loader<'_> {
 
     fn timing(&mut self, e: ElementRef, s: &mut Style, place: &str) -> f64 {
         let mut at = 0.0;
+        if let Some(c) = e.value().attr("cut") {
+            let all: Vec<&str> = c.split_whitespace().collect();
+            if all.is_empty() || all.iter().any(|w| !["at", "until"].contains(w)) {
+                self.fail("timing", place, format!("cut=\"{c}\" says which end is a clean cut: cut=\"at\", cut=\"until\" or cut=\"at until\""));
+            } else if let Some(w) = all.iter().find(|w| e.value().attr(w).is_none()) {
+                self.fail("timing", place, format!("cut=\"{c}\" needs {w}=\"2s\": the second of the cut"));
+            }
+        }
         let changes = ["becomes", "fold", "path"].iter().any(|k| e.value().attr(k).is_some()) && e.ancestors().filter_map(ElementRef::wrap).any(|p| p.value().name() == "svg");
         if let Some(words) = e.value().attr("at").filter(|_| !changes) {
             at = self.when_said(words, place).unwrap_or(at);
@@ -1052,7 +1063,7 @@ impl Loader<'_> {
                 Some(t) => {
                     let u = Units { em: s.size, w: self.w, h: self.h };
                     let before = std::mem::take(&mut s.anims);
-                    let leave = if self.joins(e, "until", "at") { format!("pf-out 0.001s {t:.3}s forwards") } else { format!("leave 0.22s ease-in {:.3}s", (t - 0.22).max(0.0)) };
+                    let leave = if self.joins(e, "until", "at") { format!("pf-out 0.001s {:.3}s forwards", if e.value().attr("cut").is_some() { (t - 0.002).max(0.0) } else { t }) } else { format!("leave 0.22s ease-in {:.3}s", (t - 0.22).max(0.0)) };
                     let _ = apply(s, &mut base_layout(), "animation", &leave, &u);
                     s.anims = before.into_iter().chain(std::mem::take(&mut s.anims)).collect();
                 }

@@ -6,7 +6,7 @@ use crate::{
 use std::{collections::BTreeMap, path::Path};
 
 const EVERY: &str = "id class style title lang role tabindex translate spellcheck contenteditable draggable slot part is nonce itemprop itemscope itemtype";
-const HTML: &str = "over at dir until sound depth decorative join path time ease arc turn tip loop stops rest motion split stagger fit count-from count-duration count-delay count-ease mirror becomes tips falls lands push hang solid bounce mass grip made soft moves goal volume over-music shutter";
+const HTML: &str = "over at cut dir until sound depth decorative join path time ease arc turn tip loop stops rest motion split stagger fit count-from count-duration count-delay count-ease mirror becomes tips falls lands push hang solid bounce mass grip made soft moves goal volume over-music shutter";
 const PLAIN: &str = "alt loading decoding fetchpriority crossorigin referrerpolicy srcset sizes href target rel download type start value reversed cite datetime for name";
 pub const FLAT: &str = "at until join sound motion decorative tips falls lands push hang solid bounce mass grip made soft moves goal volume over-music stagger morph each hold level liquid level-time flip fold side becomes time path turn tip stops rest ease loop";
 const LIT: &str = "shadow glow";

@@ -21916,6 +21916,56 @@ fn a_person_moves_times_and_retypes_things_and_the_film_file_changes() {
 }
 
 #[test]
+fn a_person_cuts_words_without_a_flicker_and_exports_the_video() {
+    use serde_json::json;
+    let d = temp("edit-export");
+    let f = d.join("film.html");
+    std::fs::write(d.join("price.json"), r#"{"price": 4.2}"#).unwrap();
+    std::fs::write(&f, r##"<film width="320" height="180" fps="10"><source name="price" from="price.json" at="price" as="$0.00"/><style>film { background: #fff; color: #000 } p { position: absolute; left: 20px; margin: 0px; font-size: 40px }</style><scene duration="1s"><p style="top: 20px">One</p></scene><scene duration="2s"><p style="top: 20px">{{shop | Kettle}}</p><p style="top: 100px">{{price}}</p></scene></film>"##).unwrap();
+    std::fs::write(d.join("film.mp4"), "someone else's").unwrap();
+    let p = Page::start("edit", &f, &[]);
+    let item = |m: &serde_json::Value, name: &str| m["items"].as_array().unwrap().iter().filter(|i| i["name"] == name).cloned().collect::<Vec<_>>();
+    let picture = |t: &str| p.ask("GET", &format!("/frame?t={t}"), &[], "").1;
+    let times = ["1.3", "1.8", "1.9", "2.0", "2.1", "2.4", "2.9"];
+    let before = times.map(picture);
+    let m = p.json("/timeline");
+    assert!(item(&m, "$4.20").len() == 1 && item(&m, "$4.20")[0]["words"].is_null(), "the price is shown as it is read: {m}");
+    let (code, v) = p.post("/edit", json!({"do": "split", "of": m["of"], "tag": item(&m, "Kettle")[0]["tag"], "at": 1.0}));
+    assert!(code == 200 && v["said"] == "“Kettle” is cut in two at 2 s", "{v}");
+    let text = std::fs::read_to_string(&f).unwrap();
+    assert!(text.contains(r#"until="1s" cut="until">"#) && text.contains(r#"at="1s" cut="at">"#), "{text}");
+    times.iter().zip(before).for_each(|(t, b)| assert!(picture(t) == b, "the picture at {t} s changed: {text}"));
+    let m = p.json("/timeline");
+    let two = item(&m, "Kettle");
+    assert!(two.len() == 2 && two[1]["cut"] == true, "{m}");
+    let (code, v) = p.post("/edit", json!({"do": "time", "of": m["of"], "tag": two[0]["tag"], "key": "until", "to": null}));
+    assert!(code == 200 && !std::fs::read_to_string(&f).unwrap().contains("cut=\"until\""), "{v}");
+    assert_eq!(p.ask("GET", "/video", &[], "").0, 404);
+    assert_eq!(p.ask("POST", "/export", &[("Content-Type", "application/json")], "{}").0, 403);
+    let (code, v) = p.post("/export", json!({}));
+    assert!(code == 200 && v["busy"] == true && v["name"] == "film-2.mp4", "{v}");
+    let begun = std::time::Instant::now();
+    let done = loop {
+        let v = p.json("/export");
+        if v["busy"] == false { break v }
+        assert!(begun.elapsed().as_secs() < 120, "{v}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    assert!(done["ready"] == true && done["size"].as_u64().unwrap() > 1000, "{done}");
+    assert_eq!(std::fs::read(d.join("film.mp4")).unwrap(), b"someone else's");
+    assert!(d.join("film-2.mp4").exists());
+    let (code, v) = p.ask("GET", "/video", &[], "");
+    assert!(code == 200 && v.contains("filename=\"film-2.mp4\"") && v.contains("ftyp"), "{code}");
+    drop(p);
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(!said.contains("no-effect") && !said.contains("does nothing"), "{code} {said}");
+    std::fs::write(&f, text.replace("cut=\"at\"", "cut=\"left\"")).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("which end is a clean cut"), "{said}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn words_made_by_a_script_stand_on_the_timeline_from_the_moment_they_are_seen() {
     let d = temp("edit-loose");
     let f = d.join("film.html");
