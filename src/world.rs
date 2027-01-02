@@ -8891,7 +8891,7 @@ mod tests {
                             let same = (0..3).all(|c| (p[i][c] - o[j][c]).abs() < 1e-5);
                             let (fore, aft) = (cross(sub(p[1], p[0]), sub(p[2], p[0])), cross(sub(o[1], o[0]), sub(o[2], o[0])));
                             let main = |n: V3| (0..3).fold(0, |a, b| if n[b].abs() > n[a].abs() { b } else { a });
-                            if same && p[i][0].abs() < size[0] * 0.5 - round - 1e-3 && main(fore) == 2 && fore[2] > 0.0 && main(aft) == 1 {
+                            if same && p[i][0].abs() < size[0] * 0.5 - round - 1e-3 && main(fore) == 2 && p[0][2] + p[1][2] + p[2][2] > 0.0 && main(aft) == 1 {
                                 assert!((0..2).all(|c| (q[i][c] - r[j][c]).abs() < 1e-3), "{size:?}: {:?} {:?}", q[i], r[j]);
                                 met += 1;
                             }
