@@ -24001,5 +24001,7 @@ fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
     assert!(moving.contains("name=\"kettle\"") && !moving.contains("name=\"camera\""), "{moving}");
     let toy = draft("A real 3D scene. A toy camera stands next to a copper kettle on a table.");
     assert!(toy.contains("name=\"camera\""), "{toy}");
+    let single = draft("A real 3D scene. A single camera stands on a table beside a mug.");
+    assert!(single.contains("name=\"camera\""), "{single}");
     let _ = std::fs::remove_dir_all(d);
 }

@@ -991,7 +991,7 @@ impl Stage<'_> {
                 }
                 ("house", Place::Street) => {
                     let n = i - self.row(i)[0];
-                    self.cast[i].at = [(n as f64 - 1.0) * (w + 0.5), 0.0, -d / 2.0 - 3.2];
+                    self.cast[i].at = [(n as f64 - 1.0) * (w + 0.5), 0.0, -d / 2.0 - 3.7];
                 }
                 ("car", Place::Street) => {
                     let n = i - self.row(i)[0];
@@ -1028,7 +1028,7 @@ impl Stage<'_> {
                 }
                 _ => {
                     let s = (side < 0.0) as usize;
-                    let gap = if tall { 0.06 } else { 0.28 };
+                    let gap = if tall { 0.06 } else if matches!(self.cast[hero].kind.as_str(), "chair" | "stool") && used[s] < big[0] { 0.62 } else { 0.28 };
                     let x = side * (used[s] + gap + w / 2.0);
                     used[s] += gap + w;
                     let z = if near == "front" { big[2] / 2.0 + d / 2.0 + 0.3 } else if near == "behind" || h > big[1] * 1.25 { -0.7 } else { 0.35 };
