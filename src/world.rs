@@ -2471,7 +2471,7 @@ pub struct World {
     id: Number,
     still: Vec<bool>,
     fixed: std::sync::OnceLock<Fixed>,
-    standing: Option<std::sync::OnceLock<Standing>>,
+    laid_once: Option<std::sync::OnceLock<LaidOnce>>,
     behind: backdrop::Behind,
     skins: chip::Skins,
     clear: Option<keep::Auto>,
@@ -4627,7 +4627,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         id: Number(0),
         still: vec![],
         fixed: Default::default(),
-        standing: None,
+        laid_once: None,
         behind: Default::default(),
         skins: chip::Skins::default(),
         clear: a("clear").map(|v| cleared(v).ok_or(format!("<world> clear=\"{v}\" is not known. With your own camera write clear=\"words\": the camera then keeps back as far as the words need. A part of the picture, like clear=\"top 30%\", belongs on a <shot>"))).transpose()?,
@@ -4855,7 +4855,7 @@ impl Add for Heap {
     }
 }
 
-struct Standing {
+struct LaidOnce {
     held: Vec<bool>,
     points: Vec<Vec<V3>>,
 }
@@ -5152,7 +5152,7 @@ impl World {
         self.liquids();
         self.furred();
         self.fixed = Default::default();
-        self.standing = Some(Default::default());
+        self.laid_once = Some(Default::default());
         self.id = Number(COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         self.still = self.things.iter().zip(&self.shy).enumerate().map(|(k, (th, shy))| !shy && th.live.is_none() && self.stays(th) && !self.bound(k)).collect();
     }
@@ -7585,8 +7585,8 @@ impl World {
         }).collect()
     }
 
-    fn standing(&self) -> Option<&Standing> {
-        let kept = self.standing.as_ref()?;
+    fn once_laid(&self) -> Option<&LaidOnce> {
+        let kept = self.laid_once.as_ref()?;
         if self.busy() {
             return None;
         }
@@ -7598,7 +7598,7 @@ impl World {
             for tri in self.any_of(0.0, true, Some(&held), true).iter() {
                 points[tri.who].extend(tri.p.into_iter().filter(|p| seen.insert((tri.who, p.map(f32::to_bits)))));
             }
-            Standing { held, points }
+            LaidOnce { held, points }
         }))
     }
 
@@ -7614,12 +7614,12 @@ impl World {
             let b = &mut own[who];
             *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
         };
-        if let Some(standing) = self.standing() {
+        if let Some(once) = self.once_laid() {
             let fades = self.fades(t);
             for (k, picked) in pick.iter_mut().enumerate() {
-                if *picked && standing.held[k] {
+                if *picked && once.held[k] {
                     *picked = false;
-                    standing.points[k].iter().filter(|_| fades[k] > 0.0).for_each(|p| put(k, *p));
+                    once.points[k].iter().filter(|_| fades[k] > 0.0).for_each(|p| put(k, *p));
                 }
             }
         }
@@ -8545,8 +8545,8 @@ mod tests {
             [0.0, 0.4, 1.0, 2.5].map(|t| (w.places(&own, t, 320, 180), w.spots(t, 320, 180)))
         };
         let quick = all(&w);
-        assert!(w.standing().is_some_and(|s| s.held.iter().any(|h| *h) && s.held.iter().any(|h| !*h)));
-        w.standing = None;
+        assert!(w.once_laid().is_some_and(|s| s.held.iter().any(|h| *h) && s.held.iter().any(|h| !*h)));
+        w.laid_once = None;
         assert_eq!(quick, all(&w));
     }
 
