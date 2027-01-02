@@ -2134,12 +2134,18 @@ pub fn build(ask: &Ask) -> Made {
     for a in s.cast.iter_mut().filter(|a| crate::meant::stays(&a.kind)) {
         (a.go, a.from) = (Default::default(), None);
     }
-    let used: String = s.cast.iter().flat_map(|a| a.go.iter().flatten().chain(a.joints.iter().map(|j| &j.1)).chain(&a.grow)).fold(s.props.clone(), |a, b| a + " " + b);
+    let mut used: String = s.cast.iter().flat_map(|a| a.go.iter().flatten().chain(a.joints.iter().map(|j| &j.1)).chain(&a.grow)).fold(s.props.clone(), |a, b| a + " " + b);
     let trim = s.cast.iter().any(|a| crate::meant::stays(&a.kind));
     if crate::meant::stays(&s.cast[s.hero].kind) {
         s.did.clear();
     }
-    s.lets.retain(|l| !trim || used.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == l.0));
+    let named = |text: &str, name: &str| text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name);
+    for (name, value) in s.lets.iter().rev() {
+        if named(&used, name) {
+            used = used + " " + value;
+        }
+    }
+    s.lets.retain(|l| !trim || named(&used, &l.0));
     let kinds: Vec<(String, Vec<String>)> = s.cast.iter().map(|a| (a.kind.clone(), a.joints.iter().filter(|j| !j.1.contains(|c: char| c.is_alphabetic())).map(|j| j.0.clone()).collect())).collect();
     for (i, joint, v) in crate::meant::drives(&kinds, &sentences, &starts, ask.main) {
         missed.retain(|c| !s.cast[i].kind.split('-').any(|k| words(c).iter().any(|w| one(w) == k)));
