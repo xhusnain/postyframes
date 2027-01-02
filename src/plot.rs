@@ -536,7 +536,11 @@ fn lower(line: &str, told: &str) -> Option<String> {
     if let Some(v) = had("seen") {
         let real: f64 = told.split(": only ").nth(1)?.split('%').next()?.parse().ok()?;
         let now = (real * 0.9).floor();
-        return (now >= 30.0).then(|| line.replacen(&format!("seen=\"{v}\""), &format!("seen=\"{now}%\""), 1));
+        if now >= 30.0 {
+            return Some(line.replacen(&format!("seen=\"{v}\""), &format!("seen=\"{now}%\""), 1));
+        }
+        let (from, to) = (had("from").filter(|f| f.ends_with(" starts"))?, had("to")?);
+        return Some(line.replacen(&format!("from=\"{from}\" to=\"{to}\""), &format!("at=\"{to}\""), 1));
     }
     let v = had("moves")?;
     let (way, far) = v.split_once(' ')?;

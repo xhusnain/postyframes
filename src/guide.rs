@@ -1,7 +1,7 @@
 const TEXT: &str = include_str!("../GUIDE.md");
 pub const PAGE: usize = 17_500;
 const FIRST: [&str; 7] = ["# How to write a PostyFrames film", "## The way to work", "## The words you need", "## Sizes", "## Parts", "## CSS that works", "## Good films"];
-const SOLID: [&str; 11] = [
+const SOLID: [&str; 12] = [
     "- A real 3D scene",
     "- `postyframes start brief.md --film N",
     "- **Let `<shot>` place the camera.**",
@@ -9,6 +9,7 @@ const SOLID: [&str; 11] = [
     "- **Ready places:",
     "- **Ready 3D objects:",
     "- **Details of middle size make a thing look real.**",
+    "- **A person is one line:",
     "- **Something that travels gets a `path`",
     "- **Give every object the brief names an `id`**",
     "- Start every world from a light mood:",

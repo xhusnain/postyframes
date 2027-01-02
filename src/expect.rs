@@ -150,7 +150,7 @@ impl Ask<'_> {
         let world = held.as_ref().as_ref().ok_or_else(|| format!("the <world> of {} can't be read", self.what))?;
         let (a, b) = self.span();
         let ask = format!("{} is seen {v}{}", self.what, self.when());
-        let count = ((b - a) * 12.0).ceil().max(0.0) as usize;
+        let count = if b > a { (((b - a) * 4.0).ceil() as usize).clamp(2, 24) } else { 0 };
         let times: Vec<f64> = (0..=count).map(|n| if count == 0 { a } else { a + (b - a) * n as f64 / count as f64 }).collect();
         let all: Vec<_> = times.into_par_iter().map(|t| {
             let (who, boxes) = clear::lids(self.film, (s, i), t - self.base());

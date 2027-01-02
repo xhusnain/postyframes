@@ -328,7 +328,7 @@ impl World {
                     let part = |i: usize| super::Num::Path(path.clone(), i);
                     let one = || super::Num::Still(1.0);
                     let new = self.groups.len();
-                    self.groups.push(super::Group { loud: None, id: None, pos: (0..3).map(part).collect(), turn: (3..6).map(part).collect(), scale: vec![one(), one(), one()], fade: one(), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![] });
+                    self.groups.push(super::Group { loud: None, id: None, pos: (0..3).map(part).collect(), turn: (3..6).map(part).collect(), scale: vec![one(), one(), one()], fade: one(), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![], front: None, goes: None });
                     things.into_iter().for_each(|i| self.things[i].inside.push(new));
                 }
                 let Some(f) = &mut self.things[who].figure else { continue };

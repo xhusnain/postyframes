@@ -3926,6 +3926,33 @@ fn a_wall_of_equal_panels_is_a_ground_for_words_and_what_hangs_on_it_is_named() 
 }
 
 #[test]
+fn a_person_walks_steps_onto_things_and_sits_with_feet_and_hands_in_place() {
+    let dir = std::env::temp_dir().join("pf-person-goes");
+    std::fs::create_dir_all(&dir).unwrap();
+    let film = |goes: &str, more: &str| format!(r##"<film width="480" height="270" fps="10"><scene id="main" duration="7s"><world light="day" camera="0.5 2 8" look="0.5 1 0" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#a9c48e"/><mesh id="low" shape="cylinder" size="1 0.4 1" pos="0 0.2 0" color="#F2B636"/><group id="lift" pos="0 {{0.3*ramp(t,3,4)}} 0"><mesh id="high" shape="box" size="1 1 1" pos="1.1 0.5 0" color="#0E5A4A"/></group><thing name="bicycle" id="bike" pos="3.6 0 0"/><person id="ana" size="2.3" goes="{goes}" {more}/>{}</world>PLEDGES</scene></film>"##, "");
+    let run = |name: &str, body: String| {
+        let f = dir.join(format!("{name}.html"));
+        std::fs::write(&f, body).unwrap();
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_postyframes")).arg("check").arg(&f).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    let way = "-2 0 0, #low at 0.2s for 0.8s, #high at 1.4s for 0.8s, sit #bike at 4.5s for 1s";
+    let asks = r##"<expect what="#ana-right-leg" touches="#low" at="1.2s"/><expect what="#ana-left-leg" touches="#low" at="1.2s"/><expect what="#ana-right-leg" touches="#high" at="2.6s"/><expect what="#ana-left-leg" touches="#high" at="4.2s"/><expect what="#ana-body" touches="#bike" at="6s"/><expect what="#ana-right-leg" touches="#bike-crank" at="6s"/><expect what="#ana-left-leg" touches="#bike-crank" at="6s"/><expect what="#ana-right-arm" touches="#bike-front" at="6s"/><expect what="#ana-left-arm" touches="#bike-front" at="6s"/>"##;
+    let all = run("all", film(way, "").replace("PLEDGES", asks));
+    assert!(all.contains("Promises: 9 of 9 kept"), "{all}");
+    for (name, goes, more, says) in [
+        ("lost", "0 0 0, #hihg at 1s", "", "Did you mean #high?"),
+        ("when", "0 0 0, #high", "", "needs its time"),
+        ("order", "0 0 0, #low at 2s, #high at 1s", "", "Write the times in order"),
+        ("both", "0 0 0, #low at 2s", "pos=\"1 0 0\"", "so pos= does nothing"),
+        ("what", "0 0 0, over there at 2s", "", "neither a thing"),
+    ] {
+        let out = run(name, film(goes, more).replace("PLEDGES", ""));
+        assert!(out.contains(says), "{name}: {out}");
+    }
+}
+
+#[test]
 fn a_promise_that_a_thing_is_seen_names_what_covers_it() {
     let dir = std::env::temp_dir().join("pf-seen-promise");
     std::fs::create_dir_all(&dir).unwrap();
