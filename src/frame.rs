@@ -256,15 +256,21 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let dur = number(film.split("<scene ").nth(1)?, "duration")?;
     let main = dur - (dur * 0.24).clamp(2.4, 3.4);
     let ground = film.split("background: #").nth(1)?.split([' ', ';', '}']).next()?;
-    let place = crate::sets::seen(seen).and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
+    let person = |t: &Thing| t.drawn.is_none() && t.line.is_none() && folk(&t.word);
+    let asked = crate::sets::seen(seen);
+    let indoors = all.iter().any(person) && asked.as_ref().is_some_and(|set| AT_TABLE.contains(&set.name));
+    let set = asked.filter(|_| !indoors);
+    let ground_is = set.as_ref().and_then(|set| all.iter().find(|t| t.drawn.is_none() && set.place.contains(&t.word.as_str())).map(|t| t.word.clone()));
+    let place = set.and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
     let (mut s, _) = beats(seen, main, "    ");
-    let _ = writeln!(s, "{}", place.unwrap_or(format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>")));
-    let spots = stand(seen, all);
+    let bare = if indoors { room(film, ground) } else { format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>") };
+    let _ = writeln!(s, "{}", place.unwrap_or(bare));
+    let spots = stand(seen, all, ground_is.as_deref());
     let taken: String = all.iter().filter_map(|t| t.line.as_deref()).collect();
     for (name, value) in times_of(&taken, film) {
         let _ = writeln!(s, "    <let {name}=\"{value}\"/>");
     }
-    for (t, spot) in all.iter().zip(&spots) {
+    for (t, spot) in all.iter().zip(&spots).filter(|(t, _)| Some(&t.word) != ground_is.as_ref()) {
         let [x, y, z] = spot.at;
         let at = format!("{x:.2} {} {}", crate::plot::num(y), crate::plot::num(z));
         if let Some(line) = &t.line {
@@ -279,25 +285,46 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
             let own = format!("{}{}", if crate::actor::woman(&t.word) { " look=\"bun\"" } else { "" }, ["", " top=\"#2f7f86\" skin=\"2\"", " top=\"#e8b04a\" skin=\"5\""][nth.min(2)]);
             let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\" face=\"smile\"{own}/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
         } else {
-            let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{at}\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"1.2 1.4 1.2\" pos=\"0 0.7 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word);
+            let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{at}\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"{1} {2} {3}\" pos=\"0 {4} 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word, crate::plot::num(spot.size[0]), crate::plot::num(spot.size[1]), crate::plot::num(spot.size[2]), crate::plot::num(spot.size[1] / 2.0));
         }
     }
-    let ids = all.iter().map(|t| t.word.as_str()).collect::<Vec<_>>();
-    let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"top\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"top\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"top\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
+    let ids = all.iter().filter(|t| Some(&t.word) != ground_is.as_ref()).map(|t| t.word.as_str()).collect::<Vec<_>>();
+    let clear = under_words(film).unwrap_or("top".into());
+    let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"{clear}\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"{clear}\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"{clear}\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
     Some(format!("{}\n{s}{}", &film[..from], &film[to..]))
 }
 
-fn stand(seen: &str, all: &[Thing]) -> Vec<crate::stands::Spot> {
+const AT_TABLE: [&str; 3] = ["kitchen", "desk", "cafe-table"];
+
+fn room(film: &str, ground: &str) -> String {
+    let hex = |key: &str| film.split(key).nth(1).and_then(|s| s.split([' ', ';', '}']).next()).filter(|c| c.len() == 6);
+    let wall = crate::stage::blend(ground, hex("--accent: #").unwrap_or(ground), 0.12);
+    let skirting = crate::stage::blend(&wall, hex("color: #").unwrap_or(ground), 0.25);
+    format!("    <mesh id=\"ground\" shape=\"plane\" size=\"24 1 18\" color=\"#d8b688\" surface=\"planks\" shine=\"0.35\"/>\n    <mesh id=\"wall\" shape=\"box\" size=\"24 10 0.2\" pos=\"0 5 -2.5\" color=\"#{wall}\"/>\n    <mesh id=\"skirting\" shape=\"box\" size=\"24 0.22 0.06\" pos=\"0 0.11 -2.38\" color=\"#{skirting}\"/>")
+}
+
+fn under_words(film: &str) -> Option<String> {
+    let (wide, high) = (number(film, "width")?, number(film, "height")?);
+    let word = |key: &str| css(film, ".word", key);
+    let column = word("width")? < wide * 0.7;
+    let share = if column { (word("left")? + word("width")?) / wide } else { (word("top")? + word("height")?) / high };
+    Some(format!("{} {:.0}%", if column { "left" } else { "top" }, (share * 100.0 + 2.0).min(50.0)))
+}
+
+fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> Vec<crate::stands::Spot> {
     let solids = crate::things::solids();
     let size = |t: &Thing| match t.drawn.as_ref().and_then(|n| solids.iter().find(|s| s.name == *n)) {
         Some(s) => crate::stage::measured(s),
         None if folk(&t.word) => [0.7, 1.75, 0.5],
+        None if ground_is == Some(t.word.as_str()) => [2.6, 0.0, 0.9],
+        None if t.word == "counter" => [2.6, 1.0, 0.9],
         None => [1.2, 1.4, 1.2],
     };
     let named = |said: &[String], i: usize| -> Vec<usize> { all.iter().position(|t| t.word == singular(&said[i])).into_iter().collect() };
     let ties = crate::stands::told(seen, &named);
     let row: Vec<usize> = (0..all.len()).filter(|i| ties.iter().all(|t| t.who != *i)).collect();
-    let mut spots: Vec<crate::stands::Spot> = all.iter().map(|t| crate::stands::Spot { at: [0.0; 3], size: size(t) }).collect();
+    let small = |i: usize, t: &Thing| t.drawn.is_none() && !folk(&t.word) && ties.iter().any(|tie| tie.who == i && matches!(tie.how, crate::stands::Where::On));
+    let mut spots: Vec<crate::stands::Spot> = all.iter().enumerate().map(|(i, t)| crate::stands::Spot { at: [0.0; 3], size: if small(i, t) { [0.7, 0.55, 0.6] } else { size(t) } }).collect();
     for (n, i) in row.iter().enumerate() {
         spots[*i].at[0] = (n as f64 - (row.len() - 1) as f64 / 2.0) * if ties.is_empty() { 1.5 } else { 2.2 };
     }
