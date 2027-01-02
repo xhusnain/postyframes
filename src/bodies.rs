@@ -509,6 +509,8 @@ struct Parting {
     way: V,
     gap: f64,
     gone: f64,
+    most: f64,
+    since: f64,
 }
 
 fn between(sa: &Shown, sb: &Shown, n: V) -> f64 {
@@ -571,23 +573,31 @@ fn on_triangle(a: V, b: V, c: V) -> [f64; 3] {
     [1.0 - vb * k - vc * k, vb * k, vc * k]
 }
 
-fn apart(a: &dyn Fn(V) -> V, b: &dyn Fn(V) -> V, first: V) -> Option<(V, V)> {
-    let mut set: Vec<(V, V, V)> = Vec::with_capacity(4);
+fn apart(a: impl Fn(V) -> V, b: impl Fn(V) -> V, first: V) -> Option<(V, V)> {
+    let mut set = [([0.0; 3], [0.0; 3], [0.0; 3]); 4];
+    let mut share = [0.0; 4];
+    let mut many = 0;
     let mut d = first;
-    let mut share: Vec<f64> = vec![];
     for _ in 0..32 {
         let (p, q) = (a(mul(d, -1.0)), b(d));
         let w = sub(p, q);
-        if !set.is_empty() && (dot(d, d) - dot(d, w) <= 1e-10 * dot(d, d) || set.iter().any(|s| len(sub(s.0, w)) < 1e-12)) {
+        if many > 0 && (dot(d, d) - dot(d, w) <= 1e-10 * dot(d, d) || set[..many].iter().any(|s| len(sub(s.0, w)) < 1e-12)) {
             break;
         }
-        set.push((w, p, q));
-        share = match set.len() {
-            1 => vec![1.0],
-            2 => on_line(set[0].0, set[1].0).to_vec(),
-            3 => on_triangle(set[0].0, set[1].0, set[2].0).to_vec(),
+        set[many] = (w, p, q);
+        many += 1;
+        share = match many {
+            1 => [1.0, 0.0, 0.0, 0.0],
+            2 => {
+                let s = on_line(set[0].0, set[1].0);
+                [s[0], s[1], 0.0, 0.0]
+            }
+            3 => {
+                let s = on_triangle(set[0].0, set[1].0, set[2].0);
+                [s[0], s[1], s[2], 0.0]
+            }
             _ => {
-                let mut best: Option<(f64, Vec<f64>)> = None;
+                let mut best: Option<(f64, [f64; 4])> = None;
                 for f in [[0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 3, 1], [1, 2, 3, 0]] {
                     let [i, j, k, o] = f;
                     let n = cross(sub(set[j].0, set[i].0), sub(set[k].0, set[i].0));
@@ -599,7 +609,7 @@ fn apart(a: &dyn Fn(V) -> V, b: &dyn Fn(V) -> V, first: V) -> Option<(V, V)> {
                     let p = add(add(mul(set[i].0, s[0]), mul(set[j].0, s[1])), mul(set[k].0, s[2]));
                     let far = dot(p, p);
                     if best.as_ref().is_none_or(|b| far < b.0) {
-                        let mut all = vec![0.0; 4];
+                        let mut all = [0.0; 4];
                         (all[i], all[j], all[k]) = (s[0], s[1], s[2]);
                         best = Some((far, all));
                     }
@@ -607,19 +617,21 @@ fn apart(a: &dyn Fn(V) -> V, b: &dyn Fn(V) -> V, first: V) -> Option<(V, V)> {
                 best?.1
             }
         };
-        let mut k = 0;
-        set.retain(|_| {
-            k += 1;
-            share[k - 1] > 1e-14
-        });
-        share.retain(|s| *s > 1e-14);
-        d = set.iter().zip(&share).fold([0.0; 3], |s, (p, k)| add(s, mul(p.0, *k)));
+        let had = many;
+        many = 0;
+        for k in 0..had {
+            if share[k] > 1e-14 {
+                (set[many], share[many]) = (set[k], share[k]);
+                many += 1;
+            }
+        }
+        d = (0..many).fold([0.0; 3], |s, k| add(s, mul(set[k].0, share[k])));
         if dot(d, d) < 1e-16 {
             return None;
         }
     }
-    let sum = |f: &dyn Fn(&(V, V, V)) -> V| set.iter().zip(&share).fold([0.0; 3], |s, (p, k)| add(s, mul(f(p), *k)));
-    Some((sum(&|p| p.1), sum(&|p| p.2)))
+    let sum = |f: fn(&(V, V, V)) -> V| (0..many).fold([0.0; 3], |s, k| add(s, mul(f(&set[k]), share[k])));
+    Some((sum(|p| p.1), sum(|p| p.2)))
 }
 
 fn reduced(mut pts: Vec<(V, V, f64)>, n: V) -> Vec<(V, V, f64)> {
@@ -684,19 +696,19 @@ fn clipped(face: (&[V], V), other: &[V], n: V, near: f64, flat: bool) -> Vec<(V,
     }).collect()
 }
 
-fn hulls(a: &Hull, sa: &Shown, b: &Hull, sb: &Shown, near: f64, flat: bool) -> Result<Hit, Option<V>> {
+fn hulls(a: &Hull, sa: &Shown, b: &Hull, sb: &Shown, near: f64, flat: bool) -> Result<Hit, Option<(V, f64)>> {
     let gap = |n: V| between(sa, sb, n);
     let mut points = None;
     let mut n = [0.0; 3];
     let mut sep = f64::MIN;
     let core = |s: &Shown, d: V| add(s.mid, mul(sub(s.pts[farthest(&s.pts, d)], s.mid), CORE));
-    let found = if flat { None } else { apart(&|d| core(sa, d), &|d| core(sb, d), sub(sa.mid, sb.mid)) };
+    let found = if flat { None } else { apart(|d| core(sa, d), |d| core(sb, d), sub(sa.mid, sb.mid)) };
     if let Some((p, q)) = found {
         n = unit(sub(q, p));
         sep = gap(n);
         points = Some(mul(add(p, q), 0.5));
         if sep > near {
-            return Err(Some(n));
+            return Err(Some((n, len(sub(q, p)))));
         }
     }
     let slack = if found.is_some() { 0.003 * (len(sub(sa.hi, sa.lo)).min(len(sub(sb.hi, sb.lo)))) } else { 0.0 };
@@ -709,7 +721,7 @@ fn hulls(a: &Hull, sa: &Shown, b: &Hull, sb: &Shown, near: f64, flat: bool) -> R
             }
             let g = gap(out);
             if g > near {
-                return Err(Some(out));
+                return Err(Some((out, f64::MAX)));
             }
             if face.is_none_or(|x| g > x.2 + if x.0 != side { near * 0.02 + 1e-6 } else { 1e-9 }) {
                 face = Some((side, i, g));
@@ -754,7 +766,7 @@ fn ball_hull(c: V, r: f64, h: &Hull, s: &Shown, near: f64, flat: bool) -> Option
             let k = on_line(sub(a, c), sub(b, c));
             add(mul(a, k[0]), mul(b, k[1]))
         } else {
-            apart(&|_| c, &|d| s.pts[farthest(&s.pts, d)], sub(c, s.mid))?.1
+            apart(|_| c, |d| s.pts[farthest(&s.pts, d)], sub(c, s.mid))?.1
         };
         let d = sub(on, c);
         (unit(d), len(d), on)
@@ -770,8 +782,14 @@ fn parted(known: &mut Partings, key: (u32, u32, u32, u32), gone: f64, (sa, sb): 
     if was.gap - (gone - was.gone) > near + core {
         return true;
     }
-    (was.gap, was.gone) = (between(sa, sb, was.way) - SURE, gone);
-    was.gap > near + core
+    let n = was.way;
+    (was.gap, was.gone) = (between(sa, sb, n) - SURE, gone);
+    if was.gap > near + core {
+        return true;
+    }
+    let cores = was.gap * CORE + (1.0 - CORE) * (dot(n, sb.mid) - dot(n, sa.mid));
+    let straight = (cores / (was.most + gone - was.since + SURE)).clamp(0.0, 1.0);
+    was.gap > near + core * ((2.0 - 2.0 * straight).sqrt() * 1.0001 + 5e-5) + SURE
 }
 
 fn meet(a: &Part, sa: &Shown, b: &Part, sb: &Shown, near: f64, flat: bool) -> Option<Hit> {
@@ -803,8 +821,30 @@ fn show(p: &Part, at: V, q: Q) -> Shown {
     }
 }
 
-fn unseen() -> Shown {
-    Shown { pts: vec![], turn: [0.0, 0.0, 0.0, 1.0], faced: Default::default(), mid: [0.0; 3], lo: [f64::MAX; 3], hi: [f64::MIN; 3] }
+fn place(s: &mut Shown, p: &Part, at: V, q: Q) {
+    let Part::Hull(h) = p else {
+        *s = show(p, at, q);
+        return;
+    };
+    s.faced.take();
+    s.pts.clear();
+    (s.lo, s.hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for p in &h.pts {
+        let p = add(at, rot(q, *p));
+        (s.lo, s.hi) = ([0, 1, 2].map(|i| s.lo[i].min(p[i])), [0, 1, 2].map(|i| s.hi[i].max(p[i])));
+        s.pts.push(p);
+    }
+    (s.turn, s.mid) = (q, add(at, rot(q, h.mid)));
+}
+
+fn hide(s: &mut Shown) {
+    (s.lo, s.hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+}
+
+const BLOCK: usize = 16;
+
+fn blocks(all: &[Shown]) -> Vec<(V, V)> {
+    all.chunks(BLOCK).map(|c| c.iter().fold(([f64::MAX; 3], [f64::MIN; 3]), |(lo, hi), s| ([0, 1, 2].map(|k| lo[k].min(s.lo[k])), [0, 1, 2].map(|k| hi[k].max(s.hi[k]))))).collect()
 }
 
 fn cut_off(p: &Part, s: &Shown, w: &Plane, near: f64) -> Option<Hit> {
@@ -936,6 +976,7 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
     let hooks: Vec<Option<V>> = all.iter().map(|b| b.hang.map(|h| rot(back(b.q), sub(h, b.at)))).collect();
     let planes_at = |i: usize| &planes[i - real];
     let mut walled = false;
+    let blocked: Vec<Vec<(V, V)>> = all.iter().zip(&shown).map(|(b, s)| if b.fixed && b.drive.is_none() && s.len() > BLOCK * 2 { blocks(s) } else { vec![] }).collect();
     let mut pressed = vec![false; n];
     let (mut away, mut posed) = (vec![false; real], vec![None::<(V, Q)>; real]);
     let reach: Vec<f64> = all[..real].iter().map(|b| b.parts.iter().map(|p| match p {
@@ -1028,7 +1069,7 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
         }
         for i in 0..real {
             if live(&all, i) || (im[i] > 0.0 && step == 0) {
-                shown[i] = all[i].parts.iter().map(|p| show(p, all[i].at, all[i].q)).collect();
+                shown[i].iter_mut().zip(&all[i].parts).for_each(|(s, p)| place(s, p, all[i].at, all[i].q));
                 went(&mut gone, i, &all[i]);
             }
             if im[i] > 0.0 {
@@ -1056,10 +1097,10 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
                     let stays = posed[i] == Some((all[i].at, all[i].q));
                     if !stays {
                         if posed[i].is_none() {
-                            shown[i].iter_mut().for_each(|s| *s = unseen());
+                            shown[i].iter_mut().for_each(hide);
                         }
                         for k in lit[i].drain(..) {
-                            shown[i][k] = unseen();
+                            hide(&mut shown[i][k]);
                         }
                         posed[i] = Some((all[i].at, all[i].q));
                         went(&mut gone, i, &all[i]);
@@ -1068,12 +1109,16 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
                     for &j in &free {
                         let (lo, hi, fast) = boxes[j];
                         let mid = rot(turn, sub(mul(add(lo, hi), 0.5), at));
-                        let far = len(sub(hi, lo)) * 0.5 * 1.0001 + (quick + fast + all[i].size.min(all[j].size) * 0.03) * 1.7321;
+                        let near = quick + fast + all[i].size.min(all[j].size) * 0.03 + SURE;
+                        let far = len(sub(hi, lo)) * 0.5 * 1.0001 + near * 1.7321;
                         for (k, (c, r)) in round[i].iter().enumerate() {
                             let d = sub(*c, mid);
                             if dot(d, d) <= (far + r * 1.7321).powi(2) && shown[i][k].lo[0] == f64::MAX {
-                                shown[i][k] = show(&all[i].parts[k], at, all[i].q);
-                                lit[i].push(k);
+                                let (c, r) = (add(at, rot(all[i].q, *c)), near + r * 1.0001);
+                                if (0..3).all(|x| c[x] - r <= hi[x] && c[x] + r >= lo[x]) {
+                                    place(&mut shown[i][k], &all[i].parts[k], at, all[i].q);
+                                    lit[i].push(k);
+                                }
                             }
                         }
                     }
@@ -1083,7 +1128,7 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
                         continue;
                     }
                 } else if posed[i] != Some((all[i].at, all[i].q)) {
-                    shown[i] = all[i].parts.iter().map(|p| show(p, all[i].at, all[i].q)).collect();
+                    shown[i].iter_mut().zip(&all[i].parts).for_each(|(s, p)| place(s, p, all[i].at, all[i].q));
                     posed[i] = Some((all[i].at, all[i].q));
                     went(&mut gone, i, &all[i]);
                 }
@@ -1121,14 +1166,21 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
                     fresh.extend(old[from..].iter().take_while(|c| (c.key.0, c.key.2) == (a as u32, b as u32)).cloned());
                     continue;
                 }
-                for (pa, sa) in shown[a].iter().enumerate() {
-                    if (0..3).any(|k| sa.lo[k] > boxes[b].1[k] + near || boxes[b].0[k] > sa.hi[k] + near) {
+                let swapped = blocked[b].is_empty() && !blocked[a].is_empty();
+                let (few, many) = if swapped { (b, a) } else { (a, b) };
+                for (pf, sf) in shown[few].iter().enumerate() {
+                    let clear = |lo: &V, hi: &V| (0..3).any(|k| sf.lo[k] > hi[k] + near || lo[k] > sf.hi[k] + near);
+                    if clear(&boxes[many].0, &boxes[many].1) {
                         continue;
                     }
-                    for (pb, sb) in shown[b].iter().enumerate() {
-                        if (0..3).any(|k| sa.lo[k] > sb.hi[k] + near || sb.lo[k] > sa.hi[k] + near) {
+                    let whole = [(boxes[many].0, boxes[many].1)];
+                    let (sets, each) = if blocked[many].is_empty() { (&whole[..], shown[many].len()) } else { (&blocked[many][..], BLOCK) };
+                    for pm in sets.iter().enumerate().filter(|s| !clear(&s.1.0, &s.1.1)).flat_map(|(k, _)| k * each..((k + 1) * each).min(shown[many].len())) {
+                        let sm = &shown[many][pm];
+                        if clear(&sm.lo, &sm.hi) {
                             continue;
                         }
+                        let ((pa, sa), (pb, sb)) = if swapped { ((pm, sm), (pf, sf)) } else { ((pf, sf), (pm, sm)) };
                         tried += 1;
                         let key = (a as u32, pa as u32, b as u32, pb as u32);
                         let hit = match (&all[a].parts[pa], &all[b].parts[pb]) {
@@ -1138,8 +1190,8 @@ pub fn ruled(bodies: Vec<Body>, planes: &[Plane], gravity: f64, long: f64, flat:
                                     continue;
                                 }
                                 SOUGHT.set(SOUGHT.get() + 1);
-                                hulls(g, sa, h, sb, near, flat).map_err(|way| if let Some(way) = way.filter(|_| recall) {
-                                    partings.insert(key, Parting { way, gap: between(sa, sb, way) - SURE, gone: far });
+                                hulls(g, sa, h, sb, near, flat).map_err(|way| if let Some((way, most)) = way.filter(|_| recall) {
+                                    partings.insert(key, Parting { way, gap: between(sa, sb, way) - SURE, gone: far, most, since: far });
                                 }).ok()
                             }
                             (g, h) => meet(g, sa, h, sb, near, flat),
@@ -1539,27 +1591,36 @@ mod tests {
     }
 
     #[test]
-    fn parts_that_stay_apart_are_not_measured_anew_and_everything_falls_the_same() {
+    fn a_thing_in_a_hollow_of_many_plates_is_measured_rarely_and_falls_the_same() {
         let knob = |s: &mut u64, half: f64| {
-            let pts: Vec<V> = (0..40).map(|_| { let d = unit([dice(s) - 0.5, dice(s) - 0.5, dice(s) - 0.5]); mul(d, half * (0.8 + 0.2 * dice(s))) }).collect();
+            let pts: Vec<V> = (0..90).map(|_| { let d = unit([dice(s) - 0.5, dice(s) - 0.5, dice(s) - 0.5]); mul(d, half * (0.8 + 0.2 * dice(s))) }).collect();
             Part::from(Hull::new(&pts).unwrap())
         };
+        let bowl: Vec<Part> = (0..12).flat_map(|i| (0..40).flat_map(move |j| {
+            let at = |i: usize, j: usize, far: f64| {
+                let ((s, c), (x, z)) = (sin_cos(i as f64 * 0.13), sin_cos(j as f64 / 40.0 * std::f64::consts::TAU));
+                [far * s * x, 0.8 - far * c, far * s * z]
+            };
+            let corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+            [[0, 1, 2], [0, 2, 3]].into_iter().filter_map(move |t| {
+                let pts: Vec<V> = [0.75, 0.76].iter().flat_map(|far| t.map(|k| at(corners[k].0, corners[k].1, *far))).collect();
+                Hull::new(&pts).map(Part::from)
+            })
+        })).collect();
+        assert!(bowl.len() > 800, "{}", bowl.len());
         let run = |recall: bool, seed: u64| {
             RECALL.set(recall);
             SOUGHT.set(0);
             let mut s = seed * 104_729 + 3;
-            let rim: Vec<Part> = (0..48).map(|k| {
-                let (y, x) = sin_cos(k as f64 / 48.0 * std::f64::consts::TAU);
-                block([x * 1.1, 0.12 + 0.25 * dice(&mut s), y * 1.1], 0.12, false)
-            }).collect();
-            let mut all = vec![Body::wall(rim, 0.55, 0.0)];
-            for i in 0..5 {
-                let parts = (0..4).map(|k| {
-                    let off = [0.16 * k as f64 - 0.24, 0.1 * dice(&mut s), 0.0];
-                    knob(&mut s, 0.13).moved(off)
-                }).collect();
+            let mut wall = Body::wall(bowl.clone(), 0.55, 0.0);
+            if seed % 2 == 1 {
+                wall.drive = Some((0..360).map(|k| ([0.0005 * k as f64, 0.0, 0.0], about([0.0, 1.0, 0.0], 0.002 * k as f64), true)).collect());
+            }
+            let mut all = vec![wall];
+            for i in 0..2 {
+                let parts = (0..2).map(|k| knob(&mut s, 0.16).moved([0.14 * k as f64 - 0.07, 0.0, 0.0])).collect();
                 let mut b = Body::new(parts, false, 1.0);
-                b.at = [1.2 * dice(&mut s) - 0.6, 0.5 + 0.45 * i as f64, 1.2 * dice(&mut s) - 0.6];
+                b.at = [0.4 * dice(&mut s) - 0.2, 0.7 + 0.45 * i as f64, 0.4 * dice(&mut s) - 0.2];
                 b.q = about(unit([1.0, dice(&mut s), dice(&mut s)]), 3.0 * dice(&mut s));
                 all.push(b);
             }
@@ -1569,12 +1630,13 @@ mod tests {
             (made.paths, hits, SOUGHT.get())
         };
         let (mut few, mut many) = (0, 0);
-        for seed in 0..12 {
+        for seed in 0..8 {
             let (now, then) = (run(true, seed), run(false, seed));
             assert!(now.0 == then.0 && now.1 == then.1, "set-up {seed} falls another way");
+            assert!(!now.1.is_empty(), "set-up {seed} touches nothing");
             (few, many) = (few + now.2, many + then.2);
         }
-        println!("looked at {few} pairs in full, {many} without the memory");
+        println!("{few} pairs measured in full, {many} without the memory");
         assert!(few * 3 < many, "{few} of {many} pairs were measured in full");
     }
 }

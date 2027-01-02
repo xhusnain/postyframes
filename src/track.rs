@@ -482,10 +482,10 @@ pub fn screen(film: &Film, who: Who, t: f64) -> Option<Rect> {
     Some(lens.transform_rect_bbox(Rect::new(lo[0], lo[1], hi[0], hi[1])))
 }
 
-fn touch(at: &dyn Fn(f64) -> Cloud, from: f64, to: f64, down: [f64; 3], small: f64) -> f64 {
+fn touch(at: &dyn Fn(f64) -> Cloud, many: &dyn Fn(&[f64]) -> Vec<Cloud>, from: f64, to: f64, down: [f64; 3], small: f64) -> f64 {
     let n = (((to - from) * 480.0).ceil() as usize).clamp(8, 9600);
     let dt = (to - from) / n as f64;
-    let all: Vec<Cloud> = (0..=n + 2).map(|i| at((from + dt * i as f64).min(to))).collect();
+    let all = many(&(0..=n + 2).map(|i| (from + dt * i as f64).min(to)).collect::<Vec<f64>>());
     if all.iter().any(|c| c.is_empty() || c.len() != all[0].len()) {
         return to;
     }
@@ -556,7 +556,7 @@ fn settled(units: &[Unit], small: f64) -> Vec<Go> {
                 .filter_map(|u| {
                     let own = joined(u.spans.iter().copied().filter(|s| s.0 >= from - 1e-6 && s.1 <= to + 1e-6).collect());
                     let (a, b) = (own.first()?.0, own.last()?.1);
-                    Some(if b - a < 1e-4 { b } else { touch(&*u.at, a, b, [0.0, 1.0, 0.0], small) })
+                    Some(if b - a < 1e-4 { b } else { touch(&*u.at, &|all| all.iter().map(|t| (u.at)(*t)).collect(), a, b, [0.0, 1.0, 0.0], small) })
                 })
                 .fold(from, f64::max);
             Go { from, to, land, open: false }
@@ -611,7 +611,7 @@ fn sampled(at: &(dyn Fn(f64) -> Cloud + Sync), dur: f64, down: P, small: f64) ->
                 }
                 from = y;
             }
-            Go { from, to, land: if open && b - a < 4 { to } else { touch(at, from, to, down, small) }, open }
+            Go { from, to, land: if open && b - a < 4 { to } else { touch(at, &|all| all.par_iter().map(|t| at(*t)).collect(), from, to, down, small) }, open }
         })
         .collect()
 }
