@@ -24712,3 +24712,17 @@ fn a_thing_on_a_counter_fits_the_people_and_stays_inside_its_edges() {
     assert!(!film.contains("<person ") && !film.split("<thing name=\"jar\"").nth(1).is_some_and(|t| t.split("/>").next().unwrap().contains("scale=")), "a film without people is as before\n{said}\n{film}");
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn a_draft_asks_only_for_what_has_an_empty_place_in_the_film() {
+    let d = temp("asks-empty");
+    for seen in ["A counter and a register.", "A cafe counter has a coffee grinder on it and a tip jar next to the grinder. A woman stands behind the counter and a man stands in front of it."] {
+        let (said, film, _) = draft_of(&d, "3D", "Corner Bean", seen);
+        let asked = said.split("each in its own marked <group>: ").nth(1).unwrap_or_else(|| panic!("{said}")).lines().next().unwrap().trim().to_string();
+        assert!(!asked.is_empty(), "{said}");
+        for word in asked.split(", ") {
+            assert!(film.contains(&format!("data-empty=\"{word}\"")), "{word} has no place\n{said}\n{film}");
+        }
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}

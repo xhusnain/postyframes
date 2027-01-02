@@ -291,7 +291,7 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     }
     let ids = all.iter().filter(|t| Some(&t.word) != ground_is.as_ref()).map(|t| t.word.as_str()).collect::<Vec<_>>();
     let clear = under_words(film).unwrap_or("top".into());
-    let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"{clear}\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"{clear}\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"{clear}\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids[0], ids.join(" "));
+    let _ = write!(s, "    <shot on=\"{}\" move=\"approach\" by=\"24\" angle=\"-16\" height=\"12\" clear=\"{clear}\" fill=\"0.95\"/>\n    <shot at=\"{:.1}s\" time=\"1.3\" on=\"{}\" move=\"orbit\" by=\"-24\" angle=\"18\" height=\"14\" clear=\"{clear}\" fill=\"0.8\"/>\n    <shot at=\"{main:.1}s\" time=\"1.3\" on=\"{}\" move=\"rise\" by=\"18\" angle=\"0\" height=\"14\" clear=\"{clear}\" fill=\"0.95\"/>\n  ", ids.join(" "), main / 2.0, ids.first()?, ids.join(" "));
     Some(format!("{}\n{s}{}", &film[..from], &film[to..]))
 }
 
@@ -390,7 +390,7 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
         !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && (l.contains("Stand-in.") || l.contains(">Empty place. Meant as:")))
     }).collect();
     let ready: Vec<&str> = all.iter().filter(|t| t.drawn.is_some()).map(|t| t.word.as_str()).collect();
-    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !folk(&t.word)).map(|t| t.word.as_str()).collect();
+    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !folk(&t.word) && out.contains(&format!("data-empty=\"{}\"", t.word))).map(|t| t.word.as_str()).collect();
     let count = beats(seen, 1.0, "").1;
     let first = said.lines().next().unwrap_or("").split(". ").next().unwrap_or("").split(", 3D world").next().unwrap_or("").to_string();
     let plan: String = said.split_inclusive('\n').filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()) && l.contains('–')).collect();
