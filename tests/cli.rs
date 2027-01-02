@@ -16388,12 +16388,12 @@ fn a_phone_and_a_laptop_show_your_own_screen() {
     };
     let near = |p: [u8; 3], q: [u8; 3], by: i32| p.iter().zip(q).all(|(a, b)| (*a as i32 - b as i32).abs() <= by);
     let phone = "0 0.65 2.6\" look=\"0 0.65 0";
-    for (more, high, low) in [("screen=\"tall.png\"", [255, 255, 255], [20, 90, 200]), ("screen=\"wide.png\"", [230, 40, 40], [230, 40, 40])] {
-        put(&format!("<thing name=\"phone\" id=\"p\" {more}/>"), phone, "");
+    for (name, more, high, low) in [("phone", "screen=\"tall.png\"", [255, 255, 255], [20, 90, 200]), ("phone", "screen=\"wide.png\"", [230, 40, 40], [230, 40, 40]), ("smartphone", "screen=\"tall.png\"", [255, 255, 255], [20, 90, 200])] {
+        put(&format!("<thing name=\"{name}\" id=\"p\" {more}/>"), phone, "");
         for way in ["plain", "processor", "chip"] {
             let p = draw(way);
             let at = |x: u32, y: u32| p.get_pixel(p.width() * x / 100, p.height() * y / 100).0;
-            assert!(near(at(50, 40), high, 3) && near(at(50, 60), low, 3), "{more} {way}: {:?} {:?}", at(50, 40), at(50, 60));
+            assert!(near(at(50, 40), high, 3) && near(at(50, 60), low, 3), "{name} {more} {way}: {:?} {:?}", at(50, 40), at(50, 60));
         }
     }
     put("<thing name=\"phone\" id=\"p\"><skin><div style=\"position:absolute;inset:0px;background:#28a0f0\"></div></skin></thing>", phone, "");
@@ -16420,6 +16420,26 @@ fn a_phone_and_a_laptop_show_your_own_screen() {
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code != 0 && text.contains(says), "{thing}: {text}");
     }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_smartphone_comes_before_the_older_phone_and_its_back_mirrors_the_light() {
+    let (code, told) = run(&["things", "3d", "phone"]);
+    let at = |name: &str| told.find(&format!("<thing name=\"{name}\" id=\"{name}\"")).expect(&told);
+    assert!(code == 0 && at("smartphone") < at("phone"), "{told}");
+    let d = temp("smartphone");
+    let f = d.join("a.html");
+    let back = |angle: i32| {
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s" style="padding:0px"><world light="studio" finish="filmed" background="#d9dce2" style="position:absolute;inset:0px"><thing name="smartphone" id="p" turn="0 180 0"/><shot on="p" angle="{angle}" height="6" fill="0.9" still/></world></scene></film>"##)).unwrap();
+        let png = d.join("a.png");
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let p = image::open(&png).unwrap().to_rgba8();
+        light_of(p.get_pixel(p.width() / 2, p.height() * 6 / 10))
+    };
+    let (dark, lit) = (back(0), back(-20));
+    assert!(lit > dark + 200, "the lamp is seen in the glass from one side only: {dark} {lit}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -19590,6 +19610,7 @@ fn a_thin_thing_that_turns_never_shows_only_its_edge() {
         let film = std::fs::read_to_string(d.join("a.html")).unwrap();
         let turn = film.split(&format!("id=\"{id}\"")).nth(1).and_then(|t| t.split(" turn=\"0 {").nth(1)).and_then(|t| t.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).expect(&film);
         assert!(turn > -50.0, "{turn} {film}");
+        assert!(id != "phone" || film.contains("<thing name=\"smartphone\" id=\"phone\"") && !film.contains("<thing name=\"phone\""), "{film}");
         assert!(!film.contains("data-stand-in") && !film.contains("data-empty"), "a part of the thing is no thing of its own: {film}");
         let first = film.lines().find(|l| l.trim_start().starts_with("<shot")).unwrap();
         assert_eq!(first.contains(" move=\"orbit\"") && first.contains(" fill=\"0.86\"") && first.contains(" clear=\"top\""), ["surfboard", "phone"].contains(&id), "{first}");
