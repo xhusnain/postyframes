@@ -24833,3 +24833,17 @@ fn a_draft_lets_a_person_dive_for_a_thing_and_fall() {
     let fell = draft("A 3D film, 8 seconds, 16:9. A chair stands in a room. A man walks to the chair, then he slips and falls. Text: Take care.");
     assert!(fell.contains(", fall "), "{fell}");
 }
+
+#[test]
+fn a_time_made_for_one_thing_and_read_by_another_stays_written() {
+    for (n, seen) in ["On a kitchen counter there is a bird and a menu-board. The bird spins. The menu-board lifts out.", "A bird stands on a table beside a menu-board. When the bird lands, the menu-board floats up."].into_iter().enumerate() {
+        let d = temp(&format!("read-by-another{n}"));
+        let (b, f) = (d.join("brief.md"), d.join("f.html"));
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Blue Star\n- **Shape:** Portrait (1080x1920). **Length:** 6 seconds.\n- **On-screen words, in order:** \"Hello\" / \"Blue Star\"\n- **Mood:** Playful\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let checked = run(&["check", f.to_str().unwrap()]).1;
+        assert!(!checked.contains("is not known"), "{seen}\n{checked}\n{}", std::fs::read_to_string(&f).unwrap());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+}
