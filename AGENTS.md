@@ -140,6 +140,7 @@ Then make a short film of your own. What confuses you there is worth an issue: y
 | `tools/skin/`, `assets/skin.bin` | the folds, nails and tones of the 3D hand, painted by calculation onto the shape in `assets/palm.bin`. `python3 tools/skin/pack.py` rebuilds the file (numpy, scipy and Pillow) |
 | `tools/part.py` | builds all tests and runs one share of them, for the machines on GitHub |
 | `tools/near.py`, `tools/spread.py` | run only the tests whose names hold your words: here, or spread over several GitHub machines |
+| `.github/browsers/`, `.github/workflows/browsers.yml` | draws films with the web player in Safari, Firefox and Chrome and compares each picture with `still` |
 | `tests/cli.rs` | nearly all tests, run through the real program |
 | `GUIDE.md` | the manual that agents read before they write a film |
 
