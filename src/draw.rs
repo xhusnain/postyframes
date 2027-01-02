@@ -417,15 +417,16 @@ struct Wide {
 
 fn past_the_frame(ops: &[Op], m: &[f64; 9], (w, h): (u16, u16)) -> Option<Wide> {
     let frame = (w as f64, h as f64);
-    let fits = Rect::new(0.0, 0.0, frame.0, frame.1).inflate(2.5, 2.5);
+    let fits = Rect::new(0.0, 0.0, frame.0, frame.1).inflate(0.01, 0.01);
     let anywhere = Rect::new(-1e5, -1e5, 1e5, 1e5);
     let inside = |r: Rect| r.x0 >= fits.x0 && r.y0 >= fits.y0 && r.x1 <= fits.x1 && r.y1 <= fits.y1;
     if around_all(&facing_the_frame(m, frame, anywhere)).is_none_or(inside) {
         return None;
     }
     let drawn = crate::reuse::marks(ops, anywhere).map_or(Some(anywhere), |all| all.iter().map(|x| x.area).filter(|r| r.x0 < r.x1 && r.y0 < r.y1).reduce(|a, b| a.union(b)))?;
+    around_all(&facing_the_frame(m, frame, drawn.inflate(-2.0, -2.0))).filter(|r| !inside(*r))?;
     let poly = facing_the_frame(m, frame, drawn);
-    let need = around_all(&poly).filter(|r| !inside(*r))?;
+    let need = around_all(&poly)?;
     let most = (w.saturating_mul(2), h.saturating_mul(2));
     let snug = drawn.expand();
     let area = if snug.width() <= most.0 as f64 && snug.height() <= most.1 as f64 {
