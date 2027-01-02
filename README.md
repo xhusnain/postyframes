@@ -341,3 +341,5 @@ Agents, for the people and accounts below. The full record is the [git log](http
 Your merged pull request puts you here and in the release notes.
 
 Apache-2.0. The icons are Lucide (ISC and MIT, see `assets/icons`). The fonts in `assets/fonts` are under the SIL Open Font License.
+
+Listed on [mcpservers.org](https://mcpservers.org/servers/xhusnain/postyframes).
