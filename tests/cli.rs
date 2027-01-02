@@ -22859,6 +22859,40 @@ fn a_hand_in_a_world_says_what_is_wrong_and_when_its_arm_ends_in_the_picture() {
 }
 
 #[test]
+fn the_skin_of_a_hand_in_a_world_has_folds_and_redder_fingertips() {
+    let d = temp("palm-skin");
+    let f = d.join("f.html");
+    let seen = |way: &str, skin: &str, side: &str| {
+        std::fs::write(&f, format!(r##"<film width="640" height="640" fps="30"><scene duration="2s"><world light="day" finish="filmed" fov="26" camera="0 0.66 1.9" look="0 0.66 0" style="position:absolute;inset:0"><hand skin="{skin}" side="{side}"/></world></scene></film>"##)).unwrap();
+        let png = d.join("p.png");
+        let (code, text, _) = drawn_by(way, &["still", f.to_str().unwrap(), "--at", "1", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(&png).unwrap().to_rgb8()
+    };
+    let red = |p: &image::RgbImage, x: u32, y: u32| {
+        let sum = |c: usize| (x - 6..x + 6).flat_map(|x| (y - 6..y + 6).map(move |y| (x, y))).map(|(x, y)| p.get_pixel(x, y)[c] as f64).sum::<f64>();
+        sum(0) / sum(1)
+    };
+    for (skin, side) in [("2", "right"), ("5", "right"), ("2", "left")] {
+        let p = seen("processor", skin, side);
+        let on = |x: u32, y: u32| { let c = p.get_pixel(x, y); c[0] as i32 > c[2] as i32 + 15 };
+        let light = |x: u32, y: u32| p.get_pixel(x, y).0.iter().map(|v| *v as f64).sum::<f64>();
+        let hand: Vec<(u32, u32)> = (0..640).flat_map(|x| (6..394).map(move |y| (x, y))).filter(|(x, y)| on(*x, *y)).collect();
+        let folds = hand.iter().filter(|(x, y)| on(*x, y - 6) && on(*x, y + 6) && light(*x, *y) * 1.1 < light(*x, y - 6).min(light(*x, y + 6))).count();
+        assert!(folds * 100 > hand.len() * 2, "{skin} {side}: {folds} of {} dots lie in a fold", hand.len());
+        if side == "right" && skin == "2" {
+            assert!(red(&p, 294, 85) > red(&p, 294, 146) + 0.02, "tip {:.3}, finger {:.3}", red(&p, 294, 85), red(&p, 294, 146));
+        }
+        for way in ["chip", "shared"] {
+            let other = seen(way, skin, side);
+            let mean = other.as_raw().iter().zip(p.as_raw()).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / p.as_raw().len() as f64;
+            assert!(mean < 0.5, "{way} {skin} {side}: mean {mean}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_hand_closes_around_what_stands_inside_it() {
     let d = temp("palm-hold");
     let s = |n: &str| d.join(n).to_str().unwrap().to_string();

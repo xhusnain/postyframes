@@ -4208,8 +4208,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                 Some(v) => crate::style::color(v).map(|c| c.components).map_err(|m| format!("{place} skin: {m}"))?,
                 None => [0.75, 0.57, 0.48, 1.0],
             };
-            let px = crate::palm::toned([skin[0], skin[1], skin[2]]);
-            mesh.mats[0].texture = Some(std::sync::Arc::new(Tex { w: crate::palm::TONED.0, h: crate::palm::TONED.1, px: Ink::small(std::sync::Arc::new(px), [1.0; 3]), a: None }));
+            crate::palm::dress(&mut mesh.mats[0], [skin[0], skin[1], skin[2]]);
         }
         let disc = g("shape") == Some("disc");
         let (mut live, mut shows) = (None, None);
@@ -4387,6 +4386,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         let shine = match g("shine") {
             None if glass.is_some() => Some(0.95),
             Some(v) => Some(v.parse::<f32>().map_err(|_| format!("{place} shine=\"{v}\" is a number from 0 to 1"))?.clamp(0.0, 1.0)),
+            None if palm.is_some() => None,
             None if sea.is_some() => Some(0.55),
             None if tag == "mesh" => Some(match skin {
                 Some(Skin::Crust) => 0.12,
