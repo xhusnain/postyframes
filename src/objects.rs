@@ -45,7 +45,7 @@ const SEEN: &[(&str, &str)] = &[
     ("golf-ball-a01", "golf ball"), ("vending-machine", "vending machine"), ("kitchen-stove", "stove,cooker"), ("kitchen-microwave", "microwave"), ("bathtub", "bathtub"), ("tool-axe", "axe"), ("radio-furniture", "radio"), ("pancakes", "pancake"), ("taco", "taco"),
     ("muffin", "muffin"), ("pumpkin-food", "pumpkin"), ("television-modern", "television,tv"), ("beer-bottle-n01", "beer bottle"), ("gin-bottle-a01", "gin bottle"),
 ];
-const BEST: &[(&str, &str)] = &[("mug", "dishware-mug-coffee-b01")];
+const BEST: &[(&str, &str)] = &[("mug", "mug-white")];
 const NOSED: &[&str] = &["train-locomotive"];
 const BEASTS: &[&str] = &["horse", "pony", "bison", "buffalo", "sheep", "goat", "shark", "whale", "dolphin", "snake", "spider", "frog", "dinosaur", "dragon", "duck", "wolf", "camel", "donkey", "mouse", "rat", "zebra", "llama", "octopus", "turtle"];
 const FOLK: &[&str] = &["farmer", "chef", "doctor", "nurse", "teacher", "waiter", "dancer", "runner", "child", "baby", "wizard", "warrior"];
@@ -505,8 +505,8 @@ fn finest(words: &str, hues: &[String]) -> Option<&'static Object> {
     Some(same).filter(fits).or_else(|| made().filter(|o| o.seen.split(',').any(|w| w.rsplit(' ').next() == Some(last.as_str()))).find(fits))
 }
 
-fn swapped(tag: &str, o: &Object, long: f32) -> String {
-    let kept: String = crate::tree::attrs(tag).into_iter().filter(|(k, _)| !["name", "colors", "scale"].contains(&k.as_str())).map(|(k, v)| format!(" {k}=\"{v}\"")).collect();
+fn swapped(tag: &str, o: &Object, long: f32, gone: &[&str]) -> String {
+    let kept: String = crate::tree::attrs(tag).into_iter().filter(|(k, _)| !["name", "colors", "scale"].contains(&k.as_str()) && !gone.contains(&k.as_str())).map(|(k, v)| format!(" {k}=\"{v}\"")).collect();
     format!("<thing name=\"{}\"{kept} scale=\"{}\"/>", o.name, number(long))
 }
 
@@ -515,7 +515,7 @@ pub fn polished(brief: &str, film: String, hue: &dyn Fn(&str) -> bool) -> (Strin
     let solids = crate::things::solids();
     let (mut out, mut seen, mut now) = (vec![], vec![], film.clone());
     for tag in film.split("<thing ").skip(1).filter_map(|t| t.split('>').next()) {
-        let Some(s) = value(tag, "name").and_then(|n| solids.iter().find(|s| s.name == n && s.joints.is_empty())) else { continue };
+        let Some(s) = value(tag, "name").and_then(|n| solids.iter().find(|s| s.name == n)) else { continue };
         if seen.contains(&s.name) || tag.contains("does=") || tag.contains("path=") || tag.matches('"').count() % 2 > 0 {
             continue;
         }
@@ -523,7 +523,7 @@ pub fn polished(brief: &str, film: String, hue: &dyn Fn(&str) -> bool) -> (Strin
         let also = |w: &str| s.also.split(' ').any(|a| one(a) == w);
         let find = |fits: &dyn Fn(&str) -> bool| {
             (1..=3).rev().find_map(|n| {
-                told.windows(n).enumerate().filter(|(_, w)| w.last().is_some_and(|w| fits(w))).find_map(|(i, w)| {
+                told.windows(n).enumerate().filter(|(_, w)| w.last().is_some_and(|w| fits(w)) && !(n == 1 && solids.iter().any(|x| x.name != s.name && x.name == w[0]))).find_map(|(i, w)| {
                     let hues: Vec<String> = told[i.saturating_sub(2)..i + n].iter().filter(|w| hue(w)).cloned().collect();
                     finest(&w.join(" "), &hues)
                 })
@@ -534,14 +534,16 @@ pub fn polished(brief: &str, film: String, hue: &dyn Fn(&str) -> bool) -> (Strin
         let at = value(tag, "id").map_or(format!("the {}", s.name), |id| format!("#{id}"));
         let scale = value(tag, "scale").map_or(Some(1.0), |v| v.parse::<f32>().ok());
         let same = s.nose == o.nose;
-        if let Some(k) = scale.filter(|_| o.here() && same) {
-            now = now.replacen(&format!("<thing {tag}>"), &swapped(tag, o, longest(s.name) * k), 1);
+        let moves: Vec<&str> = s.joints.iter().map(|j| j.0).collect();
+        if let Some(k) = scale.filter(|_| o.here() && same && moves.is_empty()) {
+            now = now.replacen(&format!("<thing {tag}>"), &swapped(tag, o, longest(s.name) * k, &[]), 1);
             out.push(format!("{at} is a finished one as in a photo: {}, by {}, already on this computer. Its colours stay as they are ({}). The plain drawn one takes yours: name=\"{}\" without scale", o.title, o.author(), o.colors.replace(' ', ", "), s.name));
         } else {
             let turned = if same { "" } else if o.nose { ", nose to the right" } else { ", front to the camera" };
             let how = if o.here() { "It is on this computer:".to_string() } else { format!("`postyframes fetch object {}`, then", o.name) };
-            let line = scale.map_or(o.sized(longest(s.name)), |k| swapped(tag, o, longest(s.name) * k));
-            out.push(format!("{at} is a plain drawn {}. A finished one looks as in a photo: {}{turned}. {how} {line} in place of {at}", s.name, o.title));
+            let line = scale.map_or(o.sized(longest(s.name)), |k| swapped(tag, o, longest(s.name) * k, &moves));
+            let still = if moves.is_empty() { String::new() } else { format!(" It does not move as the drawn one does ({}).", moves.join(", ")) };
+            out.push(format!("{at} is a plain drawn {}. A finished one looks as in a photo: {}{turned}.{still} {how} {line} in place of {at}", s.name, o.title));
         }
     }
     (now, out)
@@ -885,8 +887,8 @@ mod tests {
     #[test]
     fn retired_objects_are_never_offered_and_still_known_by_name() {
         let gone: Vec<&Object> = SHELF.all.iter().filter(|o| !o.offered()).collect();
-        assert_eq!((gone.len(), offered().count()), (821, 6903));
-        assert!(counts().starts_with("6903 more objects") && counts().contains("92 finished products as in a photo, 2363 real ones by NVIDIA, 4448 low-poly by Kenney, 155 of them animated"), "{}", counts());
+        assert_eq!((gone.len(), offered().count()), (821, 6913));
+        assert!(counts().starts_with("6913 more objects") && counts().contains("102 finished products as in a photo, 2363 real ones by NVIDIA, 4448 low-poly by Kenney, 155 of them animated"), "{}", counts());
         assert!(LABELLED.iter().all(|n| gone.iter().any(|o| o.name == *n)));
         assert_eq!(picks("a bottle of ketchup").iter().map(|p| p.1.name).collect::<Vec<_>>(), ["ketchup-c01"]);
         for (i, o) in gone.iter().enumerate() {
@@ -945,14 +947,14 @@ mod tests {
             assert!(words.split(',').all(|w| o.seen.split(',').any(|s| s == w)), "{name}");
         }
         assert!(BEST.iter().all(|b| offered().any(|o| o.name == b.1)));
-        assert_eq!(special("mug").map(|m| m.1.name), Some("dishware-mug-coffee-b01"));
+        assert_eq!(special("mug").map(|m| m.1.name), Some("mug-white"));
         assert_eq!(closer("train").map(|o| (o.name, o.nose)), Some(("train-locomotive", true)));
     }
 
     #[test]
     fn finished_products_have_a_source_a_credit_and_a_name_of_their_own() {
         let all: Vec<&Object> = SHELF.all.iter().filter(|o| !o.files.is_empty()).collect();
-        assert_eq!((all.len(), FINISHED.lines().count()), (92, 92));
+        assert_eq!((all.len(), FINISHED.lines().count()), (102, 102));
         let hosts = ["https://dl.polyhaven.org/", "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/", "https://raw.githubusercontent.com/KhronosGroup/", "https://huggingface.co/datasets/allenai/objaverse/resolve/"];
         for o in &all {
             assert!(SHELF.all.iter().filter(|x| x.name == o.name).count() == 1 && crate::things::solids().iter().all(|s| s.name != o.name), "{}", o.name);
@@ -964,7 +966,15 @@ mod tests {
         assert_eq!(finest("Running shoes", &[]).unwrap().name, "sneaker-blue");
         let (film, said) = polished("A sneaker lands on the floor", r##"<thing name="sneaker" id="shoe" pos="0 0 0"/>"##.into(), &|w| ["green", "orange"].contains(&w));
         assert!(film.contains("name=\"sneaker\"") && said.len() == 1 && said[0].contains("fetch object sneaker-blue") && said[0].contains("in place of #shoe"), "{said:?}");
-        assert!(polished("Coffee runs into a cup", r##"<thing name="cup" id="cup" pos="0 0 0"/>"##.into(), &|w| ["green", "orange"].contains(&w)).1.is_empty());
+        let drawn = r##"<thing name="cup" id="cup" pos="0 0 0" fill="0.5"/>"##;
+        let (film, said) = polished("Coffee runs into a cup", drawn.into(), &|w| w == "red");
+        assert!(film == drawn && said.len() == 1 && said[0].contains("fetch object mug-white") && said[0].contains("does not move as the drawn one does (fill)") && !said[0].contains("fill=\""), "{said:?}");
+        let offer = |brief: &str, name: &str| polished(brief, format!(r#"<thing name="{name}" id="it" pos="0 0 0"/>"#), &|w| w == "red").1.join(" ");
+        assert!(offer("A red mug steams", "cup").contains("fetch object mug-red"));
+        assert!(offer("A car drives by", "car").contains("fetch object sedan-silver") && offer("A red car waits", "car").contains("fetch object sedan-red"));
+        assert!(offer("A dropper bottle of serum", "dropper-bottle").contains("fetch object serum-bottle-orange"));
+        assert!(offer("A pump bottle by the sink", "pump-bottle").contains("fetch object soap-pump-orange"));
+        assert!(offer("The winner lifts the cup", "trophy").is_empty() && offer("A car on the road", "tyre").is_empty() && offer("A cup to go", "takeaway-cup").is_empty());
         let chair = |brief: &str| polished(brief, r##"<thing name="armchair" id="armchair" pos="0 0 0"/>"##.into(), &|w| ["green", "orange"].contains(&w)).1.join(" ");
         assert!(chair("A green armchair").contains("armchair-green-velvet") && chair("An armchair").contains("armchair-navy") && chair("An orange armchair").is_empty());
     }

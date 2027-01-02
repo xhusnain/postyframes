@@ -9894,6 +9894,8 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     assert!(!checked.contains("out-of-reach"), "{checked}");
     let (_, film) = drafted("A postman stops in front of a yellow mailbox. A house stands behind it. The postman opens the box.");
     assert!(!film.contains("cardboard-box") && film.contains("<person id=\"postman\""), "{film}");
+    let (said, film) = drafted("A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. The drawer of the register slides open.");
+    assert!(film.contains("<person id=\"boy\"") && film.contains("<person id=\"shopkeeper\"") && !film.contains("data-empty=\"shopkeeper\"") && !film.contains("Empty place. Meant as"), "{said}\n{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
     assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);
@@ -22213,7 +22215,7 @@ fn a_figure_in_a_world_puts_its_hands_and_feet_where_it_is_told_from_every_side(
     assert!(twice.pixels().filter(|p| p[0] > 180 && p[1] < 110 && p[2] < 80).count() > 1500);
     for (inner, say) in [
         (r##"<person right-hand="#cap"/>"##, "#cap is not a thing in this world"),
-        (r##"<person does="wave"/>"##, "say where the hands and feet go"),
+        (r##"<person does="wave"/>"##, "say where they stand: goes="),
         (r##"<person look="punk"/>"##, "There are: short, long, bun"),
         (r##"<person face="smile, wow"/>"##, "needs its time"),
         (r##"<person rihgt-hand="0 1 0"/>"##, "right-hand"),
