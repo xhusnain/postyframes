@@ -3951,6 +3951,25 @@ fn a_wall_of_equal_panels_is_a_ground_for_words_and_what_hangs_on_it_is_named() 
 }
 
 #[test]
+fn a_shot_on_a_person_keeps_hands_and_feet_in_the_picture() {
+    let d = temp("whole-person");
+    let f = d.join("f.html");
+    let said = |who: &str, on: &str, extra: &str| {
+        std::fs::write(&f, format!(r##"<film width="540" height="960" fps="10"><scene id="main" duration="5s"><world light="day" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#a9c48e"/><mesh shape="box" size="1 1 1" pos="-9 0.5 -9" color="#F2B636"/><person id="ana" size="2.3" {who}/>{extra}<shot on="{on}" angle="-20" height="6" fill="0.84"/><shot at="2.5s" on="{on}" move="approach" by="20" angle="20" height="8" fill="0.97"/></world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let cut = |said: &str| said.lines().filter(|l| l.contains("is cut off")).map(str::to_string).collect::<Vec<_>>();
+    for who in [r#"pos="0 0 0""#, r#"pos="0 0 0" right-hand="-0.6 2.1 0.2""#, r#"goes="-1 0 0, 1 0 0 at 1s for 2s""#] {
+        let text = said(who, "ana", "");
+        assert!(text.contains(" 0 errors") && cut(&text).is_empty(), "{who}\n{text}");
+    }
+    assert!(!cut(&said(r#"pos="0 0 0""#, "ana-body", "")).is_empty(), "a shot on the body alone still leaves the legs out");
+    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 2 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 1.1 0" color="#F2B636"/>"##;
+    assert!(cut(&said(r#"pos="0 0 0""#, "bot", other)).iter().any(|l| l.contains("bot-left-leg")), "only a <person> brings its limbs along");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_person_walks_steps_onto_things_and_sits_with_feet_and_hands_in_place() {
     let dir = std::env::temp_dir().join("pf-person-goes");
     std::fs::create_dir_all(&dir).unwrap();
@@ -4636,7 +4655,7 @@ fn product_objects_move_their_joints() {
         ("espresso-machine", "pour", "0", "0.6"), ("yoga-mat", "unroll", "0", "1"), ("basketball", "spin", "0", "60"), ("tennis-racket", "hit", "0", "1"), ("pet-bowl", "fill", "0", "1"),
         ("dog", "look", "-40", "40"), ("turntable", "play", "0", "1"), ("microphone", "tilt", "-20", "40"), ("loudspeaker", "beat", "0", "1"), ("credit-card", "spin", "0", "60"),
         ("piggy-bank", "coin", "0", "1"), ("watering-can", "tilt", "0", "1"), ("sunflower", "grow", "0.2", "1"), ("drone", "spin", "0", "60"), ("game-controller", "play", "0", "0.25"),
-        ("teddy-bear", "wave", "0", "1"), ("globe", "spin", "0", "90"), ("pizza", "slice", "0", "1"),
+        ("teddy-bear", "wave", "0", "1"), ("globe", "spin", "0", "90"), ("pizza", "slice", "0", "1"), ("burger", "stack", "0", "1"),
     ] {
         assert!(shot(&format!("\"{name}\" {joint}=\"{from}\"")) != shot(&format!("\"{name}\" {joint}=\"{to}\"")), "{name}: {joint} changes nothing");
     }
@@ -9814,15 +9833,22 @@ fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() 
     let first: f64 = late.split(" lands=\"").nth(1).and_then(|l| l.split(['s', '"']).next()?.parse().ok()).unwrap();
     assert!(first <= 1.0, "{late}");
     assert!(at(&late, "gift")[2] < -0.3 && at(&late, "glass")[2] > -0.3, "{late}");
+    let built = drafted("A burger builds itself on a wooden board: bottom bun, patty, cheese, tomato and top bun drop one after another. A glass of cola stands next to the board.");
+    assert!(built.contains(" stack=\"{stack_up}\"") && !built.contains(" lands=\""), "{built}");
     let empty = drafted("A conveyor belt hums. A lamp stands next to the belt and a suitcase behind it.");
     let shot = empty.lines().find(|l| l.trim_start().starts_with("<shot ")).unwrap();
     assert!(shot.contains("lamp") && shot.contains("suitcase"), "{empty}");
+    let falls = drafted("A conveyor belt hums beside a lamp. The camera moves closer. Then a cardboard box lands on the floor. The lamp lights up. The camera stays.");
+    assert!(falls.lines().filter(|l| l.trim_start().starts_with("<shot ")).all(|l| !l.contains("on=\"belt\"")), "no shot looks at the empty place alone\n{falls}");
     let garden = drafted("A watering can stands on a garden path beside a wooden fence. The can tilts and pours.");
     assert!(garden.contains("<set name=\"meadow\""), "{garden}");
     let cafe = drafted("A green bicycle leans by the road. A cafe table with two chairs stands in front of a tree.");
     assert!(!cafe.contains("<set name=\"cafe-table\""), "{cafe}");
     let indoors = drafted("A cup of coffee steams on a cafe table. A book lies next to the cup.");
     assert!(indoors.contains("<set name=\"cafe-table\""), "{indoors}");
+    let bloom = drafted("A girl holds a watering can over a flower pot. Water falls into the pot, and then a sunflower grows out of it.");
+    let (pot, flower) = (at(&bloom, "pot"), at(&bloom, "sunflower"));
+    assert!((pot[0] - flower[0]).abs() < 0.1 && (pot[2] - flower[2]).abs() < 0.1 && flower[1] > 0.3, "the flower grows in its pot\n{bloom}");
     let woods = drafted("A fox runs through a forest and jumps over a log. Behind the log is a tent with a campfire in front of it. An owl sits on a branch above the tent.");
     let (log, tent, fire, owl) = (at(&woods, "log"), at(&woods, "tent"), at(&woods, "campfire"), at(&woods, "owl"));
     assert!(tent[2] < log[2] - 0.5 && fire[2] > tent[2] + 0.5 && owl[1] > 0.8 && (owl[0] - tent[0]).abs() < 0.1, "{woods}");

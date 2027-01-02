@@ -107,10 +107,15 @@ struct Leg {
 }
 
 const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car", "van", "truck", "bus", "bicycle", "sneaker", "shopping-cart", "airplane", "sailboat", "deck-chair"];
-const OWN: [&str; 27] = ["cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
+const OWN: [&str; 28] = ["sunflower", "cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
+const LAYERS: [&str; 11] = ["burger", "cheeseburger", "hamburger", "bun", "buns", "patty", "cheese", "tomato", "lettuce", "layer", "layers"];
 const HOLDS: [&str; 2] = ["table", "stool"];
 const BOATS: [&str; 6] = ["sailboat", "ferry", "boat", "rowing-boat", "canoe", "kayak"];
+fn builds(low: &str) -> bool {
+    told(low, &["builds itself", "builds up", "one after another", "layer by layer", "stacks itself", "stacks up", "comes together"])
+}
+
 fn before_it(words: &[String]) -> bool {
     let Some(k) = words.iter().rposition(|w| w == "front") else { return false };
     let after = &words[k + 1..];
@@ -1098,6 +1103,10 @@ impl Stage<'_> {
             }
         }
         if !ties.is_empty() {
+            for t in ties.iter().filter(|t| t.how == crate::stands::Where::Inside) {
+                let wide = self.cast[t.to].size[0] * self.cast[t.to].k;
+                self.cast[t.who].k = (wide * 0.95 / self.cast[t.who].size[0]).clamp(0.3, 1.0);
+            }
             let mut spots: Vec<crate::stands::Spot> = self.cast.iter().map(|a| crate::stands::Spot { at: a.at, size: a.size.map(|v| v * a.k) }).collect();
             crate::stands::put(&mut spots, &ties, room);
             for t in &ties {
@@ -1126,6 +1135,7 @@ impl Stage<'_> {
         let all = crate::stands::around(&crate::stands::told(seen, &named), hero);
         let fits = |t: &crate::stands::Tie| match t.how {
             crate::stands::Where::On => self.cast[t.to].raw.is_some() || ["cardboard-box", "book", "gift", "suitcase"].contains(&self.cast[t.to].kind.as_str()),
+            crate::stands::Where::Inside => ["sunflower", "bouquet"].contains(&self.cast[t.who].kind.as_str()) && self.cast[t.to].kind == "pot",
             crate::stands::Where::Above => self.cast[t.who].raw.is_some() || ["bird", "balloon", "airplane", "kite", "drone", "rocket", "cloud", "star", "helicopter"].contains(&self.cast[t.who].kind.as_str()),
             _ => true,
         };
@@ -1291,6 +1301,15 @@ impl Stage<'_> {
             subject = met.iter().map(|m| m.1).find(|h| tyre(&self.cast[*h].kind).is_some());
         }
         let behind = subject.is_some() && met.first().is_some_and(|m| all[..m.0].iter().any(|w| ["behind", "beside", "near", "under", "above"].contains(&w.as_str())));
+        if let Some(h) = self.cast.iter().position(|a| a.kind == "burger").filter(|_| builds(&self.ask.seen.to_lowercase()) && all.iter().any(|w| LAYERS.contains(&w.as_str()))) {
+            if !self.did.iter().any(|d| d == "stacks") {
+                self.did.push("stacks".into());
+                let from = a.max(0.3);
+                let go = self.beat("stack_up", from, (from + 3.2).min(self.ask.main - 1.2).max(from + 1.2));
+                self.joint(h, &["stack"], go);
+            }
+            return Some(h);
+        }
         if subject.is_none() && stranger(&all, chess) || (subject.is_none() || behind) && outsider(&all, chess) {
             self.strange.push(clause.trim().to_string());
             return None;
@@ -2220,12 +2239,12 @@ pub fn build(ask: &Ask) -> Made {
     let second = pair.and_then(|j| s.cast[j].fall.as_ref().map(|f| (s.cast[j].id.clone(), f.1)));
     let boxed_in = s.cast.iter().any(|a| a.kind == "pizza-box");
     let next = s.next() && !views.iter().any(|v| v.0 > 1 && v.0 + 1 < n);
-    let opening = s.opening(up, pair, next).filter(|_| !ride);
+    let empty = s.cast[hero].raw.is_some() && s.cast[hero].kind == "hero";
+    let opening = s.opening(up, pair, next).filter(|_| !ride && !empty);
     OPENED.set(opening.is_some());
     let first_on = opening.as_ref().map_or(first_on, |o| ids(&o.0));
     let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
     let first_on = beside.map_or(first_on.clone(), |to| format!("{first_on} {to}"));
-    let empty = s.cast[hero].raw.is_some() && s.cast[hero].kind == "hero";
     let waits = empty || s.cast[hero].fall.as_ref().is_some_and(|f| f.1 > 0.9);
     let there: Vec<usize> = stays.iter().copied().filter(|i| *i != hero && s.cast[*i].fall.is_none() && s.cast[*i].from.is_none()).take(3).collect();
     let first_on = if waits && opening.is_none() && first_on == me && !there.is_empty() { ids(&[vec![hero], there.clone()].concat()) } else { first_on };
@@ -2239,6 +2258,7 @@ pub fn build(ask: &Ask) -> Made {
         let far = s.cast.iter().find(|a| what.contains(a.id.as_str()) && a.id != s.cast[hero].id || sentences[*j].to_lowercase().contains(a.id.as_str()) && a.kind == "planet").map(|a| a.id.clone());
         let far = far.map(|f| (f, "approach"));
         let who: Vec<usize> = (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "frame" || heroes.len() > 1 && s.cast[*i].kind == "cup" && heroes.contains(i)).collect();
+        let who = if empty && who == [hero] { [who, stays.iter().copied().filter(|i| *i != hero).take(4).collect()].concat() } else { who };
         let (on, c) = far.unwrap_or((ids(&who), if c == "follow" { "approach" } else { c }));
         mids.push((*t, on, c, h, if place == Place::Terrace { -14.0 } else { 26.0 }));
     }
@@ -2250,6 +2270,8 @@ pub fn build(ask: &Ask) -> Made {
         let who: Vec<usize> = (0..s.cast.len()).filter(|i| heroes.contains(i) || stays.contains(i) && s.cast[*i].from.is_none_or(|f| f < mid + 1.0) && s.cast[*i].kind != "house" && (heroes.contains(i) || s.cast[*i].go[0].is_empty()) && s.cast[*i].said + 1 >= now && s.cast[*i].said <= now + 1).collect();
         let who = if place == Place::Hill { stays.clone() } else if chair { (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "chair").collect() } else if few { stays.clone() } else if s.did.iter().any(|d| d == "rides") || !s.legs.is_empty() { vec![hero] } else { who };
         let who = if empty && who == [hero] { [who, there.clone()].concat() } else { who };
+        let acts = |i: &usize| heroes.contains(i) || s.cast[*i].fall.is_some() || s.cast[*i].grow.is_some() || s.cast[*i].go.iter().any(|g| !g.is_empty());
+        let who: Vec<usize> = if tall && !empty && !chair && !few && place != Place::Hill && who.len() > 2 { who.into_iter().filter(acts).collect() } else { who };
         let mid_at = mid - 0.3;
         mids.push((mid_at, ids(&who), if ride && !s.legs.is_empty() && !few { "follow" } else { "orbit" }, if chair { 9.0 } else if from_above { 34.0 } else if flat { 32.0 } else if matches!(place, Place::Hill | Place::Street) { 3.0 } else { 14.0 }, if place == Place::Street { 14.0 } else { 20.0 }));
         if chair {
