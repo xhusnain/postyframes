@@ -9766,6 +9766,31 @@ fn promises_are_kept_or_broken_with_numbers() {
 }
 
 #[test]
+fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
+    let d = temp("walkon");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |seen: &str| {
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Crumb Lane\n- **Shape:** Square (1080x1080). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Fresh every morning\" / \"Crumb Lane\"\n- **Mood:** Warm\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        (said, std::fs::read_to_string(&f).unwrap())
+    };
+    let (said, film) = drafted("A red bicycle stands in front of a small house. A baker walks up to the bicycle and sits down on it. Then the bicycle rides off to the right.");
+    assert!(said.contains("The baker is a <person>: sits down on #bicycle") && film.contains("<person id=\"baker\" goes=\"") && film.contains(", sit #bicycle at "), "{said}\n{film}");
+    assert!(film.lines().filter(|l| l.contains("<shot ")).all(|l| l.contains("baker")) && film.contains("<expect what=\"#baker\""), "{film}");
+    let house = film.lines().find(|l| l.contains("id=\"house\"")).and_then(|l| l.split("pos=\"").nth(1)?.split('"').next()?.split(' ').next_back()?.parse::<f64>().ok()).unwrap();
+    assert!(house < 0.0, "{film}");
+    let check = run(&["check", f.to_str().unwrap()]).1;
+    assert!(check.contains(" 0 errors") && !check.contains("broken"), "{check}");
+    let (said, film) = drafted("A gift box stands on the floor beside a tree. A small figure walks to the box and climbs onto it.");
+    assert!(said.contains("The figure is a <person>: gets onto #gift") && film.contains("#gift at ") && !film.contains("cardboard-box"), "{said}\n{film}");
+    let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
+    assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn start_writes_causes_and_promises_that_hold() {
     let d = temp("startcause");
     let b = d.join("brief.md");

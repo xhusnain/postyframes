@@ -110,6 +110,12 @@ const LONG: [&str; 15] = ["ferry", "food-truck", "bird", "boot", "scooter", "car
 const OWN: [&str; 27] = ["cup", "pizza", "tree", "pine", "palm", "bush", "house", "campfire", "chess-queen", "chess-king", "chess-pawn", "chess-rook", "chess-bishop", "chess-knight", "chess-board", "plant", "pot", "succulent", "cardboard-box", "burger", "loaf", "apple", "donut", "chair", "table", "stool", "book"];
 
 const HOLDS: [&str; 2] = ["table", "stool"];
+fn before_it(words: &[String]) -> bool {
+    let Some(k) = words.iter().rposition(|w| w == "front") else { return false };
+    let after = &words[k + 1..];
+    after.first().is_some_and(|w| w == "of") && !after.iter().any(|w| ["it", "them", "which", "that"].contains(&w.as_str())) && after.iter().filter(|w| ["a", "an", "the", "its", "two", "three", "some"].contains(&w.as_str())).count() <= 1
+}
+
 const PARTS: [&str; 10] = ["on", "in", "at", "by", "beside", "under", "behind", "below", "near", "floor"];
 
 fn num(v: f64) -> String {
@@ -566,12 +572,13 @@ impl Stage<'_> {
 
     fn cast_all(&mut self, sentences: &[String], chess: bool) {
         let first = |s: &Stage, k: &str| s.cast.iter().any(|a| a.kind == k);
+        let wrapped = sentences.iter().any(|s| words(s).windows(2).any(|w| w[0] == "gift" && one(&w[1]) == "box"));
         for (j, s) in sentences.iter().enumerate() {
             let all = words(s);
             let mut here: Vec<(usize, String)> = vec![];
             for (i, w) in all.iter().enumerate() {
                 let clone = (w == "others").then(|| self.cast.last().map(|a| a.kind.clone())).flatten();
-                let Some(kind) = clone.as_deref().or(known(&one(w), &all, i, chess)) else {
+                let Some(kind) = clone.as_deref().or(known(&one(w), &all, i, chess)).map(|k| if wrapped && k == "cardboard-box" { "gift" } else { k }) else {
                     continue;
                 };
                 let (mut n, extra) = count(&all, i);
@@ -605,6 +612,7 @@ impl Stage<'_> {
                     continue;
                 }
                 let near = all[i.saturating_sub(5)..i].iter().rev().find(|w| ["on", "beside", "front", "below", "behind", "into", "between", "under", "over"].contains(&w.as_str())).cloned().unwrap_or_default();
+                let near = if near == "front" && before_it(&all[i.saturating_sub(5)..i]) { "behind".to_string() } else { near };
                 let had = self.cast.len();
                 for _ in 0..n.min(5) {
                     self.add(kind, j, extra, &near);
@@ -2284,6 +2292,13 @@ pub fn build(ask: &Ask) -> Made {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_something_stands_in_front_of_goes_behind_it() {
+        let front = |t: &str| before_it(&t.split(' ').map(str::to_string).collect::<Vec<_>>());
+        assert!(front("stands in front of a small") && front("in front of its"));
+        assert!(!front("in front of it a") && !front("front of the bicycle a") && !front("on the table a"));
+    }
 
     #[test]
     fn a_short_word_is_never_found_inside_a_longer_one() {
