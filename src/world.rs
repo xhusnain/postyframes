@@ -6459,6 +6459,8 @@ impl World {
                 reach[k] = Some((((side.0 - more).max(0.0) as usize) / ss, (((side.1 + more).max(0.0) as usize) / ss + 1).min(w)));
             }
         }
+        let bent = (w as f32 * 0.04) as usize + 2;
+        let lent = |k: usize| reach[k].map(|(a, b)| if bins[k][1].iter().any(|i| is_lens(&subs[*i as usize])) { (a.saturating_sub(bent), (b + bent).min(w)) } else { (a, b) });
         let panes = reach.iter().any(Option::is_some).then(panes_of);
         let mut behind = vec![[0.0f32; 4]; if panes.is_some() { w * h } else { 0 }];
         type Kept = (Vec<[f32; 4]>, Vec<f32>, Vec<u32>);
@@ -6474,7 +6476,7 @@ impl World {
             vis.fill(u32::MAX);
             solids.clear();
             let mut held_px = vec![((u32::MAX, u32::MAX), ([0.0f32; 3], [0.0f32; 3], 0.0f32)); w];
-            if let Some((a, b, c)) = stash[b0 / band].take_if(|_| again) {
+            if let Some(((a, b, c), (x_from, x_to))) = stash[b0 / band].take_if(|_| again).zip(lent(b0 / band)) {
                 let wide = (x_to - x_from) * ss;
                 for y in 0..sy1 - sy0 {
                     let to = y * bw + x_from * ss..y * bw + x_to * ss;
@@ -7148,7 +7150,7 @@ impl World {
                             behind[y * w + x] = [c[0] / n.max(1e-6), c[1] / n.max(1e-6), c[2] / n.max(1e-6), far];
                         }
                     }
-                    if let Some((a, b)) = reach[b0 / band] {
+                    if let Some((a, b)) = lent(b0 / band) {
                         let size = (b - a) * ss * (sy1 - sy0);
                         let (mut p, mut d, mut v): Kept = (Vec::with_capacity(size), Vec::with_capacity(size), Vec::with_capacity(size));
                         for y in 0..sy1 - sy0 {

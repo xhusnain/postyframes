@@ -9176,6 +9176,23 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
 }
 
 #[test]
+fn a_clear_ball_beside_a_glass_ball_shows_what_is_behind_it_on_both_sides() {
+    let d = temp("clear-beside-glass");
+    let picture = |name: &str, glass: &str| {
+        let (f, png) = (d.join(format!("{name}.html")), d.join(format!("{name}.png")));
+        std::fs::write(&f, format!(r##"<film width="640" height="360" fps="10"><scene duration="1s" style="padding:0px"><world camera="0 1.8 6" look="0 0.6 0" light="studio" style="position:absolute; inset:0px"><mesh shape="plane" size="30 1 30" color="#3a3340"/><mesh shape="box" size="3 1.8 0.1" pos="0 0.9 -1" color="#e86f3c"/>{glass}<mesh shape="sphere" size="1.1" pos="0.7 0.7 0.5" color="#cfe8ff" opacity="0.25" shine="0.95"/></world></scene></film>"##)).unwrap();
+        let (code, text, said) = drawn_by("processor", &["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!((code, said.as_str()), (0, ""), "{text}");
+        image::open(&png).unwrap().to_rgb8()
+    };
+    let (alone, beside) = (picture("alone", ""), picture("beside", r##"<mesh shape="sphere" size="1.3" pos="-0.52 0.7 0.4" color="#ffffff" glass/>"##));
+    let inside = |x: u32, y: u32| (x as f64 - 392.0).hypot(y as f64 - 180.0) < 48.0;
+    let far = alone.enumerate_pixels().filter(|(x, y, a)| inside(*x, *y) && a.0.iter().zip(&beside.get_pixel(*x, *y).0).any(|(a, b)| a.abs_diff(*b) > 24)).count();
+    assert!(far < 100, "{far} pixels inside the clear ball changed when a glass ball was put beside it");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn light_glows_alike_in_a_tall_picture_drawn_in_strips() {
     let d = temp("way-strips");
     let f = d.join("f.html");
