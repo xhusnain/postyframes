@@ -127,8 +127,10 @@ impl World {
         for (who, pixels) in strands.into_iter().zip(pixels) {
             let th = &mut self.things[who];
             if let Some(l) = th.limb.as_mut() {
+                let before = th.mesh.tri.len();
                 l.seen(pixels);
                 th.mesh = super::Mesh { mats: std::mem::take(&mut th.mesh.mats), ..l.mesh(None) };
+                eprintln!("zzcount {pixels} {before} {}", th.mesh.tri.len());
             }
         }
     }
