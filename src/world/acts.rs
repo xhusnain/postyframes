@@ -103,7 +103,7 @@ pub fn rest(act: Act, spot: V3, yaw: f32, tall: f32, hold: Option<[V3; 2]>) -> P
             let hip = add(spot, [0.0, 0.235 * tall, 0.0]);
             let foot = |x: f32, z: f32| add(spot, turn(yaw, mul([x, PALM, z], tall)));
             let b = Body::new(hip, yaw, 9.0, 0.0, tall);
-            Pose { loose: 0.0, ..pose(hip, (yaw, 9.0, 0.0, 0.0), [foot(-0.075, -0.17), foot(0.08, 0.17)], hold.unwrap_or(b.pair([0.15, 0.42, 0.2])), tall) }
+            Pose { loose: 0.0, ..pose(hip, (yaw, 9.0, 0.0, 0.0), [foot(-0.075, -0.17), foot(0.08, 0.17)], within(&b, hold.unwrap_or(b.pair([0.15, 0.42, 0.2]))), tall) }
         }
         Act::Dive => {
             let hip = add(spot, [0.0, DOWN * tall, 0.0]);
