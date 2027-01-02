@@ -37,9 +37,11 @@ jobs:
             z=$(date +%s)
             timeout 600 target/release/postyframes start measure/b/$n.md -o /tmp/$n.html > /dev/null 2> /tmp/$n.err || true
             echo "$n $(( $(date +%s) - z )) s" >> seen/secs.txt
-            grep -E '^(T film:read|T physics|T loft:prove|T plot:settle|R|S|G|M) ' /tmp/$n.err > seen/$n.steps.txt
+            grep -E '^(T film:read|T physics|T loft:prove|T plot:settle|R|S|G|M) ' /tmp/$n.err > seen/$n.steps.txt || true
+            tail -c 600 /tmp/$n.err > seen/$n.tail.txt
           done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: seen
           path: seen
