@@ -1024,6 +1024,7 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     let wishes = past::text(Path::new(file)).map(|t| past::whole(Path::new(file), &t)).unwrap_or_default();
     let all = found::find(&film, file, src.as_deref(), &wishes, true, None);
     memo::close();
+    let close = all.close;
     let (list, fine, took, sheet, line, kept, promised, aside) = (all.told(), all.fine, all.took, all.sheet, all.line, all.kept, film.pledges.len(), all.aside.into_iter().chain(all.unread));
     let n = (film.dur * film.fps as f64).round();
     let times = render::moments(&film);
@@ -1044,6 +1045,9 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     let doubts = doubt::lines(&doubt::ask(&film, Path::new(file), &list, true));
     let errors = list.iter().filter(|p| p.error).count();
     let head = format!("{file}: {n} frames checked in {took:.0} ms, film length {:.2} s", film.dur);
+    if !json {
+        close::line(&list, close).iter().for_each(|l| println!("{l}"));
+    }
     if number {
         numbered(&list);
         println!("{head}: {errors} error{}, {} warning{}", if errors == 1 { "" } else { "s" }, list.len() - errors, if list.len() - errors == 1 { "" } else { "s" });
@@ -1960,7 +1964,7 @@ fn run() -> Result<bool, String> {
             film::room_for(Path::new(out))?;
             std::fs::write(out, &film).map_err(|e| format!("can't write {out}: {e}"))?;
             past::start(Path::new(out), Path::new(file));
-            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{}{offer}", if solid { recipe::told(brief::section(&text, pick)?.as_ref(), &film) } else { String::new() });
+            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{}{offer}", if solid { close::plaque(&film) + &recipe::told(brief::section(&text, pick)?.as_ref(), &film) } else { String::new() });
             if !open.is_empty() {
                 let more = open.len().saturating_sub(12);
                 let _ = writeln!(text_out, "  Numbers and addresses of the brief that are not on screen: {}{}. start places only words in quotation marks or after `Words:`, so add what the film should say.", open.iter().take(12).map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });

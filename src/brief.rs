@@ -963,7 +963,7 @@ fn world_start(part: &str, brand: &str, (w, h): (f64, f64), dur: f64, close: f64
     }
     let broad = if made.left { format!("; width: {}px", (wide + w * 0.025).round()) } else { String::new() };
     let room = if tag.is_some() { format!("; height: {}px", (high * 0.68).round()) } else { String::new() };
-    film += &format!("    <h1 id=\"name\" class=\"word\" fit=\"{}\" at=\"{}\" style=\"animation: rise 0.4s soft both{room}{broad}\">{}</h1>\n", if tag.is_none() && title.contains(' ') && title.chars().count() > if tall { 11 } else if broad.is_empty() { usize::MAX } else { 8 } { 2 } else { 1 }, if body.is_empty() { format!("{main:.1}s") } else { format!("#words{} leaves", body.len()) }, safe(title));
+    film += &format!("    <h1 id=\"name\" class=\"word\" fit=\"{}\" at=\"{}\" style=\"animation: rise 0.4s soft both{room}{broad}\">{}</h1>\n", if tag.is_none() && title.contains(' ') && if tall { title.chars().count() > 11 } else if broad.is_empty() { crate::close::larger_on_two(title, wide, high) } else { title.chars().count() > 8 } { 2 } else { 1 }, if body.is_empty() { format!("{main:.1}s") } else { format!("#words{} leaves", body.len()) }, safe(title));
     if !body.is_empty() {
         plot.causes.push((format!("#words{} leaves", body.len()), format!("{main:.1}s")));
     }

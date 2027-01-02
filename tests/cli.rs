@@ -24367,6 +24367,37 @@ fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_t
 }
 
 #[test]
+fn check_says_what_is_wrong_at_the_close_before_the_rest() {
+    let d = temp("closefirst");
+    let f = d.join("f.html");
+    let see = |at: &str| {
+        std::fs::write(&f, format!(r##"<film width="1000" height="1000"><style>h1, p {{ position: absolute; margin: 0; left: 100px; width: 800px; color: #fff; line-height: 1 }} h1 {{ top: 300px; font-size: 180px }} p {{ top: 100px; font-size: 14px }} .o {{ position: absolute; left: 300px; top: 700px; width: 400px; height: 200px; background: #e83 }}</style><scene duration="8s" camera="1.06" style="background: #123"><div class="o"></div><p until="4s">Fresh from the press each morning</p><h1 at="{at}">Brinkberry Soda</h1></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let told = see("7.1s");
+    let at = |what: &str| told.find(what).unwrap_or_else(|| panic!("{what}\n{told}"));
+    assert!(at("The close, from 7.1 s on") < at("warning late-close") && at("warning late-close") < at("warning too-small"), "{told}");
+    assert!(!see("5s").contains("The close, from"), "{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_3d_draft_closes_on_a_large_name_and_brings_a_plaque_for_it() {
+    let d = temp("plaque");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    std::fs::write(&b, "# Brief\nEach film is a real 3D scene.\n\n## 1. Oxenby Careful Movers (removals)\n- **Shape:** Square (1080x1080). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Precious cargo?\" / \"Oxenby Careful Movers\"\n- **Mood:** Warm\n- **Colours:** Blue (#1f3f78), cream (#f4eee0), red (#b3241b)\n- **What is seen and moves:** A mug stands on a desk beside a laptop. Steam rises from the mug. The camera comes closer and holds for the close.\n").unwrap();
+    let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+    let film = std::fs::read_to_string(&f).unwrap();
+    let name = film.lines().find(|l| l.contains("id=\"name\"")).unwrap();
+    assert!(code == 0 && name.contains("fit=\"2\""), "{name}\n{said}");
+    let look = said.split("give it a plaque, in its style: ").nth(1).and_then(|l| l.lines().next()).unwrap_or_else(|| panic!("{said}"));
+    std::fs::write(&f, film.replace(name, &name.replace("style=\"", &format!("style=\"{look}; ")))).unwrap();
+    let (_, told) = run(&["check", f.to_str().unwrap()]);
+    assert!(["bar-over-3d", "contrast", "small-close", "words-over-3d", "cut-text", "spills"].iter().all(|c| !told.contains(&format!(" {c} ["))), "{look}\n{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_name_that_comes_too_late_to_be_read_is_named() {
     let d = temp("closing");
     let f = d.join("f.html");

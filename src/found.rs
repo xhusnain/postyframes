@@ -5,6 +5,7 @@ use std::path::Path;
 pub struct Found {
     pub list: Vec<Problem>,
     pub extra: usize,
+    pub close: Option<(f64, f64)>,
     pub quiet: Vec<Problem>,
     pub moments: Vec<Moment>,
     pub reads: Vec<Read>,
@@ -20,9 +21,12 @@ pub struct Found {
 
 impl Found {
     pub fn told(&self) -> Vec<Problem> {
-        let mut out = check::short(self.list[..self.extra].to_vec());
+        let late = |p: &Problem| !crate::close::about(p, self.close);
+        let mut seen = self.list[..self.extra].to_vec();
+        seen.sort_by_key(late);
+        let mut out = check::short(seen);
         out.extend_from_slice(&self.list[self.extra..]);
-        out.sort_by_key(|p| (!p.error, !matches!(p.code, "broken" | "expect")));
+        out.sort_by_key(|p| (!p.error, !matches!(p.code, "broken" | "expect"), late(p)));
         out
     }
 }
@@ -194,5 +198,21 @@ pub fn find(film: &Film, file: &str, src: Option<&str>, wishes: &str, sheet: boo
     list.extend(pace.into_iter().flat_map(|p| p.1).filter(|p| !(told && p.code == "frozen-start")));
     let (sounds, line) = crate::hear::problems(film, file);
     list.extend(sounds);
-    Found { list, extra, quiet, moments: whole.moments, reads: whole.reads, covers: whole.covers, unread: whole.unread, fine, took, sheet: made, line, kept, aside }
+    Found { list, extra, close: whole.close, quiet, moments: whole.moments, reads: whole.reads, covers: whole.covers, unread: whole.unread, fine, took, sheet: made, line, kept, aside }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_concerns_the_close_comes_first_and_is_never_folded_away() {
+        let one = |code: &'static str, a: f64, b: f64| Problem { error: false, code, text: format!("{a}"), place: "main".into(), time: Some((a, b)) };
+        let list: Vec<Problem> = (0..5).map(|i| one("cut-3d", i as f64, i as f64 + 0.5)).chain([one("cut-3d", 8.0, 10.0), one("small-close", 7.5, 7.5), one("crowded", 0.0, 10.0)]).collect();
+        let all = |close| Found { extra: 7, list: list.clone(), close, quiet: vec![], moments: vec![], reads: vec![], covers: vec![], unread: None, fine: true, took: 0.0, sheet: None, line: String::new(), kept: vec![], aside: None }.told();
+        let told = all(Some((7.5, 10.0)));
+        assert!(told[0].code == "small-close" && told[1].code == "cut-3d" && told[1].time == Some((8.0, 10.0)), "{:?}", told.iter().map(|p| (p.code, p.time)).collect::<Vec<_>>());
+        assert!(told.iter().any(|p| p.text.contains("And 3 more like this")) && told.last().is_some_and(|p| p.code == "crowded"));
+        assert!(all(None)[0].time == Some((0.0, 0.5)));
+    }
 }
