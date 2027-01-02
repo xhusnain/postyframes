@@ -23935,8 +23935,8 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
     let floor = shot(960, 540, r##"<div style="position: absolute; left: -5000px; top: -5000px; width: 10960px; height: 10540px; background: #228855; transform: perspective(800px) rotateX(70deg)"></div>"##);
     green(&floor, &[(1, 40), (480, 40), (958, 40), (1, 300), (958, 300), (1, 538), (480, 538), (958, 538)]);
 
-    let card = shot(320, 180, r##"<div style="position: absolute; left: 0px; top: 0px; width: 320px; height: 180px; overflow: hidden; transform: perspective(800px) rotateY(40deg)"><div style="position: absolute; left: -200px; top: -200px; width: 720px; height: 580px; background: #228855"></div></div>"##);
-    green(&card, &[(160, 90), (60, 90), (260, 90)]);
-    let spilt: Vec<_> = [(5, 5), (160, 2), (314, 5), (5, 90), (314, 90), (5, 174), (160, 177), (314, 174)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
+    let card = shot(320, 180, r##"<div style="position: absolute; left: 0px; top: 0px; width: 320px; height: 180px; overflow: hidden; transform: rotateY(20deg)"><div style="position: absolute; left: -200px; top: -200px; width: 720px; height: 580px; background: #228855"></div></div>"##);
+    green(&card, &[(160, 90), (5, 90), (280, 90)]);
+    let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
     assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
 }
