@@ -222,6 +222,13 @@ fn stranger(all: &[String], chess: bool) -> bool {
     all[v.saturating_sub(6)..v - 1].iter().any(|w| ["a", "an", "another", "some"].contains(&w.as_str())) && !OWNED.contains(&head.as_str()) && known(&head, all, v - 1, chess).is_none()
 }
 
+fn boxed(w: &str) -> bool {
+    let w = one(w);
+    w.len() > 3 && w.ends_with("box") && !w.contains('-')
+}
+
+thread_local! { static BOXED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+
 fn outsider(all: &[String], chess: bool) -> bool {
     const VERBS: [&str; 18] = ["slides", "rolls", "falls", "drops", "lands", "glides", "drives", "rides", "hops", "swims", "flies", "lifts", "rises", "drop", "fall", "land", "puts", "places"];
     const BEFORE: [&str; 12] = ["behind", "on", "beside", "near", "next", "under", "above", "in", "inside", "with", "from", "at"];
@@ -278,7 +285,7 @@ pub fn known(w: &str, all: &[String], i: usize, chess: bool) -> Option<&'static 
         "ball" => "beach-ball",
         "box" if next("pizza") || prev("pizza") => "pizza-box",
         "box" if i > 0 && ["toy", "letter", "music", "jewellery", "jewelry", "lunch", "tool", "phone", "telephone", "match", "ballot", "sand", "juice", "money", "flower"].contains(&one(&all[i - 1]).as_str()) => return None,
-        "box" if all.iter().any(|o| one(o).len() > 3 && one(o).ends_with("box")) => return None,
+        "box" if all.iter().any(|o| boxed(o)) || BOXED.get() && !prev("cardboard") && !prev("shipping") => return None,
         "box" | "carton" if next("of") && all.get(i + 2).is_some_and(|o| ["fries", "milk", "eggs", "juice", "chocolates", "popcorn", "noodles", "cream", "matches", "cereal", "pastries"].contains(&o.as_str())) => return None,
         "box" | "carton" | "parcel" => "cardboard-box",
         "pizza" if next("box") => return None,
@@ -1279,6 +1286,9 @@ impl Stage<'_> {
                 None => {}
             }
         }
+        if subject.is_none() && has(&["rides", "cycles", "pedals"]) {
+            subject = met.iter().map(|m| m.1).find(|h| tyre(&self.cast[*h].kind).is_some());
+        }
         let behind = subject.is_some() && met.first().is_some_and(|m| all[..m.0].iter().any(|w| ["behind", "beside", "near", "under", "above"].contains(&w.as_str())));
         if subject.is_none() && stranger(&all, chess) || (subject.is_none() || behind) && outsider(&all, chess) {
             self.strange.push(clause.trim().to_string());
@@ -1863,6 +1873,7 @@ pub fn build(ask: &Ask) -> Made {
     let sentences: Vec<String> = text.split(". ").map(|s| s.trim().trim_end_matches('.').to_string()).filter(|s| s.len() > 3).collect();
     let low = text.to_lowercase();
     let all = words(&low);
+    BOXED.set(all.iter().any(|w| boxed(w)));
     let sees = |k: &[&str]| k.iter().any(|k| all.iter().any(|w| w == k || one(w) == *k));
     let chess = sees(&["chess", "queen", "bishop", "rook", "pawn"]);
     let place = if chess { Place::Board } else if sees(&["beach", "sea", "shore"]) { Place::Beach } else if sees(&["street", "road", "traffic"]) { Place::Street } else if sees(&["forest", "clearing", "pine", "woods", "campsite"]) { Place::Forest } else if sees(&["hill", "valley", "field", "meadow"]) { Place::Hill } else if sees(&["terrace", "balcony", "roof", "rooftop"]) { Place::Terrace } else if sees(&["room", "living-room", "kitchen", "wall", "bedroom", "hallway"]) && !sees(&["desk"]) && !["lockers", "gears"].iter().any(|k| crate::meant::kept(k)) { Place::Room } else if ["on a table", "on a wooden table", "on the table", "on a desk", "on the desk", "on a counter", "on a wooden board", "onto a table", "onto a wooden table", "onto the table", "onto a desk", "onto the desk", "onto a counter"].iter().any(|k| low.contains(k)) { Place::Table } else { Place::Plain };

@@ -54,6 +54,10 @@ pub fn human(w: &str) -> bool {
     WOMEN.contains(&w) || MEN.contains(&w) || ANY.contains(&w)
 }
 
+pub fn man(w: &str) -> bool {
+    MEN.contains(&w)
+}
+
 pub fn woman(w: &str) -> bool {
     WOMEN.contains(&w)
 }

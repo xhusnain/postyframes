@@ -9856,6 +9856,13 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     assert!(said.contains("nothing moves for it: \"water falls into the pot\"") && !film.contains("hop_can"), "{said}\n{film}");
     let (said, film) = drafted("A carpenter waves beside a hammer. The roof drops onto the birdhouse.");
     assert!(film.contains("sin(t*7)") && said.contains("waves") && !film.contains("lands="), "{said}\n{film}");
+    let (said, film) = drafted("A woman rides a green bicycle down the street past a tree. A man sits on a chair and waves as she passes.");
+    let line = |id: &str| film.lines().find(|l| l.contains(&format!("<person id=\"{id}\""))).unwrap_or_else(|| panic!("{said}\n{film}"));
+    assert!(line("woman").contains("sit #bicycle") && line("man").contains("sit #chair") && line("man").contains("sin(t*7)") && film.contains("ride=\""), "{said}\n{film}");
+    let (said, film) = drafted("Two hikers climb a hill. The first hiker reaches the top, and the second waves.");
+    assert!(film.matches("<person ").count() == 2 && film.contains("id=\"hiker2\"") && said.contains("walks along"), "{said}\n{film}");
+    let (_, film) = drafted("A postman stops in front of a yellow mailbox. A house stands behind it. The postman opens the box.");
+    assert!(!film.contains("cardboard-box") && film.contains("<person id=\"postman\""), "{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
     assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);

@@ -16,6 +16,14 @@ enum Deed {
     Up,
     Sit,
     Ride,
+    By(Where),
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Where {
+    Behind,
+    Front,
+    Beside,
 }
 
 #[derive(Debug)]
@@ -23,11 +31,67 @@ struct Beat {
     deed: Deed,
     to: Option<String>,
     at: f64,
+    still: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Who {
+    word: String,
+    nth: Option<usize>,
+    id: String,
+    alone: bool,
+}
+
+const NTH: [&str; 3] = ["first", "second", "third"];
+
+impl Who {
+    fn named(&self, c: &[String], j: usize) -> bool {
+        let w = c[j].as_str();
+        let before = j.checked_sub(1).map_or("", |k| c[k].as_str());
+        let barred = matches!(before, "no" | "without" | "every" | "for") || c.get(j + 1).is_some_and(|n| n == "s");
+        match self.nth {
+            None => w == self.word && !barred,
+            Some(n) => w.strip_suffix('s') == Some(&self.word) || w == self.word && NTH.iter().position(|o| *o == before).is_none_or(|k| k == n) || NTH[n.min(2)] == w && c.get(j + 1).is_some_and(|v| v.ends_with('s') && v.strip_suffix('s') != Some(&self.word)) || before == "the" && w == "other" && n == 1,
+        }
+    }
+
+    fn meant(&self, w: &str, last: bool) -> bool {
+        let (she, he) = (crate::actor::woman(&self.word), crate::actor::man(&self.word));
+        match w {
+            "she" => self.alone || she || !he && last,
+            "he" => self.alone || he || !she && last,
+            "they" => self.alone || self.nth.is_some() || last,
+            _ => false,
+        }
+    }
+}
+
+fn people(seen: &str) -> Vec<Who> {
+    let mut out: Vec<Who> = vec![];
+    for c in sentences(seen).iter().map(|s| words(s)) {
+        for (j, w) in c.iter().enumerate() {
+            let before = j.checked_sub(1).map_or("", |k| c[k].as_str());
+            if matches!(before, "no" | "without" | "every" | "for") || c.get(j + 1).is_some_and(|n| n == "s") {
+                continue;
+            }
+            let many = match before { "two" | "both" => 2, "three" => 3, _ => 0 };
+            if let Some(one) = w.strip_suffix('s').filter(|o| many > 0 && human(o)) {
+                if !out.iter().any(|p| p.word == one) {
+                    out.extend((0..many).map(|n| Who { word: one.to_string(), nth: Some(n), id: if n == 0 { one.to_string() } else { format!("{one}{}", n + 1) }, alone: false }));
+                }
+            } else if human(w) && !out.iter().any(|p| p.word == *w) {
+                out.push(Who { word: w.clone(), nth: None, id: w.clone(), alone: false });
+            }
+        }
+    }
+    out.truncate(3);
+    let alone = out.len() == 1;
+    out.iter_mut().for_each(|p| p.alone = alone);
+    out
 }
 
 struct Part {
     beats: Vec<Beat>,
-    word: String,
     left: Vec<String>,
 }
 
@@ -58,11 +122,12 @@ fn sentences(seen: &str) -> Vec<String> {
     out.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
 }
 
-fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)]) -> Option<Part> {
+fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)], who: &Who) -> Part {
     let all = sentences(seen);
-    let mut part = Part { beats: vec![], word: String::new(), left: vec![] };
+    let mut part = Part { beats: vec![], left: vec![] };
     let mut now = (0.0, long);
     let mut last: Option<String> = None;
+    let mut ours = false;
     let untimed = !all.iter().any(|s| span(s).is_some());
     for (i, said) in all.iter().enumerate() {
         let body = match span(said) {
@@ -84,20 +149,27 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)]) -> Option<Part> {
                 let deed = if RIDE.contains(&w) { Deed::Ride } else if SIT.contains(&w) { Deed::Sit } else if UP.contains(&w) { Deed::Up } else if GO.contains(&w) { Deed::Go } else { return None };
                 (!noun).then_some((j, deed))
             });
-            let named = c.iter().position(|w| if part.word.is_empty() { human(w) } else { *w == part.word }).filter(|j| c.get(j + 1).is_none_or(|n| n != "s") && (*j == 0 || !matches!(c[j - 1].as_str(), "no" | "without" | "every" | "for")));
-            let again = !part.word.is_empty() && c.iter().take(2).any(|w| matches!(w.as_str(), "he" | "she" | "they"));
-            on = named.is_some_and(|j| verb.is_none_or(|v| j < v.0)) || again || on && verb.is_some_and(|v| v.0 <= 1);
+            let named = (0..c.len()).find(|j| who.named(c, *j));
+            let again = c.iter().take(2).any(|w| who.meant(w, ours));
+            on = named.is_some_and(|j| verb.is_none_or(|v| j < v.0)) || again || on && named.is_none() && verb.is_some_and(|v| v.0 <= 1);
+            if let Some(j) = (0..c.len()).rev().find(|j| who.named(c, *j) || human(&c[*j])) {
+                ours = who.named(c, j);
+            }
             let met = c.iter().enumerate().filter(|(j, _)| verb.is_none_or(|v| *j > v.0)).find_map(|(_, w)| cast.iter().find(|t| t.1.iter().any(|n| n == w || w.strip_suffix('s') == Some(n))).map(|t| t.0.clone()));
             if on {
-                if part.word.is_empty() {
-                    part.word = c[named.unwrap_or(0)].clone();
-                }
                 let seat = |id: &String| cast.iter().any(|t| t.0 == *id && SEATS.contains(&t.1[0].as_str()));
                 match verb {
                     None => part.left.push(c.join(" ")),
                     Some((j, deed)) => {
                         let to = met.clone().or_else(|| last.clone().filter(|l| c[j..].iter().any(|w| w == "it") || c[j..].iter().any(|w| matches!(w.as_str(), "on" | "off" | "down")) && seat(l)));
+                        let has = |w: &str| c[j..].iter().any(|o| o == w);
+                        let rel = if has("behind") { Some(Where::Behind) } else if has("front") { Some(Where::Front) } else if ["next", "beside", "near", "by"].iter().any(|w| has(w)) { Some(Where::Beside) } else { None };
+                        let to = to.or_else(|| last.clone().filter(|_| rel.is_some() && has("it")));
+                        let stays = matches!(c[j].as_str(), "stands" | "waits");
+                        let still = part.beats.is_empty() && deed == Deed::Sit && !has("down");
                         let deed = match deed {
+                            Deed::Up if stays && rel.is_some() && to.is_some() => Deed::By(rel.unwrap()),
+                            Deed::Up if to.is_none() && c[j].starts_with("climb") => Deed::Go,
                             Deed::Up if to.as_ref().is_some_and(&seat) && !c.iter().any(|w| w == "stands") => Deed::Sit,
                             Deed::Sit | Deed::Ride if !to.as_ref().is_some_and(&seat) => Deed::Go,
                             d => d,
@@ -106,7 +178,7 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)]) -> Option<Part> {
                         if deed == Deed::Up && to.is_none() {
                             part.left.push(c.join(" "));
                         } else if part.beats.last().is_none_or(|b: &Beat| b.to != to || deed != Deed::Go && b.deed == Deed::Go) {
-                            part.beats.push(Beat { deed, to, at });
+                            part.beats.push(Beat { deed, to, at, still: still && deed == Deed::Sit });
                         }
                         if c.iter().any(|w| matches!(w.as_str(), "steps" | "stairs" | "ladder")) && met.is_none() && deed != Deed::Up {
                             part.left.push(c.join(" "));
@@ -125,7 +197,7 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)]) -> Option<Part> {
             part.beats.remove(i - 1);
         }
     }
-    (!part.word.is_empty()).then_some(part)
+    part
 }
 
 fn value<'a>(line: &'a str, key: &str) -> Option<&'a str> {
@@ -197,12 +269,16 @@ fn bare(text: &str, place: &Place) -> String {
     }
 }
 
-fn hands(seen: &str, word: &str, cast: &[(String, Vec<String>)]) -> (Option<String>, bool) {
-    let (mut on, mut held, mut waves) = (false, None, false);
+fn hands(seen: &str, whom: &Who, cast: &[(String, Vec<String>)]) -> (Option<String>, bool) {
+    let (mut on, mut ours, mut held, mut waves) = (false, false, None, false);
     for c in sentences(seen).iter().flat_map(|s| s.replace(" and ", ", ").split(',').map(words).collect::<Vec<_>>()) {
         let v = c.iter().position(|w| matches!(w.as_str(), "holds" | "holding" | "carries" | "carrying" | "waves" | "waving" | "lifts" | "shows"));
-        let who = c.iter().position(|w| w == word || matches!(w.as_str(), "he" | "she" | "they"));
-        on = who.is_some_and(|i| v.is_none_or(|v| i < v)) || on && v.is_some_and(|v| v <= 1);
+        let named = (0..c.len()).find(|j| whom.named(&c, *j)).or_else(|| c.iter().position(|w| whom.meant(w, ours)));
+        let other = (0..v.unwrap_or(c.len())).any(|j| human(&c[j]) && !whom.named(&c, j));
+        on = named.is_some_and(|i| v.is_none_or(|v| i < v)) || on && !other && v.is_some_and(|v| v <= 1);
+        if let Some(j) = (0..c.len()).rev().find(|j| whom.named(&c, *j) || human(&c[*j])) {
+            ours = whom.named(&c, j);
+        }
         let Some(v) = v.filter(|_| on) else { continue };
         if c[v].starts_with("wav") {
             waves = true;
@@ -215,10 +291,34 @@ fn hands(seen: &str, word: &str, cast: &[(String, Vec<String>)]) -> (Option<Stri
 }
 
 pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, String) {
-    let same = |text: String, said: String| (text, said);
     if !text.contains("<world") || text.contains("<person") || text.contains("does=\"") {
-        return same(text, String::new());
+        return (text, String::new());
     }
+    let (mut text, mut said, mut there) = (text, String::new(), vec![]);
+    for who in people(seen) {
+        let (now, line) = one(text, seen, plot, out, who, &mut there);
+        text = now;
+        said += &line;
+    }
+    (text, said)
+}
+
+struct There {
+    id: String,
+    seat: Option<String>,
+    way: Option<([f64; 3], [f64; 3])>,
+    tall: f64,
+}
+
+fn point(said: &str) -> Option<([f64; 3], f64)> {
+    let (p, at) = said.split_once(" at ").map_or((said, 0.0), |(p, a)| (p, a.trim_end_matches('s').parse().unwrap_or(0.0)));
+    let v: Vec<f64> = p.split(' ').map(|v| v.parse().ok()).collect::<Option<_>>()?;
+    Some((*v.first_chunk::<3>()?, at))
+}
+
+fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &mut Vec<There>) -> (String, String) {
+    let same = |text: String, said: String| (text, said);
+    let count = there.len();
     let solids = crate::things::solids();
     let cast: Vec<(String, Vec<String>)> = text.lines().filter(|l| l.trim_start().starts_with("<thing ")).filter_map(|l| {
         let (name, id) = (value(l, "name")?, value(l, "id")?);
@@ -227,11 +327,14 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         solids.iter().any(|s| s.name == name).then(|| (id.to_string(), [name.to_string()].into_iter().chain(also).chain(parts).collect()))
     }).collect();
     let Ok((film, _)) = crate::film::read(&text, out) else { return same(text, String::new()) };
-    let Some(part) = read(seen, film.scenes[0].dur, &cast) else { return same(text, String::new()) };
-    let spot = kept(&text);
-    let word = spot.as_ref().map_or(part.word.clone(), |p| p.id.clone());
+    let free = |id: &str| !there.iter().any(|p| p.seat.as_deref() == Some(id));
+    let cast: Vec<(String, Vec<String>)> = cast.iter().filter(|c| free(&c.0)).chain(cast.iter().filter(|c| !free(&c.0))).cloned().collect();
+    let part = read(seen, film.scenes[0].dur, &cast, &who);
+    let spot = kept(&text).filter(|p| p.id.rsplit('-').next() == Some(&who.word) && (who.nth.unwrap_or(0) == 0));
+    let word = spot.as_ref().map_or(who.id.clone(), |p| p.id.clone());
     let lacks = format!("  The brief shows a {word}, and the draft has none: <person id=\"{word}\" goes=\"-2 0 1, #thing at 1s, sit #chair at 3s\"/> in the <world> walks, climbs and sits (`postyframes things person`)\n");
-    if part.beats.is_empty() && spot.is_none() {
+    let (held, waves) = hands(seen, &who, &cast);
+    if part.beats.is_empty() && spot.is_none() && !(waves || held.is_some()) {
         return same(text, lacks);
     }
     let hero = plot.hero.trim_start_matches('#').to_string();
@@ -258,6 +361,8 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         _ if scale == word => 2.3,
         _ => high.clamp(1.1, 2.2),
     }.clamp(0.7, 2.6);
+    let mate = there.last().filter(|_| who.nth.is_some_and(|n| n > 0)).and_then(|p| Some((p.way?, p.tall)));
+    let tall = mate.map_or(tall, |m| m.1);
     let (text, film) = match part.beats.iter().enumerate().find(|(_, b)| matches!(b.deed, Deed::Sit | Deed::Ride)) {
         Some((i, b)) if b.deed == Deed::Sit => {
             let need = 0.4 + (tall / 1.75).sqrt() * (2.9 + 1.5 * i as f64);
@@ -266,7 +371,7 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         _ => (text, film),
     };
     let moves = |id: &str| track::find(&film, &format!("#{id}"), 0).and_then(|w| track::life(&film, w).goes.first().copied()).filter(|g| !g.open).map(|g| g.from);
-    let others = |but: &str, t: f64| -> Vec<Bounds> { cast.iter().filter(|c| c.0 != but).filter_map(|c| bounds(&film, &c.0, t)).collect() };
+    let others = |but: &str, t: f64| -> Vec<Bounds> { cast.iter().map(|c| &c.0).chain(there.iter().map(|p| &p.id)).filter(|c| *c != but).filter_map(|c| bounds(&film, c, t)).collect() };
     let wordy = text.contains("clear=\"left");
     let beside = |id: &str, t: f64, side: f64| {
         let b = bounds(&film, id, t).unwrap_or(box_);
@@ -277,7 +382,7 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         let to = [(b.0[0] + b.1[0]) / 2.0, 0.0, b.1[2] + tall * 0.3];
         let side = if wordy { 1.0 } else { -1.0 };
         let front = [[0.5, 1.5], [-0.5, 1.5]].map(|[x, z]| [to[0] + x * side * tall, 0.0, to[2] + z * tall]);
-        let tries: Vec<[f64; 3]> = [1.4, 1.1].into_iter().flat_map(|far| [side, -side].into_iter().flat_map(move |s| [0.1, 0.5, 1.0].map(|z| [to[0] + s * far * tall, 0.0, to[2] + z * tall]))).chain(front).collect();
+        let tries: Vec<[f64; 3]> = (if cast.is_empty() { [3.0, 2.4] } else { [1.4, 1.1] }).into_iter().flat_map(|far| [side, -side].into_iter().flat_map(move |s| [0.1, 0.5, 1.0].map(|z| [to[0] + s * far * tall, 0.0, to[2] + z * tall]))).chain(front).collect();
         let near = others(id, 0.0);
         tries.iter().copied().rev().map(|p| (room(&near, p, to).min(tall * 0.16), p)).max_by(|a, b| a.0.total_cmp(&b.0)).map_or(tries[0], |x| x.1)
     };
@@ -288,12 +393,28 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
     let mut left = part.left.clone();
     let mut busy = 0.0_f64;
     let mut sat: Option<String> = None;
+    let mut fixed: Option<[f64; 3]> = None;
     for b in &part.beats {
         if own && b.to.is_none() && b.deed != Deed::Go {
             continue;
         }
         let id = b.to.clone().unwrap_or(hero.clone());
         if sat.as_ref() == Some(&id) {
+            continue;
+        }
+        if let Deed::By(how) = b.deed {
+            if let Some(a) = bounds(&film, &id, b.at).filter(|_| goes.is_empty()) {
+                let mid = (a.0[0] + a.1[0]) / 2.0;
+                let level = spot.as_ref().and_then(|p| p.pos.split(' ').nth(1)?.parse().ok()).unwrap_or(a.0[1].max(0.0));
+                let spots: Vec<[f64; 3]> = match how {
+                    Where::Behind => vec![[mid, level, a.0[2] - tall * 0.22]],
+                    Where::Front => vec![[mid - tall * 0.2, level, a.1[2] + tall * 0.25], [mid + tall * 0.2, level, a.1[2] + tall * 0.25]],
+                    Where::Beside => vec![[a.1[0] + tall * 0.3, level, a.1[2]], [a.0[0] - tall * 0.3, level, a.1[2]]],
+                };
+                let near = others(&id, b.at);
+                fixed = spots.iter().copied().rev().max_by(|p, q| room(&near, *p, *p).min(tall * 0.2).total_cmp(&room(&near, *q, *q).min(tall * 0.2)));
+                did.push(format!("stands {} #{id}", match how { Where::Behind => "behind", Where::Front => "in front of", Where::Beside => "beside" }));
+            }
             continue;
         }
         let need = pace * match b.deed { Deed::Sit | Deed::Ride => 2.9, _ => 1.5 };
@@ -311,13 +432,22 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
                 continue;
             }
         }
-        if sits && (goes.is_empty() && b.deed == Deed::Ride || at < busy.max(0.1)) {
+        if sits && (goes.is_empty() && (b.still || b.deed == Deed::Ride) || at < busy.max(0.1)) {
             if goes.len() > 1 {
                 continue;
             }
             goes = vec![format!("sit #{id}")];
             did.push(format!("sits on #{id} from the start"));
             sat = Some(id);
+            continue;
+        }
+        let along = mate.filter(|_| b.deed == Deed::Go && b.to.is_none() && goes.is_empty());
+        if let Some(((from, to), _)) = along {
+            let back = (from[0] - to[0]).signum() * tall * 0.62;
+            goes.push(place([from[0] + back, from[1], from[2]]));
+            goes.push(format!("{} at {}s", place([to[0] + back, to[1], to[2]]), num(at + 0.4)));
+            did.push(format!("walks along at {} s", num(at + 0.4)));
+            busy = at + need;
             continue;
         }
         if goes.is_empty() {
@@ -342,14 +472,17 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         sat = sits.then_some(id);
         busy = at + need;
     }
-    if goes.is_empty() && spot.is_none() {
-        return same(text, lacks);
+    if goes.is_empty() && spot.is_none() && fixed.is_none() {
+        if !(waves || held.is_some()) {
+            return same(text, lacks);
+        }
+        fixed = Some(beside(&first, 0.0, if count % 2 == 0 { 1.0 } else { -1.0 }));
     }
-    let (held, waves) = hands(seen, &part.word, &cast);
     let mut text = text;
     let mut arms = String::new();
     let stands = goes.is_empty();
-    let pos: Vec<f64> = spot.as_ref().map_or(vec![], |p| p.pos.split(' ').filter_map(|v| v.parse().ok()).collect());
+    let pos: Vec<f64> = fixed.map(|p| p.to_vec()).unwrap_or_else(|| spot.as_ref().map_or(vec![], |p| p.pos.split(' ').filter_map(|v| v.parse().ok()).collect()));
+    let wave = |hand: &str, side: f64, [x, y, z]: [f64; 3]| format!(" {hand}=\"{{{} + {}*sin(t*7)}} {} {}\"", num(x + side * tall * 0.27), num(tall * 0.05), num(y + tall * 0.82), num(z + tall * 0.08));
     if let Some([x, y, z]) = pos.first_chunk::<3>().copied().filter(|_| stands) {
         if let Some((id, b)) = held.as_ref().and_then(|id| Some((id, bounds(&film, id, 0.0)?))) {
             let line = text.lines().find(|l| value(l, "id") == Some(id)).unwrap_or("").to_string();
@@ -367,9 +500,16 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         }
         if waves {
             let (hand, side) = if arms.contains("left-hand") { ("right-hand", -1.0) } else { ("left-hand", 1.0) };
-            arms += &format!(" {hand}=\"{{{} + {}*sin(t*7)}} {} {}\"", num(x + side * tall * 0.27), num(tall * 0.05), num(y + tall * 0.82), num(z + tall * 0.08));
+            arms += &wave(hand, side, [x, y, z]);
             did.push("waves".into());
         }
+    } else if let Some(a) = sat.as_ref().filter(|_| waves && goes.len() == 1 && did[0].ends_with("start")).and_then(|id| bounds(&film, id, 0.0)).filter(|_| held.is_none()) {
+        arms += &wave("left-hand", 1.0, [(a.0[0] + a.1[0]) / 2.0, a.0[1] - tall * 0.26 + (a.1[1] - a.0[1]) * 0.5, (a.0[2] + a.1[2]) / 2.0]);
+        did.push("waves".into());
+    } else if let Some((p, at)) = goes.last().filter(|g| waves && held.is_none() && sat.is_none() && !g.contains('#')).and_then(|g| point(g)) {
+        let down = place([p[0] + tall * 0.25, p[1] + tall * 0.33, p[2] + tall * 0.03]);
+        arms += &format!(" left-hand=\"{down},{} at {}s\"", wave("left-hand", 1.0, p).split('"').nth(1).map(|w| format!(" {w}")).unwrap_or_default(), num((at + pace * 2.4).max(film.scenes[0].dur * 0.5)));
+        did.push("waves".into());
     } else {
         left.extend(held.iter().map(|h| format!("holds #{h}")).chain(waves.then(|| "waves".to_string())));
     }
@@ -384,15 +524,18 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
         text = kept(&text).map_or(text.clone(), |now| bare(&text, &Place { id: p.id.clone(), ..now }));
     }
     let text = text;
-    let look = if crate::actor::woman(&part.word) { " look=\"bun\"" } else { "" };
-    let way = if stands { format!("pos=\"{}\"", spot.as_ref().map_or("0 0 0", |p| &p.pos)) } else { format!("goes=\"{}\"", goes.join(", ")) };
+    let look = if crate::actor::woman(&who.word) { " look=\"bun\"" } else { "" };
+    let look = format!("{look}{}", ["", " top=\"#2f7f86\" skin=\"2\"", " top=\"#e8b04a\" skin=\"5\""][count.min(2)]);
+    let way = if stands { format!("pos=\"{}\"", fixed.map(place).or_else(|| spot.as_ref().map(|p| p.pos.clone())).unwrap_or("0 0 0".into())) } else { format!("goes=\"{}\"", goes.join(", ")) };
     let line = format!("    <person id=\"{word}\" {way}{arms} size=\"{}\" face=\"smile\"{look}/>\n", num(tall));
     let Some(i) = text.find("    <shot ") else { return same(text, lacks) };
     let mut made = format!("{}{line}{}", &text[..i], &text[i..]);
     let shots = text.lines().filter(|l| l.trim_start().starts_with("<shot ")).count();
     for (k, l) in text.lines().filter(|l| l.trim_start().starts_with("<shot ")).enumerate() {
         if let Some(on) = value(l, "on") {
-            if on.split_whitespace().any(|o| o == word) {
+            let from = value(l, "at").and_then(|a| a.trim_end_matches('s').parse::<f64>().ok()).unwrap_or(0.0);
+            let acts = part.beats.iter().any(|b| b.at >= from && b.at < from + film.scenes[0].dur / shots as f64);
+            if on.split_whitespace().any(|o| o == word) || count > 0 && mate.is_none() && k + 1 < shots && !acts {
                 continue;
             }
             let close = sat.as_ref().filter(|s| k + 1 < shots && on.split_whitespace().any(|o| o == s.as_str()));
@@ -403,6 +546,8 @@ pub fn enter(text: String, seen: &str, plot: &mut Plot, out: &Path) -> (String, 
     }
     match crate::film::read(&made, out) {
         Ok((_, bad)) if !bad.iter().any(|p| p.error && p.code != "cause") => {
+            let way = goes.first().and_then(|g| point(g)).zip(goes.last().and_then(|g| point(g))).map(|(a, b)| (a.0, b.0));
+            there.push(There { id: word.clone(), seat: sat.clone(), way, tall });
             if !stands {
                 plot.moved.push(format!("#{word}"));
             }
@@ -419,7 +564,7 @@ mod tests {
 
     fn told(seen: &str) -> Option<(String, Vec<(Deed, Option<String>, f64)>)> {
         let cast: Vec<(String, Vec<String>)> = [("bicycle", vec!["bicycle", "bike"]), ("chair", vec!["chair"]), ("table", vec!["table"])].into_iter().map(|(i, n)| (i.to_string(), n.into_iter().map(str::to_string).collect())).collect();
-        read(seen, 8.0, &cast).map(|p| (p.word, p.beats.into_iter().map(|b| (b.deed, b.to, b.at)).collect()))
+        people(seen).first().map(|w| (w.word.clone(), read(seen, 8.0, &cast, w).beats.into_iter().map(|b| (b.deed, b.to, b.at)).collect()))
     }
 
     #[test]
@@ -433,5 +578,11 @@ mod tests {
         assert_eq!(beats, vec![(Deed::Sit, some("bicycle"), 4.0)]);
         assert!(told("A cup slides in and stops beside the table.").is_none());
         assert!(told("The steps of the house are lit, a shoe for every runner.").is_none());
+        let all = people("A woman rides a bicycle past the table. A man sits on a chair and waves as she passes.");
+        assert_eq!(all.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["woman", "man"]);
+        let all = people("Two hikers climb a hill. The first hiker reaches the top, and the second waves.");
+        assert_eq!(all.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["hiker", "hiker2"]);
+        let waves = |n: usize| hands("Two hikers climb a hill. The first hiker reaches the top, and the second waves.", &all[n], &[]).1;
+        assert!(!waves(0) && waves(1));
     }
 }
