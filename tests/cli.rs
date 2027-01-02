@@ -24293,3 +24293,137 @@ fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
     assert!(single.contains("name=\"camera\""), "{single}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn survey_of_twelve_drafts() {
+    let d = temp("twelve");
+    let all = std::sync::Mutex::new(String::new());
+    let briefs: Vec<&str> = vec![r####"# One 3D film
+
+## 1. Morning Crumb
+- **Shape:** Landscape (1920x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Warm bread" / "Morning Crumb"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A toaster stands on a kitchen table between a red mug and a jar of jam. Two slices of bread pop up out of the toaster. When the slices pop up, a cat behind the table lifts its head. The camera slowly moves closer to the toaster.
+"####, r####"# One 3D film
+
+## 1. Corner Post
+- **Shape:** Portrait (1080x1920). **Length:** 9 seconds.
+- **On-screen words, in order:** "Letters home" / "Corner Post"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A postman walks along a street and stops in front of a yellow mailbox. A house with a blue door stands behind the mailbox. He drops a letter into the box, and when the letter lands, the little flag on the box goes up. The camera follows him from the side.
+"####, r####"# One 3D film
+
+## 1. Saltline Harbour
+- **Shape:** Landscape (1920x1080). **Length:** 12 seconds.
+- **On-screen words, in order:** "Home by dusk" / "Saltline Harbour"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A small red boat sails toward a wooden pier. A lighthouse stands behind the pier on a rock. A fisherman sits on the end of the pier and waves at the boat. Gulls circle above the lighthouse while the camera slowly orbits.
+"####, r####"# One 3D film
+
+## 1. Oak Bench Co
+- **Shape:** Square (1080x1080). **Length:** 8 seconds.
+- **On-screen words, in order:** "Made by hand" / "Oak Bench Co"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A carpenter stands behind a workbench and holds a hammer. On the workbench lies a wooden birdhouse next to a saw. When the hammer hits, the roof drops onto the birdhouse. Seen from slightly above.
+"####, r####"# One 3D film
+
+## 1. Little Sprout
+- **Shape:** Portrait (1080x1920). **Length:** 11 seconds.
+- **On-screen words, in order:** "Watch it grow" / "Little Sprout"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A girl holds a watering can over a flower pot on a garden path. Water falls into the pot, and then a sunflower grows out of it. A wooden fence runs behind her, and a butterfly lands on the flower. The camera tilts up with the flower.
+"####, r####"# One 3D film
+
+## 1. Tick and Tock
+- **Shape:** Square (1080x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Open every day" / "Tick and Tock"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. When the boy puts a coin on the counter, the drawer of the register slides open. Close view, camera still.
+"####, r####"# One 3D film
+
+## 1. Fox Hollow
+- **Shape:** Landscape (1920x1080). **Length:** 14 seconds.
+- **On-screen words, in order:** "Wild and free" / "Fox Hollow"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A fox runs through a forest and jumps over a fallen log. Behind the log is a tent with a campfire in front of it. An owl sits on a branch above the tent. When the fox lands, the owl flies away. The camera tracks the fox.
+"####, r####"# One 3D film
+
+## 1. Pedal Club
+- **Shape:** Portrait (1080x1920). **Length:** 10 seconds.
+- **On-screen words, in order:** "Ride with us" / "Pedal Club"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A woman rides a green bicycle past a row of three trees. A cafe table with two chairs stands in front of the middle tree. A man sits on one chair and waves as she passes. Low camera, fixed.
+"####, r####"# One 3D film
+
+## 1. Stack House
+- **Shape:** Square (1080x1080). **Length:** 8 seconds.
+- **On-screen words, in order:** "Stacked fresh" / "Stack House"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A burger builds itself on a wooden board: bottom bun, patty, cheese, tomato and top bun drop one after another. A glass of cola stands next to the board and a carton of fries behind it. The camera circles once around the burger.
+"####, r####"# One 3D film
+
+## 1. Blockyard
+- **Shape:** Landscape (1920x1080). **Length:** 12 seconds.
+- **On-screen words, in order:** "Build anything" / "Blockyard"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A toy train drives around a tower of coloured blocks on a bedroom floor. A teddy bear sits next to the tower and a bed stands behind it. When the train bumps the tower, the top block falls into a toy box. The camera starts high and comes down.
+"####, r####"# One 3D film
+
+## 1. Gearwright
+- **Shape:** Landscape (1920x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Nothing wasted" / "Gearwright"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A conveyor belt carries three cardboard boxes toward a robot arm. The arm lifts one box and puts it on a pallet next to the belt. When the box lands, a green lamp on top of a control cabinet lights up. A worker in a yellow helmet stands behind the cabinet. Wide view.
+"####, r####"# One 3D film
+
+## 1. Summit Pals
+- **Shape:** Portrait (1080x1920). **Length:** 13 seconds.
+- **On-screen words, in order:** "Go higher" / "Summit Pals"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** Two hikers climb a hill toward a flag. The first hiker reaches the top and holds the flag, and the second waves from halfway up. A wooden cabin stands at the foot of the hill and a mountain rises behind it. The camera rises slowly from the bottom to the top.
+"####];
+    std::thread::scope(|s| {
+        for k in 0..4 {
+            let (d, briefs, all) = (&d, &briefs, &all);
+            s.spawn(move || {
+                for (i, b) in briefs.iter().enumerate().filter(|(i, _)| i % 4 == k) {
+                    let (bf, f) = (d.join(format!("b{i}.md")), d.join(format!("f{i}.html")));
+                    std::fs::write(&bf, b).unwrap();
+                    let (_, said) = run(&["start", bf.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+                    let film = std::fs::read_to_string(&f).unwrap_or_default();
+                    let mut out = String::new();
+                    for l in film.lines().filter(|l| ["<set ", "<thing ", "<shot ", "<person ", "<let ", "<group id"].iter().any(|t| l.trim_start().starts_with(t))) {
+                        out += &format!("SURVEY {:02} {}\n", i + 1, l.trim().chars().take(230).collect::<String>());
+                    }
+                    if film.is_empty() { out += &format!("SURVEY {:02} NOTHING {said}\n", i + 1); }
+                    for l in film.lines() { out += &format!("FILM{:02}|{l}\n", i + 1); }
+                    for l in run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("3d") || l.contains("error") || l.contains("warn") || l.contains("small") || l.contains("cut")) { out += &format!("SURVEY {:02} CHECK {}\n", i + 1, l.trim().chars().take(330).collect::<String>()); }
+                    let png = d.join(format!("s{i}.png"));
+                    let _ = run(&["sheet", f.to_str().unwrap(), "-o", png.to_str().unwrap()]);
+                    if let Ok(img) = image::open(&png) {
+                        let small = img.resize(1000, 1000, image::imageops::FilterType::Triangle).to_rgb8();
+                        let jpg = d.join(format!("s{i}.jpg"));
+                        small.save(&jpg).unwrap();
+                        let hex: String = std::fs::read(&jpg).unwrap().iter().map(|b| format!("{b:02x}")).collect();
+                        for c in hex.as_bytes().chunks(6000) { out += &format!("PICT{:02}|{}\n", i + 1, std::str::from_utf8(c).unwrap()); }
+                    }
+                    all.lock().unwrap().push_str(&out);
+                }
+            });
+        }
+    });
+    panic!("printed on purpose\n{}", all.into_inner().unwrap());
+}
