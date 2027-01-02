@@ -109,6 +109,15 @@ impl Strand {
         self.wave.as_ref().is_some_and(|(n, pace)| *pace != 0.0 || n.iter().any(live)) || self.curl.as_ref().is_some_and(live)
     }
 
+    pub fn sides(&self) -> usize {
+        let most = self.thick.iter().fold(0.0, |a: f32, r| a.max(r * 2.0));
+        if most <= 0.08 { 10 } else if most <= 0.16 { 14 } else { 20 }
+    }
+
+    pub fn calm(&self) -> bool {
+        self.sides() < 20 && self.curl.is_none() && self.mid.len() < 4 && self.wave.as_ref().is_none_or(|(n, _)| matches!(n[1], Num::Still(v) if v.abs() <= 2.0))
+    }
+
     pub fn ends(&self) -> [f32; 3] {
         [self.thick[0], self.wide(0.5), self.thick[self.thick.len() - 1]]
     }

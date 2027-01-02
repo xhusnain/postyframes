@@ -381,16 +381,29 @@ impl Limb {
         all[CAP..all.len() - CAP].iter().map(|(p, _, r, _)| (*p, *r)).collect()
     }
 
+    fn far(&self, ring: usize) -> bool {
+        self.tip.is_some_and(|from| ring >= CAP && self.cuts.get(ring - CAP).is_none_or(|u| *u >= from - 1e-6))
+    }
+
+    fn drawn(&self) -> (usize, Vec<usize>) {
+        let all = 0..CAP * 2 + self.cuts.len();
+        let Some(line) = &self.line else { return (ROUND, all.collect()) };
+        let calm = line.calm();
+        (line.sides(), all.filter(|i| !calm || i % 2 == 0 || self.far(*i) && !self.far(i - 1)).collect())
+    }
+
     pub fn bend(&self, t: f64) -> (Vec<V3>, Vec<V3>) {
         let rings = self.hoops(t);
         let last = rings.len() - 1;
-        let (mut pos, mut nor) = (Vec::with_capacity(rings.len() * (ROUND + 1)), Vec::with_capacity(rings.len() * (ROUND + 1)));
-        for (i, (p, w, r, side)) in rings.iter().enumerate() {
+        let (sides, drawn) = self.drawn();
+        let (mut pos, mut nor) = (Vec::with_capacity(drawn.len() * (sides + 1)), Vec::with_capacity(drawn.len() * (sides + 1)));
+        for i in drawn {
+            let (p, w, r, side) = &rings[i];
             let up = norm(cross(*w, *side));
             let lean = if i < CAP { -(1.0 - (r / self.thick[0]).powi(2)).max(0.0).sqrt() } else if i > last - CAP { (1.0 - (r / self.thick[2]).powi(2)).max(0.0).sqrt() } else { 0.0 };
             let out = (1.0 - lean * lean).max(0.0).sqrt();
-            for k in 0..=ROUND {
-                let (s, c) = (k as f32 / ROUND as f32 * std::f32::consts::TAU).sin_cos();
+            for k in 0..=sides {
+                let (s, c) = (k as f32 / sides as f32 * std::f32::consts::TAU).sin_cos();
                 let d = add(mul(*side, c), mul(up, s));
                 pos.push(add(*p, mul(d, r.max(1e-5))));
                 nor.push(norm(add(mul(d, out), mul(*w, lean))));
@@ -416,19 +429,20 @@ impl Limb {
 
     pub fn mesh(&self, skin: Option<V3>) -> Mesh {
         let (pos, nor) = self.bend(0.0);
-        let rows = CAP * 2 + self.cuts.len();
-        let n = ROUND as u32 + 1;
+        let (sides, drawn) = self.drawn();
+        let rows = drawn.len();
+        let n = sides as u32 + 1;
         let (mut tri, mut tri_mat) = (vec![], vec![]);
         for r in 0..rows - 1 {
-            let far = self.tip.is_some_and(|from| r >= CAP && self.cuts.get(r - CAP).is_none_or(|u| *u >= from - 1e-6));
-            for k in 0..ROUND as u32 {
+            let far = self.far(drawn[r]);
+            for k in 0..sides as u32 {
                 let (a, b) = (r as u32 * n + k, r as u32 * n + k + 1);
                 tri.extend([[a, b, b + n], [a, b + n, a + n]]);
                 tri_mat.extend([far as u16; 2]);
             }
         }
         if self.knob.is_some() {
-            let from = (rows * (ROUND + 1)) as u32;
+            let from = (rows * (sides + 1)) as u32;
             let n = BALL as u32 + 1;
             for r in 0..BALL as u32 / 2 {
                 for k in 0..BALL as u32 {
@@ -438,7 +452,7 @@ impl Limb {
                 }
             }
         }
-        let uv = (0..pos.len()).map(|i| [(i % n as usize) as f32 / ROUND as f32, (i / n as usize) as f32 / (rows - 1) as f32]).collect();
+        let uv = (0..pos.len()).map(|i| [(i % n as usize) as f32 / sides as f32, (i / n as usize) as f32 / (rows - 1) as f32]).collect();
         let mats = std::iter::once(Mat::plain([0.6; 3])).chain(skin.map(Mat::plain)).collect();
         Mesh { uv, pos, nor, tri, mats, tri_mat }
     }
@@ -599,6 +613,31 @@ mod tests {
             assert!(spine.len() == strand::ROWS + 1 && far(spine[0].0, [0.0, 0.5, 0.0]) < 1e-5 && spine[0].1 == 0.15);
         }
         assert!(Limb::strand(Some("0 0 0"), None, "0.2", None, None, None).err().unwrap().contains("two points or more"));
+    }
+
+    #[test]
+    fn a_thin_strand_has_few_faces_and_is_as_closed_as_a_thick_one() {
+        let made = |size: &str, tip: Option<&str>, curl: Option<&str>| {
+            let (mut l, skin) = Limb::strand(Some("0 0.5 0, 0.6 0.8 0.2, 1.4 0.3 0.6, 1 0.2 1"), None, size, tip, Some("0.05 1.2 0.5"), curl).unwrap();
+            l.fits(2.0).unwrap();
+            (l.mesh(skin), l)
+        };
+        let (thick, thin, rolled) = (made("0.4 0.1", None, None).0, made("0.065", None, None).0, made("0.065", None, Some("0.8")).0);
+        assert!(thin.tri.len() * 3 < thick.tri.len() && rolled.tri.len() > thin.tri.len() * 3 / 2, "{} {} {}", thin.tri.len(), rolled.tri.len(), thick.tri.len());
+        for from in ["0.5", "0.5125", "0.33"] {
+            let (m, l) = made("0.065", Some(&format!("#c98a63 {from}")), None);
+            let (pos, nor) = l.bend(0.7);
+            assert!(pos.len() == m.pos.len() && m.uv.len() == pos.len());
+            let share = m.tri_mat.iter().filter(|k| **k == 1).count() as f32 / m.tri_mat.len() as f32;
+            assert!((share - (1.0 - from.parse::<f32>().unwrap())).abs() < 0.05, "{from}: {share}");
+            for t in &m.tri {
+                let [a, b, c] = t.map(|k| pos[k as usize]);
+                let n = cross(sub(b, a), sub(c, a));
+                assert!(dot(n, n) < 1e-14 || dot(n, nor[t[0] as usize]) > 0.0);
+            }
+            let out = l.hoops(0.7).iter().map(|(p, _, r, _)| pos.iter().map(|q| far(*p, *q)).fold(f32::MAX, f32::min) - r).fold(0.0, f32::max);
+            assert!(out < 0.03, "{out}");
+        }
     }
 
     #[test]
