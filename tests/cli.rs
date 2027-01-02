@@ -24768,3 +24768,23 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     assert!(!checked.contains("is not known"), "{checked}\n{}", std::fs::read_to_string(&f).unwrap());
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn look_at_glass() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let seen = root.join("seen");
+    std::fs::create_dir_all(&seen).unwrap();
+    let bin = env!("CARGO_BIN_EXE_postyframes");
+    let mut films: Vec<_> = std::fs::read_dir(root.join("look")).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "html")).collect();
+    films.sort();
+    for f in films {
+        let name = f.file_stem().unwrap().to_str().unwrap().to_string();
+        let many: usize = name.rsplit('-').next().unwrap().parse().unwrap();
+        for i in 0..many {
+            let o = seen.join(format!("{name}-{i}.png"));
+            let out = Command::new(bin).args(["still", f.to_str().unwrap(), "--at", &format!("{i}.5"), "--big", "-o", o.to_str().unwrap()]).output().unwrap();
+            println!("LOOK {name} {i} {}", String::from_utf8_lossy(&out.stdout));
+            assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        }
+    }
+}
