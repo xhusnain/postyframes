@@ -9838,6 +9838,8 @@ fn a_3d_draft_puts_each_thing_where_the_brief_says_and_never_looks_at_nothing() 
     let empty = drafted("A conveyor belt hums. A lamp stands next to the belt and a suitcase behind it.");
     let shot = empty.lines().find(|l| l.trim_start().starts_with("<shot ")).unwrap();
     assert!(shot.contains("lamp") && shot.contains("suitcase"), "{empty}");
+    let falls = drafted("A conveyor belt hums beside a lamp. The camera moves closer. Then a cardboard box lands on the floor. The lamp lights up. The camera stays.");
+    assert!(falls.lines().filter(|l| l.trim_start().starts_with("<shot ")).all(|l| !l.contains("on=\"belt\"")), "no shot looks at the empty place alone\n{falls}");
     let garden = drafted("A watering can stands on a garden path beside a wooden fence. The can tilts and pours.");
     assert!(garden.contains("<set name=\"meadow\""), "{garden}");
     let cafe = drafted("A green bicycle leans by the road. A cafe table with two chairs stands in front of a tree.");
