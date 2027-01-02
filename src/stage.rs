@@ -2382,7 +2382,7 @@ pub fn build(ask: &Ask) -> Made {
     let own = s.ready.and_then(|r| crate::sets::all().into_iter().find(|p| p.name == r.0)).filter(|p| LIT.contains(&p.name));
     let (light, attrs) = own.as_ref().map_or((light, attrs), |p| (p.light, if p.air.is_empty() { String::new() } else { format!(" {}", p.air) }));
     let attrs = if under && darkens(&low, &all) { format!(" {DEEP}") } else { attrs };
-    let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]) || own.as_ref().is_some_and(|p| ["cave", "underwater"].contains(&p.name));
+    let dim = evening || place == Place::Street && sees(&["rain", "rainy", "wet", "puddle"]) || own.as_ref().is_some_and(|p| ["cave", "underwater"].contains(&p.name)) || place == Place::Forest && !sees(&["snow", "snowy", "winter"]);
     let ink = if dim { lightest } else { darkest };
     let ink = if dim && bright(&ink) < 0.4 { "fbf6ea".into() } else if !dim && bright(&ink) > 0.12 { "16181f".into() } else { ink };
     if flame {

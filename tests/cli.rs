@@ -10314,6 +10314,20 @@ fn draft_of(d: &std::path::Path, dim: &str, head: &str, seen: &str) -> (String, 
 }
 
 #[test]
+fn the_words_of_a_draft_in_the_forest_are_light_and_in_the_snow_dark() {
+    let d = temp("forest-words");
+    let ink = |film: &str| film.split("film { background: ").nth(1).and_then(|r| r.split("color: #").nth(1)).map(|c| u32::from_str_radix(&c[..6], 16).unwrap()).unwrap();
+    let light = |c: u32| (c >> 16 & 255) + (c >> 8 & 255) + (c & 255) > 600;
+    let (said, film, f) = draft_of(&d, "3D", "camping", "A tent stands in a forest by day. A campfire burns in front of it.");
+    assert!(light(ink(&film)), "{said}\n{film}");
+    let (_, told) = run(&["check", &f]);
+    assert!(!told.contains("is hard to read on its background"), "{told}\n{film}");
+    let (said, film, _) = draft_of(&d, "3D", "camping", "A tent stands in a snowy forest by day.");
+    assert!(!light(ink(&film)), "{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn start_says_when_the_main_thing_is_not_in_the_library() {
     let d = temp("standin");
     for (head, seen, id, never) in [("farm", "A red tractor drives over a field.", "tractor", "bus"), ("weaving", "A wooden loom stands in a room.", "loom", "gift"), ("museum", "A brass astrolabe turns on a dark table.", "astrolabe", "clock"), ("rides", "A yellow taxi rolls in and stops.", "taxi", "car")] {
