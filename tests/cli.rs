@@ -24,6 +24,31 @@ const FILM: &str = r#"<film width="320" height="568" fps="30"><style>film { back
 <scene id="a" duration="2s"><h1 id="t" style="animation: rise 0.5s">Hello there</h1><p id="n">One</p></scene>
 <scene id="b" duration="2s" enter="fade 0.4s"><h1 id="u" split="words" style="animation: rise 0.5s">See you soon</h1></scene></film>"#;
 
+#[test]
+fn a_file_saved_by_windows_is_read_or_told_how_to_save_it() {
+    let d = temp("windows-files");
+    let film = r#"<film width="320" height="240"><scene duration="1s"><h1>Grün</h1></scene></film>"#;
+    let brief = "# Film 1: Harbor\nSquare, 4 seconds.\nWords in order: \"Invoices, sent.\" \"Harbor\"\n";
+    let put = |name: &str, data: Vec<u8>| {
+        let at = d.join(name);
+        std::fs::write(&at, data).unwrap();
+        at.to_string_lossy().into_owned()
+    };
+    let wide = |text: &str| [0xfeffu16].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let ansi: Vec<u8> = film.chars().map(|c| c as u8).collect();
+    let marked = put("marked.md", format!("\u{feff}{brief}").into_bytes());
+    let (code, said) = run(&["start", &marked, "-o", &d.join("film.html").to_string_lossy()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(!said.contains("Not used by start"), "{said}");
+    for file in [put("wide.html", wide(film)), put("wide.md", wide(brief))] {
+        let command = if file.ends_with(".html") { "check" } else { "start" };
+        let (code, said) = run(&[command, &file]);
+        assert!(code != 0 && said.contains("saved as UTF-16") && said.contains("Set-Content -Encoding utf8"), "{said}");
+    }
+    let (code, said) = run(&["check", &put("ansi.html", ansi)]);
+    assert!(code != 0 && said.contains("not saved as UTF-8: line 1"), "{said}");
+}
+
 const CAMERA: &str = r##"<film width="320" height="568" fps="30"><style>film { background: #123; color: #fff } .c { width: 120px; font-size: 30px }</style>
 <scene id="a" duration="4s"><p id="fix" depth="0" style="position:absolute; top:20px; left:20px; font-size:26px">Live</p><h1>Hello there</h1><div class="c" id="one">One</div><div class="c" id="two">Two</div>
 <camera to="#one" at="1s" time="0.5s"/><camera to="all" at="3s" time="0.5s"/></scene></film>"##;
@@ -14562,6 +14587,64 @@ fn a_model_can_keep_the_size_and_origin_of_its_file() {
     assert!(!check("<model src=\"mm.glb\" fit=\"none\" scale=\"0.0005\"/>").1.contains("model-size"));
     let (code, text) = check("<model src=\"part.glb\" fit=\"2\"/>");
     assert!(code == 1 && text.contains("a model takes fit=\"none\""), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_video_without_ffmpeg_says_what_to_install() {
+    let d = temp("noffmpeg-video");
+    std::fs::write(d.join("clip.mp4"), "x").unwrap();
+    let f = d.join("f.html");
+    std::fs::write(&f, "<film width=\"320\" height=\"180\" fps=\"30\"><scene duration=\"1s\"><video src=\"clip.mp4\"/></scene></film>").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_postyframes")).args(["check", f.to_str().unwrap()]).env("PATH", d.join("empty")).output().unwrap();
+    let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    assert!(text.contains("ffmpeg was not found") && text.contains("Install ffmpeg"), "{text}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn the_voice_workers_read_their_jobs_as_utf8_whatever_the_system_says() {
+    let d = temp("voiceletters");
+    for (name, text) in [
+        ("numpy.py", ""),
+        ("soundfile.py", ""),
+        ("espeakng_loader.py", "def get_data_path():\n    return 'short'\n"),
+        ("huggingface_hub.py", "def hf_hub_download(home, name, **k):\n    open('asked', 'a', encoding='utf-8').write(name + ' ')\n    return name\n"),
+        ("kokoro.py", "class KModel:\n    def __init__(self, **k): pass\n    def eval(self): return self\nclass KPipeline:\n    def __init__(self, **k): pass\n"),
+    ] {
+        std::fs::write(d.join(name), text).unwrap();
+    }
+    std::fs::write(d.join("job"), "{\"get\": [\"J\u{fc}rgen\"]}\n").unwrap();
+    let o = Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools/voice.py"))
+        .current_dir(&d)
+        .env("PYTHONPATH", &d)
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env("PYTHONIOENCODING", "cp1252")
+        .env_remove("PYTHONUTF8")
+        .env_remove("HF_HUB_OFFLINE")
+        .stdin(std::fs::File::open(d.join("job")).unwrap())
+        .output()
+        .unwrap();
+    let asked = std::fs::read_to_string(d.join("asked")).unwrap_or_default();
+    assert!(asked.contains("voices/J\u{fc}rgen.pt"), "{asked} {}", String::from_utf8_lossy(&o.stderr));
+    for name in ["tools/speak.py", "tools/hear.py"] {
+        let code = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(name)).unwrap();
+        assert!(code.contains("sys.stdin.reconfigure(encoding=\"utf-8\")"), "{name}");
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn the_english_voice_reads_its_letters_from_an_ascii_folder_on_windows() {
+    let d = temp("voice-\u{fc}mlaut");
+    let data = d.join("espeak-ng-data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("phontab"), "x").unwrap();
+    let run = "import atexit, os, shutil, sys, tempfile, types\nsource = open(sys.argv[1], encoding='utf-8').read()\nloader = types.SimpleNamespace(get_data_path=lambda: sys.argv[2])\nexec(source[source.index('def near'):source.index('\\nnear()')] + '\\nnear()', dict(atexit=atexit, os=os, shutil=shutil, tempfile=tempfile, espeakng_loader=loader))\nfar = loader.get_data_path()\nprint(far.isascii() and os.path.isfile(os.path.join(far, 'phontab')))\n";
+    let o = Command::new("python").args(["-c", run]).arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools/voice.py")).arg(&data).env("PF_SHORT", &d).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "True", "{}", String::from_utf8_lossy(&o.stderr));
     std::fs::remove_dir_all(d).unwrap();
 }
 

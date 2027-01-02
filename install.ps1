@@ -68,11 +68,13 @@
             Write-Host ''
             Write-Host 'This folder is not on your PATH. Your settings were not changed. For this window:'
             Write-Host "  `$env:Path = `"$folder;`$env:Path`""
-            Write-Host 'Add the folder to Path in the Windows environment variables to keep it.'
+            Write-Host 'To keep it for every new window:'
+            Write-Host "  [Environment]::SetEnvironmentVariable('Path', `"$folder;`" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
         }
         if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
             Write-Host ''
-            Write-Host 'ffmpeg is missing. Rendering a film with sound needs it.'
+            Write-Host 'ffmpeg is missing. Rendering a film with sound needs it. Install it, then open a new window:'
+            Write-Host '  winget install --id Gyan.FFmpeg -e'
             Write-Host "Without it, `"$folder\postyframes.exe`" codec get is enough for silent .mp4 films."
         }
         Write-Host ''

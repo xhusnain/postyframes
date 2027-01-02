@@ -1,0 +1,344 @@
+name: windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [help/windows]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  new-user:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Write the helpers and note the machine
+        run: |
+          $seen = Join-Path $env:RUNNER_TEMP 'seen'
+          New-Item -ItemType Directory -Force $seen | Out-Null
+          $work = "C:\pf test $([char]0x00FC)ber\my film"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          @'
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          $ErrorActionPreference = 'Continue'
+          $ProgressPreference = 'SilentlyContinue'
+          $seen = Join-Path $env:RUNNER_TEMP 'seen'
+          $work = if ($env:PF_WORK) { $env:PF_WORK } else { "C:\pf test $([char]0x00FC)ber\my film" }
+          $program = Join-Path $env:USERPROFILE '.postyframes\bin'
+          function Say($t) { Write-Host $t; Add-Content -Encoding UTF8 -LiteralPath (Join-Path $seen 'log.txt') -Value $t }
+          function Run($title, [scriptblock]$cmd) {
+              Say ''
+              Say "=== $title"
+              $global:LASTEXITCODE = 0
+              $clock = [Diagnostics.Stopwatch]::StartNew()
+              try { & $cmd 2>&1 | ForEach-Object { Say "$_" } } catch { Say "thrown: $_"; $global:LASTEXITCODE = 99 }
+              $global:code = $LASTEXITCODE
+              $global:LASTEXITCODE = 0
+              Say "--- exit $global:code, $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
+          }
+          function Must($title, [scriptblock]$cmd) {
+              Run $title $cmd
+              if ($global:code -ne 0) { Add-Content -LiteralPath (Join-Path $seen 'failed.txt') -Value $title }
+          }
+          function Fresh([string]$command) {
+              powershell -NoProfile -Command "`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'); $command"
+          }
+          function Text($name, $value) { [IO.File]::WriteAllText((Join-Path $work $name), $value, (New-Object Text.UTF8Encoding($false))) }
+          function Without($exe) {
+              $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ "$exe.exe")) }) -join ';'
+          }
+          '@ | Set-Content -Encoding UTF8 (Join-Path $env:RUNNER_TEMP 'h.ps1')
+          . "$env:RUNNER_TEMP\h.ps1"
+          Run 'machine' {
+              (Get-CimInstance Win32_OperatingSystem).Caption
+              "PowerShell $($PSVersionTable.PSVersion)"
+              (Get-CimInstance Win32_Processor).Name
+              Get-CimInstance Win32_VideoController | ForEach-Object Name
+              foreach ($x in 'ffmpeg', 'uv', 'node', 'winget', 'postyframes') { "$x : $((Get-Command $x -ErrorAction SilentlyContinue).Source)" }
+          }
+
+      - name: Install with install.ps1, then call it by name in a new shell
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Without ffmpeg
+          Must 'install.ps1 in Windows PowerShell' { powershell -NoProfile -Command "irm https://raw.githubusercontent.com/xhusnain/postyframes/main/install.ps1 | iex" }
+          Run 'new shell, by name, nothing else done' { Fresh 'postyframes version' }
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+          [Environment]::SetEnvironmentVariable('Path', "$program;$user", 'User')
+          Must 'new shell, by name, after adding the folder to the user Path' { Fresh 'postyframes version' }
+          Must 'cmd.exe, by name' { $env:Path = "$program;$env:Path"; cmd /c "postyframes version" }
+          Run 'install.ps1 in PowerShell 7 into a folder with spaces and an umlaut' {
+              $env:PF_HOME = "C:\pf test $([char]0x00FC)ber\program folder"
+              pwsh -NoProfile -Command "irm https://raw.githubusercontent.com/xhusnain/postyframes/main/install.ps1 | iex; & `"`$env:PF_HOME\postyframes.exe`" version"
+          }
+          Add-Content -Encoding UTF8 $env:GITHUB_PATH $program
+
+      - name: The npm way
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Without postyframes
+          $there = "C:\pf test $([char]0x00FC)ber\npm way"
+          New-Item -ItemType Directory -Force $there | Out-Null
+          Set-Location -LiteralPath $there
+          [IO.File]::WriteAllText("$there\film.html", '<film width="640" height="360" fps="30"><scene duration="2s" camera="1.06"><h1>Ready</h1></scene></film>')
+          Must 'npx version' { npx -y postyframes version }
+          Must 'npx guide, first lines' { $all = npx -y postyframes guide; $all | Select-Object -First 5 }
+          Must 'npx check' { npx -y postyframes check film.html }
+          Must 'npx sheet' { npx -y postyframes sheet film.html -o sheet.png }
+          Must 'npm install -g, then by name' { npm install -g postyframes; Fresh 'postyframes version; (Get-Command postyframes -All).Source' }
+          Run 'npm uninstall -g' { npm uninstall -g postyframes }
+
+      - name: The first film, without ffmpeg
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Without ffmpeg
+          Without uv
+          Set-Location -LiteralPath $work
+          Run 'ffmpeg and uv are absent' { "ffmpeg: $(Get-Command ffmpeg -ErrorAction SilentlyContinue)"; "uv: $(Get-Command uv -ErrorAction SilentlyContinue)" }
+          Must 'guide' { postyframes guide | Measure-Object -Line -Character | Out-String }
+          Must 'schema' { postyframes schema | Measure-Object -Line -Character | Out-String }
+          Text 'brief.md' "# Film 1: Harbor`nSquare, 6 seconds. Colours: navy #102040, orange #ff6a3d`nWords in order: `"Invoices, sent.`" `"Paid by Friday.`" `"Harbor`"`nMovement: the invoice folds into a paper plane; a coin drops into the box.`n"
+          Must 'start from a brief' { postyframes start brief.md -o first.html }
+          Must 'check' { postyframes check first.html }
+          Must 'sheet' { postyframes sheet first.html -o first-sheet.png }
+          Copy-Item first-sheet.png "$seen\first-sheet.png"
+          Run 'render without ffmpeg and without codec' { postyframes render first.html -o first.mp4 }
+          Text 'loud.html' '<film width="640" height="360" fps="30"><scene duration="2s"><h1 sound="pop">Ready</h1></scene></film>'
+          Run 'render with sound without ffmpeg and without codec' { postyframes render loud.html -o loud.mp4 }
+          Must 'codec get' { postyframes codec get }
+          Must 'render silent with OpenH264' { postyframes render first.html -o first.mp4 }
+          Run 'render with sound with OpenH264' { postyframes render loud.html -o loud.mp4 }
+          Run 'gif without ffmpeg' { postyframes render first.html -o first.gif }
+          Text 'voice.html' '<film width="640" height="360" fps="30" voice="af_heart"><scene duration="voice"><voice>Order ahead.</voice><h1>Order ahead</h1></scene></film>'
+          Run 'hear a voice film without uv' { postyframes hear voice.html }
+          Run 'render a voice film without uv' { postyframes render voice.html -o voice.mp4 }
+          Run 'remove codec' { postyframes codec remove }
+
+      - name: Files as Windows PowerShell writes them
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Set-Location -LiteralPath $work
+          $film = '<film width="640" height="360" fps="30"><scene duration="2s"><h1>Gr' + [char]0x00FC + 'n</h1></scene></film>'
+          $film | Set-Content -Encoding UTF8 bom.html
+          $film > wide.html
+          $film | Set-Content ansi.html
+          Run 'check a film saved with a byte order mark' { postyframes check bom.html }
+          Run 'check a film written with the > of PowerShell 5 (UTF-16)' { postyframes check wide.html }
+          Run 'check a film written with Set-Content (ANSI)' { postyframes check ansi.html }
+          Get-Content brief.md | Set-Content -Encoding UTF8 bom.md
+          Get-Content brief.md > wide.md
+          Run 'start from a brief with a byte order mark' { postyframes start bom.md -o from-bom.html }
+          Run 'start from a UTF-16 brief' { postyframes start wide.md -o from-wide.html }
+
+      - name: Install ffmpeg and uv as a new user would
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          if (Get-Command winget -ErrorAction SilentlyContinue) {
+              Run 'winget install ffmpeg' { winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Select-Object -Last 5 }
+          }
+          Run 'ffmpeg in a new shell' { Fresh '(Get-Command ffmpeg).Source' }
+          if ($global:code -ne 0) { Must 'choco install ffmpeg' { choco install ffmpeg -y --no-progress | Select-Object -Last 5 } }
+          Must 'install uv' { powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex" }
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
+          Must 'both are found' { (Get-Command ffmpeg).Source; (Get-Command uv).Source; ffmpeg -version | Select-Object -First 1; uv --version }
+          foreach ($x in 'ffmpeg', 'uv') { Add-Content -Encoding UTF8 $env:GITHUB_PATH (Split-Path (Get-Command $x).Source) }
+
+      - name: Voice, music, effects, captions, a clip and a 3D world
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Set-Location -LiteralPath $work
+          $env:PF_STORE = "C:\pf test $([char]0x00FC)ber\store"
+          Text 'letters.html' '<film width="640" height="360" fps="30" voice="af_heart"><scene duration="voice"><voice>Order ahead.</voice><h1>Order ahead</h1></scene></film>'
+          Run 'released program: a voice from a folder and a store with an umlaut' { postyframes render letters.html -o letters.mp4 }
+          Copy-Item letters.html "$seen\letters.html"
+          $work = 'C:\pf-film'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          Add-Content -Encoding UTF8 $env:GITHUB_ENV "PF_WORK=$work"
+          Set-Location -LiteralPath $work
+          $env:PF_STORE = 'C:\pf-store'
+          Add-Content -Encoding UTF8 $env:GITHUB_ENV "PF_STORE=$env:PF_STORE"
+          Must 'voices' { $all = postyframes voices; $all | Select-Object -First 8 }
+          Must 'music list' { $all = postyframes music calm piano; $all | Select-Object -First 3 }
+          Must 'music get' { postyframes music get compy-jazz }
+          $music = (Get-ChildItem -LiteralPath $work -File | Where-Object { $_.Name -like 'compy-jazz*' -and $_.Extension -in '.mp3', '.ogg', '.flac', '.wav', '.m4a' } | Select-Object -First 1).Name
+          $clip = "my clip $([char]0x00FC).mp4"
+          Must 'make a clip with sound' { ffmpeg -v error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=330 -t 3 -pix_fmt yuv420p -c:v libx264 -c:a aac $clip }
+          $film = @"
+          <film width="1280" height="720" fps="30" voice="af_heart">
+            <style>
+              film { background: #10243e; color: #fff; font-family: "Inter" }
+              h1 { position: absolute; left: 80px; right: 80px; top: 60px; margin: 0; font-size: 84px; text-align: center }
+            </style>
+            <audio src="$music" skip="64.2s" volume="0.4" fade-out="1.5s"/>
+            <scene id="offer" duration="voice">
+              <voice speed="0.9">Order ahead, and skip the line. Fresh bread costs 4,90 euros.</voice>
+              <h1 at="order ahead" sound="pop">Order ahead</h1>
+              <captions/>
+            </scene>
+            <scene id="footage" duration="3s">
+              <video src="$clip" volume="0.3" style="position: absolute; inset: 0px; width: 1280px; height: 720px; object-fit: cover"/>
+              <sound name="whoosh" start="0s"/>
+              <h1>A real clip</h1>
+            </scene>
+            <scene id="camp" duration="4s">
+              <world light="day" finish="filmed" fov="34" style="position: absolute; inset: 0px">
+                <set name="meadow"/>
+                <thing name="tent" id="tent"/>
+                <shot on="tent" move="approach" angle="12" height="8" fill="0.75" clear="top 30%"/>
+              </world>
+              <h1 style="color: #10243e">And a 3D world</h1>
+              <sound name="ding" start="1.5s"/>
+            </scene>
+          </film>
+          "@
+          Text 'film.html' $film
+          Must 'voice lines, with their download' { postyframes hear film.html }
+          Must 'check the film' { postyframes check film.html }
+          Must 'facts' { $all = postyframes facts film.html; $all | Select-Object -First 30 }
+          Must 'sheet of the film' { postyframes sheet film.html -o sheet.png }
+          Must 'picture of the sound' { postyframes hear film.html -o heard.png }
+          Must 'subtitles' { postyframes captions film.html -o film.srt; Get-Content -Encoding UTF8 film.srt }
+          Must 'render' { postyframes render film.html -o film.mp4 }
+          Must 'fetch the model that hears words' { postyframes fetch voice hearing }
+          Must 'hear the MP4' { postyframes hear film.mp4 }
+          Must 'write down what the MP4 says' { postyframes hear film.mp4 -o said.json; Get-Content -Encoding UTF8 said.json | Select-Object -First 20 }
+          Must 'ffprobe' { ffprobe -v error -show_entries "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames,sample_rate,channels,duration" -of default film.mp4 }
+          Must 'loudness' { ffmpeg -hide_banner -nostats -i film.mp4 -af ebur128=peak=true -f null - | Select-Object -Last 14 }
+          foreach ($at in '1.0', '3.5', '7.0', '10.0') {
+              Run "frame of the MP4 at $at" { ffmpeg -v error -y -ss $at -i film.mp4 -frames:v 1 "$seen\mp4-$at.png" }
+          }
+          foreach ($x in 'film.html', 'film.mp4', 'sheet.png', 'heard.png', 'film.srt', 'said.json') { Copy-Item -LiteralPath $x "$seen\$x" }
+
+      - name: Preview over http
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Set-Location -LiteralPath $work
+          $said = Join-Path $env:RUNNER_TEMP 'preview.txt'
+          $server = Start-Process postyframes -ArgumentList 'preview', 'film.html' -PassThru -NoNewWindow -RedirectStandardOutput $said
+          $port = $null
+          foreach ($i in 1..60) {
+              Start-Sleep 1
+              if ((Get-Content $said -ErrorAction SilentlyContinue) -join ' ' -match '127\.0\.0\.1:(\d+)') { $port = $Matches[1]; break }
+          }
+          Must 'preview says its address' { Get-Content $said; if (-not $port) { cmd /c exit 1 } }
+          $site = "http://127.0.0.1:$port"
+          Must 'page' { $p = Invoke-WebRequest -UseBasicParsing "$site/"; "$($p.StatusCode), $($p.RawContentLength) bytes" }
+          Must 'info' { $p = Invoke-WebRequest -UseBasicParsing "$site/info"; $p.Content.Substring(0, [math]::Min(400, $p.Content.Length)) }
+          Must 'frame' { Invoke-WebRequest -UseBasicParsing "$site/frame?t=10" -OutFile "$seen\preview-frame.jpg"; "$((Get-Item "$seen\preview-frame.jpg").Length) bytes" }
+          Must 'sound' { $p = Invoke-WebRequest -UseBasicParsing "$site/sound"; "$($p.StatusCode), $($p.RawContentLength) bytes" }
+          Must 'preview --state' { postyframes preview film.html --state }
+          Must 'stop it' { Stop-Process -Id $server.Id; $server.WaitForExit(10000) }
+          Run 'after the stop' { try { Invoke-WebRequest -UseBasicParsing "$site/" -TimeoutSec 5 | Out-Null; 'still answers' } catch { 'no longer answers' } }
+
+      - name: MCP, embed and a glTF model
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Set-Location -LiteralPath $work
+          $film = (Join-Path $work 'film.html').Replace('\', '\\')
+          Text 'mcp.jsonl' ('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}' + "`n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}' + "`n" + '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check","arguments":{"film":"' + $film + '"}}}' + "`n")
+          Must 'mcp: initialize and check' { cmd /c "type mcp.jsonl | postyframes mcp" | ForEach-Object { $_.Substring(0, [math]::Min(600, $_.Length)) } }
+          Must 'embed' { postyframes embed film.html -o web; Get-ChildItem web | ForEach-Object { "$($_.Name) $($_.Length)" } }
+          Must 'embed --live' { postyframes embed film.html --live -o live; Get-ChildItem -Recurse live | ForEach-Object { "$($_.Name) $($_.Length)" } }
+          Must 'fetch a model' { postyframes fetch object forklift -o assets; Get-ChildItem assets | ForEach-Object Name }
+          $model = (Get-ChildItem assets -Filter *.glb | Select-Object -First 1).Name
+          Text 'model.html' "<film width=`"640`" height=`"360`" fps=`"30`"><scene duration=`"2s`"><world light=`"studio`" style=`"position: absolute; inset: 0px`"><mesh shape=`"plane`" size=`"30 1 30`" color=`"#333333`"/><model id=`"m`" src=`"assets/$model`"/><shot on=`"m`" angle=`"30`"/></world></scene></film>"
+          Must 'check the model' { postyframes check model.html }
+          Must 'still of the model' { postyframes still model.html --at 1 -o "$seen\model.png" }
+          Run 'chip' { postyframes chip }
+
+      - name: A clip and sound with ffmpeg taken away again
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          Set-Location -LiteralPath $work
+          Without ffmpeg
+          $clip = "my clip $([char]0x00FC).mp4"
+          Text 'clip.html' "<film width=`"640`" height=`"360`" fps=`"30`"><scene duration=`"2s`"><video src=`"$clip`"/></scene></film>"
+          Run 'check a clip without ffmpeg' { postyframes check clip.html }
+          Run 'render a clip without ffmpeg' { postyframes render clip.html -o clip.mp4 }
+          Run 'check the whole film without ffmpeg' { postyframes check film.html }
+          Run 'render the whole film without ffmpeg' { postyframes render film.html -o again.mp4 }
+          Run 'hear without ffmpeg' { postyframes hear film.html }
+
+      - name: Say what failed
+        if: always()
+        run: |
+          . "$env:RUNNER_TEMP\h.ps1"
+          if (Test-Path "$seen\failed.txt") { Run 'failed' { Get-Content "$seen\failed.txt" }; exit 1 }
+          Say 'nothing that had to work failed'
+
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-film
+          path: ${{ runner.temp }}/seen
+          retention-days: 5
+
+  with-the-fixes:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - run: cargo build --release --locked --bin postyframes
+      - name: Install ffmpeg and uv
+        run: |
+          choco install ffmpeg -y --no-progress
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+          echo "$USERPROFILE\\.local\\bin" >> "$GITHUB_PATH"
+      - name: The installer of this branch says how to keep the folder and how to get ffmpeg
+        shell: powershell
+        run: |
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
+          $env:PF_HOME = "C:\pf installed"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+      - name: A voice, a clip and a video from folders with an umlaut
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+          $program = Join-Path $pwd 'target\release\postyframes.exe'
+          $root = "C:\pf test $([char]0x00FC)ber"
+          $work = "$root\J$([char]0x00FC)rgen film"
+          $seen = Join-Path $env:RUNNER_TEMP 'seen'
+          New-Item -ItemType Directory -Force $work, $seen | Out-Null
+          $env:PF_STORE = "$root\store"
+          Set-Location -LiteralPath $work
+          ffmpeg -v error -y -f lavfi -i testsrc2=size=640x360:rate=30 -t 2 -pix_fmt yuv420p -c:v libx264 clip.mp4
+          $film = '<film width="640" height="360" fps="30" voice="af_heart"><scene duration="voice"><voice>The caf' + [char]0x00E9 + ' opens at nine.</voice><h1>Caf' + [char]0x00E9 + '</h1><captions/></scene><scene duration="2s"><video src="clip.mp4"/></scene></film>'
+          [IO.File]::WriteAllText("$work\film.html", $film, (New-Object Text.UTF8Encoding($false)))
+          & $program render film.html -o film.mp4 2>&1 | ForEach-Object { "$_" }
+          $rendered = $LASTEXITCODE
+          & $program fetch voice hearing 2>&1 | ForEach-Object { "$_" }
+          & $program hear film.mp4 -o said.json 2>&1 | ForEach-Object { "$_" }
+          Get-Content -Encoding UTF8 said.json
+          ffprobe -v error -show_entries "format=duration,size:stream=codec_type,codec_name" -of default film.mp4
+          Copy-Item film.mp4, said.json $seen
+          $french = '<film width="640" height="360" fps="30" lang="fr"><scene duration="voice"><voice speaker="fr-man">Le caf' + [char]0x00E9 + ' ouvre ' + [char]0x00E0 + ' neuf heures.</voice><h1>Caf' + [char]0x00E9 + '</h1></scene></film>'
+          [IO.File]::WriteAllText("$work\french.html", $french, (New-Object Text.UTF8Encoding($false)))
+          & $program render french.html -o french.mp4 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { $rendered = $LASTEXITCODE }
+          & $program hear french.mp4 -o french.json 2>&1 | ForEach-Object { "$_" }
+          Get-Content -Encoding UTF8 french.json
+          Copy-Item french.mp4, french.json $seen
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
+          & $program check film.html 2>&1 | ForEach-Object { "$_" }
+          exit $rendered
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-with-the-fixes
+          path: ${{ runner.temp }}/seen
+          retention-days: 5

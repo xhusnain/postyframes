@@ -281,7 +281,7 @@ pub fn follows(film: &Film, file: &Path, part: &str) -> bool {
 
 pub fn brief(film: &Film, file: &Path) -> (String, Option<String>) {
     let path = beside(file);
-    let Some(part) = std::fs::read_to_string(&path).ok().and_then(|t| crate::brief::section(&t, number(file)).ok()) else { return Default::default() };
+    let Some(part) = crate::film::utf8_text(&path).ok().and_then(|t| crate::brief::section(&t, number(file)).ok()) else { return Default::default() };
     match crate::brief::stranger(film, &part).filter(|_| !started(file)) {
         Some(name) => (String::new(), Some(format!("{} was left out: \"{name}\" and most of its words are not in this film. If it is the brief of this film: `postyframes brief {} {}`", path.display(), path.display(), file.display()))),
         None => (part, None),
@@ -289,7 +289,7 @@ pub fn brief(film: &Film, file: &Path) -> (String, Option<String>) {
 }
 
 pub fn apps(file: &Path) -> Vec<&'static str> {
-    std::fs::read_to_string(beside(file)).map_or(vec![], |t| crate::asked::apps(&t, number(file)))
+    crate::film::utf8_text(beside(file)).map_or(vec![], |t| crate::asked::apps(&t, number(file)))
 }
 
 pub fn ago(when: u64) -> String {
