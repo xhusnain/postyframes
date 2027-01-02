@@ -151,7 +151,8 @@ fn marked(seen: &str, head: &str, things: bool) -> String {
         let apart = before.iter().position(|w| one(w, &["the", "to", "towards", "toward", "at", "of", "past", "with", "and", "as"]));
         let counted = first.is_some_and(|f| apart.is_none_or(|a| f < a));
         let kind = before.first().is_some_and(|w| one(w, &["photo", "digital", "instant", "vintage", "retro", "old", "antique", "analog", "analogue", "toy", "pocket", "compact"]));
-        word(i) == "cameras" || kind || one(word(i + 1), &["lens", "strap", "body", "flash", "bag", "shop"]) || counted && !films(i)
+        let filming = before.first().is_some_and(|w| one(w, &["moving", "slow", "slowly", "gently", "smooth", "gliding", "orbiting", "circling", "flying", "roaming", "continuous", "virtual"]));
+        word(i) == "cameras" || kind || one(word(i + 1), &["lens", "strap", "body", "flash", "bag", "shop"]) || counted && !films(i) && !filming
     };
     let at: Vec<usize> = (0..all.len()).filter(|i| one(word(*i), &["camera", "cameras"])).collect();
     let real = about || at.iter().any(|i| thing(*i));
