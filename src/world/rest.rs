@@ -228,7 +228,7 @@ impl World {
                 r.deep = r.deep.map(|d| {
                     let t = r.from + 0.02;
                     let boxed = self.bodies(std::slice::from_ref(unit), t)[0].map_or(0.0, |b| b.0[1]);
-                    let real = self.walls(t, &units, &[u], &mut self.still(&[])).get(&u).map_or(boxed, |w| w.iter().flat_map(|w| w.tri.iter().flatten()).map(|p| p[1]).fold(f32::MAX, f32::min));
+                    let real = self.walls(t, &units, &[u], &mut self.at_rest(&[])).get(&u).map_or(boxed, |w| w.iter().flat_map(|w| w.tri.iter().flatten()).map(|p| p[1]).fold(f32::MAX, f32::min));
                     let base = self.things[unit.who[0]].inside.iter().map(|g| &self.groups[*g]).find(|g| g.thing.is_some()).map_or(real, |g| g.pos[1].at(t) as f32);
                     let low = if (0.0..0.1).contains(&(base - real)) { base } else { real };
                     (d - (low - boxed)).max(0.0)
@@ -241,7 +241,7 @@ impl World {
 
     pub fn resting(&self, long: f64) -> (Vec<Loose>, Vec<Inside>, Vec<Edge>) {
         let mut units = self.units();
-        let mut settled = self.still(&[]);
+        let mut settled = self.at_rest(&[]);
         let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).collect();
         if times.is_empty() {
             return (vec![], vec![], vec![]);

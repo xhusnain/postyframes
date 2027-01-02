@@ -170,7 +170,7 @@ impl World {
         }).collect()
     }
 
-    pub(super) fn still(&self, who: &[usize]) -> Still {
+    pub(super) fn at_rest(&self, who: &[usize]) -> Still {
         let busy = self.busy();
         let held = self.things.iter().enumerate().map(|(k, th)| !busy && self.firm(th) && !self.heats.iter().any(|h| h.me == k)).collect();
         let mut out = Still { held, known: vec![false; self.things.len()], walls: self.things.iter().map(|_| None).collect(), bulks: Mutex::default() };
@@ -457,7 +457,7 @@ impl World {
         let mut used: Vec<usize> = pairs.iter().flat_map(|(a, b)| parts[*a].iter().chain(&parts[*b])).map(|k| firm[*k]).collect();
         used.sort_unstable();
         used.dedup();
-        let still = self.still(&used);
+        let still = self.at_rest(&used);
         let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(|p| meet(p, &still)).collect();
         let name = |k: Option<usize>| k.map_or(String::new(), |k| self.told(&[k], false));
         let kind = |n: &str| n.split([',', '(']).nth(usize::from(n.contains('('))).unwrap_or(n).split(" in line").next().unwrap_or("").to_lowercase();
