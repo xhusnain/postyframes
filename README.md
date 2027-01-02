@@ -171,16 +171,16 @@ Other MCP clients take the same command, most of them in this form:
 
 The repository is one plugin in several forms. All of them hold the skill and the MCP server, and start the program that `install.sh` put in place.
 
-| Agent | File it reads | Tested on 1 January 2027, with 1.6.0, without a sign-in or a model |
+| Agent | File it reads | What was seen, and when |
 |---|---|---|
-| Claude Code | `.claude-plugin/plugin.json` | validated and installed from a folder, with 2.1.358. It starts the server only in a folder a person has trusted, so no tool was called |
-| Codex | `plugin.json`, `mcp.json` ([Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) 1.0.0; Codex 0.167 refused 1.1.0). `codex plugin marketplace add xhusnain/postyframes`, then `codex plugin add postyframes@postyframes` | installed from a folder, `guide`, `check` and `render` called, with 0.180.0. The two lines with the GitHub name were not tried |
-| Antigravity | `plugin.json`, `mcp.json`; `mcp_config.json` while it does not read Agent Plugins | validated and installed from a folder, with 1.5.27. No tool was called |
-| Gemini CLI | `gemini-extension.json`. Since 18 June 2026 its free, Pro and Ultra users are on Antigravity CLI: use the row above | played, not tested in the real program |
+| Claude Code | `.claude-plugin/plugin.json` | **tool called** on 2 January 2027, with 2.1.358 and 1.7.0: the plugin loaded from a folder for one run (`--plugin-dir`), 43 tools, `check` answered. The two install commands were not tried |
+| Codex | `plugin.json`, `mcp.json` ([Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) 1.0.0; Codex 0.167 refused 1.1.0). `codex plugin marketplace add xhusnain/postyframes`, then `codex plugin add postyframes@postyframes` | **tool called** on 2 January 2027, with 0.180.0 and 1.7.0: `check` answered, with the command of `mcp.json` given as settings for one run. Installed as a plugin from a folder on 1 January, with 1.6.0. The two lines with the GitHub name were not tried |
+| Antigravity | `plugin.json`, `mcp.json`; `mcp_config.json` while it does not read Agent Plugins | **tool called** on 2 January 2027, with 1.5.27 and 1.7.0: `check` answered, with the plugin's files in the project's `.agents/plugins/postyframes`. Without a person to ask, allow `mcp(postyframes_postyframes/check)` first |
+| Gemini CLI | `gemini-extension.json`. Since 18 June 2026 its free, Pro and Ultra users are on Antigravity CLI: use the row above | connects: installed from a folder and `gemini mcp list` says Connected, with 0.74.1, without a sign-in. No tool was listed or called |
+| OpenCode | Copy `skills/postyframes` to `.agents/skills`. For the tools, run `opencode mcp add postyframes -- /path/to/postyframes mcp` | connects: after that command it listed the 43 tools, with 1.19.6, without a model. No tool was called |
+| Cline | Copy `skills/postyframes` to `.cline/skills`. For the tools, run `cline mcp add postyframes --yes -- /path/to/postyframes mcp`. If Cline stops a long `render`, run it again: it goes on | connects: after that command it listed the 43 tools, with 3.0.77, without a sign-in. No tool was called |
 | Grok Build, Copilot CLI | `plugin.json`, `mcp.json` | played, not tested in the real programs |
 | Cursor, VS Code | `plugin.json`, `mcp.json` | not tested, written after their documentation |
-| OpenCode | Copy `skills/postyframes` to `.agents/skills`. For the tools, run `opencode mcp add postyframes -- /path/to/postyframes mcp` | played, not tested in the real program |
-| Cline | Copy `skills/postyframes` to `.cline/skills`. For the tools, run `cline mcp add postyframes --yes -- /path/to/postyframes mcp`. If Cline stops a long `render`, run it again: it goes on | not tested |
 
 "Played" means that [`tools/hosts.py`](tools/hosts.py) called the server with that agent's time limit: `look`, `motion`, `hear` and `render` of a flat film of one minute.
 
