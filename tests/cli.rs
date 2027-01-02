@@ -3926,6 +3926,70 @@ fn a_wall_of_equal_panels_is_a_ground_for_words_and_what_hangs_on_it_is_named() 
 }
 
 #[test]
+fn a_person_walks_steps_onto_things_and_sits_with_feet_and_hands_in_place() {
+    let dir = std::env::temp_dir().join("pf-person-goes");
+    std::fs::create_dir_all(&dir).unwrap();
+    let film = |goes: &str, more: &str| format!(r##"<film width="480" height="270" fps="10"><scene id="main" duration="7s"><world light="day" camera="0.5 2 8" look="0.5 1 0" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#a9c48e"/><mesh id="low" shape="cylinder" size="1 0.4 1" pos="0 0.2 0" color="#F2B636"/><group id="lift" pos="0 {{0.3*ramp(t,3,4)}} 0"><mesh id="high" shape="box" size="1 1 1" pos="1.1 0.5 0" color="#0E5A4A"/></group><thing name="bicycle" id="bike" pos="3.6 0 0"/><person id="ana" size="2.3" goes="{goes}" {more}/>{}</world>PLEDGES</scene></film>"##, "");
+    let run = |name: &str, body: String| {
+        let f = dir.join(format!("{name}.html"));
+        std::fs::write(&f, body).unwrap();
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_postyframes")).arg("check").arg(&f).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    let way = "-2 0 0, #low at 0.2s for 0.8s, #high at 1.4s for 0.8s, sit #bike at 4.5s for 1s";
+    let asks = r##"<expect what="#ana-right-leg" touches="#low" at="1.2s"/><expect what="#ana-left-leg" touches="#low" at="1.2s"/><expect what="#ana-right-leg" touches="#high" at="2.6s"/><expect what="#ana-left-leg" touches="#high" at="4.2s"/><expect what="#ana-body" touches="#bike" at="6s"/><expect what="#ana-right-leg" touches="#bike-crank" at="6s"/><expect what="#ana-left-leg" touches="#bike-crank" at="6s"/><expect what="#ana-right-arm" touches="#bike-front" at="6s"/><expect what="#ana-left-arm" touches="#bike-front" at="6s"/>"##;
+    let all = run("all", film(way, "").replace("PLEDGES", asks));
+    assert!(all.contains("Promises: 9 of 9 kept"), "{all}");
+    for (name, goes, more, says) in [
+        ("lost", "0 0 0, #hihg at 1s", "", "Did you mean #high?"),
+        ("when", "0 0 0, #high", "", "needs its time"),
+        ("order", "0 0 0, #low at 2s, #high at 1s", "", "Write the times in order"),
+        ("both", "0 0 0, #low at 2s", "pos=\"1 0 0\"", "so pos= does nothing"),
+        ("what", "0 0 0, over there at 2s", "", "neither a thing"),
+    ] {
+        let out = run(name, film(goes, more).replace("PLEDGES", ""));
+        assert!(out.contains(says), "{name}: {out}");
+    }
+}
+
+#[test]
+fn a_promise_that_a_thing_is_seen_names_what_covers_it() {
+    let dir = std::env::temp_dir().join("pf-seen-promise");
+    std::fs::create_dir_all(&dir).unwrap();
+    let film = |more: &str, text: &str, ask: &str| format!(r##"<film width="540" height="540" fps="10" style="background:#111"><scene id="main" duration="2s"><world camera="0 1 6" look="0 1 0" style="position:absolute; inset:0px"><mesh id="saw" shape="box" size="1.2" color="#c33" pos="0 1 0"/>{more}</world>{text}<expect what="#saw" {ask}/></scene></film>"##);
+    let words = |top: u32| format!(r##"<h1 id="line" style="position:absolute; left:120px; top:{top}px; width:300px; font-size:90px; line-height:1; color:#fff">Cut it now</h1>"##);
+    let wall = r##"<mesh id="wall" shape="box" size="2 2 0.1" color="#4a4" pos="0.6 1 1"/>"##;
+    let glass = r##"<group id="pane" opacity="0.3"><mesh shape="box" size="3 3 0.1" color="#4a4" pos="0 1 1"/></group>"##;
+    let run = |name: &str, body: String| {
+        let f = dir.join(format!("{name}.html"));
+        std::fs::write(&f, body).unwrap();
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_postyframes")).arg("check").arg(&f).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    let at = r#"seen="60%" at="1s""#;
+    let free = run("free", film("", "", at));
+    assert!(free.contains("kept    #saw is seen 60% at 1 s: 100% at least"), "{free}");
+    let pane = run("glass", film(glass, "", at));
+    assert!(pane.contains("kept    #saw is seen 60%"), "what can be looked through hides nothing: {pane}");
+    let hid = run("wall", film(wall, "", at));
+    assert!(hid.contains("broken") && hid.contains("is behind #wall"), "{hid}");
+    let under = run("words", film("", &words(180), at));
+    assert!(under.contains("broken") && under.contains("is under #line") && under.contains("move the words away"), "{under}");
+    let above = run("above", film("", &words(0), at));
+    assert!(above.contains("kept    #saw is seen 60%"), "{above}");
+    let gone = run("gone", film("", "", at).replace(r#"camera="0 1 6" look="0 1 0""#, r#"camera="2.2 1 6" look="2.2 1 0""#));
+    assert!(gone.contains("broken") && gone.contains("outside the frame"), "{gone}");
+    let tiny = run("tiny", film("", "", at).replace(r#"size="1.2""#, r#"size="0.08""#));
+    assert!(tiny.contains("broken") && tiny.contains("too small to notice"), "{tiny}");
+    for (name, ask, says) in [("when", r#"seen="60%""#, "needs the moment"), ("share", r#"seen="most" at="1s""#, "is not a share")] {
+        let out = run(name, film("", "", ask));
+        assert!(out.contains(says), "{out}");
+    }
+    let flat = run("flat", film("", &words(0), at).replace(r##"what="#saw""##, r##"what="#line""##));
+    assert!(flat.contains("seen= is for things in a <world>"), "{flat}");
+}
+
+#[test]
 fn words_over_a_3d_object_are_warned() {
     let dir = std::env::temp_dir().join("pf-over3d");
     std::fs::create_dir_all(&dir).unwrap();

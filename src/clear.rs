@@ -131,6 +131,25 @@ fn near(film: &Film, (i, j): (usize, usize), t: f64, facts: &[Fact], all: bool) 
         }).collect()
 }
 
+pub fn lids(film: &Film, (i, j): (usize, usize), t: f64) -> (Vec<usize>, Vec<Vec<[f32; 4]>>) {
+    let facts = shot(film, film.scenes[i].start + t).facts;
+    let (w, h) = (film.w as f64, film.h as f64);
+    let Some(stage) = facts.iter().find(|f| (f.scene, f.node) == (i, j)) else { return Default::default() };
+    let place = crate::style::seat(stage.rect, (w, h), &film.scenes[i].nodes[j].style).transform_rect_bbox(Rect::new(0.0, 0.0, w, h));
+    let over = facts.iter().filter(|f| f.scene == i && f.order > stage.order && f.opacity > 0.5).filter_map(|f| {
+        let node = &film.scenes[i].nodes[f.node];
+        let full = if f.solid { Some(f.rect) } else { opaque(f.rect, &node.style.fills) };
+        let boxes = match (&node.kind, full) {
+            (_, Some(r)) => vec![r],
+            (Kind::Text(_), _) => f.ink.clone(),
+            _ => vec![],
+        };
+        let boxes: Vec<[f32; 4]> = boxes.iter().filter(|r| r.area() > 0.0).map(|r| [(r.x0 - place.x0) / place.width(), (r.y0 - place.y0) / place.height(), (r.x1 - place.x0) / place.width(), (r.y1 - place.y0) / place.height()].map(|v| v as f32)).collect();
+        (!boxes.is_empty()).then_some((f.node, boxes))
+    });
+    over.unzip()
+}
+
 fn opaque(r: Rect, fills: &[crate::style::Fill]) -> Option<Rect> {
     fills.iter().filter_map(|f| {
         let crate::style::Fill::Linear(way, stops) = f else { return None };

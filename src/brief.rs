@@ -539,6 +539,10 @@ pub fn problems(film: &Film, src: &str, text: &str, pick: Option<usize>) -> Vec<
     let unread: Vec<&str> = said.lines().filter_map(|l| l.strip_prefix("not checked  ")).collect();
     if !unread.is_empty() {
         out.push(crate::film::Problem { error: false, code: "brief", text: format!("not checked, because this program does not understand the words, so look yourself: {}{}", unread.iter().take(2).copied().collect::<Vec<_>>().join("; "), if unread.len() > 2 { format!("; and {} more sentences of the brief", unread.len() - 2) } else { String::new() }), place: place.clone(), time: None });
+        let deep = film.scenes.iter().flat_map(|s| &s.nodes).any(|n| matches!(&n.kind, Kind::Clip(c) if c.spots.is_some()));
+        if let Some(last) = out.last_mut().filter(|_| deep && !film.pledges.iter().any(|p| p.attrs.iter().any(|a| a.0 == "seen"))) {
+            last.text += ". For each moment that tells the story, write what must be seen and when, and check measures it: <expect what=\"#saw\" seen=\"60%\" from=\"6s\" to=\"8s\"/>";
+        }
     }
     let lost: Vec<&str> = said.lines().skip_while(|l| !l.starts_with("Movements")).filter_map(|l| l.strip_prefix("warning  ")).filter_map(|l| l.split(':').next()).collect();
     if !lost.is_empty() {

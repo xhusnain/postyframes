@@ -1815,7 +1815,7 @@ fn run() -> Result<bool, String> {
             "scene": {"id": "name", "duration": "2.5s, voice, video or story", "enter": "fade 0.5s, one of changes", "changes": changes, "camera": "1 to 2: push in", "contains": "HTML, svg, parts, camera, voice"},
             "media": {"video": "src start skip until volume; speed: 2 or 1 0s, 3 1s; by words: keep drop pauses punch (1.3 face); cameras: with show track", "audio": "src volume loop start until skip under drop", "sound": "name or make, at, volume, over-music", "captions": "src look key fix", "use": "eq clean pitch room echo: guide sound"},
             "element": {"at": "1.2s, spoken words or a cause: #lid starts|lands|ends|leaves + 0.3s, #a meets #b", "until": "it leaves, same", "join": "#cup: goes on at its speed", "motion": "crumble fall stamp settle unfold hinge roll gather scatter", "fit": "largest in 1 to 8 lines", "split": "words letters voice", "stagger": "seconds", "count-from": "number", "style": "CSS, with animation: <name> <seconds> <easing> <delay>"},
-            "expect": {"use": "<expect what=\"#lid\" touches=\"#jar\"/>: check answers", "kinds": expect::KINDS},
+            "expect": {"use": "<expect what=\"#lid\" touches=\"#jar\"/>: checked", "kinds": expect::KINDS},
             "story": "one event a line, timed: <story>add #a; type #a; click #b; #b becomes #c; mark #c on; remove #a; count #n; look #c; read #c; #c becomes the next scene</story>",
             "animations": css::BUILT_IN_NAMES,
             "easings": ["linear", "ease", "ease-in", "ease-out", "ease-in-out", "soft", "snap", "spring", "bounce", "elastic", "overshoot", "anticipate", "cubic-bezier(a, b, c, d)", "steps(4)"],

@@ -495,6 +495,9 @@ pub fn settle(text: String, plot: &Plot, out: &Path) -> String {
             let way = if x.abs() >= y.abs() { if x > 0.0 { "right" } else { "left" } } else if y > 0.0 { "down" } else { "up" };
             let much = if w.solid() { num((far * 9.0).floor() / 10.0) } else { format!("{}px", (far * 0.09).floor() * 10.0) };
             lines.push(format!("<expect what=\"{id}\" moves=\"{way} {much}\" from=\"{id} starts\" to=\"{id} ends\"/>"));
+            if w.solid() {
+                lines.push(format!("<expect what=\"{id}\" seen=\"60%\" from=\"{id} starts\" to=\"{id} ends\"/>"));
+            }
         }
     }
     for (a, b) in plot.links.iter().filter(|l| live(&l.0)) {
@@ -529,6 +532,15 @@ fn lower(line: &str, told: &str) -> Option<String> {
         let real: f64 = told.split("its box fills ").nth(1)?.split('%').next()?.parse().ok()?;
         let now = (real * 0.9).floor();
         return (now >= 3.0).then(|| line.replacen(&format!("fills=\"{v}\""), &format!("fills=\"{now}%\""), 1));
+    }
+    if let Some(v) = had("seen") {
+        let real: f64 = told.split(": only ").nth(1)?.split('%').next()?.parse().ok()?;
+        let now = (real * 0.9).floor();
+        if now >= 30.0 {
+            return Some(line.replacen(&format!("seen=\"{v}\""), &format!("seen=\"{now}%\""), 1));
+        }
+        let (from, to) = (had("from").filter(|f| f.ends_with(" starts"))?, had("to")?);
+        return Some(line.replacen(&format!("from=\"{from}\" to=\"{to}\""), &format!("at=\"{to}\""), 1));
     }
     let v = had("moves")?;
     let (way, far) = v.split_once(' ')?;

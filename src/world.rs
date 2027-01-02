@@ -30,6 +30,9 @@ mod melt;
 mod melting;
 mod loft;
 mod strand;
+mod trek;
+mod sight;
+pub use sight::Sight;
 pub use land::Field;
 
 fn add(a: V3, b: V3) -> V3 {
@@ -2195,6 +2198,8 @@ struct Group {
     thing: Option<String>,
     ask: Option<crate::physics::Ask>,
     joints: Vec<(String, Num)>,
+    front: Option<String>,
+    goes: Option<trek::Goes>,
 }
 
 #[derive(Clone, Copy)]
@@ -2897,7 +2902,8 @@ fn gather<'a>(e: scraper::ElementRef<'a>, inside: &[usize], long: f64, rides: &m
         let get = |k: &str, d: &str, want: usize, f: f32| nums(c.value().attr(k).unwrap_or(d), want, f).map_err(|m| format!("<group> {k}: {m}"));
         let loud = c.value().attr("sound").filter(|_| crate::physics::WORDS.iter().all(|k| c.value().attr(k).is_none_or(|v| *k == "solid" && v.trim() == "off"))).map(|v| (crate::sound::both(v, c.value().attr("volume")).0, crate::cues::hint(&|k| c.value().attr(k).map(str::to_string)), c.value().attr("id").map_or("<group>".into(), |i| format!("#{i}")), crate::sound::over(c.value().attr(crate::sound::OVER)).unwrap_or(false)));
         let joints = c.value().attrs().filter_map(|(k, v)| Some((k.strip_prefix("data-joint-")?.to_string(), nums(v, 1, 0.0).ok()?.remove(0)))).collect();
-        groups.push(Group { loud, id: c.value().attr("id").map(str::to_string), pos: ride.as_ref().map_or_else(|| get("pos", "0 0 0", 3, 0.0), |r| Ok(borne(r)))?, turn: ride.as_ref().and_then(|r| faced(r, c, None)).map_or_else(|| get("turn", "0 0 0", 3, 0.0), Ok)?, scale: get("scale", "1", 3, 1.0)?, fade: get("opacity", "1", 1, 1.0)?.remove(0), show: shown(c), float: c.value().attr("float").is_some(), scenery: c.value().attr("scenery").is_some(), far: c.value().attr("shadow") == Some("off"), thing: c.value().attr("data-ready").map(str::to_string), ask: fall::ask(c)?, joints });
+        let goes = c.value().attr("data-goes").map(|v| trek::Goes::read(v, c.value().attr("data-own").unwrap_or(""), c.value().attr("data-tall").and_then(|v| v.parse().ok()).unwrap_or(1.75)).map_err(|m| format!("<person> {m}"))).transpose()?;
+        groups.push(Group { loud, id: c.value().attr("id").map(str::to_string), pos: ride.as_ref().map_or_else(|| get("pos", "0 0 0", 3, 0.0), |r| Ok(borne(r)))?, turn: ride.as_ref().and_then(|r| faced(r, c, None)).map_or_else(|| get("turn", "0 0 0", 3, 0.0), Ok)?, scale: get("scale", "1", 3, 1.0)?, fade: get("opacity", "1", 1, 1.0)?.remove(0), show: shown(c), float: c.value().attr("float").is_some(), scenery: c.value().attr("scenery").is_some(), far: c.value().attr("shadow") == Some("off"), thing: c.value().attr("data-ready").map(str::to_string), ask: fall::ask(c)?, joints, front: c.value().attr("data-front").map(str::to_string), goes });
         let mut chain = vec![groups.len() - 1];
         chain.extend_from_slice(inside);
         gather(c, &chain, long, rides, groups, out)?;
@@ -3663,6 +3669,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
         crate::film::hash(text.as_bytes())
     });
     made.settle_rides();
+    made.treks(long)?;
     made.ties(long)?;
     made.strides(long)?;
     made.takes(long)?;
@@ -3671,6 +3678,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
     crate::memo::beside(dir, || fall::settle(&mut made, e.value().attr("gravity"), long, &kinds))?;
     let pull = crate::physics::pull(e.value().attr("gravity").map(Into::into)).ok().filter(|g| *g > 0.1).unwrap_or(9.81);
     made.flows(long, pull)?;
+    made.treks(long)?;
     made.ties(long)?;
     made.looks(long)?;
     made.slides()?;

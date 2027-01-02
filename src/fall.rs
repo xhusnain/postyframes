@@ -611,7 +611,7 @@ pub fn settle(w: &mut World, gravity: Option<&str>, long: f64, kinds: &[Kind]) -
         let path = Arc::new(Path { here: 0.0, com: [0.0; 3], steps: dip.iter().map(|d| (*d, [0.0, 0.0, 0.0, 1.0])).collect(), give: vec![] });
         let new = w.groups.len();
         let same = |v: f32| vec![Num::Still(v), Num::Still(v), Num::Still(v)];
-        w.groups.push(Group { loud: None, id: None, pos: (0..3).map(|i| Num::Path(path.clone(), i)).collect(), turn: same(0.0), scale: same(1.0), fade: Num::Still(1.0), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![] });
+        w.groups.push(Group { loud: None, id: None, pos: (0..3).map(|i| Num::Path(path.clone(), i)).collect(), turn: same(0.0), scale: same(1.0), fade: Num::Still(1.0), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![], front: None, goes: None });
         let who: Vec<usize> = w.props.iter().filter(|p| p.named && p.name == id).flat_map(|p| p.who.clone()).filter(|i| !taken[*i]).collect();
         who.into_iter().for_each(|i| w.things[i].inside.push(new));
     }
@@ -623,13 +623,13 @@ pub fn settle(w: &mut World, gravity: Option<&str>, long: f64, kinds: &[Kind]) -
         let new = w.groups.len();
         let part = |i: usize| Num::Path(path.clone(), i);
         let one = || Num::Still(1.0);
-        let fall = Group { loud: None, id: None, pos: vec![part(0), part(1), part(2)], turn: vec![part(3), part(4), part(5)], scale: vec![one(), one(), one()], fade: part(6), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![] };
+        let fall = Group { loud: None, id: None, pos: vec![part(0), part(1), part(2)], turn: vec![part(3), part(4), part(5)], scale: vec![one(), one(), one()], fade: part(6), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![], front: None, goes: None };
         w.groups.push(fall);
         if !path.give.is_empty() {
             for k in [7, 13] {
                 let scale = if k == 7 { vec![one(), one(), one()] } else { (13..16).map(part).collect() };
                 let (turn, pos) = if k == 7 { (10, 7) } else { (16, 19) };
-                w.groups.push(Group { loud: None, id: None, pos: (pos..pos + 3).map(part).collect(), turn: (turn..turn + 3).map(part).collect(), scale, fade: one(), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![] });
+                w.groups.push(Group { loud: None, id: None, pos: (pos..pos + 3).map(part).collect(), turn: (turn..turn + 3).map(part).collect(), scale, fade: one(), show: None, float: false, scenery: false, far: false, thing: None, ask: None, joints: vec![], front: None, goes: None });
             }
         }
         let joined = if grouped { &w.groups[k].ask } else { &w.things[k].ask }.as_ref().is_some_and(|a| a.kind.is_some());
@@ -648,7 +648,7 @@ pub fn settle(w: &mut World, gravity: Option<&str>, long: f64, kinds: &[Kind]) -
                     w.things[i].inside[j] = stood.iter().find(|s| s.0 == g).map(|s| s.1).unwrap_or_else(|| {
                         let [pos, turn, scale] = w.group(g, 0.0).map(|v| v.map(Num::Still).into_iter().collect::<Vec<Num>>());
                         let o = &w.groups[g];
-                        let new = Group { loud: None, id: None, pos, turn, scale, fade: o.fade.clone(), show: o.show, float: false, scenery: o.scenery, far: o.far, thing: None, ask: o.ask.clone(), joints: vec![] };
+                        let new = Group { loud: None, id: None, pos, turn, scale, fade: o.fade.clone(), show: o.show, float: false, scenery: o.scenery, far: o.far, thing: None, ask: o.ask.clone(), joints: vec![], front: o.front.clone(), goes: o.goes.clone() };
                         w.groups.push(new);
                         stood.push((g, w.groups.len() - 1));
                         w.groups.len() - 1

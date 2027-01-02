@@ -1,14 +1,14 @@
 use crate::parts::{attrs, tag_end};
 use crate::people::{LOOKS, said, tone};
 
-pub const OWN: [&str; 20] = ["id", "pos", "turn", "size", "lean", "head", "face", "look", "skin", "hair", "top", "legs", "shoes", "sleeves", "right-hand", "left-hand", "right-foot", "left-foot", "opacity", "avoid"];
+pub const OWN: [&str; 21] = ["id", "goes", "pos", "turn", "size", "lean", "head", "face", "look", "skin", "hair", "top", "legs", "shoes", "sleeves", "right-hand", "left-hand", "right-foot", "left-foot", "opacity", "avoid"];
 const TIMES: [&str; 2] = ["from", "to"];
 const FACES: [&str; 3] = ["smile", "calm", "wow"];
 const SHOE: [f32; 3] = [0.095, 0.068, 0.165];
 const TORSO: &str = "0 0.345, 0.07 0.352, 0.112 0.385, 0.127 0.44, 0.125 0.5, 0.122 0.57, 0.116 0.63, 0.095 0.675, 0.055 0.7, 0 0.708";
 
 pub fn told() -> String {
-    format!("<person pos=\"0 0 0\" right-hand=\"#cup\" face=\"wow\"/> in a <world> is a soft figure: pos is the ground between the feet, size the height, turn=\"0 180 0\" shows the back. right-hand, left-hand, right-foot and left-foot go where you say, a place in the world or on a thing (#cup 0 0.1 0), by formulas too, or from hold to hold with times (right-hand=\"#a, #b at 1s, #c at 2s\"), and the arms and legs bend by themselves. lean=\"10 0 0\" bows the body, head=\"0 30 0\" turns the head. look: {}. face: {}, also in turn, face=\"smile, wow at 2s\"", LOOKS.join(", "), FACES.join(", "))
+    format!("<person pos=\"0 0 0\" right-hand=\"#cup\" face=\"wow\"/> in a <world> is a soft figure: pos is the ground between the feet, size the height, turn=\"0 180 0\" shows the back. right-hand, left-hand, right-foot and left-foot go where you say, a place in the world or on a thing (#cup 0 0.1 0), by formulas too, or from hold to hold with times (right-hand=\"#a, #b at 1s, #c at 2s\"), and the arms and legs bend by themselves. goes=\"#step-1, #step-2 at 1.7s, sit #bike at 4s\" lets the figure stand on things, step or jump from one to the next, walk to a place (2 0 0.5) and sit on a chair or a bicycle, feet on the pedals; at is when it leaves, and it looks where it goes. lean=\"10 0 0\" bows the body, head=\"0 30 0\" turns the head. look: {}. face: {}, also in turn, face=\"smile, wow at 2s\"", LOOKS.join(", "), FACES.join(", "))
 }
 
 struct Make<'a> {
@@ -88,8 +88,8 @@ fn made(own: &std::collections::HashMap<&str, &str>, n: usize) -> Result<String,
     if let Some(k) = own.keys().filter(|k| !OWN.contains(k) && !TIMES.contains(k) && **k != "class").min() {
         return Err(match *k {
             "x" | "y" => format!("{k}= belongs to the drawn person in an <svg>. In a <world> write pos=\"0 0 0\""),
-            "does" => "does= belongs to the drawn person in an <svg>. In a <world> say where the hands and feet go: right-hand=\"0.8 {1.4 + 0.3*sin(t*6)} 0.3\" waves, and a figure that walks is <thing name=\"character-female-c\" path=\"-2 0 0, 2 0 0\" time=\"3s\" does=\"walk\"/>".to_string(),
-            "path" => "a <person> does not step along a path yet, it would slide. Move pos and the feet by formulas, or use <thing name=\"character-female-c\" path=\"-2 0 0, 2 0 0\" time=\"3s\" does=\"walk\"/>".to_string(),
+            "does" => "does= belongs to the drawn person in an <svg>. In a <world> say where they stand: goes=\"-2 0 0, 2 0 0 at 1s\", and where the hands go: right-hand=\"0.8 {1.4 + 0.3*sin(t*6)} 0.3\" waves, and a figure that walks is <thing name=\"character-female-c\" path=\"-2 0 0, 2 0 0\" time=\"3s\" does=\"walk\"/>".to_string(),
+            "path" => "a <person> steps from place to place with goes=\"-2 0 0, 2 0 0 at 0.5s, #step at 3s\" instead of path. Or use <thing name=\"character-female-c\" path=\"-2 0 0, 2 0 0\" time=\"3s\" does=\"walk\"/>".to_string(),
             k => crate::known::unknown("it", k, &OWN).replacen("it has", "has", 1),
         });
     }
@@ -113,8 +113,15 @@ fn made(own: &std::collections::HashMap<&str, &str>, n: usize) -> Result<String,
     let id = given("id").filter(|v| !v.is_empty()).map_or(format!("person-{n}"), str::to_string);
     let text = |k: &str, usual: &str| given(k).unwrap_or(usual).replace('"', "&quot;");
     let mut out = String::new();
+    let goes = given("goes").map_or(String::new(), |v| {
+        let own: Vec<&str> = ["turn", "lean", "head", "right-hand", "left-hand"].into_iter().filter(|k| given(k).is_some()).collect();
+        format!(" data-goes=\"{}\" data-tall=\"{tall}\" data-own=\"{}\"", v.replace('"', "&quot;"), own.join(" "))
+    });
+    if let Some(k) = ["pos", "right-foot", "left-foot"].into_iter().find(|k| given("goes").is_some() && given(k).is_some()) {
+        return Err(format!("goes= says where the feet stand, so {k}= does nothing. Take {k} away, or goes"));
+    }
     let outer: String = ["opacity", "avoid", "from", "to"].iter().filter_map(|k| given(k).map(|v| format!(" {k}=\"{}\"", v.replace('"', "&quot;")))).collect();
-    out += &format!("<group{outer}><group id=\"{id}\" pos=\"{}\" turn=\"{}\">", text("pos", "0 0 0"), text("turn", "0 0 0"));
+    out += &format!("<group{outer}><group id=\"{id}\" pos=\"{}\" turn=\"{}\"{goes}>", text("pos", "0 0 0"), text("turn", "0 0 0"));
     let hip = 0.4 * tall;
     out += &format!("<group id=\"{id}-body\" pos=\"0 {hip:.4} 0\" turn=\"{}\"><group pos=\"0 {:.4} 0\">", text("lean", "0 0 0"), -hip);
     let mut m = Make { size: tall, out: &mut out };

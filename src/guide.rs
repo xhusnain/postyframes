@@ -9,6 +9,7 @@ const SOLID: [&str; 12] = [
     "- **Ready places:",
     "- **Ready 3D objects:",
     "- **Details of middle size make a thing look real.**",
+    "- **A person is one line:",
     "- **Something that travels gets a `path`",
     "- **One camera without a stop:**",
     "- **Give every object the brief names an `id`**",

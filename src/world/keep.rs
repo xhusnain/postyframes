@@ -95,14 +95,14 @@ struct Cache {
     corners: Mutex<HashMap<u64, std::sync::Arc<Vec<[V3; 8]>>>>,
 }
 
-struct Grid {
-    at: [f32; 2],
-    cell: [f32; 2],
-    n: [usize; 2],
-    inside: Vec<bool>,
-    who: Vec<u32>,
-    near: Vec<f32>,
-    veil: Vec<(f32, u32)>,
+pub(super) struct Grid {
+    pub(super) at: [f32; 2],
+    pub(super) cell: [f32; 2],
+    pub(super) n: [usize; 2],
+    pub(super) inside: Vec<bool>,
+    pub(super) who: Vec<u32>,
+    pub(super) near: Vec<f32>,
+    pub(super) veil: Vec<(f32, u32)>,
 }
 
 struct Hit {
@@ -1148,7 +1148,7 @@ impl World {
 }
 
 impl Grid {
-    fn lay(&mut self, v: &View, p: [V3; 3], who: u32, alpha: f32) {
+    pub(super) fn lay(&mut self, v: &View, p: [V3; 3], who: u32, alpha: f32) {
         if alpha < 0.06 {
             return;
         }

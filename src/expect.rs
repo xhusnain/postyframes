@@ -1,9 +1,12 @@
 use crate::{
     cause::{self, Miss, Want, What, neat},
-    film::{Film, Problem},
+    clear,
+    clip::Clip,
+    film::{Film, Kind, Problem},
     known::closest,
     style::seconds,
     track::{self, Who},
+    world::Sight,
 };
 use rayon::prelude::*;
 use vello_cpu::kurbo::Rect;
@@ -22,9 +25,10 @@ pub struct Answer {
     pub scene: usize,
 }
 
-pub const KINDS: [&str; 7] = ["fills", "moves", "touches", "stays", "with", "before", "still"];
+const SMALL: f64 = 5.0;
+pub const KINDS: [&str; 8] = ["seen", "fills", "moves", "touches", "stays", "with", "before", "still"];
 const OTHER: [&str; 6] = ["what", "at", "from", "to", "within", "by"];
-const HOW: &str = "Write one of: fills=\"35%\", moves=\"up 200px\", touches=\"#slot\", stays=\"in frame\", with=\"#count\", before=\"#steam\", still=\"1s\"";
+const HOW: &str = "Write one of: seen=\"60%\", fills=\"35%\", moves=\"up 200px\", touches=\"#slot\", stays=\"in frame\", with=\"#count\", before=\"#steam\", still=\"1s\"";
 
 struct Ask<'a> {
     film: &'a Film,
@@ -133,6 +137,49 @@ impl Ask<'_> {
         }
         let said = if (most.1 - least.1) < 0.1 { format!("{:.1}%", least.1) } else { format!("{:.1}% to {:.1}%", least.1, most.1) };
         Ok(self.answer(true, format!("{ask}: {said}"), None))
+    }
+
+    fn seen(&self, v: &str) -> Result<Answer, String> {
+        let low = v.strip_suffix('%').and_then(|n| n.trim().parse::<f64>().ok()).filter(|n| (1.0..=100.0).contains(n)).ok_or(format!("seen=\"{v}\" is not a share. Write seen=\"60%\": at least that much of it is in the frame, with nothing before it and no words over it"))?;
+        let Who::Prop(s, i, k) = self.who else { return Err(format!("seen= is for things in a <world>, and {} is flat. Write stays=\"in frame\" or fills=\"20%\"", self.what)) };
+        if self.at.is_none() && self.from.is_none() && self.to.is_none() {
+            return Err(format!("seen=\"{v}\" needs the moment it matters: at=\"6s\", or from=\"6s\" to=\"8s\""));
+        }
+        let Kind::Clip(Clip { spots: Some(x), .. }) = &self.film.scenes[s].nodes[i].kind else { return Err(format!("{} has no picture to look at", self.what)) };
+        let held = x.world.get();
+        let world = held.as_ref().as_ref().ok_or_else(|| format!("the <world> of {} can't be read", self.what))?;
+        let (a, b) = self.span();
+        let ask = format!("{} is seen {v}{}", self.what, self.when());
+        let count = if b > a { (((b - a) * 4.0).ceil() as usize).clamp(2, 24) } else { 0 };
+        let times: Vec<f64> = (0..=count).map(|n| if count == 0 { a } else { a + (b - a) * n as f64 / count as f64 }).collect();
+        let all: Vec<_> = times.into_par_iter().map(|t| {
+            let (who, boxes) = clear::lids(self.film, (s, i), t - self.base());
+            (t, if world.faded(k, t - self.base()) > 0.05 { world.seen_of(k, t - self.base(), &boxes) } else { None }, who)
+        }).collect();
+        if let Some(x) = all.iter().find(|x| x.1.is_none()) {
+            return Ok(self.answer(false, format!("{ask}: {}", self.unseen(x.0, x.0)), Some((x.0, x.0))));
+        }
+        let open = |x: &(f64, Option<Sight>, Vec<usize>)| x.1.as_ref().map_or(0.0, |s| s.open as f64 * 100.0);
+        let large = |x: &(f64, Option<Sight>, Vec<usize>)| x.1.as_ref().map_or(0.0, |s| s.size[0].max(s.size[1]) as f64 * 100.0);
+        let Some(worst) = all.iter().min_by(|x, y| open(x).total_cmp(&open(y))) else { return Err("there is no moment to look at".into()) };
+        let Some(least) = all.iter().min_by(|x, y| large(x).total_cmp(&large(y))) else { return Err("there is no moment to look at".into()) };
+        if open(worst) + 0.5 >= low {
+            if large(least) < SMALL {
+                return Ok(self.answer(false, format!("{ask}: nothing covers it, but it is only {:.1}% of the frame long at {} s, too small to notice; bring it or the camera nearer until it is at least {SMALL:.0}%", large(least), neat(least.0)), Some((least.0, least.0))));
+            }
+            return Ok(self.answer(true, format!("{ask}: {:.0}% at least, {:.0}% of the frame long", open(worst), large(least)), None));
+        }
+        let (t, Some(s1), who) = worst else { return Err("there is no moment to look at".into()) };
+        let mut lost: Vec<(f32, String, &str)> = s1.under.iter().map(|(n, c)| (*c, format!("under {}", self.film.scenes[s].nodes[who[*n]].label), "move the words away, make them smaller or show them at another time")).collect();
+        lost.extend(s1.behind.iter().map(|(n, c)| (*c, format!("behind {n}"), "move one of the two, or look from another side")));
+        lost.push((s1.outside, "outside the frame".into(), "turn the camera to it or go further away"));
+        lost.retain(|l| l.0 >= 0.01);
+        lost.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let said = lost.iter().take(3).map(|l| format!("{:.0}% is {}", l.0 * 100.0, l.1)).collect::<Vec<_>>().join(", ");
+        let bad = all.iter().filter(|x| open(x) + 0.5 < low).map(|x| x.0);
+        let (from, to) = (bad.clone().fold(f64::MAX, f64::min), bad.fold(f64::MIN, f64::max));
+        let fix = lost.first().map_or("", |l| l.2);
+        Ok(self.answer(false, format!("{ask}: only {:.0}% at {} s; {said}; {fix}", open(worst), neat(*t)), Some((from, to))))
     }
 
     fn answer(&self, kept: bool, said: String, time: Option<(f64, f64)>) -> Answer {
@@ -347,6 +394,7 @@ fn one(film: &Film, p: &Pledge) -> Result<Answer, String> {
     }
     let v = get(kind).unwrap_or("");
     match kind {
+        "seen" => ask.seen(v),
         "fills" => ask.fills(v),
         "moves" => ask.moves(v),
         "touches" => ask.touches(v),
