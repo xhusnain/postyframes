@@ -218,6 +218,25 @@ fn stranger(all: &[String], chess: bool) -> bool {
     all[v.saturating_sub(6)..v - 1].iter().any(|w| ["a", "an", "another", "some"].contains(&w.as_str())) && !OWNED.contains(&head.as_str()) && known(&head, all, v - 1, chess).is_none()
 }
 
+fn outsider(all: &[String], chess: bool) -> bool {
+    const VERBS: [&str; 18] = ["slides", "rolls", "falls", "drops", "lands", "glides", "drives", "rides", "hops", "swims", "flies", "lifts", "rises", "drop", "fall", "land", "puts", "places"];
+    const BEFORE: [&str; 12] = ["behind", "on", "beside", "near", "next", "under", "above", "in", "inside", "with", "from", "at"];
+    const ANY: [&str; 38] = ["it", "they", "he", "she", "one", "two", "three", "others", "other", "rest", "thing", "things", "product", "object", "everything", "all", "each", "stack", "row", "pair", "set", "group", "pile", "bunch", "first", "second", "third", "last", "next", "camera", "picture", "scene", "name", "word", "words", "logo", "and", "then"];
+    let article = |w: &str| ["a", "an", "the", "another", "some", "his", "her", "its", "their"].contains(&w);
+    let Some(v) = all.iter().position(|w| VERBS.contains(&w.as_str())) else { return false };
+    let odd = |i: usize| {
+        let w = one(&all[i]);
+        !ANY.contains(&w.as_str()) && !ANY.contains(&all[i].as_str()) && !OWNED.contains(&w.as_str()) && !w.ends_with("ly") && !crate::walkon::human(&w) && known(&w, all, i, chess).is_none()
+    };
+    if matches!(all[v].as_str(), "drops" | "drop" | "puts" | "places" | "lands") && all.get(v + 1).is_some_and(|w| article(w)) && v > 0 && (["he", "she", "they"].contains(&all[v - 1].as_str()) || crate::walkon::human(&one(&all[v - 1]))) {
+        let end = (v + 2..all.len()).find(|i| ["into", "onto", "on", "in", "to", "over", "down", "beside"].contains(&all[*i].as_str())).unwrap_or(all.len());
+        return end > v + 2 && odd(end - 1);
+    }
+    let Some(s) = (0..v).find(|i| article(&all[*i])) else { return v > 0 && all[v..].iter().any(|w| w == "into") && v < 3 && odd(v - 1) };
+    let end = (s + 1..v).find(|i| BEFORE.contains(&all[*i].as_str()) || ["slowly", "gently", "softly", "quickly", "then", "now"].contains(&all[*i].as_str())).unwrap_or(v);
+    end > s + 1 && !all[s..end].iter().any(|w| w == "of" || w == "and") && odd(end - 1)
+}
+
 fn darkens(low: &str, all: &[String]) -> bool {
     told(low, &["dark water", "deep water", "black water", "in the dark", "at night", "by night"]) || all.iter().any(|w| ["night", "torch", "flashlight", "midnight"].contains(&w.as_str()))
 }
@@ -254,6 +273,9 @@ pub fn known(w: &str, all: &[String], i: usize, chess: bool) -> Option<&'static 
         "bulb" => "light-bulb",
         "ball" => "beach-ball",
         "box" if next("pizza") || prev("pizza") => "pizza-box",
+        "box" if i > 0 && ["toy", "letter", "music", "jewellery", "jewelry", "lunch", "tool", "phone", "telephone", "match", "ballot", "sand", "juice", "money", "flower"].contains(&one(&all[i - 1]).as_str()) => return None,
+        "box" if all.iter().any(|o| one(o).len() > 3 && one(o).ends_with("box")) => return None,
+        "box" | "carton" if next("of") && all.get(i + 2).is_some_and(|o| ["fries", "milk", "eggs", "juice", "chocolates", "popcorn", "noodles", "cream", "matches", "cereal", "pastries"].contains(&o.as_str())) => return None,
         "box" | "carton" | "parcel" => "cardboard-box",
         "pizza" if next("box") => return None,
         "king" | "queen" | "rook" | "bishop" | "knight" | "pawn" if chess => match w { "king" => "chess-king", "queen" => "chess-queen", "rook" => "chess-rook", "bishop" => "chess-bishop", "knight" => "chess-knight", _ => "chess-pawn" },
@@ -1190,6 +1212,7 @@ impl Stage<'_> {
         let mut subject = None;
         let mut target = None;
         let mut alone = None;
+        let mut met: Vec<(usize, usize)> = vec![];
         let verb = all.iter().position(|w| ["rolls", "slides", "drives", "rides", "drops", "drop", "hop", "hops", "swings", "swing", "opens", "rises", "tilts", "turns", "turn", "turning", "grows", "switches", "switch", "lifts", "falls", "fills", "stands", "catches", "stack", "leave", "open", "fold", "runs", "bends", "unfolds", "fly", "vanish", "wobbles", "stops", "slide", "roll", "comes", "point", "points"].contains(&w.as_str())).unwrap_or(all.len());
         for (n, w) in all.iter().enumerate() {
             let hit = if (count(&all, n).1 || w == "others") && !self.cast.is_empty() { known(&one(w), &all, n, chess).and_then(|k| self.cast.iter().position(|a| a.kind == k && a.extra)) } else { None }.or_else(|| self.find(w, n, &all, chess));
@@ -1211,17 +1234,22 @@ impl Stage<'_> {
                 }
                 (h, _) => h,
             };
+            met.extend(hit.map(|h| (n, h)));
             match hit {
                 Some(h) if n < verb => subject = subject.or(Some(h)),
                 Some(h) => target = target.or(Some(h)),
                 None => {}
             }
         }
-        if subject.is_none() && stranger(&all, chess) {
+        let behind = subject.is_some() && met.first().is_some_and(|m| all[..m.0].iter().any(|w| ["behind", "beside", "near", "under", "above"].contains(&w.as_str())));
+        if subject.is_none() && stranger(&all, chess) || (subject.is_none() || behind) && outsider(&all, chess) {
             self.strange.push(clause.trim().to_string());
             return None;
         }
-        let i = subject.unwrap_or(who);
+        let given = all.iter().position(|w| ["drops", "drop", "puts", "places"].contains(&w.as_str())).filter(|v| *v > 0 && (["he", "she", "they"].contains(&all[v - 1].as_str()) || crate::walkon::human(&one(&all[v - 1]))));
+        let handed = given.and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
+        let goal = all.iter().position(|w| w == "into").and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
+        let i = handed.or(subject).unwrap_or(who);
         let kind = self.cast[i].kind.clone();
         let robot = kind == "robot-vacuum";
         if self.cast[i].id == "gears" && has(&["turn", "turns", "turning", "spin", "mesh", "interlock", "move", "run"]) {
@@ -1397,7 +1425,12 @@ impl Stage<'_> {
             for (n, k) in list.into_iter().enumerate() {
                 let from = (a + gap * n as f64).max(0.0);
                 if into {
-                    let (p, q) = (cast(self, k), cast(self, self.hero));
+                    let end = goal.filter(|g| *g != k).unwrap_or(self.hero);
+                    if end == k {
+                        self.strange.push(clause.trim().to_string());
+                        return None;
+                    }
+                    let (p, q) = (cast(self, k), cast(self, end));
                     let id = self.cast[k].id.clone();
                     let go = self.beat(&format!("hop_{id}"), if from == 0.0 { 0.06 } else { from }, from + 0.75);
                     self.cast[k].go[0].push(format!("{}*{go}", num(q[0] - p[0])));
@@ -2357,6 +2390,12 @@ mod tests {
         assert!(!super::stranger(&said("a drawer slides open"), false));
         assert!(!super::stranger(&said("a cup slides onto the table"), false));
         assert!(!super::stranger(&said("the loaf slides to the left"), false));
+        for no in ["the roof drops onto the birdhouse", "the top block falls into a toy box", "he drops a letter into the box", "water falls into the pot", "when the slices pop up, a cat behind the table lifts its head"] {
+            assert!(super::outsider(&said(no), false), "{no}");
+        }
+        for yes in ["the cup falls into the box", "he drops a ball into the box", "the lid lifts", "it falls into the cup", "a stack of cups falls", "the second one lands", "a red cup slowly slides in", "a baker on the bicycle rides off", "then falls into the cup"] {
+            assert!(!super::outsider(&said(yes), false), "{yes}");
+        }
         let deep = |t: &str| super::deep(&t.to_lowercase(), &said(t));
         assert!(deep("A diver's torch shines through dark water. A sea turtle swims past"));
         assert!(!deep("A boat rides over the reef near the beach"));

@@ -1506,6 +1506,9 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let mut done = vec![];
     let film = loft::raise(film, &plot.deeds, &mut done, out);
     let (film, who) = walkon::enter(film, &brief::labelled(&part, "seen"), &mut plot, out);
+    if let Some(id) = who.strip_prefix("  The ").and_then(|w| w.split_once(" is a <person>")).map(|w| w.0) {
+        said = said.lines().filter(|l| !(l.starts_with("  EMPTY PLACE") && l.contains(&format!("#{id} ")))).map(|l| format!("{l}\n")).collect();
+    }
     said += &who;
     let film = plot::settle(film, &plot, out);
     let (film, laid) = grounds::lay(film, out, sets::stands(&crate::actor::quiet(&brief::labelled(&part, "seen"))), &sets::journey(&brief::labelled(&part, "seen")));

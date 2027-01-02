@@ -9787,6 +9787,12 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     let (_, film) = drafted("A lamp stands in front of a small house. The lamp turns on.");
     let house = film.lines().find(|l| l.contains("id=\"house\"")).and_then(|l| l.split("pos=\"").nth(1)?.split('"').next()?.split(' ').next_back()?.parse::<f64>().ok()).unwrap();
     assert!(house < 0.0, "{film}");
+    let (said, film) = drafted("A girl holds a watering can over a flower pot. Water falls into the pot, and then a sunflower grows.");
+    let girl = film.lines().find(|l| l.contains("<person id=\"girl\"")).unwrap_or_else(|| panic!("{said}\n{film}"));
+    assert!(girl.contains("-hand=\"#can\"") && said.contains("The girl is a <person>: holds #can") && !said.contains("EMPTY PLACE") && !film.contains("data-empty"), "{said}\n{film}");
+    assert!(said.contains("nothing moves for it: \"water falls into the pot\"") && !film.contains("hop_can"), "{said}\n{film}");
+    let (said, film) = drafted("A carpenter waves beside a hammer. The roof drops onto the birdhouse.");
+    assert!(film.contains("sin(t*7)") && said.contains("waves") && !film.contains("lands="), "{said}\n{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
     assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
     let _ = std::fs::remove_dir_all(d);
