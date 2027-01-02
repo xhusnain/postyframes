@@ -23909,3 +23909,24 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
     assert!(said.contains("note.svg: another file of this name"), "{said}");
     assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
 }
+
+#[test]
+fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_them() {
+    let d = temp("unparted");
+    let f = d.join("f.html");
+    let check = |body: &str| {
+        std::fs::write(&f, format!(r#"<film width="640" height="360"><scene duration="2s">{body}</scene></film>"#)).unwrap();
+        run(&["check", f.to_str().unwrap()])
+    };
+    let row = |style: &str, inside: &str| format!(r#"<div style="width: 500px; font-size: 40px; {style}">{inside}</div>"#);
+    for (style, what) in [("display: flex; gap: 20px", "gap does nothing here"), ("display: flex; justify-content: space-between", "justify-content: space-between does nothing here"), ("display: flex; flex-direction: column", "flex-direction: column does nothing here"), ("display: flex; flex-direction: row-reverse", "flex-direction: row-reverse does nothing here")] {
+        let (code, text) = check(&row(style, "Total <b>42</b>"));
+        assert!(code == 0 && text.contains("no-effect") && text.contains(what) && text.contains("the words beside <b>") && text.contains("into a <span>"), "{style}\n{text}");
+    }
+    let spaced = "display: flex; gap: 20px; justify-content: space-between";
+    for body in [row(spaced, "<span>Total</span> <b>42</b>"), row(spaced, "Total 42"), row(spaced, "  <b>42</b>  "), row(spaced, "Total<br>42"), row("display: flex; align-items: center; justify-content: center", "Total <b>42</b>"), row("gap: 20px", "Total <b>42</b>"), "<button>Press <b>Go</b></button>".to_string(), "Total <b>42</b>".to_string()] {
+        let (code, text) = check(&body);
+        assert!(code == 0 && !text.contains("no-effect"), "{body}\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}

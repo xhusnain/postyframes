@@ -1083,7 +1083,7 @@ Beside what "CSS that works" names:
 - `@keyframes` may move `left`, `top`, `right`, `bottom` of a positioned element and `margin` of an absolute one, in px, vw or vh.
 - `float` and `table` values of `display` are errors that say what to write instead.
 
-Not as in a browser: a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
+Not as in a browser: loose words beside a `<b>` or `<span>` in a flex box stay one line with it (`check` names it where `gap` or spacing would part them: put the words into a `<span>`), a box counts its border and padding inside `width` (as with `box-sizing: border-box`), `display: inline-block` does not put `<div>`s side by side (use a flex row), `border-radius: 50%` rounds the short sides fully instead of making an oval, and words are not narrowed to their size as Inter does on the web.
 
 ## Good films
 
