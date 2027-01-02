@@ -14,10 +14,10 @@ pub struct Sight {
 
 impl World {
     pub fn seen_of(&self, prop: usize, t: f64, lids: &[Vec<[f32; 4]>]) -> Option<Sight> {
-        self.sight(prop, t, lids, true)
+        self.looked(prop, t, lids, true)
     }
 
-    fn sight(&self, prop: usize, t: f64, lids: &[Vec<[f32; 4]>], quick: bool) -> Option<Sight> {
+    fn looked(&self, prop: usize, t: f64, lids: &[Vec<[f32; 4]>], quick: bool) -> Option<Sight> {
         let own = &self.props.get(prop)?.who;
         let tw = Twist::default();
         let v = self.view_by(t, 1000, (1000.0 / self.wide).round() as usize, &tw);
@@ -105,7 +105,7 @@ mod tests {
         let ball = w.props.iter().position(|p| p.name.contains("ball")).unwrap();
         let mut hidden = 0;
         for k in 0..16 {
-            let of = |quick: bool| w.sight(ball, k as f64 / 4.0, &[], quick).map(|s| (s.open, s.outside, s.behind, s.size));
+            let of = |quick: bool| w.looked(ball, k as f64 / 4.0, &[], quick).map(|s| (s.open, s.outside, s.behind, s.size));
             let (a, b) = (of(true), of(false));
             assert_eq!(a, b, "{k}");
             hidden += a.is_some_and(|a| !a.2.is_empty()) as usize;
