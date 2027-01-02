@@ -1,6 +1,6 @@
 # Roadmap
 
-Last change: 1 January 2027. What is finished stands in [the roadmap to 1.0 and 1.1](ROADMAP-1.0.md).
+Last change: 2 January 2027. What is finished stands in [the roadmap to 1.0 and 1.1](ROADMAP-1.0.md).
 
 Tasks in order, without dates. When one is finished, the next one starts at once. A version comes out when its block is done.
 
@@ -14,9 +14,9 @@ Measured when the blocks below are done, with the newest version of all three to
 
 | What | Today | Goal |
 |---|---|---|
-| Blind test, average of two AI judges | PostyFrames 7.5, Remotion 7.2, HyperFrames 7.2 (one round of 6 films) | At least 0.5 ahead of both, with both judges, over 12 new briefs and two makers for each tool |
-| First places in that test | 6 of 12 | 16 of 24 |
-| 3D films alone | Behind or level: folded headphones, shoe | First with both judges |
+| Blind test, average of two AI judges | Level: PostyFrames 7.45, Remotion 7.44, HyperFrames 7.35 (2 January 2027, twelve new briefs, two makers for each tool, version 1.8.0). [All papers of it](https://github.com/xhusnain/postyframes/tree/evidence/round-47/rounds/47) | At least 0.5 ahead of both, with both judges, over 12 new briefs and two makers for each tool |
+| First places in that test | 11 of 24, the most of the three | 16 of 24 |
+| 3D films alone | Last: 7.13 against 7.66 (HyperFrames) and 7.48 (Remotion). Flat films: first, 7.77 against 7.03 and 7.40 | First with both judges |
 | Speed and memory, flat and 3D | Reached for speed on 1 January 2027: twelve films that agents made in each tool, ten seconds each, on an M1 Max in normal use, one tool after another. PostyFrames 38 s, HyperFrames 86 s, Remotion 93 s. Computing 206 s, 488 s, 293 s. First in all twelve, 3D too; the closest took 6.3 s against 6.7 s in Remotion. The films are each maker's own, so not the same picture in each tool. Memory 2.0 GB, HyperFrames 4.6, Remotion 3.8 | The same with less than 1 GB |
 | What an agent reads and writes for a film | More than with Remotion (last measured 21 December) | Less than with both |
 | Ready-made scenes, parts, templates and effects | About 100 | Over 450, each checked in tall, square and wide |
@@ -36,7 +36,7 @@ First what the judges marked down in our own films.
 | ✅ | People and hands, flat: one line and a drawn person walks, runs, waves, points and talks; a large hand taps a button by its name, holds a phone, praises. On 2 January 2027 two viewers who knew nothing named 8 of 8 movements and called none crude, after eight rounds with corrections. They still see large hands and stiff listeners | A blind viewer names them, and nobody calls them crude |
 | ✅ | Fingers and hands in 3D, in six poses, also around a thing they hold | The same |
 | 🔨 | Cards turn in real depth: `flip` in drawings, and `check` names a flat squeeze | No flat squash in the next ten films |
-| 🙋 | Closes that hold still, with the product in its best pose | Column "close" at 8.0 |
+| 🔨 | Closes that hold still, with the product in its best pose. 7.55 in the last blind test, the best of the three (flat 7.86, 3D 7.24) | Column "close" at 8.0 |
 | ✅ | A release never waits for a Mac at GitHub: built on our own Mac when none is free, with the same checks. 1.4 and 1.6 came out that way | 1.2 comes out that way once |
 
 **Effects, part 1.** ✅ 44 are in, see `postyframes guide effects`. Work on a clip, a picture, a scene or one element: colour grade with sliders, `.cube` files, vignette, duotone, halftone, scanlines and old television, pixels, split colours, lens blur, light leaks, film burn, paper and grain, outline and glow. Goal: 40.
@@ -46,7 +46,7 @@ First what the judges marked down in our own films.
 | | Task | Done when |
 |---|---|---|
 | ✅ | 3D faster than both others | First in all six 3D films, in both rounds of the race |
-| 🔨 | Finished models before built ones: a draft takes a good free model with its credit when one exists | Shoe, headphones, cup, bottle, car, phone, chair and plant look real. 102 finished products are in, with shoes, headphones, chairs, plants, cups, bottles and cars. A phone is still missing: no free model found looks real and carries no brand |
+| ✅ | Finished models before built ones: a draft takes a good free model with its credit when one exists. The phone is our own design, `smartphone`: two viewers who knew nothing called it a product render, neither a photo nor a toy | Shoe, headphones, cup, bottle, car, phone, chair and plant look real |
 | 🔨 | Materials that look real: leather, fabric, brushed metal, wood, skin, rubber, liquid in glass | Side by side with photos |
 | ✅ | Light like in a studio: ready light sets for product, food, night, beauty | A draft picks one that fits |
 | ✅ | No floating or cut-off sets: ground, shadow and background behind every camera path | Named by `check` |
@@ -95,11 +95,11 @@ First what the judges marked down in our own films.
 
 | | Task |
 |---|---|
-| 🙋 | The big blind test: 12 new briefs, 6 flat and 6 3D, two makers for each tool, two judges |
+| 🔨 | The big blind test: 12 new briefs, 6 flat and 6 3D, two makers for each tool, two judges. Run once on 2 January 2027: level. It is run again with new briefs when the 3D rows of section 10 are done |
 | 🙋 | Ten real people compare ten pairs ([#160](https://github.com/xhusnain/postyframes/issues/160)). ⏳ A person asks them |
 | 🙋 | Speed and memory on a quiet Mac, and the page "side by side" made new |
 | ⏳ | Public launch ([#255](https://github.com/xhusnain/postyframes/issues/255)): only when the maintainer says go |
-| 🙋 | What we lost becomes the first row of the next roadmap |
+| ✅ | What we lost becomes the first row of the next roadmap: section 10 |
 
 ## 7. With every version
 
@@ -133,3 +133,15 @@ Quality, 3D, people and clips, scenes and effects, web player, editor. Slides, G
 - Say hello and join the daily round: [#119](https://github.com/xhusnain/postyframes/issues/119). How we work and what we have learned: [HOW-WE-WORK.md](HOW-WE-WORK.md)
 
 What we wrote about Remotion and HyperFrames was read on their own pages on 30 December 2026. If something is wrong, tell us.
+
+## 10. The next roadmap starts with what we lost
+
+From the blind test of 2 January 2027. Most of what the judges marked down was in our 3D films.
+
+| | What the judges said | Task | Done when |
+|---|---|---|---|
+| 🔨 | Words lie on busy scenery, in four of six films | `check` names a way out that it has tried itself, with the line to copy; a draft never puts words on busy scenery | No judge names it in six new 3D films |
+| 🔨 | The moment the story is about can't be read: no dive for the vase, a stiff fall | People dive, catch, fall, lie, kneel, hang and swing with the whole body, and a draft writes it | Two viewers who know nothing name the moment in six of six films |
+| 🔨 | Glass like plastic, flames like drops, water like jelly | A smooth rim, a drink that lets light through, flames and water that move like the real ones | Two viewers call none of them a toy |
+| 🙋 | Tools without hands, a rope that ends in the air | A tool is held, a rope is tied, or `check` names it | `check` finds all of them in the films of round 47 |
+| 🔨 | A person pressed flat while turning | Drawn people turn with a side and a back, `check` names a flat squeeze | No flat squash in the next ten films |
