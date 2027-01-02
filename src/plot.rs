@@ -554,9 +554,10 @@ fn lower(line: &str, told: &str) -> Option<String> {
 pub fn renew(text: String, out: &Path) -> (String, String) {
     let mut text = text;
     let mut last = None;
+    let mut mended: Option<Vec<String>> = None;
     for _ in 0..14 {
         let Ok((film, bad)) = film::read(&text, out) else { break };
-        let wrong = expect::answers(&film).1;
+        let wrong = expect::answers_of(&film, &|p| mended.as_ref().is_none_or(|m| text.lines().nth(p.line.wrapping_sub(1)).is_some_and(|l| m.iter().any(|x| x == l)))).1;
         last = Some(film);
         if bad.iter().any(|b| b.error) {
             break;
@@ -567,13 +568,19 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
         if wrong.is_empty() {
             break;
         }
+        let mut lowered = vec![];
         for (n, told) in wrong {
             let line = text.lines().nth(n.wrapping_sub(1)).unwrap_or("").to_string();
+            lowered.push(line.clone());
             text = match lower(&line, told) {
-                Some(l) if l != line => text.split_inclusive('\n').enumerate().map(|(k, old)| if k + 1 == n { old.replacen(&line, &l, 1) } else { old.to_string() }).collect(),
+                Some(l) if l != line => {
+                    lowered.push(l.clone());
+                    text.split_inclusive('\n').enumerate().map(|(k, old)| if k + 1 == n { old.replacen(&line, &l, 1) } else { old.to_string() }).collect()
+                }
                 _ => drop_line(&text, n),
             };
         }
+        mended = Some(lowered);
     }
     let Some(film) = last else { return (text, String::new()) };
     let mut said = String::new();
@@ -590,6 +597,16 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_promise_written_twice_is_mended_twice() {
+        let broken = "<expect what=\"#box\" at=\"1s\" fills=\"60%\"/>\n".repeat(2);
+        let text = format!("<film width=\"400\" height=\"400\">\n<scene duration=\"2s\">\n<div id=\"box\" style=\"position:absolute; left:0px; top:0px; width:200px; height:200px; background:#f00\"></div>\n{broken}</scene>\n</film>\n");
+        let (mended, _) = renew(text, Path::new(""));
+        let (film, _) = film::read(&mended, Path::new("")).unwrap();
+        assert!(expect::answers(&film).1.is_empty(), "{mended}");
+        assert_eq!(mended.matches("fills=\"22%\"").count(), 2, "{mended}");
+    }
 
     #[test]
     fn every_broken_promise_is_mended_however_many_there_are() {

@@ -2471,6 +2471,7 @@ pub struct World {
     id: Number,
     still: Vec<bool>,
     fixed: std::sync::OnceLock<Fixed>,
+    laid_once: Option<std::sync::OnceLock<LaidOnce>>,
     behind: backdrop::Behind,
     skins: chip::Skins,
     clear: Option<keep::Auto>,
@@ -3706,10 +3707,15 @@ thread_local! {
     static PLAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+pub fn trial() -> bool {
+    TRIED.with_borrow(Option::is_some)
+}
+
 pub fn trying(on: bool) {
     TRIED.set(on.then(Tried::default));
     if !on {
         fall::forget();
+        crate::clear::forget();
     }
 }
 
@@ -3911,6 +3917,10 @@ impl Lend {
 
     pub fn key(&self) -> u64 {
         self.tag
+    }
+
+    pub fn lasts(&self) -> Option<u64> {
+        self.script.heard.is_none().then(|| self.script.long.to_bits())
     }
 
     pub fn settled(&self, tag: u64, said: Vec<keep::Said>) -> Option<std::sync::Arc<Lend>> {
@@ -4617,6 +4627,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         id: Number(0),
         still: vec![],
         fixed: Default::default(),
+        laid_once: None,
         behind: Default::default(),
         skins: chip::Skins::default(),
         clear: a("clear").map(|v| cleared(v).ok_or(format!("<world> clear=\"{v}\" is not known. With your own camera write clear=\"words\": the camera then keeps back as far as the words need. A part of the picture, like clear=\"top 30%\", belongs on a <shot>"))).transpose()?,
@@ -4842,6 +4853,11 @@ impl Add for Heap {
     fn add(&mut self, more: &Heap) {
         *self = (self.0 + more.0, add(self.1, more.1), std::array::from_fn(|i| self.2[i].min(more.2[i])), std::array::from_fn(|i| self.3[i].max(more.3[i])));
     }
+}
+
+struct LaidOnce {
+    held: Vec<bool>,
+    points: Vec<Vec<V3>>,
 }
 
 struct Fixed {
@@ -5136,6 +5152,7 @@ impl World {
         self.liquids();
         self.furred();
         self.fixed = Default::default();
+        self.laid_once = Some(Default::default());
         self.id = Number(COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         self.still = self.things.iter().zip(&self.shy).enumerate().map(|(k, (th, shy))| !shy && th.live.is_none() && self.stays(th) && !self.bound(k)).collect();
     }
@@ -7568,18 +7585,47 @@ impl World {
         }).collect()
     }
 
+    fn once_laid(&self) -> Option<&LaidOnce> {
+        let kept = self.laid_once.as_ref()?;
+        if self.busy() {
+            return None;
+        }
+        Some(kept.get_or_init(|| {
+            let mut held = vec![false; self.things.len()];
+            self.props.iter().flat_map(|p| &p.who).for_each(|k| held[*k] = !self.things[*k].ground && self.rests(*k));
+            let mut points = vec![Vec::new(); self.things.len()];
+            let mut seen = std::collections::HashSet::new();
+            for tri in self.any_of(0.0, true, Some(&held), true).iter() {
+                points[tri.who].extend(tri.p.into_iter().filter(|p| seen.insert((tri.who, p.map(f32::to_bits)))));
+            }
+            LaidOnce { held, points }
+        }))
+    }
+
     fn places(&self, props: &[Prop], t: f64, w: usize, h: usize) -> Vec<[f32; 4]> {
         let v = self.view(t, w, h);
         let mut own = vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.things.len()];
         let mut pick = vec![false; self.things.len()];
         props.iter().flat_map(|p| &p.who).for_each(|k| pick[*k] = !self.things[*k].ground);
-        for tri in self.set_of(t, true, Some(&pick)).iter() {
-            for p in tri.p {
-                let d = sub(p, v.eye);
-                let z = dot(d, v.fwd).max(0.05);
-                let (x, y) = ((dot(d, v.right) * v.f / v.aspect / z + 1.0) * 0.5 * w as f32, (1.0 - dot(d, v.up) * v.f / z) * 0.5 * h as f32);
-                let b = &mut own[tri.who];
-                *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        let mut put = |who: usize, p: V3| {
+            let d = sub(p, v.eye);
+            let z = dot(d, v.fwd).max(0.05);
+            let (x, y) = ((dot(d, v.right) * v.f / v.aspect / z + 1.0) * 0.5 * w as f32, (1.0 - dot(d, v.up) * v.f / z) * 0.5 * h as f32);
+            let b = &mut own[who];
+            *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        };
+        if let Some(once) = self.once_laid() {
+            let fades = self.fades(t);
+            for (k, picked) in pick.iter_mut().enumerate() {
+                if *picked && once.held[k] {
+                    *picked = false;
+                    once.points[k].iter().filter(|_| fades[k] > 0.0).for_each(|p| put(k, *p));
+                }
+            }
+        }
+        if pick.contains(&true) {
+            for tri in self.set_of(t, true, Some(&pick)).iter() {
+                tri.p.into_iter().for_each(|p| put(tri.who, p));
             }
         }
         let far = 20.0 * (w + h) as f32;
@@ -8490,6 +8536,19 @@ pub fn schema() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_stands_still_is_laid_out_once_and_its_boxes_are_the_same() {
+        let mut w = world(r##"<mesh shape="plane" size="9 1 9"/><mesh shape="box" size="1 0.6 1" pos="0 0.3 0"/><mesh shape="sphere" size="0.5" pos="{t} 1 0"/><mesh shape="cylinder" size="0.4 1 0.4" pos="1.4 0.5 -1" opacity="{1 - t}"/><group pos="-2 0 0"><mesh shape="torus" size="1" pos="0 0.5 0" turn="30 40 0"/></group>"##);
+        let all = |w: &World| {
+            let own: Vec<Prop> = (0..w.things.len()).map(|k| Prop { name: String::new(), named: false, who: vec![k], own: None }).collect();
+            [0.0, 0.4, 1.0, 2.5].map(|t| (w.places(&own, t, 320, 180), w.spots(t, 320, 180)))
+        };
+        let quick = all(&w);
+        assert!(w.once_laid().is_some_and(|s| s.held.iter().any(|h| *h) && s.held.iter().any(|h| !*h)));
+        w.laid_once = None;
+        assert_eq!(quick, all(&w));
+    }
 
     fn world(inside: &str) -> World {
         let inside: String = inside.split_inclusive("/>").map(|x| x.strip_suffix("/>").map_or(x.to_string(), |x| format!("{x}></mesh>"))).collect();
