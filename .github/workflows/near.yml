@@ -31,7 +31,7 @@ jobs:
             built-libraries-
       - run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-          CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=false RUSTFLAGS="-C force-frame-pointers=yes" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
+          CARGO_PROFILE_RELEASE_STRIP=false RUSTFLAGS="-C force-frame-pointers=yes" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
           sudo apt-get install -y linux-tools-common linux-tools-$(uname -r) || sudo apt-get install -y linux-tools-generic
           sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
           P=$(command -v perf || dpkg -L linux-perf | grep -E '/perf[0-9._-]*$' | xargs -r -I{} sh -c 'test -f {} && test -x {} && echo {}' | head -1)
@@ -41,8 +41,8 @@ jobs:
           for n in 0-van-clock 1-hammer-shoe 5-bed; do
             $P record -e cpu-clock -F 199 -g -o /tmp/$n.data -- target/release/postyframes start measure/b/$n.md -o /tmp/$n.html > /dev/null 2> seen/$n.err.txt || true
             ls -l /tmp/$n.data
-            $P report -i /tmp/$n.data --no-children -g none --percent-limit 1.5 2>>seen/$n.err.txt | grep -v '^$' | head -60 > seen/$n.self.txt
-            $P report -i /tmp/$n.data --children -g none --percent-limit 4 2>>seen/$n.err.txt | grep -v '^$' | head -90 > seen/$n.children.txt
+            $P report --no-inline -F overhead,symbol -i /tmp/$n.data --no-children -g none --percent-limit 1.5 2>>seen/$n.err.txt | grep -v '^$' | head -60 > seen/$n.self.txt
+            $P report --no-inline -F overhead,symbol -i /tmp/$n.data --children -g none --percent-limit 4 2>>seen/$n.err.txt | grep -v '^$' | head -90 > seen/$n.children.txt
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
