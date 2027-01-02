@@ -153,7 +153,7 @@ jobs:
           Set-Location -LiteralPath $work
           $env:PF_STORE = "C:\pf test $([char]0x00FC)ber\store"
           Text 'letters.html' '<film width="640" height="360" fps="30" voice="af_heart"><scene duration="voice"><voice>Order ahead.</voice><h1>Order ahead</h1></scene></film>'
-          Run 'released program: a voice from a folder and a store with an umlaut' { postyframes hear letters.html }
+          Run 'released program: a voice from a folder and a store with an umlaut' { postyframes render letters.html -o letters.mp4 }
           Copy-Item letters.html "$seen\letters.html"
           $work = 'C:\pf-film'
           New-Item -ItemType Directory -Force $work | Out-Null
@@ -203,6 +203,7 @@ jobs:
           Must 'picture of the sound' { postyframes hear film.html -o heard.png }
           Must 'subtitles' { postyframes captions film.html -o film.srt; Get-Content -Encoding UTF8 film.srt }
           Must 'render' { postyframes render film.html -o film.mp4 }
+          Must 'fetch the model that hears words' { postyframes fetch voice hearing }
           Must 'hear the MP4' { postyframes hear film.mp4 }
           Must 'write down what the MP4 says' { postyframes hear film.mp4 -o said.json; Get-Content -Encoding UTF8 said.json | Select-Object -First 20 }
           Must 'ffprobe' { ffprobe -v error -show_entries "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames,sample_rate,channels,duration" -of default film.mp4 }
@@ -320,10 +321,18 @@ jobs:
           [IO.File]::WriteAllText("$work\film.html", $film, (New-Object Text.UTF8Encoding($false)))
           & $program render film.html -o film.mp4 2>&1 | ForEach-Object { "$_" }
           $rendered = $LASTEXITCODE
+          & $program fetch voice hearing 2>&1 | ForEach-Object { "$_" }
           & $program hear film.mp4 -o said.json 2>&1 | ForEach-Object { "$_" }
           Get-Content -Encoding UTF8 said.json
           ffprobe -v error -show_entries "format=duration,size:stream=codec_type,codec_name" -of default film.mp4
           Copy-Item film.mp4, said.json $seen
+          $french = '<film width="640" height="360" fps="30" lang="fr"><scene duration="voice"><voice speaker="fr-man">Le caf' + [char]0x00E9 + ' ouvre ' + [char]0x00E0 + ' neuf heures.</voice><h1>Caf' + [char]0x00E9 + '</h1></scene></film>'
+          [IO.File]::WriteAllText("$work\french.html", $french, (New-Object Text.UTF8Encoding($false)))
+          & $program render french.html -o french.mp4 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { $rendered = $LASTEXITCODE }
+          & $program hear french.mp4 -o french.json 2>&1 | ForEach-Object { "$_" }
+          Get-Content -Encoding UTF8 french.json
+          Copy-Item french.mp4, french.json $seen
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
           & $program check film.html 2>&1 | ForEach-Object { "$_" }
           exit $rendered
