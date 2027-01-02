@@ -4827,6 +4827,25 @@ fn check_names_a_still_camera_and_a_small_or_cut_main_object() {
 }
 
 #[test]
+fn check_names_a_camera_that_brakes_between_its_moves_or_jumps_inside_one_world() {
+    let d = temp("brakes3d");
+    let f = d.join("f.html");
+    let said = |camera: &str, look: &str, more: &str| {
+        std::fs::write(&f, format!(r##"<film width="360" height="360" fps="10"><scene id="a" duration="7s" style="padding:0px"><world camera="{camera}" look="{look}" background="#101010" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 40" color="#334433"/><mesh id="ball" shape="box" size="1" color="#ff0000" pos="{{t}} 0.5 0"/>{more}</world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let ramps = said("{2*ramp(t,0,2) + 2*ramp(t,2,4) + 3*ramp(t,4,7)} 1.5 7", "{2*ramp(t,0,2) + 2*ramp(t,2,4) + 3*ramp(t,4,7)} 0.5 0", "");
+    assert!(ramps.contains("camera-brakes") && ramps.contains("2 times, at 2, 4 s") && !ramps.contains("camera-jumps"), "{ramps}");
+    let keys = said("{keys(t,0,0,2,2,4,4,7,7)} 1.5 7", "{keys(t,0,0,2,2,4,4,7,7)} 0.5 0", "");
+    assert!(!keys.contains("camera-brakes") && !keys.contains("camera-jumps"), "{keys}");
+    let cut = said("{t < 3.5 ? 0.4*t : 12 + 0.4*t} 1.5 7", "{t} 0.5 0", "");
+    assert!(cut.contains("camera-jumps") && cut.contains("at 3.5 s") && !cut.contains("camera-brakes"), "{cut}");
+    let shots = said("0 2 9", "0 0 0", r##"<shot on="ball"/><shot at="3s" time="0" on="ball" angle="90"/>"##);
+    assert!(!shots.contains("camera-jumps") && !shots.contains("camera-brakes"), "{shots}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn check_names_a_product_without_an_id_that_is_cut_at_the_close_but_no_table() {
     let d = temp("shorn3d");
     let f = d.join("f.html");

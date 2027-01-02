@@ -20,6 +20,7 @@ mod glass;
 mod wide;
 mod track;
 mod way;
+mod brake;
 mod land;
 mod stride;
 mod hull;

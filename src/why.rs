@@ -731,7 +731,7 @@ impl<'a> Case<'a> {
                 }
                 sure = any;
             }
-            ("cut-3d" | "cut-start" | "cut-close" | "small-3d" | "still-camera" | "still-start" | "words-over-3d" | "bar-over-3d", _) => {
+            ("cut-3d" | "cut-start" | "cut-close" | "small-3d" | "still-camera" | "camera-brakes" | "camera-jumps" | "still-start" | "words-over-3d" | "bar-over-3d", _) => {
                 let worlds: Vec<usize> = self.worlds();
                 for i in worlds.iter().take(1) {
                     for n in ["camera", "look", "fov", "orbit"] {
@@ -1660,6 +1660,8 @@ fn decide(a: &Answer) -> &'static str {
         "sudden-3d" => "how the thing gets there: carried, dropped, rolled in, grown, or shown by a cut",
         "let-twice" => "are these two moves or one: two names, or one line that holds both",
         "small-3d" => "what the shot is about: go near that one thing, or give it a shot of its own",
+        "camera-brakes" => "which one way leads past all these places, and at which second the camera passes each",
+        "camera-jumps" => "how a person would walk from the one place to the other: that is the way of the camera",
         "still-camera" | "still-start" => "what should live here: the camera, or one thing in the scene",
         "hollow" | "empty" | "sparse" | "lopsided" | "small" => "what belongs in the empty part: make the main thing larger, or bring in one thing the brief names. Moving what is there does not fill it",
         "too-small" if !a.reached => "where its size is written: nothing that was tried reached it, so whether it has room is not known. Give it the size that check names and look again",

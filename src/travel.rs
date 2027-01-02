@@ -298,7 +298,7 @@ fn yaw(way: V, was: f64) -> f64 {
     was + (y - was + 540.0).rem_euclid(360.0) - 180.0
 }
 
-fn neat(v: f64) -> String {
+pub fn neat(v: f64) -> String {
     let s = format!("{v:.2}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }

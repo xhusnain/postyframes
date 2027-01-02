@@ -238,12 +238,34 @@ fn shorn(film: &Film) -> Option<Cut> {
     }).max_by(|a, b| a.share.total_cmp(&b.share))
 }
 
+fn braked(film: &Film) -> Vec<Problem> {
+    let mut out = vec![];
+    for s in &film.scenes {
+        for n in &s.nodes {
+            let Kind::Clip(c) = &n.kind else { continue };
+            let Some(spots) = c.spots.as_ref().filter(|_| c.size == (film.w as u16, film.h as u16)) else { continue };
+            let held = spots.world.get();
+            let Some(b) = held.as_ref().as_ref().and_then(|w| w.brakes(film.reads(s))) else { continue };
+            let mut say = |code: &'static str, text: String, at: &[f64]| out.push(Problem { error: false, code, text, place: s.id.clone(), time: Some((s.start + at[0], s.start + at[at.len() - 1])) });
+            let list = |at: &[f64]| at.iter().take(6).map(|t| crate::travel::neat((t * 10.0).round() / 10.0)).collect::<Vec<_>>().join(", ");
+            if !b.jumps.is_empty() {
+                say("camera-jumps", format!("the camera jumps to another place at {} s, inside one world. Viewers lose where they are. Let it travel there in 0.8 s or more, through the door or past the things between, and start that travel before the last action ends. For a cut that you want, end the scene there", list(&b.jumps)), &b.jumps);
+            }
+            if b.stops.len() > 1 {
+                say("camera-brakes", format!("the camera stops between two moves {} times, at {} s. It looks like a slide show. Write one keys(t, second, value, …) for each number of camera and look: it runs through a point without a stop as long as the values go on the same way. Added ramps stop at each end, and so does a value that turns back", b.stops.len(), list(&b.stops)), &b.stops);
+            }
+        }
+    }
+    out
+}
+
 pub fn problems(film: &Film) -> Vec<Problem> {
     let mut out = lost(film);
     out.extend(stumps(film));
     if film.dur <= 3.0 {
         return out;
     }
+    out.extend(braked(film));
     let all = read(film);
     let last = film.scenes.len() - 1;
     for l in &all {
