@@ -1963,7 +1963,9 @@ pub fn build(ask: &Ask) -> Made {
         if let Some((id, size)) = crate::meant::stands() {
             (hero.id, hero.size) = (id, size);
         }
-        if raw.contains(" lands=\"") {
+        if crate::meant::going() {
+            hero.face = -12.0;
+        } else if raw.contains(" lands=\"") {
             hero.face = -16.0;
         } else if hero.size[2] < hero.size[0] * 0.35 {
             hero.go[4].push("-12 + 2*t".into());
@@ -2107,7 +2109,8 @@ pub fn build(ask: &Ask) -> Made {
             let acted = s.act(c, last, t, t + step.max(0.5), chess);
             let calms = s.did.iter().any(|d| d == "rocks") && (sways(&words(c)).is_some() || told(c, &["smaller", "swings", "upright", "steady", "still"]));
             let told_already = s.strange.len() > odd || s.did.iter().skip(done).any(|d| d == "by itself");
-            if s.unmoved(&was) && !told_already && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
+            let walked = crate::meant::going() && words(c).iter().any(|w| crate::recipe::GAIT.contains(&w.as_str()));
+            if s.unmoved(&was) && !walked && !told_already && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
                 missed.push(c.to_string());
             }
             if let Some(i) = acted {
@@ -2115,7 +2118,8 @@ pub fn build(ask: &Ask) -> Made {
                 s.link(&was, i, n == 0 && crate::plot::caused(x) || crate::plot::caused(c) || n > 0 && crate::plot::caused(acts[n - 1]));
             }
         }
-        if !acts.is_empty() && (busy[j] || s.did.iter().skip(before).any(|d| d == "by itself" || d == "spins its wheel")) {
+        let walked = crate::meant::going() && words(x).iter().any(|w| crate::recipe::GAIT.contains(&w.as_str()));
+        if !acts.is_empty() && (walked || busy[j] || s.did.iter().skip(before).any(|d| d == "by itself" || d == "spins its wheel")) {
             story.push(format!("{:.1} s {}", a, sentences[j].chars().take(60).collect::<String>()));
         }
     }
@@ -2186,7 +2190,7 @@ pub fn build(ask: &Ask) -> Made {
         f.1 = f.1.max(1.6);
     }
     let eased = if bears { None } else { s.settles(hero, place, &format!("{low} {} {}", ask.head, ask.body.join(" ")).to_lowercase()) };
-    if !moving && !bears && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
+    if !moving && !bears && !crate::meant::going() && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
         let pace = s.pace(32.0, 4.0);
         s.cast[hero].go[4].push(format!("-12 + {}*t", num(pace)));
     }
@@ -2273,7 +2277,7 @@ pub fn build(ask: &Ask) -> Made {
         let who = if place == Place::Hill { stays.clone() } else if chair { (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "chair").collect() } else if few { stays.clone() } else if s.did.iter().any(|d| d == "rides") || !s.legs.is_empty() { vec![hero] } else { who };
         let who = if empty && who == [hero] { [who, there.clone()].concat() } else { who };
         let acts = |i: &usize| heroes.contains(i) || s.cast[*i].fall.is_some() || s.cast[*i].grow.is_some() || s.cast[*i].go.iter().any(|g| !g.is_empty());
-        let who: Vec<usize> = if tall && !empty && !chair && !few && place != Place::Hill && who.len() > 2 { who.into_iter().filter(acts).collect() } else { who };
+        let who: Vec<usize> = if tall && !empty && !chair && !few && !boxed_in && place != Place::Hill && who.len() > 2 { who.into_iter().filter(acts).collect() } else { who };
         let mid_at = mid - 0.3;
         mids.push((mid_at, ids(&who), if ride && !s.legs.is_empty() && !few { "follow" } else { "orbit" }, if chair { 9.0 } else if from_above { 34.0 } else if flat { 32.0 } else if matches!(place, Place::Hill | Place::Street) { 3.0 } else { 14.0 }, if place == Place::Street { 14.0 } else { 20.0 }));
         if chair {
@@ -2309,6 +2313,9 @@ pub fn build(ask: &Ask) -> Made {
     }
     if let Some(lamp) = s.aside().map(|i| s.cast[i].id.clone()) {
         shots.iter_mut().for_each(|v| v.on = v.on.split(' ').filter(|w| *w != lamp).collect::<Vec<_>>().join(" "));
+    }
+    if ride && s.legs.is_empty() && place == Place::Street && lamp.is_none() && shots[0].on != me && s.did.iter().any(|d| d == "rides") {
+        (shots[0].on, shots[0].course, shots[0].angle) = (me.clone(), "follow", 24.0);
     }
     if tall && boxed_in {
         shots.iter_mut().filter(|v| v.on.contains("pizzabox")).for_each(|v| v.height = v.height.max(36.0));

@@ -10316,6 +10316,18 @@ fn draft_of(d: &std::path::Path, dim: &str, head: &str, seen: &str) -> (String, 
 }
 
 #[test]
+fn a_draft_of_a_ride_goes_along_first_and_shows_who_waits_later() {
+    let d = temp("ride-along");
+    let (said, film, _) = draft_of(&d, "3D", "cycling", "A woman rides a green bicycle past a tree on a street. A cafe table with two chairs stands in front of the tree. A man sits on one chair and waves as she passes. Low camera, fixed.");
+    let shots: Vec<&str> = film.lines().filter(|l| l.contains("<shot")).collect();
+    let on = |k: usize| shots[k].split(" on=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    assert!(film.contains("ride"), "{said}\n{film}");
+    assert!(!on(0).contains("table") && !on(0).contains("tree") && shots[0].contains("move=\"follow\""), "{said}\n{film}");
+    assert!(on(shots.len() - 1).contains("table"), "{said}\n{film}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn the_words_of_a_draft_in_the_forest_are_light_and_in_the_snow_dark() {
     let d = temp("forest-words");
     let ink = |film: &str| film.split("film { background: ").nth(1).and_then(|r| r.split("color: #").nth(1)).map(|c| u32::from_str_radix(&c[..6], 16).unwrap()).unwrap();
@@ -22072,6 +22084,22 @@ fn a_recipe_of_a_city_keeps_its_towers_in_the_picture() {
 }
 
 #[test]
+fn a_draft_for_a_dog_that_walks_has_the_walking_dog_and_one_that_sits_keeps_its_dog() {
+    let d = temp("walking-dog");
+    let (text, walks, _) = draft_of(&d, "3D", "meadow", "A brown dog walks over a meadow.");
+    assert!(walks.contains("id=\"dog-body\"") && walks.contains("as=\"s\"") && !walks.contains("<thing name=\"dog\"") && !text.contains("EMPTY PLACE") && text.contains("made from a recipe of the engine") && !text.contains("No movement of the brief") && !text.contains("nothing in the draft moves") && !walks.contains("*t}\" "), "{text}\n{walks}");
+    let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("out-of-reach") && !said.contains("silent"), "{said}\n{walks}");
+    let (text, cat, _) = draft_of(&d, "3D", "garden", "A grey cat walks along a garden path.");
+    assert!(cat.contains("id=\"cat-body\"") && !text.contains("EMPTY PLACE"), "{text}\n{cat}");
+    let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("silent"), "{said}\n{cat}");
+    let (text, sits, _) = draft_of(&d, "3D", "chair", "A dog sits beside a chair.");
+    assert!(sits.contains("<thing name=\"dog\"") && !sits.contains("dog-body"), "{text}\n{sits}");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn a_limb_goes_from_one_thing_to_another_also_when_one_of_them_falls() {
     let film = |inner: &str| format!(r##"<film width="600" height="600" fps="30" background="#ffffff"><scene duration="2s"><world light="day" background="#ffffff" camera="0 2 8" look="0 2 0" style="position:absolute; inset:0px"><mesh shape="plane" size="60 1 60" color="#ffffff"/>{inner}</world></scene></film>"##);
     let dir = temp("limb");
@@ -24269,6 +24297,76 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
 }
 
 #[test]
+fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part() {
+    let d = temp("set-fills");
+    let f = d.join("f.html");
+    let film = |set: &str| format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="night" sun="-1 1.2 1.5" background="sky #141a38 #3a3f78" fov="34" style="position: absolute; inset: 0px">{set}<thing name="car" id="car" pos="0 0 0" turn="0 -12 0" colors="#d62828 #2a1c14"/><shot on="car" move="approach" by="24" angle="-28" height="9" clear="top 28%" fill="0.95"/></world></scene></film>"##);
+    let check = |set: &str| {
+        std::fs::write(&f, film(set)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).map(str::to_string).collect::<Vec<_>>()
+    };
+    let city = check(r#"<set name="city" avoid="words"/>"#);
+    assert!(city.is_empty(), "{city:?}");
+    let alone = check("");
+    assert!(alone.iter().any(|l| l.starts_with("warning hollow")) && alone.iter().any(|l| l.starts_with("warning lopsided")), "{alone:?}");
+    let seen = |behind: &str| {
+        std::fs::write(&f, format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="day" background="sky #141a38 #3a3f78" fov="34" camera="0 3 12" look="0 3 0" style="position: absolute; inset: 0px">{behind}<thing name="car" pos="0 0 0" colors="#d62828 #2a1c14"/></world></scene></film>"##)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).count()
+    };
+    assert!(seen("") > 0, "a car alone at the bottom");
+    assert!(seen(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 4 -1" color="#f2c14e"/></group>"##) > 0, "a small ball fills no part of the frame");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="sphere" size="3.8 3.8 3.8" pos="0 3.4 -1" color="#f2c14e"/></group>"##), 0, "a large ball");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1" color="#2f6b3a"/></group>"##), 0, "a row of firs");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn words_with_nested_elements_from_another_maker_stay_one_paragraph() {
+    let d = temp("nested-words");
+    std::fs::create_dir_all(d.join("frames")).unwrap();
+    std::fs::create_dir_all(d.join("react/src")).unwrap();
+    std::fs::write(d.join("frames/index.html"), r##"<html><head><style>#root { width: 640px; height: 360px; background: #101820; color: #ffffff; padding: 40px; font-size: 40px } div.say { width: 560px; margin-bottom: 40px } b { color: #ffd166 }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><div class="say">Get <b>20 <i>percent</i></b> off <span>today</span></div><div class="say"><span>Get </span><b>20 <i>percent</i></b><span> off </span><span>today</span></div></div></body></html>"##).unwrap();
+    std::fs::write(d.join("react/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(d.join("react/src/Root.tsx"), r#"import {Composition} from "remotion";
+import {Ad} from "./Ad";
+export const Root: React.FC = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={60} />;
+"#).unwrap();
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{backgroundColor: "#101820", color: "#ffffff", fontSize: 40, padding: 40}}>
+  <div style={{width: 560, marginBottom: 40}}>Get <b style={{color: "#ffd166"}}>20 <i>percent</i></b> off <span>today</span></div>
+  <div style={{width: 560, marginBottom: 40}}><span>Get </span><b style={{color: "#ffd166"}}>20 <i>percent</i></b><span> off </span><span>today</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    for kind in ["frames", "react"] {
+        let film = d.join(format!("{kind}.html"));
+        let (code, said) = run(&["start", d.join(kind).to_str().unwrap(), "-o", film.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let made = std::fs::read_to_string(&film).unwrap();
+        let (code, checked) = run(&["check", film.to_str().unwrap()]);
+        assert!(code == 0 && !checked.contains("no-effect"), "{kind}: {checked}\n{made}");
+        let (_, facts) = run(&["facts", film.to_str().unwrap(), "--at", "1"]);
+        assert_eq!(facts.matches("\"Get 20 percent off today\"").count(), 2, "{kind}: {facts}\n{made}");
+        assert!(!made.contains("flex-wrap") && made.contains("<i>percent</i></b>") && made.contains("#ffd166"), "{kind}: {made}");
+    }
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{fontSize: 40, padding: 40}}>
+  <div><span>Get </span><span style={{display: "inline-block"}}>more</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    let film = d.join("boxed.html");
+    let (code, said) = run(&["start", d.join("react").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(std::fs::read_to_string(&film).unwrap().contains("flex-wrap"), "a word that is a box of its own keeps its place");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn the_flat_examples_and_templates_close_early_enough() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut films = vec![];
@@ -24308,4 +24406,63 @@ fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
     let single = draft("A real 3D scene. A single camera stands on a table beside a mug.");
     assert!(single.contains("name=\"camera\""), "{single}");
     let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line_that_draws_it() {
+    let d = temp("lensed");
+    let f = d.join("f.html");
+    let film = |scene: &str, css: &str, element: &str| {
+        std::fs::write(&f, format!(r##"<film width="960" height="540" fps="30"><style>{css}</style><scene duration="1s" style="background: #eeeeee; padding: 0px; {scene}"><div id="card" style="position: absolute; left: 450px; top: 200px; width: 300px; height: 200px; background: #228855; {element}"></div></scene></film>"##)).unwrap();
+        let (_, said) = run(&["check", f.to_str().unwrap()]);
+        said.lines().filter(|l| l.contains("perspective() in transform")).collect::<Vec<_>>().join("\n")
+    };
+    let turned = "transform: perspective(700px) rotateY(-35deg) rotateX(40deg)";
+    let said = film("", "", turned);
+    assert!(said.starts_with("warning"), "{said}");
+    assert!(said.contains("distance: 700px is written, the engine uses 1056px") && said.contains("order:"), "{said}");
+    assert!(said.contains("perspective: 700px; perspective-origin: 600px 300px on the element around it, and write transform: rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "{said}");
+
+    let corners = |scene: &str, element: &str, want: [(f64, f64); 4]| {
+        assert_eq!(film(scene, "", element), "", "the advice has to end the warning");
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert!(code == 0, "{said}");
+        let p = image::open(o).unwrap().to_rgb8();
+        let green: Vec<(f64, f64)> = p.enumerate_pixels().filter(|x| x.2.0[1] > x.2.0[0].saturating_add(50)).map(|x| (x.0 as f64 + 0.5, x.1 as f64 + 0.5)).collect();
+        for c in want {
+            let near = green.iter().map(|g| (g.0 - c.0).hypot(g.1 - c.1)).fold(f64::MAX, f64::min);
+            assert!(near < 2.5, "no corner at {c:?}, the nearest pixel is {near:.1} px away");
+        }
+        let most = |v: fn(&(f64, f64)) -> f64| [green.iter().map(v).fold(f64::MAX, f64::min), green.iter().map(v).fold(f64::MIN, f64::max)];
+        let asked = |v: fn(&(f64, f64)) -> f64| [want.iter().map(v).fold(f64::MAX, f64::min), want.iter().map(v).fold(f64::MIN, f64::max)];
+        for (a, b) in most(|p| p.0).into_iter().chain(most(|p| p.1)).zip(asked(|p| p.0).into_iter().chain(asked(|p| p.1))) {
+            assert!((a - b).abs() < 2.0, "the box reaches {a}, a browser {b}");
+        }
+    };
+    let line = "transform: rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)";
+    corners("perspective: 700px; perspective-origin: 600px 300px", line, [(528.2, 236.1), (767.7, 219.6), (707.3, 395.5), (447.5, 373.1)]);
+    corners("perspective: 700px", line, [(508.4, 231.1), (773.8, 221.1), (736.9, 402.9), (442.1, 371.8)]);
+
+    let said = film("", "", "transform: perspective(400px) rotateY(50deg)");
+    assert!(said.contains("distance: 400px") && !said.contains("order:") && !said.contains("centre:") && said.contains("perspective: 400px; perspective-origin: 600px 300px"), "{said}");
+    let said = film("", "", "transform: perspective(1056px) translate(250px, 0px) rotateY(45deg)");
+    assert!(said.contains("centre:") && !said.contains("distance:") && !said.contains("order:"), "{said}");
+    let said = film("", "", "transform: perspective(1056px) rotateY(-35deg) rotateX(40deg)");
+    assert!(said.contains("order:") && !said.contains("distance:") && said.contains("Write transform: perspective(1056px) rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "{said}");
+    assert_eq!(film("", "", "transform: perspective(1056px) rotateX(45.7deg) rotateY(-26.1deg) rotate(24.2deg)"), "");
+
+    assert_eq!(film("", "", "transform: perspective(1200px) rotateY(8deg)"), "", "nobody sees this one");
+    assert_eq!(film("", "", "transform: rotateY(-35deg) rotateX(40deg)"), "", "no perspective() is written");
+
+    let keys = "@keyframes turn { from { transform: perspective(700px) rotateY(0deg) rotateX(0deg) } to { transform: perspective(700px) rotateY(-35deg) rotateX(40deg) } }";
+    let said = film("", keys, "animation: turn 1s linear both");
+    assert!(said.contains("In @keyframes write translate first, then rotateX, then rotateY"), "{said}");
+    assert!(!said.contains("write transform:"), "{said}");
+
+    let beside = |other: &str| film("", "", &format!("transform: perspective(400px) rotateY(50deg)\"></div><div id=\"other\" style=\"position: absolute; left: 20px; top: 20px; width: 100px; height: 100px; background: #228855; {other}"));
+    let said = beside("transform: rotateY(30deg)");
+    assert!(said.contains("That would give #other the perspective too: put this element alone into a box"), "{said}");
+    let said = beside("transform: rotate(30deg)");
+    assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
 }

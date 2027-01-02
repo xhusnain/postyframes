@@ -657,6 +657,12 @@ struct Writer {
     rows: Vec<String>,
 }
 
+const LETTERING: [&str; 13] = ["color", "font", "font-size", "font-weight", "font-style", "font-family", "font-variant-numeric", "letter-spacing", "line-height", "text-decoration", "text-shadow", "text-transform", "vertical-align"];
+
+fn lettering(t: &Track) -> bool {
+    t.is_text || ["span", "strong", "em", "b", "i", "br"].contains(&t.tag.as_str()) && t.values.keys().all(|k| if k.0 == 0 { LETTERING.contains(&k.1.as_str()) } else { k.1 != "class" }) && t.kids.iter().all(lettering)
+}
+
 fn skeleton(s: &str) -> (String, Vec<f64>) {
     let (mut shape, mut numbers, mut word) = (String::new(), vec![], String::new());
     for c in s.chars().chain(std::iter::once(' ')) {
@@ -796,7 +802,7 @@ impl Writer {
             self.ids += 1;
             id = Some(format!("p{}", self.ids));
         }
-        let line = !t.values.contains_key(&(0, "display".to_string())) && t.kids.len() > 1 && t.kids.iter().any(|k| boxed(k) || !k.is_text && inline(k) && k.kids.iter().any(|g| !g.is_text)) && t.kids.iter().all(|k| inline(k) || boxed(k));
+        let line = !t.values.contains_key(&(0, "display".to_string())) && t.kids.len() > 1 && t.kids.iter().any(|k| boxed(k) || !k.is_text && inline(k) && !k.kids.iter().all(lettering)) && t.kids.iter().all(|k| inline(k) || boxed(k));
         if line {
             fixed_style += "display: flex; flex-wrap: wrap; align-items: center; white-space: pre-wrap; ";
             if fixed_style.contains("text-align: center") {

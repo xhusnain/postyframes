@@ -262,7 +262,7 @@ pub fn through(lens: Option<(f64, Point)>, depth: f64, (w, h): (f64, f64)) -> Af
     Affine::translate(c.to_vec2()) * Affine::scale(1.0 + (z - 1.0) * depth) * Affine::translate(-(c + (f - c) * depth).to_vec2())
 }
 
-fn matrix(tf: &[Tf], size: (f64, f64)) -> Affine {
+pub fn matrix(tf: &[Tf], size: (f64, f64)) -> Affine {
     tf.iter().fold(Affine::IDENTITY, |m, t| {
         m * match *t {
             Tf::Move(x, y) => Affine::translate((x.of(size.0), y.of(size.1))),
@@ -334,7 +334,7 @@ pub struct Pose {
     pub outer: bool,
 }
 
-fn lean(tf: &[Tf]) -> (f64, f64) {
+pub fn lean(tf: &[Tf]) -> (f64, f64) {
     tf.iter().fold((0.0, 0.0), |s, t| if let Tf::Tilt(x, y) = t { (s.0 + x, s.1 + y) } else { s })
 }
 
@@ -562,7 +562,7 @@ fn cut_path(c: Cut, r: Rect) -> BezPath {
     }
 }
 
-fn outer(tf: &[Tf]) -> bool {
+pub fn outer(tf: &[Tf]) -> bool {
     tf.iter().find(|x| !matches!(x, Tf::Move(..))).is_some_and(|x| matches!(x, Tf::Tilt(..)))
 }
 
