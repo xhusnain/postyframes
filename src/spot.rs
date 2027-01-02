@@ -298,7 +298,7 @@ pub fn find(film: &Film, k: usize, shot: &Shot, (first, start): (usize, usize), 
                 stack.pop();
                 continue;
             }
-            Op::Tilt(m) => stack.push(Wrap::Tilt(*m)),
+            Op::Tilt(m, _) => stack.push(Wrap::Tilt(*m)),
             Op::Clip(p, m) => stack.push(Wrap::Clip(i, p.clone(), *m)),
             Op::Layer(o) => stack.push(Wrap::Layer(*o as f64)),
             Op::Frost(..) => continue,
@@ -593,7 +593,7 @@ pub fn words(film: &Film, k: usize, shot: &Shot) -> Vec<Said> {
                             tilts.pop();
                             wraps.pop();
                         }
-                        Op::Tilt(m) => {
+                        Op::Tilt(m, _) => {
                             tilts.push(Some(*m));
                             wraps.push(1.0);
                         }

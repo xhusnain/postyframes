@@ -507,7 +507,7 @@ fn words_near(shot: &Shot, s: &Spot) -> Vec<Rect> {
                 tilts.pop();
                 layers.pop();
             }
-            Op::Tilt(m) => {
+            Op::Tilt(m, _) => {
                 tilts.push(Some(*m));
                 layers.push(1.0);
             }
@@ -1076,7 +1076,7 @@ impl Pen<'_> {
 
     fn wrapped(self) -> Vec<Op> {
         let n = self.tilts.len();
-        self.tilts.iter().map(|t| Op::Tilt(*t)).chain(self.ops).chain((0..n).map(|_| Op::Pop)).collect()
+        self.tilts.iter().map(|t| Op::Tilt(*t, true)).chain(self.ops).chain((0..n).map(|_| Op::Pop)).collect()
     }
 }
 
@@ -1505,13 +1505,13 @@ fn zoomed(ops: &[Op], z: Affine, out: &mut Vec<Op>) {
         };
         out.push(if hold > 0 { op } else {
             match op {
-                Op::Tilt(m) => {
+                Op::Tilt(m, past) => {
                     hold = next;
                     Op::Tilt([
                         c[0] * m[0] + c[4] * m[6], c[0] * m[1] + c[4] * m[7], c[0] * m[2] + c[4] * m[8],
                         c[3] * m[3] + c[5] * m[6], c[3] * m[4] + c[5] * m[7], c[3] * m[5] + c[5] * m[8],
                         m[6], m[7], m[8],
-                    ])
+                    ], past)
                 }
                 Op::Blur(k, t) => Op::Blur(k, z * t),
                 Op::Glow(n, k, t) => Op::Glow(n, k, z * t),
