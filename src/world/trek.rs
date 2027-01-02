@@ -325,7 +325,9 @@ impl World {
         let now = stops.iter().rposition(|s| s.at <= t).unwrap_or(0);
         if now == 0 || t >= stops[now].at + stops[now].long {
             let rest = (t - stops[now].at - stops[now].long) as f32;
-            let yaw = if now > 0 && now + 1 == stops.len() && given.is_none() { toward(way(now), 0.0, soft(part(rest, 0.25, 0.95))) } else { faces(now) };
+            let left = stops.get(now + 1).map(|n| (n.at - t) as f32);
+            let long = left.is_none_or(|l| l + rest > 1.8);
+            let yaw = if now > 0 && long && given.is_none() { toward(way(now), 0.0, soft(part(rest, 0.25, 0.95)) * left.map_or(1.0, |l| soft(part(l, 0.0, 0.6)))) } else { faces(now) };
             return self.stands_at(&stops[now], t, tall, yaw);
         }
         let s = &stops[now];
