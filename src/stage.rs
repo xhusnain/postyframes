@@ -2147,10 +2147,9 @@ pub fn build(ask: &Ask) -> Made {
         s.did.clear();
     }
     let named = |text: &str, name: &str| text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name);
-    for (name, value) in s.lets.iter().rev() {
-        if named(&used, name) {
-            used = used + " " + value;
-        }
+    let mut open: Vec<&(String, String)> = s.lets.iter().collect();
+    while let Some(k) = open.iter().position(|l| named(&used, &l.0)) {
+        used = used + " " + &open.remove(k).1;
     }
     s.lets.retain(|l| !trim || named(&used, &l.0));
     let kinds: Vec<(String, Vec<String>)> = s.cast.iter().map(|a| (a.kind.clone(), a.joints.iter().filter(|j| !j.1.contains(|c: char| c.is_alphabetic())).map(|j| j.0.clone()).collect())).collect();
