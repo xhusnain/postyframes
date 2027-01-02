@@ -24488,7 +24488,11 @@ fn a_shop_counter_with_people_stands_on_a_floor_and_the_words_stay_free() {
     let (said, film, _) = draft_of(&d, "3D", "Tick and Tock", "A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. When the boy puts a coin on the counter, the drawer of the register slides open.");
     assert!(!film.contains("<set name=\"kitchen\""), "a worktop is not a shop floor\n{said}\n{film}");
     assert!(film.contains("<mesh shape=\"box\" size=\"2.6 1 0.9\"") && film.contains("<mesh shape=\"box\" size=\"0.7 0.55 0.6\""), "{said}\n{film}");
-    assert!(film.contains("<person id=\"shopkeeper\"") && film.contains("<person id=\"boy\""), "{film}");
+    for who in ["shopkeeper", "boy"] {
+        let stands = film.split(&format!("<person id=\"{who}\" pos=\"")).nth(1).and_then(|p| p.split('"').next()).and_then(|p| p.split(' ').nth(1));
+        assert_eq!(stands, Some("0"), "{who} stands on the floor, not on the counter\n{film}");
+    }
+    assert!(film.contains("surface=\"planks\"") && film.contains("<mesh id=\"wall\"") && !film.contains("<set "), "a room without a set: a floor and a wall\n{said}\n{film}");
     assert!(film.contains("clear=\"top ") && !film.contains("clear=\"top\""), "{film}");
     std::fs::remove_dir_all(d).unwrap();
 }

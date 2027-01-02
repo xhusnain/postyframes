@@ -257,11 +257,14 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let main = dur - (dur * 0.24).clamp(2.4, 3.4);
     let ground = film.split("background: #").nth(1)?.split([' ', ';', '}']).next()?;
     let person = |t: &Thing| t.drawn.is_none() && t.line.is_none() && folk(&t.word);
-    let set = crate::sets::seen(seen).filter(|set| !(all.iter().any(person) && AT_TABLE.contains(&set.name)));
+    let asked = crate::sets::seen(seen);
+    let indoors = all.iter().any(person) && asked.as_ref().is_some_and(|set| AT_TABLE.contains(&set.name));
+    let set = asked.filter(|_| !indoors);
     let ground_is = set.as_ref().and_then(|set| all.iter().find(|t| t.drawn.is_none() && set.place.contains(&t.word.as_str())).map(|t| t.word.clone()));
     let place = set.and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
     let (mut s, _) = beats(seen, main, "    ");
-    let _ = writeln!(s, "{}", place.unwrap_or(format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>")));
+    let bare = if indoors { room(film, ground) } else { format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>") };
+    let _ = writeln!(s, "{}", place.unwrap_or(bare));
     let spots = stand(seen, all, ground_is.as_deref());
     let taken: String = all.iter().filter_map(|t| t.line.as_deref()).collect();
     for (name, value) in times_of(&taken, film) {
@@ -292,6 +295,13 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
 }
 
 const AT_TABLE: [&str; 3] = ["kitchen", "desk", "cafe-table"];
+
+fn room(film: &str, ground: &str) -> String {
+    let hex = |key: &str| film.split(key).nth(1).and_then(|s| s.split([' ', ';', '}']).next()).filter(|c| c.len() == 6);
+    let wall = crate::stage::blend(ground, hex("--accent: #").unwrap_or(ground), 0.12);
+    let skirting = crate::stage::blend(&wall, hex("color: #").unwrap_or(ground), 0.25);
+    format!("    <mesh id=\"ground\" shape=\"plane\" size=\"24 1 18\" color=\"#d8b688\" surface=\"planks\" shine=\"0.35\"/>\n    <mesh id=\"wall\" shape=\"box\" size=\"24 10 0.2\" pos=\"0 5 -2.5\" color=\"#{wall}\"/>\n    <mesh id=\"skirting\" shape=\"box\" size=\"24 0.22 0.06\" pos=\"0 0.11 -2.38\" color=\"#{skirting}\"/>")
+}
 
 fn under_words(film: &str) -> Option<String> {
     let (wide, high) = (number(film, "width")?, number(film, "height")?);

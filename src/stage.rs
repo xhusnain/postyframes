@@ -151,7 +151,7 @@ fn vivid(hex: &str) -> f64 {
     if hi <= 0.0 { 0.0 } else { (hi - lo) / hi }
 }
 
-fn blend(a: &str, b: &str, k: f64) -> String {
+pub fn blend(a: &str, b: &str, k: f64) -> String {
     let v = |h: &str, i: usize| h.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) as f64;
     [0, 2, 4].map(|i| format!("{:02x}", (v(a, i) + (v(b, i) - v(a, i)) * k).round() as u8)).concat()
 }
