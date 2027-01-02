@@ -24,6 +24,7 @@
   .do { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); white-space: nowrap }
   .do:hover:not(:disabled) { background: var(--well) }
   .do:disabled { color: var(--quiet); opacity: .55; cursor: default }
+  #picture:not([src]) { visibility: hidden }
   .do.strong { background: var(--ink); color: var(--panel); border-color: var(--ink) }
   .do.strong:hover { background: var(--ink); opacity: .88 }
   main { position: relative; display: grid; place-items: center; padding: 20px; min-height: 0; overflow: hidden }
@@ -66,6 +67,7 @@
   .bar i { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize }
   .bar i:first-of-type { left: 0 } .bar i:last-of-type { right: 0 }
   .bar.scene i { left: auto; right: 0 }
+  .bar i::after { content: ""; position: absolute; top: 6px; bottom: 6px; left: 3px; width: 2px; border-radius: 1px; background: currentColor; opacity: 0 } .bar.scene i::after { opacity: .3 } .bar:hover i::after, .bar.on i::after { opacity: .6 }
   .bar b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -5px 0 0 -5px; transform: rotate(45deg); border-radius: 2px; background: var(--pick); box-shadow: 0 0 0 1.5px var(--panel); cursor: pointer }
   .flag { position: absolute; top: 0; height: 22px; padding: 0 6px; border: 0; border-left: 2px solid var(--pick); background: color-mix(in srgb, var(--pick) 14%, var(--panel)); color: inherit; font-size: 11px; line-height: 22px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; z-index: 3 }
   .told { position: absolute; top: 17px; width: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#b3541e, #f0a36b); cursor: pointer; z-index: 3 }
@@ -74,6 +76,7 @@
   #head::before { content: ""; position: sticky; display: block; top: 0; width: 11px; height: 11px; margin-left: -5px; border-radius: 3px 3px 6px 6px; background: var(--pick) }
   dialog { margin: auto; width: min(440px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; background: var(--panel); color: inherit; box-shadow: 0 24px 80px #0005 }
   dialog::backdrop { background: #0006 }
+  progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--pick) } a.do { display: inline-flex; align-items: center; text-decoration: none }
   dialog label { font-weight: 600; display: block; margin-bottom: 8px }
   @media (max-width: 860px) {
     body { height: auto; min-height: 100dvh; overflow: auto; grid-template: auto 44dvh 300px auto / minmax(0, 1fr) }
@@ -89,6 +92,7 @@
   <button class="do" id="add">Add words</button>
   <button class="do" id="undo" disabled>Undo</button>
   <button class="do" id="redo" disabled>Redo</button>
+  <button class="do strong" id="export">Export video</button>
 </header>
 <main><img id="picture" alt="The film at the chosen time. Click a thing to choose it, drag it to move it" draggable="false"><div id="ghost" hidden></div><div id="ring" hidden><button id="grip" aria-label="Drag to change the size"></button></div></main>
 <aside id="side"></aside>
@@ -97,6 +101,7 @@
   <div id="roll"><div id="film"><div id="ruler"></div><div id="bars"></div><div id="head"></div></div></div>
 </section>
 <dialog id="new"><form method="dialog"><label for="fresh">New words, from this second on</label><textarea id="fresh" maxlength="400"></textarea><div class="row"><button class="do strong" value="yes">Add</button><button class="do" value="no" formnovalidate>Cancel</button></div></form></dialog>
+<dialog id="out" aria-labelledby="out-name"><h2 id="out-name">Export video</h2><p class="hint" id="out-said" role="status"></p><progress id="out-bar" max="1"></progress><div class="row"><a class="do strong" id="out-get" href="/video" download>Download</a><button class="do" id="out-again" type="button">Try again</button><button class="do" id="out-stop" type="button">Stop</button><button class="do" id="out-close" type="button">Close</button></div></dialog>
 <audio id="audio"></audio>
 <script nonce="PAGE_NONCE">
   const $ = id => document.getElementById(id), token = 'PAGE_TOKEN'
@@ -107,6 +112,7 @@
   const say = (text, bad) => { $('said').textContent = text; $('said').className = bad ? 'bad' : '' }
   const neat = v => String(+(+v).toFixed(2))
   const frame = v => Math.round(v * (info.fps || 30)) / (info.fps || 30)
+  const people = text => text.replace(/(^|\s)(?:[.#][\w-]+|<[\w-]+>) (?=["“])/g, '$1')
   const post = (path, body, more) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PostyFrames-Token': token }, body: JSON.stringify(body), ...more })
 
   const draw = async s => {
@@ -153,6 +159,7 @@
     r.style.width = `${Math.max(box[2] * k, 4) + 6}px`; r.style.height = `${Math.max(box[3] * k, 4) + 6}px`
     $('grip').hidden = !pick || pick.loose || pick.kind === 'scene' || pick.kind === '3D'
   }
+  const calm = () => { if ($('said').className === 'bad') say('') }
   const spots = async more => fetch(`/at?t=${t.toFixed(3)}${more}`).then(r => r.json()).catch(() => [])
   const find = async () => {
     if (!pick || pick.tag == null && !pick.key || pick.kind === 'scene') { box = null; key = null; return ring() }
@@ -166,7 +173,7 @@
   const on = i => i?.points?.find(p => Math.abs(p - since(i)) < 0.02)
   const cuts = i => i && i.tag != null && !i.loose && !['scene', 'sound', 'voice', '3D'].includes(i.kind)
   const ways = i => cuts(i) && i.kind !== 'music'
-  const split = () => cuts(pick) ? send({ do: 'split', tag: pick.tag, at: t - (pick.scene != null ? map.scenes[pick.scene].from : 0) }) : say('Choose a clip, music, words or a picture first, then put the line where the cut should be')
+  const split = async () => { if (!cuts(pick)) return say(pick ? `${pick.name} can’t be cut. Choose words, a picture, a clip or music` : 'Choose words, a picture, a clip or music first, then put the blue line where the cut should be', true); const was = pick, when = t; if (await send({ do: 'split', tag: was.tag, at: when - (was.scene != null ? map.scenes[was.scene].from : 0) })) { const next = [...map.items, ...map.sounds].find(i => i.kind === was.kind && i.name === was.name && Math.abs(i.from - when) < 0.06) ; if (next) choose(next) } }
   const point = gone => ways(pick) ? t < pick.from - 0.01 || t > pick.to + 0.01 ? say('Put the line where this thing is seen first') : send({ do: 'point', tag: pick.tag, at: since(pick), gone: gone === true }) : say('Choose words, a picture, a clip or a box first')
   const marker = async (name, when) => { const s = when ?? Math.round(t * 100) / 100; await send({ do: 'marker', at: s, to: name ?? `Marker ${(map.markers || []).length + 1}` }) }
   const hues = done => { const h = el('div', 'hues'); (map.colors || []).forEach(c => { const b = press('', () => done(c.color), ''); b.className = ''; b.style.background = c.color; b.title = c.color; b.setAttribute('aria-label', `Colour ${c.color}`); h.append(b) }); return h }
@@ -179,11 +186,13 @@
   }
 
   const send = body => chain = chain.then(async () => {
-    const slow = setTimeout(() => say('Writing it into the film'), 400)
+    const slow = setTimeout(() => say('Writing it into the film'), 400), wrong = () => (info.problems || []).filter(p => p.error).map(p => people(p.text)), before = wrong()
     const r = await post('/edit', { of: map.of, ...body }).then(async r => ({ ok: r.ok, code: r.status, ...await r.json() })).catch(() => ({ ok: false, error: 'The editor does not answer. Is it still running?' }))
     clearTimeout(slow)
-    if (r.ok) { say(r.said || 'Nothing to change'); $('undo').disabled = !r.undo; $('redo').disabled = !r.redo } else say(r.error, true)
+    if (r.ok) { say(r.said ? `Saved. ${r.said}` : 'Nothing to change'); $('undo').disabled = !r.undo; $('redo').disabled = !r.redo } else say(r.error, true)
     await read(true)
+    const fresh = r.ok && wrong().find(p => !before.includes(p))
+    if (fresh) say(`Saved. ${r.said}. But look: ${fresh}`, true)
     return r.ok
   })
 
@@ -208,6 +217,7 @@
     await under(x, y, mine)
   }
   const under = async (x, y, mine) => {
+    calm()
     const n = ++asked, found = (await spots(`&x=${x.toFixed(1)}&y=${y.toFixed(1)}`))
     if (n !== asked) return
     const near = spot && stack.length > 1 && Math.hypot(spot.x - x, spot.y - y) < 12
@@ -224,11 +234,12 @@
     if (!hold?.box || hold.grip) return
     let dx = (e.clientX - hold.x) * hold.k, dy = (e.clientY - hold.y) * hold.k
     if (!hold.moved && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 4) return
-    if (pick?.tag == null || pick.loose) return
+    if (pick?.tag == null || pick.loose || pick.kind === '3D') { if (!hold.told) say(pick?.kind === '3D' ? 'A 3D picture can’t be moved by hand. Write a note on the right, your agent can' : 'This part is made by a rule in the film, so it can’t be moved by hand. Write a note on the right, your agent can', true); hold.told = true; return }
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
     const cx = hold.box[0] + hold.box[2] / 2 + dx, cy = hold.box[1] + hold.box[3] / 2 + dy
-    if (!e.altKey && Math.abs(cx - info.width / 2) < 6 * hold.k) dx -= cx - info.width / 2
-    if (!e.altKey && Math.abs(cy - info.height / 2) < 6 * hold.k) dy -= cy - info.height / 2
+    const near = 6 * hold.k, still = v => !e.altKey && Math.abs(v) < near
+    if (still(dx) && Math.abs(dy) > near) dx = 0; else if (still(cx - info.width / 2)) dx -= cx - info.width / 2
+    if (still(dy) && Math.abs(dx) > near) dy = 0; else if (still(cy - info.height / 2)) dy -= cy - info.height / 2
     hold.moved = true; hold.d = [dx, dy]; dragged(dx, dy, 1)
   }
   $('picture').onpointerup = async () => {
@@ -254,7 +265,7 @@
   const tall = () => matchMedia('(max-width: 860px)').matches ? 36 : 30
   const lanes = () => {
     const out = new Map(), count = {}
-    map.items.forEach(i => { const rows = count[i.scene] ||= [], stem = i.name.replace(/-\d+$/, ''); let k = rows.findIndex(e => e.to <= i.from + 0.01 && (i.loose || i.kind === 'video' && e.stem === stem)); if (k < 0) k = rows.length; rows[k] = { to: i.to, stem }; out.set(i.tag ?? i.key, k) })
+    map.items.forEach(i => { const rows = count[i.scene] ||= [], stem = i.name.replace(/-\d+$/, ''); let k = rows.findIndex(e => e.to <= i.from + 0.01 && (i.loose || (i.kind === 'video' || i.cut) && e.stem === stem)); if (k < 0) k = rows.length; rows[k] = { to: i.to, stem }; out.set(i.tag ?? i.key, k) })
     const base = Math.max(0, ...Object.values(count).map(c => c.length)), ends = []
     map.sounds.forEach(s => { let k = ends.findIndex(e => e <= s.from + 0.01); if (k < 0) k = ends.length; ends[k] = s.to; out.set(s.tag, base + k) })
     return [out, base + ends.length]
@@ -312,7 +323,7 @@
     b.onpointerup = async () => {
       const h = g; g = null
       if (!h) return
-      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { choose(i, true); return }
+      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { calm(); choose(i, true); return }
       pick = i
       const zero = i.scene != null ? map.scenes[i.scene].from : 0
       if (i.kind === 'scene') {
@@ -346,9 +357,9 @@
   const typed = (type, value, done, more) => {
     const x = el(type === 'area' ? 'textarea' : 'input'); if (type !== 'area') x.type = type
     Object.assign(x, more); x.value = value ?? ''
-    const start = x.value
+    const start = x.defaultValue = x.value
     x.onchange = () => { if (x.value !== start) done(x.value) }
-    x.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && (type !== 'area' || e.metaKey || e.ctrlKey)) x.blur(); if (e.key === 'Escape') { x.value = start; x.blur() } }
+    x.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); x.blur() }; if (e.key === 'Escape') { x.value = start; x.blur() } }
     return x
   }
   const press = (name, done, kind) => { const b = el('button', `do ${kind || ''}`, name); b.type = 'button'; b.onclick = done; return b }
@@ -359,18 +370,19 @@
     drawn = now
     const out = [], top = el('section')
     if (!pick) {
-      top.append(el('h2', '', 'Nothing chosen'), el('p', 'hint', 'Click a thing in the picture or a bar below. Drag it to move it. Every change is written into the film file.'))
+      top.append(el('h2', '', 'Nothing chosen'), el('p', 'hint', 'Click a thing in the picture or a bar below. Drag it to move it. Every change is saved by itself. “Export video” makes the finished file.'))
       out.push(top)
       if (map.colors?.length) { const s = el('section'), h = el('div', 'hues'); map.colors.forEach(c => { const x = typed('color', c.color, to => send({ do: 'recolor', from: c.color, to })); x.title = `${c.color}, in ${c.times} place${c.times > 1 ? 's' : ''}`; x.setAttribute('aria-label', `Change ${c.color} everywhere`); h.append(x) }); s.append(el('h2', '', 'Colours of this film'), el('p', 'hint', 'Change one and it changes everywhere.'), h); out.push(s) }
       if (map.markers?.length) { const s = el('section'); s.append(el('h2', '', 'Markers')); map.markers.forEach((m, n) => s.append(field(`${neat(m.at)} s`, typed('text', m.name, to => marker(to, m.at), { id: `marker-${n}`, maxLength: 80 })))); s.append(el('p', 'hint', 'Empty the name to take a marker out.')); out.push(s) }
       if (map.values.length) { const s = el('section'); s.append(el('h2', '', 'What this film says')); map.values.forEach((v, n) => s.append(field(v.name.replace(/_/g, ' '), /^#[0-9a-f]{6}$/i.test(v.value) ? typed('color', v.value, to => send({ do: 'value', name: v.name, to })) : typed('text', v.value, to => send({ do: 'value', name: v.name, to }), { id: `v-${n}` })))); out.push(s) }
     } else {
       const i = pick, zero = i.scene != null ? map.scenes[i.scene]?.from ?? 0 : 0
-      if (i.value) top.append(el('h2', '', i.name), el('p', 'hint', `The value “${i.value.replace(/_/g, ' ')}” of this film`), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to }), { id: 'words' }), 'tall'))
+      if (i.value) top.append(el('h2', '', i.name), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to: to.replace(/\s*\n\s*/g, ' ') }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done'))
       else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}, ${i.line}`))
       if (i.tag != null && !i.loose) {
-        if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'))
-        if (i.size) top.append(field('Letters, px', typed('number', i.size, to => send({ do: 'size', tag: i.tag, by: to / i.size }), { min: 4, step: 1 })))
+        if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done, Shift+Enter for a new line'))
+        if (i.words == null && i.kind === 'words') top.append(el('p', 'hint', 'These words come from a data file or hold parts of their own, so they can’t be typed here. Write a note, your agent can change them.'))
+        if (i.size) top.append(field('Letter size', typed('number', i.size, to => send({ do: 'size', tag: i.tag, by: to / i.size }), { min: 4, step: 1 })))
         if (i.color) top.append(field('Colour', typed('color', i.color, to => send({ do: 'color', tag: i.tag, to }))), hues(to => send({ do: 'color', tag: i.tag, to })))
         if (i.kind === 'scene') {
           top.append(field('Seconds', typed('number', neat(i.to - i.from), to => send({ do: 'long', tag: i.tag, to: +to, force: true }), { min: 0.2, step: 0.1 })))
@@ -409,10 +421,12 @@
     if (p.length) {
       const s = el('section'), bad = p.filter(x => x.error).length, ul = el('ul')
       s.append(el('h2', '', `${p.length} thing${p.length > 1 ? 's' : ''} to look at${bad ? `, ${bad} of them wrong` : ''}`))
-      p.slice(0, 12).forEach(x => { const li = el('li', x.error ? 'error' : ''), b = el('button', '', x.text); b.prepend(el('small', '', x.place + (x.at == null ? '' : `, ${x.at.toFixed(2)} s`))); if (x.at != null) b.onclick = () => go(x.at); li.append(b); ul.append(li) })
+      p.slice(0, 12).forEach(x => { const li = el('li', x.error ? 'error' : ''), b = el('button', '', people(x.text)); b.prepend(el('small', '', x.place + (x.at == null ? '' : `, ${x.at.toFixed(2)} s`))); if (x.at != null) b.onclick = () => go(x.at); li.append(b); ul.append(li) })
       s.append(ul); out.push(s)
     }
+    const was = $('side').contains(document.activeElement) && document.activeElement.id
     $('side').replaceChildren(...out)
+    if (was) $(was)?.focus({ preventScroll: true })
   }
 
   const read = force => reading ??= (async () => {
@@ -452,6 +466,36 @@
   $('mark').onclick = () => marker()
   $('undo').onclick = () => send({ do: 'undo' })
   $('redo').onclick = () => send({ do: 'redo' })
+  const mb = n => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`
+  const exported = x => {
+    const [, done, all] = (x.line || '').match(/(\d+) of (\d+) frames/) || [], left = (x.line || '').match(/about \d+ s left/)
+    $('out-name').textContent = x.busy ? 'Making your video' : x.ready ? 'Your video is ready' : 'The video was not made'
+    $('out-said').textContent = x.busy ? done ? `${Math.round(100 * done / all)} % of the pictures are drawn${left ? `, ${left[0]}` : ''}. You can close this and go on, it keeps working.` : 'Getting ready' : x.ready ? `${x.name}, ${mb(x.size)}. It is beside your film: ${x.path}` : x.error
+    $('out-bar').hidden = !x.busy; if (done) $('out-bar').value = done / all; else $('out-bar').removeAttribute('value')
+    $('out-get').hidden = !x.ready; $('out-again').hidden = x.busy || x.ready; $('out-stop').hidden = !x.busy
+    $('export').textContent = x.busy ? done ? `Exporting ${Math.round(100 * done / all)} %` : 'Exporting' : 'Export video'
+  }
+  let waits = false
+  const follow = async () => {
+    if (waits) return
+    waits = true
+    for (;;) {
+      const x = await fetch('/export').then(r => r.json()).catch(() => ({ error: 'The editor does not answer. Is it still running?' }))
+      exported(x)
+      if (!x.busy) { if (!$('out').open) { $('out').showModal() } break }
+      await new Promise(r => setTimeout(r, 400))
+    }
+    waits = false
+  }
+  const begin = () => chain = chain.then(async () => {
+    exported({ busy: true })
+    const r = await post('/export', {}).then(async r => ({ ok: r.ok, ...await r.json() })).catch(() => ({ ok: false, error: 'The editor does not answer. Is it still running?' }))
+    if (r.ok) follow(); else exported({ error: r.error })
+  })
+  $('export').onclick = () => { if (playing) stop(); $('out').showModal(); if (!waits) begin() }
+  $('out-again').onclick = begin
+  $('out-stop').onclick = () => post('/export', { stop: true }).catch(() => {})
+  $('out-close').onclick = () => $('out').close()
   $('add').onclick = () => { if (playing) stop(); $('fresh').value = ''; $('new').returnValue = 'no'; $('new').showModal() }
   $('fresh').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('new').close('yes') } }
   $('new').onclose = async () => {
@@ -459,10 +503,12 @@
     const s = map.scenes.findLast(s => s.from <= t + 0.001) || map.scenes[0], when = t
     if (await send({ do: 'add', tag: s.tag, to: $('fresh').value, at: t - s.from })) { const i = map.items.findLast(i => i.kind === 'words' && Math.abs(i.from - when) < 0.12); if (i) choose(i, false), go(Math.min(when + 0.7, info.duration)) }
   }
+  addEventListener('click', e => { const b = e.target.closest?.('header button, #bar button'); if (b && e.detail) b.blur() })
   document.onkeydown = e => {
-    if (e.isComposing || $('new').open) return
+    if (e.isComposing || $('new').open || $('out').open) return
     const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), typing = e.target.matches?.('input:not([type=range]), textarea')
     if (cmd && k === 'z' && !typing) { e.preventDefault(); return void send({ do: e.shiftKey ? 'redo' : 'undo' }) }
+    if (cmd && k === 's') { e.preventDefault(); if (typing) e.target.blur(); else say('Everything is saved already. “Export video” makes the finished file'); return }
     if (typing || cmd) return
     if (e.key === 'Escape') return choose(null)
     if (!e.altKey && { s: split, k: point, m: marker }[k]) { e.preventDefault(); return void { s: split, k: () => point(), m: () => marker() }[k]() }

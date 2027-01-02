@@ -31,6 +31,7 @@ struct State {
     edit: bool,
     work: Mutex<crate::edit::Work>,
     traced: Mutex<Option<(String, Arc<crate::source::Trace>)>>,
+    export: crate::export::Export,
 }
 
 struct Loaded {
@@ -165,6 +166,17 @@ fn change(state: &State, s: &TcpStream, a: &Ask, r: &mut BufReader<&TcpStream>, 
     }
 }
 
+fn export(state: &State, s: &TcpStream, a: &Ask, r: &mut BufReader<&TcpStream>, host: &str) -> std::io::Result<()> {
+    if a.method == "GET" {
+        return answer(s, 200, JSON, state.export.told().to_string().as_bytes());
+    }
+    let made = written(state, a, r, host, HERE, "this is too long").and_then(|v| if v["stop"] == true { state.export.stop(); Ok(()) } else { state.export.start(&state.path, state.size).map_err(|m| (500, m)) });
+    match made {
+        Ok(()) => answer(s, 200, JSON, state.export.told().to_string().as_bytes()),
+        Err((c, m)) => no(s, c, &m),
+    }
+}
+
 fn things(f: &film::Film, a: &Ask, trace: Option<&crate::source::Trace>) -> String {
     let n = |k: &str| a.value(k).parse::<f64>().ok().filter(|v| v.is_finite());
     let all = review::spots(f, n("t").unwrap_or(0.0).clamp(0.0, f.dur - 0.001));
@@ -205,6 +217,9 @@ fn route(state: &State, s: &TcpStream, a: &Ask, r: &mut BufReader<&TcpStream>, p
     if a.path == "/edit" && state.edit {
         return change(state, s, a, r, &host);
     }
+    if a.path == "/export" && state.edit {
+        return export(state, s, a, r, &host);
+    }
     if a.method != "GET" {
         return no(s, 405, "this is only read");
     }
@@ -219,6 +234,10 @@ fn route(state: &State, s: &TcpStream, a: &Ask, r: &mut BufReader<&TcpStream>, p
         "/timeline" if state.edit => match table(state) {
             Ok(v) => answer(s, 200, JSON, v.to_string().as_bytes()),
             Err(m) => no(s, 422, &m),
+        },
+        "/video" if state.edit => match state.export.video() {
+            Some((name, b)) => answer_with(s, 200, "video/mp4", &format!("Content-Disposition: attachment; filename=\"{}\"\r\n", name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_. ".contains(c) { c } else { '_' }).collect::<String>()), &b),
+            None => no(s, 404, "nothing is exported yet"),
         },
         "/favicon.ico" => answer(s, 200, "image/svg+xml", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="#17181c"/><path d="M6 4.6v6.8L11.6 8z" fill="#fff"/></svg>"##),
         "/notes" => answer(s, 200, JSON, notes(state).as_bytes()),
@@ -315,7 +334,7 @@ pub fn closed() {
 
 pub fn serve(path: &str, size: Option<(u32, u32)>, edit: bool) -> Result<bool, String> {
     let (listener, port) = watching::PORTS.into_iter().find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok().map(|l| (l, p))).ok_or("no free port between 4700 and 4719")?;
-    let state = Arc::new(State { path: path.into(), size, seen: Mutex::new(None), told: Mutex::new(None), token: token(), nonce: token(), pages: Pages::default(), edit, work: Mutex::default(), traced: Mutex::new(None) });
+    let state = Arc::new(State { path: path.into(), size, seen: Mutex::new(None), told: Mutex::new(None), token: token(), nonce: token(), pages: Pages::default(), edit, work: Mutex::default(), traced: Mutex::new(None), export: Default::default() });
     if edit {
         println!("Open http://127.0.0.1:{port}  Move, time and change things there: every change goes into {path}, with a way back (`postyframes back {path}`). Agents can work on the same file meanwhile. Stop with Ctrl+C");
     } else {

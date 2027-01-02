@@ -92,6 +92,7 @@ mod page;
 mod paint;
 mod shelf;
 mod edit;
+mod export;
 mod points;
 mod comments;
 mod cutlist;
