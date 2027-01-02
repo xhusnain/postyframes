@@ -1,6 +1,6 @@
 use crate::world::{Ink, Mat, Mesh, Tex};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock};
 
 type V = [f32; 3];
 type Q = [f32; 4];
@@ -377,19 +377,19 @@ fn toned(skin: V) -> Vec<[u8; 3]> {
 }
 
 pub fn dress(mat: &mut Mat, skin: V, filmed: bool) {
-    static WORN: Mutex<Vec<(V, Weak<Tex>)>> = Mutex::new(Vec::new());
+    static WORN: Mutex<Vec<(V, Arc<Tex>)>> = Mutex::new(Vec::new());
     if filmed {
         let (feel, bump) = relief();
         (mat.feel, mat.bump) = (Some(feel.clone()), Some(bump.clone()));
     }
     let s = sheets();
     let mut worn = WORN.lock().unwrap_or_else(|e| e.into_inner());
-    worn.retain(|w| w.1.strong_count() > 0);
-    let known = worn.iter().find(|w| w.0 == skin).and_then(|w| w.1.upgrade());
+    let known = worn.iter().find(|w| w.0 == skin).map(|w| w.1.clone());
     let paint = known.unwrap_or_else(|| {
         let px = crate::world::levels(s.side, s.side, toned(skin));
         let made = Arc::new(Tex { w: s.side, h: s.side, px: Ink::small(Arc::new(px), [1.0; 3]), a: None });
-        worn.push((skin, Arc::downgrade(&made)));
+        worn.truncate(3);
+        worn.insert(0, (skin, made.clone()));
         made
     });
     mat.texture = Some(paint);
