@@ -1,0 +1,22 @@
+<film width="1280" height="720" fps="30" grain="2">
+  <style>
+    film { background: #dfeadb; color: #1f3a2b; font-family: "Inter", sans-serif }
+    .s { padding: 0 }
+    .t { position: absolute; left: 5fu; top: 6fu; margin: 0; font-family: "Bricolage Grotesque"; font-weight: 800; font-size: 9fu }
+  </style>
+  <scene id="tour" class="s" duration="10s">
+    <world light="day" fov="32" background="#dfeadb" style="position: absolute; inset: 0px">
+      <mesh shape="plane" size="60 1 60" color="#a9c08f"/>
+      <thing name="table" pos="-4 0 0" colors="#b9854f #8a5a33"/>
+      <thing name="plant" id="plant" pos="-4 1.2 0" grow="1"/>
+      <thing name="bicycle" id="bike" pos="0 0 -1.5" turn="0 20 0"/>
+      <thing name="chair" id="chair" pos="3.6 0 0.5"/>
+      <person id="ana" goes="6.5 0 1.5, sit #chair at 4.2s" top="#d9552f" face="smile"/>
+      <shot at="-0.5s" on="plant" angle="-25" height="16"/>
+      <shot at="2.8s" time="through" on="bike" angle="10" height="12"/>
+      <shot at="5.4s" time="through" on="chair" angle="28" height="10"/>
+      <shot at="8.6s" time="through" look="0 0.9 0" far="13" angle="0" height="18"/>
+    </world>
+    <h1 class="t">Four stops, no cut</h1>
+  </scene>
+</film>
