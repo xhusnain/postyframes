@@ -24,7 +24,7 @@ const BACK: f64 = 1.25;
 
 type Fingers = [(f64, f64); 5];
 const REST: Fingers = [(3.0, 0.29), (0.0, 0.33), (-3.0, 0.3), (-7.0, 0.24), (24.0, 0.25)];
-const OPEN: Fingers = [(12.0, 0.31), (3.0, 0.345), (-6.0, 0.32), (-16.0, 0.255), (46.0, 0.27)];
+const OPEN: Fingers = [(8.0, 0.315), (2.0, 0.35), (-5.0, 0.325), (-13.0, 0.26), (44.0, 0.27)];
 const FIST: Fingers = [(2.0, 0.1), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
 const POINT: Fingers = [(3.0, 0.37), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
 const KNUCKLES: [(f64, f64, f64); 5] = [(0.135, 0.28, 0.13), (0.04, 0.3, 0.135), (-0.06, 0.295, 0.13), (-0.152, 0.265, 0.115), (0.1, 0.1, 0.16)];
@@ -679,7 +679,8 @@ impl Person {
         let mut far = vec![];
         let dim = 1.0 - 0.75 * p.front;
         self.leg(&mut far, p, 1, darker(legs, 0.14 * dim), shaded(skin, 0.14 * dim), darker(shoes, 0.14 * dim));
-        self.arm(&mut far, p, 1, on(1.8, 0.37 * v), darker(top, 0.17 * dim), shaded(skin, 0.08 * dim));
+        let lift = soft((p.arms[1].up - 35.0) / 55.0) * (1.0 - p.front);
+        self.arm(&mut far, p, 1, on(1.8 + 0.05 * lift, 0.37 * v - 0.05 * lift), darker(top, 0.17 * dim), shaded(skin, 0.08 * dim));
         self.leg(&mut far, p, 0, legs, skin, shoes);
         let mut out = far;
         let centre = on(2.36, 0.0) + across * ((0.12 + 0.1 * (1.0 - v)) * (1.0 - 0.9 * p.front));
@@ -697,6 +698,9 @@ impl Person {
         collar.move_to(on(2.2, -0.16));
         collar.quad_to(on(2.0, 0.03), on(2.2, 0.2));
         line(&mut out, collar, darker(top, 0.2), 0.07);
+        let (root, grown) = (on(1.8 + 0.05 * lift, 0.37 * v - 0.05 * lift), lift.max(0.002));
+        let along = down(p.arms[1].up) * (UPPER * 0.8 * grown);
+        fill(&mut out, limb(root, root + along * 0.5, root + along, &[0.5, 0.47, 0.44, 0.415, 0.39].map(|w| w * grown), 0.1, 1.0, true), darker(top, 0.17 * dim));
         if self.apron {
             let mut straps = BezPath::new();
             straps.move_to(on(1.46, -0.13));
