@@ -683,7 +683,7 @@ impl Person {
         let dim = 1.0 - 0.75 * p.front;
         self.leg(&mut far, p, 1, darker(legs, 0.14 * dim), shaded(skin, 0.14 * dim), darker(shoes, 0.14 * dim));
         let lift = soft((p.arms[1].up - 35.0) / 55.0) * (1.0 - p.front);
-        self.arm(&mut far, p, 1, on(1.8 + 0.05 * lift, 0.37 * v - 0.05 * lift), darker(top, 0.17 * dim), shaded(skin, 0.08 * dim));
+        self.arm(&mut far, p, 1, on(1.8 - 0.03 * lift, 0.37 * v + 0.07 * lift), darker(top, 0.07 + 0.025 * dim), shaded(skin, 0.08 * dim));
         self.leg(&mut far, p, 0, legs, skin, shoes);
         let mut out = far;
         let centre = on(2.36, 0.0) + across * ((0.12 + 0.1 * (1.0 - v)) * (1.0 - 0.9 * p.front));
@@ -701,9 +701,9 @@ impl Person {
         collar.move_to(on(2.2, -0.16));
         collar.quad_to(on(2.0, 0.03), on(2.2, 0.2));
         line(&mut out, collar, darker(top, 0.2), 0.07);
-        let (root, grown) = (on(1.8 + 0.05 * lift, 0.37 * v - 0.05 * lift), lift.max(0.002));
-        let along = down(p.arms[1].up) * (UPPER * 0.8 * grown);
-        fill(&mut out, limb(root, root + along * 0.5, root + along, &[0.5, 0.47, 0.44, 0.415, 0.39].map(|w| w * grown), 0.1, 1.0, true), darker(top, 0.17 * dim));
+        let (root, grown) = (on(1.8 - 0.03 * lift, 0.37 * v + 0.07 * lift), lift.max(0.002));
+        let along = down(p.arms[1].up) * (UPPER * 0.5 * grown);
+        fill(&mut out, limb(root, root + along * 0.5, root + along, &[0.5, 0.47, 0.44, 0.41, 0.36].map(|w| w * grown), 0.1, 1.0, true), darker(top, 0.07));
         if self.apron {
             let mut straps = BezPath::new();
             straps.move_to(on(1.46, -0.13));
@@ -761,7 +761,8 @@ impl Person {
             fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.1, 0.33, true), cloth);
         }
         let closed = 1.0 - soft((a.hand[1].1 - 0.12) / 0.12);
-        let put = |x: f64, y: f64| hand + turned(Point::new(x * (1.0 + 0.08 * closed), y * (1.0 - 0.1 * closed)), -turn);
+        let size = mix(0.86, 1.04, closed);
+        let put = |x: f64, y: f64| hand + turned(Point::new(x * size * (1.0 + 0.04 * closed), y * size * (1.0 - 0.13 * closed)), -turn);
         let mut whole = round(&[(-0.11, -0.12), (-0.175, 0.05), (-0.208, 0.18), (-0.203, 0.3), (-0.06, 0.345), (0.08, 0.34), (0.19, 0.305), (0.2, 0.17), (0.17, 0.04), (0.105, -0.12)].map(|(x, y)| put(x, y)));
         let mut folds = BezPath::new();
         for (n, ((x, y, wide), (way, long))) in KNUCKLES.into_iter().zip(a.hand).enumerate() {
