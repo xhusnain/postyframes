@@ -23930,3 +23930,16 @@ fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_t
     }
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn the_curve_example_in_the_guide_is_ready_to_copy() {
+    let guide = include_str!("../GUIDE.md");
+    let example = guide.split("`<curve>` draws one line from formulas").nth(1).unwrap().split("```html").nth(1).unwrap().split("```").next().unwrap();
+    assert!(example.contains("<curve u=\"0 1\"") && example.contains("sin("), "{example}");
+    let d = temp("curve-example");
+    let f = d.join("f.html");
+    std::fs::write(&f, format!(r#"<film width="800" height="400"><scene duration="2s">{example}</scene></film>"#)).unwrap();
+    let (code, text) = run(&["check", f.to_str().unwrap()]);
+    assert!(code == 0 && text.contains(" 0 errors") && !text.contains("no-effect"), "{text}");
+    let _ = std::fs::remove_dir_all(d);
+}
