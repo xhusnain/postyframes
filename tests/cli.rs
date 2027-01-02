@@ -24050,3 +24050,45 @@ fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part
     assert!(alone.iter().any(|l| l.starts_with("warning hollow")) && alone.iter().any(|l| l.starts_with("warning lopsided")), "{alone:?}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn words_with_nested_elements_from_another_maker_stay_one_paragraph() {
+    let d = temp("nested-words");
+    std::fs::create_dir_all(d.join("frames")).unwrap();
+    std::fs::create_dir_all(d.join("react/src")).unwrap();
+    std::fs::write(d.join("frames/index.html"), r##"<html><head><style>#root { width: 640px; height: 360px; background: #101820; color: #ffffff; padding: 40px; font-size: 40px } div.say { width: 560px; margin-bottom: 40px } b { color: #ffd166 }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><div class="say">Get <b>20 <i>percent</i></b> off <span>today</span></div><div class="say"><span>Get </span><b>20 <i>percent</i></b><span> off </span><span>today</span></div></div></body></html>"##).unwrap();
+    std::fs::write(d.join("react/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(d.join("react/src/Root.tsx"), r#"import {Composition} from "remotion";
+import {Ad} from "./Ad";
+export const Root: React.FC = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={60} />;
+"#).unwrap();
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{backgroundColor: "#101820", color: "#ffffff", fontSize: 40, padding: 40}}>
+  <div style={{width: 560, marginBottom: 40}}>Get <b style={{color: "#ffd166"}}>20 <i>percent</i></b> off <span>today</span></div>
+  <div style={{width: 560, marginBottom: 40}}><span>Get </span><b style={{color: "#ffd166"}}>20 <i>percent</i></b><span> off </span><span>today</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    for kind in ["frames", "react"] {
+        let film = d.join(format!("{kind}.html"));
+        let (code, said) = run(&["start", d.join(kind).to_str().unwrap(), "-o", film.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let made = std::fs::read_to_string(&film).unwrap();
+        let (code, checked) = run(&["check", film.to_str().unwrap()]);
+        assert!(code == 0 && !checked.contains("no-effect"), "{kind}: {checked}\n{made}");
+        let (_, facts) = run(&["facts", film.to_str().unwrap(), "--at", "1"]);
+        assert_eq!(facts.matches("\"Get 20 percent off today\"").count(), 2, "{kind}: {facts}\n{made}");
+        assert!(!made.contains("flex-wrap") && made.contains("<i>percent</i></b>") && made.contains("#ffd166"), "{kind}: {made}");
+    }
+    std::fs::write(d.join("react/src/Ad.tsx"), r##"import React from "react";
+import {AbsoluteFill} from "remotion";
+export const Ad: React.FC = () => <AbsoluteFill style={{fontSize: 40, padding: 40}}>
+  <div><span>Get </span><span style={{display: "inline-block"}}>more</span></div>
+</AbsoluteFill>;
+"##).unwrap();
+    let film = d.join("boxed.html");
+    let (code, said) = run(&["start", d.join("react").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(std::fs::read_to_string(&film).unwrap().contains("flex-wrap"), "a word that is a box of its own keeps its place");
+    let _ = std::fs::remove_dir_all(d);
+}
