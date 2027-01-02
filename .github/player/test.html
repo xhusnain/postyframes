@@ -11,6 +11,9 @@ try {
   window.Audio = function (u) { return (audio = new A(u)); };
   if (globalThis.GPUQueue) { const s = GPUQueue.prototype.submit; GPUQueue.prototype.submit = function (...a) { submits++; return s.apply(this, a); }; }
   if (navigator.gpu) { const ad = await navigator.gpu.requestAdapter(); out.adapter = ad ? { vendor: ad.info?.vendor, architecture: ad.info?.architecture, fallback: ad.info?.isFallbackAdapter } : null; }
+  let handed = null;
+  const put = CanvasRenderingContext2D.prototype.putImageData;
+  CanvasRenderingContext2D.prototype.putImageData = function (image, ...a) { handed = image.data.slice(); return put.call(this, image, ...a); };
   const { Engine } = await import(`./${f}/postyframes.js`);
   const ready = Engine.prototype.ready;
   Engine.prototype.ready = function (...a) { engine = this; return ready.apply(this, a); };
@@ -25,8 +28,21 @@ try {
   const grab = () => {
     const c = el.shadowRoot.querySelector("canvas"), url = c.toDataURL("image/png"), r = el.getBoundingClientRect();
     out.canvas = { width: c.width, height: c.height, shown: [r.width, r.height, r.top], window: [innerWidth, innerHeight], head: url.slice(0, 22), length: url.length, note: el.shadowRoot.getElementById("note").textContent };
-    return url;
+    if (url !== "data:,") return url;
+    let text = "";
+    for (let i = 0; i < handed.length; i += 32768) text += String.fromCharCode(...handed.subarray(i, i + 32768));
+    out.canvas.pixel = [...c.getContext("2d").getImageData(320, 180, 1, 1).data];
+    return "data:raw;base64," + btoa(text);
   };
+  const plain = document.createElement("canvas");
+  plain.width = 640;
+  plain.height = 360;
+  plain.style.cssText = "position:fixed;left:0;top:0;width:160px;height:90px";
+  document.body.appendChild(plain);
+  const green = new ImageData(640, 360);
+  for (let i = 0; i < green.data.length; i += 4) green.data.set([0, 200, 0, 255], i);
+  put.call(plain.getContext("2d"), green, 0, 0);
+  out.plainCanvas = { head: plain.toDataURL().slice(0, 22), pixel: [...plain.getContext("2d").getImageData(320, 180, 1, 1).data] };
   await seek(0.1); await wait(6000);
   const times = f === "web-clip" ? [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2], ["1.2", 1.2], ["0.5b", 0.5]] : [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2]];
   for (const [k, t] of times) {

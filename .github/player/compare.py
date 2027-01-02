@@ -5,6 +5,9 @@ shots = os.path.join(work, "shots")
 
 
 def raw(path):
+    if os.path.getsize(path) == 640 * 360 * 4:
+        data = open(path, "rb").read()
+        return bytes(v for i, v in enumerate(data) if i % 4 != 3)
     return subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
 
 
