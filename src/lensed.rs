@@ -1,6 +1,6 @@
 use crate::{
     draw,
-    film::{Film, Move, Problem, Scene},
+    film::{Film, Move, Node, Problem, Scene},
     style::{Len, Tf},
 };
 use vello_cpu::kurbo::{Affine, Point, Rect, Vec2};
@@ -181,6 +181,11 @@ fn straightened(tf: &[Tf], size: (f64, f64)) -> Option<(Vec<Tf>, String)> {
     (x.abs() <= 80.0 && y.abs() <= 80.0).then(|| (out, said.join(" ")))
 }
 
+fn tilts(n: &Node) -> bool {
+    let moved = n.moves.iter().flat_map(|m| &m.frames.0).filter_map(|f| f.tf.as_ref()).flatten();
+    n.style.tf.iter().chain(moved).any(|f| matches!(f, Tf::Tilt(x, y) if *x != 0.0 || *y != 0.0))
+}
+
 fn one(s: &Scene, i: usize, frame: Rect) -> Option<Problem> {
     let n = &s.nodes[i];
     let framed = n.moves.iter().flat_map(|m| &m.frames.0).any(|f| f.lens.is_some());
@@ -224,6 +229,8 @@ fn one(s: &Scene, i: usize, frame: Rect) -> Option<Problem> {
         let at = a.eye - r.origin();
         format!("perspective: {}px; perspective-origin: {}px {}px on the element around it", a.far, (at.x * 10.0).round() / 10.0, (at.y * 10.0).round() / 10.0)
     });
+    let shares = |j: usize| j != i && s.nodes[j].parents.last() == n.parents.last() && tilts(&s.nodes[j]);
+    let shared = (0..s.nodes.len()).find(|j| shares(*j)).zip(parent_code.clone());
     let kept = format!("perspective({far}px) ");
     let mut advice = None;
     if let (Some((tf, said)), None) = (&line, outer) {
@@ -272,7 +279,8 @@ fn one(s: &Scene, i: usize, frame: Rect) -> Option<Problem> {
             "This cannot be drawn here: no one line of translate, rotateX, rotateY and rotate comes within 8 px, because the turns need a move in depth, a turn past 80deg or another order of scale".into()
         }
     });
-    Some(Problem { error: false, code: "perspective", text: format!("perspective() in transform is drawn up to {} px from where a browser draws it ({}). {advice}", now.round(), causes.join("; ")), place: n.label.clone(), time: None })
+    let also = shared.filter(|x| advice.contains(&x.1)).map_or_else(String::new, |(j, _)| format!(". That would give {} the perspective too: put this element alone into a box of the same place and size as the one around it, and write the perspective there", s.nodes[j].label));
+    Some(Problem { error: false, code: "perspective", text: format!("perspective() in transform is drawn up to {} px from where a browser draws it ({}). {advice}{also}", now.round(), causes.join("; ")), place: n.label.clone(), time: None })
 }
 
 pub fn told(film: &Film) -> Vec<Problem> {
