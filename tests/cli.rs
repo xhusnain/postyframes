@@ -21668,6 +21668,12 @@ fn every_recipe_can_be_copied_into_a_world() {
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
+    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\"")] {
+        let (text, soft, _) = draft_of(&d, "3D", name, brief);
+        assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
+        let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
+        assert!(checked.0 == 0, "{}\n{soft}", checked.1);
+    }
     let (text, lockers, _) = draft_of(&d, "3D", "parcel lockers", "A wall of grey lockers. One door in the middle lights up green and swings open.");
     assert!(lockers.contains("id=\"lockers\"") && lockers.contains("n=\"20\"") && !lockers.contains("name=\"frame\"") && !lockers.contains("<set name=\"living-room\"") && !text.contains("\"swings open\""), "{text}\n{lockers}");
     let (text, bike, _) = draft_of(&d, "3D", "repairs", "A blue bicycle stands on a workshop floor. Its front wheel spins, slows down and stops. Then the bell on the handlebar rings once.");
@@ -21717,6 +21723,23 @@ fn a_limb_goes_from_one_thing_to_another_also_when_one_of_them_falls() {
         let (code, text) = wrong(inner);
         assert!(code != 0 && text.contains(say), "{inner}\n{text}");
     }
+}
+
+#[test]
+fn a_search_for_steam_or_a_tentacle_names_what_the_engine_makes_itself() {
+    let dir = temp("made-3d");
+    for (word, say, whole) in [("steam", "<steam on=\"#cup\"", "<mesh id=\"cup\" shape=\"cylinder\"/><steam on=\"#cup\" from=\"1s\"/>"), ("octopus tentacle", "shape=\"strand\"", "<mesh id=\"body\" shape=\"sphere\"/><mesh shape=\"strand\" path=\"#body 0.3 0 0, 0.9 0.5 0, 1.6 0.1 0.4\" size=\"0.3 0.2 0.04\" wave=\"0.1 1.5 0.6\" curl=\"0.5\" color=\"#c8402a\"/>"), ("noodles", "shape=\"strand\"", ""), ("rope", "moves=\"rope", ""), ("hand", "<hand pos=", "")] {
+        let (code, text) = run(&["things", "3d", word]);
+        assert!(code == 0 && text.contains(say) && !text.contains("no 3D object matches"), "{word}: {text}");
+        if !whole.is_empty() {
+            let file = dir.join("made.html");
+            std::fs::write(&file, format!("<film width=\"600\" height=\"600\" fps=\"30\"><scene duration=\"2s\"><world light=\"day\" camera=\"0 2 8\" look=\"0 1 0\" style=\"position:absolute; inset:0px\">{whole}</world></scene></film>")).unwrap();
+            let (code, text) = run(&["check", file.to_str().unwrap()]);
+            assert_eq!(code, 0, "{word}: {text}");
+        }
+    }
+    let text = run(&["things", "3d", "bowl"]).1;
+    assert!(!text.contains("Made by the engine"), "{text}");
 }
 
 #[test]

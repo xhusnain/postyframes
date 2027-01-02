@@ -273,6 +273,7 @@ pub fn known(w: &str, all: &[String], i: usize, chess: bool) -> Option<&'static 
         "lantern" => "lantern",
         "locker" => return None,
         "gear" if crate::meant::kept("gears") => return None,
+        w if crate::meant::within(w) => return None,
         "clock" if prev("wall") => return None,
         "frame" | "shelf" => "frame",
         "crumb" => "crumbs",
