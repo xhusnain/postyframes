@@ -81,6 +81,16 @@ fn pierces(a: V3, b: V3, q: &[V3; 3]) -> bool {
     u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&t)
 }
 
+fn bridge(a: V3, b: V3, c: V3, d: V3) -> V3 {
+    let (u, v, w) = (sub(b, a), sub(d, c), sub(a, c));
+    let (uu, vv, uv, uw, vw) = (dot(u, u), dot(v, v), dot(u, v), dot(u, w), dot(v, w));
+    let part = |top: f32, low: f32| if low > 1e-12 { (top / low).clamp(0.0, 1.0) } else { 0.0 };
+    let first = part(uv * vw - vv * uw, uu * vv - uv * uv);
+    let t = part(uv * first + vw, vv);
+    let s = part(uv * t - uw, uu);
+    [0, 1, 2].map(|i| c[i] + v[i] * t - a[i] - u[i] * s)
+}
+
 fn between(a: &[[V3; 3]], b: &[[V3; 3]], limit: f32) -> Option<(f32, V3)> {
     let mut best: Option<(f32, V3)> = None;
     let mut least = limit * limit;
@@ -90,8 +100,6 @@ fn between(a: &[[V3; 3]], b: &[[V3; 3]], limit: f32) -> Option<(f32, V3)> {
         for tri in from.iter().filter(|t| room(&held(t), &all) < limit) {
             for (x, y) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
                 let edge = held(&[x, y, y]);
-                let way = sub(y, x);
-                let steps = (dot(way, way).sqrt() / limit).ceil().clamp(1.0, 12.0) as usize;
                 for (q, bound) in to.iter().zip(&boxes) {
                     let off = room(&edge, bound);
                     if off * off >= least {
@@ -100,9 +108,8 @@ fn between(a: &[[V3; 3]], b: &[[V3; 3]], limit: f32) -> Option<(f32, V3)> {
                     if off == 0.0 && pierces(x, y, q) {
                         return Some((0.0, [0.0; 3]));
                     }
-                    for k in 0..steps {
-                        let p = [0, 1, 2].map(|i| x[i] + way[i] * k as f32 / steps as f32);
-                        let d = sub(closest(p, q), p);
+                    let ways = [sub(closest(x, q), x), bridge(x, y, q[0], q[1]), bridge(x, y, q[1], q[2]), bridge(x, y, q[2], q[0])];
+                    for d in ways {
                         if dot(d, d) < least {
                             least = dot(d, d);
                             best = Some((least.sqrt(), d.map(|v| v * sign)));

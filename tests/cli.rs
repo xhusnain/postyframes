@@ -4887,6 +4887,8 @@ fn check_names_a_part_that_floats_beside_its_thing_and_the_way_back() {
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 {0.45 + 0.06*sin(t*3)} 0" color="#ddaa22"/>"##,
         r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 2.2 -3" color="#ddaa22"/>"##,
         r##"<mesh shape="box" size="1 1 1" pos="0 0.5 0" color="#cc3322"/><mesh shape="box" size="0.4" pos="0.85 0.2 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="2 0.05 0.05" pos="0 1 0" color="#cc3322"/><mesh shape="box" size="0.05 1.4 0.05" pos="0.3 1 0" color="#ddaa22"/>"##,
+        r##"<mesh shape="box" size="2 0.05 0.05" pos="0 1 0" color="#cc3322"/><mesh shape="box" size="0.05 1.4 0.05" pos="0.3 1 0.05" turn="0 20 0" color="#ddaa22"/>"##,
         r##"<mesh shape="sphere" size="2" pos="0 1 0" color="#cc3322" glass/><mesh shape="sphere" size="0.5" pos="0 1 0" color="#ddaa22"/>"##,
     ] {
         let text = said(fine);
