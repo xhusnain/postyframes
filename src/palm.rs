@@ -337,8 +337,8 @@ fn sheets() -> &'static Sheets {
 fn toned(skin: V) -> Vec<[u8; 3]> {
     let light = 0.3 * skin[0] + 0.59 * skin[1] + 0.11 * skin[2];
     let mix = |a: V, b: V, k: f32| -> V { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k) };
-    let palm = mix(skin, [0.9, 0.68, 0.6], 0.1 + 0.55 * (1.0 - light).powi(2));
-    let blood = if light > 0.5 { [1.0, 0.8, 0.87] } else { [1.02, 0.86, 0.9] };
+    let palm = mix(skin, [0.9, 0.68, 0.6], 0.1 + 0.95 * (1.0 - light).powi(2));
+    let blood = if light > 0.5 { [1.0, 0.8, 0.87] } else { [1.1, 0.92, 0.92] };
     let bed = mix(skin, [0.93, 0.7, 0.66], 0.35 + 0.25 * (1.0 - light));
     let edge = mix(skin, [0.97, 0.91, 0.85], 0.75);
     let s = sheets();
