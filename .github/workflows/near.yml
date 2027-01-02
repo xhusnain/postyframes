@@ -24,7 +24,9 @@ jobs:
       - run: |
           git worktree add /tmp/old 28a264e
           CARGO_TARGET_DIR=$PWD/target cargo build --release --locked --bin postyframes && cp target/release/postyframes /tmp/new-pf
-          (cd /tmp/old && CARGO_TARGET_DIR=$OLDPWD/target cargo build --release --locked --bin postyframes) && cp target/release/postyframes /tmp/old-pf
+          cp -a target /tmp/old-target
+          (cd /tmp/old && export CARGO_TARGET_DIR=/tmp/old-target && cargo clean --release -p postyframes && cargo build --release --locked --bin postyframes) && cp /tmp/old-target/release/postyframes /tmp/old-pf
+          ! cmp -s /tmp/old-pf /tmp/new-pf
       - run: python3 -I measure/run.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
