@@ -265,12 +265,12 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let (mut s, _) = beats(seen, main, "    ");
     let bare = if indoors { room(film, ground) } else { format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>") };
     let _ = writeln!(s, "{}", place.unwrap_or(bare));
-    let spots = stand(seen, all, ground_is.as_deref());
+    let (spots, shrunk) = stand(seen, all, ground_is.as_deref());
     let taken: String = all.iter().filter_map(|t| t.line.as_deref()).collect();
     for (name, value) in times_of(&taken, film) {
         let _ = writeln!(s, "    <let {name}=\"{value}\"/>");
     }
-    for (t, spot) in all.iter().zip(&spots).filter(|(t, _)| Some(&t.word) != ground_is.as_ref()) {
+    for ((t, spot), k) in all.iter().zip(&spots).zip(&shrunk).filter(|((t, _), _)| Some(&t.word) != ground_is.as_ref()) {
         let [x, y, z] = spot.at;
         let at = format!("{x:.2} {} {}", crate::plot::num(y), crate::plot::num(z));
         if let Some(line) = &t.line {
@@ -279,7 +279,8 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
                 None => writeln!(s, "{line}"),
             };
         } else if let Some(name) = &t.drawn {
-            let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{at}\"/>", t.word);
+            let scale = if *k < 1.0 { format!(" scale=\"{k:.2}\"") } else { String::new() };
+            let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{at}\"{scale}/>", t.word);
         } else if folk(&t.word) {
             let nth = all.iter().filter(|o| o.drawn.is_none() && o.line.is_none() && folk(&o.word)).position(|o| o.word == t.word).unwrap_or(0);
             let own = format!("{}{}", if crate::actor::woman(&t.word) { " look=\"bun\"" } else { "" }, ["", " top=\"#2f7f86\" skin=\"2\"", " top=\"#e8b04a\" skin=\"5\""][nth.min(2)]);
@@ -311,7 +312,7 @@ fn under_words(film: &str) -> Option<String> {
     Some(format!("{} {:.0}%", if column { "left" } else { "top" }, (share * 100.0 + 2.0).min(50.0)))
 }
 
-fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> Vec<crate::stands::Spot> {
+fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> (Vec<crate::stands::Spot>, Vec<f64>) {
     let solids = crate::things::solids();
     let size = |t: &Thing| match t.drawn.as_ref().and_then(|n| solids.iter().find(|s| s.name == *n)) {
         Some(s) => crate::stage::measured(s),
@@ -325,11 +326,29 @@ fn stand(seen: &str, all: &[Thing], ground_is: Option<&str>) -> Vec<crate::stand
     let row: Vec<usize> = (0..all.len()).filter(|i| ties.iter().all(|t| t.who != *i)).collect();
     let small = |i: usize, t: &Thing| t.drawn.is_none() && !folk(&t.word) && ties.iter().any(|tie| tie.who == i && matches!(tie.how, crate::stands::Where::On));
     let mut spots: Vec<crate::stands::Spot> = all.iter().enumerate().map(|(i, t)| crate::stands::Spot { at: [0.0; 3], size: if small(i, t) { [0.7, 0.55, 0.6] } else { size(t) } }).collect();
+    let people = all.iter().any(|t| t.drawn.is_none() && t.line.is_none() && folk(&t.word));
+    let on_something = |i: usize| std::iter::successors(ties.iter().find(|tie| tie.who == i), |tie| (tie.how == crate::stands::Where::Beside).then(|| ties.iter().find(|next| next.who == tie.to)).flatten()).take(all.len()).find(|tie| tie.how == crate::stands::Where::On).map(|tie| tie.to);
+    let shrunk: Vec<f64> = all.iter().enumerate().map(|(i, t)| {
+        let real = t.drawn.as_deref().and_then(crate::objects::closer).map(|o| o.long() as f64);
+        let fits = people && t.drawn.is_some() && t.line.is_none() && (on_something(i).is_some() || real.is_some_and(|r| r < 0.5));
+        if fits { (real.unwrap_or(0.3).clamp(0.2, 0.45) / spots[i].size.iter().fold(0.0, |a: f64, b| a.max(*b))).min(1.0) } else { 1.0 }
+    }).collect();
+    for (spot, k) in spots.iter_mut().zip(&shrunk) {
+        spot.size = spot.size.map(|v| v * k);
+    }
     for (n, i) in row.iter().enumerate() {
         spots[*i].at[0] = (n as f64 - (row.len() - 1) as f64 / 2.0) * if ties.is_empty() { 1.5 } else { 2.2 };
     }
     crate::stands::put(&mut spots, &ties, None);
-    spots
+    for i in (0..all.len()).filter(|_| people) {
+        if let Some(under) = on_something(i) {
+            for c in [0, 2] {
+                let room = ((spots[under].size[c] - spots[i].size[c]) / 2.0).max(0.0);
+                spots[i].at[c] = spots[i].at[c].clamp(spots[under].at[c] - room, spots[under].at[c] + room);
+            }
+        }
+    }
+    (spots, shrunk)
 }
 
 fn stands_at(line: &str) -> Option<f64> {
