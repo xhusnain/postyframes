@@ -23934,3 +23934,70 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
     assert!(said.contains("note.svg: another file of this name"), "{said}");
     assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
 }
+
+#[test]
+fn a_name_that_comes_too_late_to_be_read_is_named() {
+    let d = temp("closing");
+    let f = d.join("f.html");
+    let see = |dur: &str, body: &str| {
+        std::fs::write(&f, format!(r##"<film width="1000" height="1000"><style>h1, p {{ position: absolute; margin: 0; left: 100px; width: 800px; color: #fff; line-height: 1 }} h1 {{ top: 300px; font-size: 110px }} p {{ top: 600px; font-size: 50px }} .o {{ position: absolute; left: 300px; top: 700px; width: 400px; height: 200px; background: #e83 }}</style><scene duration="{dur}" camera="1.06" style="background: #123"><div class="o"></div>{body}</scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let name = |at: &str| format!(r#"<h1 style="animation: rise 0.4s both {at}">Brinkberry Soda</h1>"#);
+    let late = see("8s", &name("7.1s"));
+    assert!(late.contains("late-close") && late.contains("earlier"), "{late}");
+    for (dur, body) in [
+        ("8s", name("6s")),
+        ("3s", name("2.1s")),
+        ("8s", name("1s") + r#"<p style="animation: rise 0.3s both 7.2s">Out now</p>"#),
+        ("8s", r#"<h1 at="7s" until="7.6s">Brinkberry Soda</h1>"#.to_string()),
+        ("8s", r#"<h1 at="7.2s">2027</h1>"#.to_string()),
+    ] {
+        let told = see(dur, &body);
+        assert!(!told.contains("late-close"), "{body}\n{told}");
+    }
+    std::fs::write(&f, r#"<film width="1000" height="1000"><style>h1 { position: absolute; margin: 0; left: 100px; top: 300px; width: 800px; color: #fff; font-size: 110px }</style><scene duration="5s" style="background: #123"><h1>Brinkberry Soda</h1></scene><scene duration="0.8s" style="background: #321"><h1>Brinkberry Soda</h1></scene></film>"#).unwrap();
+    let told = run(&["check", f.to_str().unwrap()]).1;
+    assert!(!told.contains("late-close"), "{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_flat_examples_and_templates_close_early_enough() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut films = vec![];
+    let mut folders = vec![root.join("examples"), root.join("templates")];
+    while let Some(folder) = folders.pop() {
+        for e in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if e.is_dir() {
+                folders.push(e);
+            } else if e.extension().is_some_and(|x| x == "html") && std::fs::read_to_string(&e).is_ok_and(|s| s.contains("<film") && !s.contains("<world")) {
+                films.push(e);
+            }
+        }
+    }
+    assert!(films.len() > 20, "{}", films.len());
+    for f in films {
+        let told = run(&["check", f.to_str().unwrap()]).1;
+        assert!(!told.contains("late-close"), "{}\n{told}", f.display());
+    }
+}
+
+#[test]
+fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
+    let d = temp("moving-camera");
+    let draft = |seen: &str| {
+        let brief = d.join("b.md");
+        std::fs::write(&brief, format!("# Brief\n\n## 1. Copperkettle Tea\n- **Shape:** Tall (1080x1920). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Cold morning?\" / \"Copperkettle Tea\"\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let out = d.join("f.html");
+        let _ = std::fs::remove_file(&out);
+        let (code, told) = run(&["start", brief.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{told}");
+        std::fs::read_to_string(out).unwrap()
+    };
+    let moving = draft("A real 3D scene with a moving camera. A copper kettle on a table pours into a mug.");
+    assert!(moving.contains("name=\"kettle\"") && !moving.contains("name=\"camera\""), "{moving}");
+    let toy = draft("A real 3D scene. A toy camera stands next to a copper kettle on a table.");
+    assert!(toy.contains("name=\"camera\""), "{toy}");
+    let _ = std::fs::remove_dir_all(d);
+}

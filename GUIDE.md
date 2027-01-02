@@ -1125,7 +1125,7 @@ Before you write, answer in one line each: what is the one object of this film, 
 - One typeface in two weights, or a second one for one small part. One accent colour for what matters.
 
 **The close**
-- It has a picture to itself for 2 s or more: the name very large, one line under it, maybe the mark or the object, in the middle with a lot of air. Everything else is gone. `ending` does this in one line.
+- It has a picture to itself for 2 s or more: the name very large, one line under it, maybe the mark or object, in the middle, alone. Its largest words hold 1.2 s or more. `ending` does this.
 
 Mark purely visual things with `decorative`, so `check` ignores them. Two films must not look alike.
 
