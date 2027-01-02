@@ -24166,7 +24166,7 @@ fn a_hyperframes_style_that_is_dropped_leaves_no_half_of_it_and_no_broken_script
 <div id="n">Typed</div>
 <script>document.getElementById("t").textContent = "It ran";</script>
 <script>
-const narrow = { width: "0ch" };
+const narrow = { width: "0ex" };
 document.getElementById("n").style.width = narrow.width;
 </script></body></html>"##).unwrap();
     let out = d.join("film.html");
@@ -24175,6 +24175,29 @@ document.getElementById("n").style.width = narrow.width;
     assert!(!text.contains("can't be used") && !text.contains("Unexpected token") && text.contains("does not run: it sets that value"), "{text}");
     let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
     assert!(facts.contains("It ran"), "{text}\n{facts}");
+}
+
+#[test]
+fn a_hyperframes_width_in_ch_is_turned_into_em_by_the_font_of_the_element() {
+    let d = temp("hyperframes-ch");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+:root { --code: "JetBrains Mono", monospace }
+div { height: 50px; background: #ffffff; font-size: 40px }
+#a { width: 10ch }
+.mono { font-family: var(--code) }
+#b { width: 10ch }
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="a"></div><div class="mono"><div id="b"></div></div><div class="mono"><div id="c"></div></div><div id="e" style="width: 8ch"></div></div>
+<script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = { seek(t) { document.getElementById("c").style.width = `${t < 1 ? 0 : 5}ch`; } };</script></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("0.6em in a monospace font") && !text.contains("not a supported value") && !text.contains("can't be used"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "1.5"]);
+    for (id, wide) in [("#a", "200×50"), ("#b", "240×50"), ("#c", "120×50"), ("#e", "160×50")] {
+        assert!(facts.lines().any(|l| l.trim_start().starts_with(&format!("{id} ")) && l.contains(wide)), "{id} {wide}\n{facts}");
+    }
 }
 
 #[test]
