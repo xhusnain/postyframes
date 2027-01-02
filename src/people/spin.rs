@@ -1,11 +1,13 @@
 use std::f64::consts::FRAC_PI_2;
 
+use vello_cpu::kurbo::{PathEl, flatten};
+
 use super::*;
 
 const ASIDE: f64 = 35.0;
 const SAME: f64 = 20.0;
 const EAR: f64 = 0.02;
-const CORNER: f64 = 0.06;
+const CORNER: f64 = 0.09;
 
 type Way = (f64, f64, f64);
 
@@ -63,14 +65,14 @@ fn wrapped(path: &BezPath, h: f64, half: &dyn Fn(f64) -> f64) -> BezPath {
         let on = (p.x / r).clamp(-1.0, 1.0);
         Point::new(r * (on.asin() + h).clamp(-FRAC_PI_2, FRAC_PI_2).sin() + (p.x - r * on) * h.cos(), p.y)
     };
-    use vello_cpu::kurbo::PathEl::*;
-    BezPath::from_vec(path.elements().iter().map(|e| match *e {
-        MoveTo(a) => MoveTo(put(a)),
-        LineTo(a) => LineTo(put(a)),
-        QuadTo(a, b) => QuadTo(put(a), put(b)),
-        CurveTo(a, b, c) => CurveTo(put(a), put(b), put(c)),
-        ClosePath => ClosePath,
-    }).collect())
+    let mut out = BezPath::new();
+    flatten(path, 0.002, |e| match e {
+        PathEl::MoveTo(a) => out.move_to(put(a)),
+        PathEl::LineTo(a) => out.line_to(put(a)),
+        PathEl::ClosePath => out.close_path(),
+        _ => {}
+    });
+    out
 }
 
 fn skull(y: f64) -> f64 {
@@ -85,9 +87,10 @@ fn behind(h: f64, outer: &dyn Fn(f64) -> f64, inner: &dyn Fn(f64) -> f64, top: f
     let (side, h) = (if h < 0.0 { 1.0 } else { -1.0 }, h.abs());
     let (from, to) = (low(0.0), low(h));
     let lap = 0.03 * h.sin().abs();
+    let round_to = if h.cos() < 0.0 { -h.cos().abs().sqrt() } else { h.cos() };
     let row = |y0: f64, y1: f64, k: usize| mix(y0, y1, 1.0 - (k as f64 / 12.0 * FRAC_PI_2).cos());
-    let mut all: Vec<Point> = (0..=12).map(|k| row(top, from - CORNER, k)).map(|y| Point::new(side * (inner(y) * h.cos() - lap), y)).collect();
-    all.extend((1..8).map(|k| k as f64 / 8.0 * h).map(|a| Point::new(side * mix(inner(low(a)), outer(low(a)), a / h.max(1e-6)) * (h - a).cos(), low(a))));
+    let mut all: Vec<Point> = (0..=12).map(|k| row(top, from - CORNER, k)).map(|y| Point::new(side * (inner(y) * round_to - lap), y)).collect();
+    all.extend((1..8).map(|k| k as f64 / 8.0 * h).map(|a| Point::new(side * mix(inner(low(a)), outer(low(a)), a / h.max(1e-6)) * mix(round_to, 1.0, (1.0 - (a / h.max(1e-6) * PI).cos()) / 2.0), low(a))));
     all.extend((0..=12).rev().map(|k| row(top, to - CORNER, k)).map(|y| Point::new(side * outer(y), y)));
     round(&all)
 }
@@ -268,7 +271,7 @@ impl Person {
             fill(out, ears, darker(skin, 0.07));
         }
         fill(out, svg(FACE), skin);
-        let bump = soft((s.abs() - 0.55) / 0.35) * soft((c + 0.3) / 0.3);
+        let bump = soft((s.abs() - 0.55) / 0.35) * soft((c + 0.12) / 0.2);
         fill(out, Ellipse::new((0.41 * s, 0.05), (0.085 * bump.max(1e-3), 0.06 * bump.max(1e-3)), 0.0).to_path(0.002), skin);
         let seen = c > -0.35;
         let first = out.len();
@@ -289,7 +292,10 @@ impl Person {
             if look == "curly" {
                 out[first].path = curls(true);
             } else {
-                out[first].path = wrapped(&out[first].path, h, &|y| crown(y).max(0.2));
+                out[first].path = wrapped(&out[first].path, h, &|y| crown(y).max(0.05));
+            }
+            if !seen {
+                hide(&mut out[first..], Point::ZERO);
             }
         }
         if matches!(look, "short" | "bun" | "beard") && !bald {
@@ -318,10 +324,12 @@ impl Person {
         let (s, c) = h.sin_cos();
         match kind {
             "headphones" => {
-                let over = mix(0.02, 1.0, c.abs());
-                fill(out, inked(&(Affine::scale_non_uniform(over, 1.0) * svg("M-.47 .02C-.62 -.96 .62 -.96 .47 .02")), 0.09), color);
                 for side in [-1.0, 1.0] {
                     let close = soft((-side * s + 0.35) / 0.2).max(1e-3);
+                    let mut over = BezPath::new();
+                    over.move_to((0.0, -0.715));
+                    over.curve_to((side * 0.34 * c, -0.715), (side * 0.56 * c, -0.45), (side * 0.47 * c, 0.02));
+                    fill(out, if close > 0.5 { inked(&over, 0.09) } else { speck(Point::ZERO) }, color);
                     let at = |far: f64| Point::new(side * far * c, 0.04);
                     fill(out, Ellipse::new(at(0.49), (mix(0.18, 0.11, c.abs()) * close, 0.19 * close), 0.0).to_path(0.002), color);
                     fill(out, Ellipse::new(at(if -side * s > 0.3 { 0.52 } else { 0.44 }), (mix(0.12, 0.05, c.abs()) * close, 0.13 * close), 0.0).to_path(0.002), darker(color, -0.22));

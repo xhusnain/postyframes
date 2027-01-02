@@ -769,7 +769,8 @@ impl Person {
             let k = ((x - 0.24) / 0.16).clamp(0.0, 1.0);
             let r = turned(Point::new(x - 0.3, y - 0.25), toe * k);
             let q = turned(Point::new(r.x + 0.3, r.y + 0.25), -foot);
-            end + Vec2::new(q.x * wide + blunt * 0.6 * (q.x - 0.2), q.y)
+            let across = (x - 0.2) * 0.6 * foot.to_radians().cos() + (y - 0.06) * foot.to_radians().sin().abs();
+            end + Vec2::new(q.x * wide + blunt * across, q.y)
         };
         fill(out, round(&[(-0.2, -0.1), (-0.24, 0.08), (-0.24, 0.2), (0.0, 0.22), (0.2, 0.22), (0.4, 0.22), (0.62, 0.21), (0.64, 0.1), (0.5, 0.0), (0.3, -0.06), (0.18, -0.14), (0.0, -0.16)].map(bent)), shoe);
         let [r, g, b, _] = shoe.components;
