@@ -23741,3 +23741,23 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
     assert!(said.contains("note.svg: another file of this name"), "{said}");
     assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
 }
+
+#[test]
+fn timing_of_soft_drafts() {
+    let d = temp("timing");
+    let mut said = String::new();
+    for (name, brief) in [("amber", "A lump of amber lies on a dark cloth and glows from inside."), ("octopus", "A red octopus sits on the sand and curls its arms."), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly."), ("desert", "A green snake crawls over sand.")] {
+        let clock = std::time::Instant::now();
+        let (_, film, _) = draft_of(&d, "3D", name, brief);
+        said += &format!("{name}: start {:.1} s", clock.elapsed().as_secs_f32());
+        let f = d.join("v.html");
+        for (what, film) in [("check", film.clone()), ("check again", film.clone())] {
+            std::fs::write(&f, film).unwrap();
+            let clock = std::time::Instant::now();
+            let code = run(&["check", f.to_str().unwrap()]).0;
+            said += &format!(", {what} {:.1} s ({code})", clock.elapsed().as_secs_f32());
+        }
+        said += "\n";
+    }
+    panic!("TIMES\n{said}");
+}
