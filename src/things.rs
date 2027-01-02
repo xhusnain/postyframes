@@ -192,6 +192,10 @@ pub fn zero_to_one(thing: &str, joint: &str) -> bool {
     }
 }
 
+fn built(body: &str) -> String {
+    body.lines().filter(|l| *l != "</group>" && !(l.starts_with("<group") && l.contains("@stack"))).collect::<Vec<_>>().join("\n")
+}
+
 fn only_light(body: &str, joint: &str) -> bool {
     let mark = format!("@{joint}");
     let moved: Vec<&str> = body.match_indices(&mark)
@@ -218,6 +222,9 @@ fn solid(name: &str, attrs: &str, skin: Option<&str>, bad: &mut Vec<(String, Str
         Some((at, _)) => at.put(s.body, "<screen>"),
         None => s.body.to_string(),
     };
+    if value(attrs, "stack").is_none() && s.joints.iter().any(|j| j.0 == "stack") {
+        body = built(&body);
+    }
     for (i, key) in ["$a", "$b", "$c", "$d"].iter().enumerate() {
         body = body.replace(key, given.get(i).or(s.colors.get(i)).copied().unwrap_or("#888888"));
     }
@@ -406,6 +413,16 @@ pub fn made_3d(words: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::expand;
+
+    #[test]
+    fn a_burger_nobody_builds_has_no_moving_part() {
+        let mut bad = vec![];
+        let whole = expand("<world><thing name=\"burger\"/></world>", &mut bad);
+        let layers = expand("<world><thing name=\"burger\" stack=\"{t}\"/></world>", &mut bad);
+        assert!(bad.is_empty(), "{bad:?}");
+        assert!(whole.matches("<group").count() == 1 && !whole.contains(['{', '@']), "{whole}");
+        assert!(layers.matches("<group").count() == 5 && layers.matches("<mesh").count() == whole.matches("<mesh").count() && !layers.contains('@'), "{layers}");
+    }
 
     fn lost(before: &str, thing: &str, after: &str, key: &str) -> bool {
         [format!("{key}=\"1\""), key.to_string()].iter().any(|said| {
