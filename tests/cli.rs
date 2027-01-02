@@ -24319,6 +24319,14 @@ fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part
     assert!(seen(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 4 -1" color="#f2c14e"/></group>"##) > 0, "a small ball fills no part of the frame");
     assert_eq!(seen(r##"<group scenery="on"><mesh shape="sphere" size="3.8 3.8 3.8" pos="0 3.4 -1" color="#f2c14e"/></group>"##), 0, "a large ball");
     assert_eq!(seen(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1" color="#2f6b3a"/></group>"##), 0, "a row of firs");
+    assert_eq!(seen(r#"<set name="meadow"/>"#), 0, "a ready place with round trees and hills");
+    let small = |behind: &str| {
+        std::fs::write(&f, format!(r##"<film width="1080" height="1920" fps="30"><scene duration="3s" style="padding: 0px"><world light="day" background="sky #141a38 #3a3f78" fov="34" camera="0 3 12" look="0 3 0" style="position: absolute; inset: 0px">{behind}<thing name="car" pos="0 0 0"/></world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1.lines().any(|l| l.starts_with("warning small ["))
+    };
+    assert!(small(""), "a car alone is small");
+    assert!(small(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 6 -1"/></group>"##), "a small ball far above it does not make it large");
+    assert!(!small(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1"/></group>"##), "firs that fill the frame");
     let _ = std::fs::remove_dir_all(d);
 }
 
