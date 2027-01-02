@@ -7,6 +7,10 @@ const NONE: [&str; 93] = [
     "off", "another", "evening", "morning", "snap", "shake", "meet", "swing", "turn", "pace", "floor", "table", "desk", "shelf", "app", "world", "advert", "video", "clip", "question", "price", "address", "brief", "viewer", "double", "whole", "little", "gap", "darkness", "silence", "distance", "first", "last", "next", "rest", "other", "place", "thing", "start", "beginning", "bit",
 ];
 pub const PEOPLE: [&str; 20] = ["person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "children", "figure", "character", "climber", "runner", "walker", "worker", "customer", "friend", "friends", "human"];
+
+fn folk(w: &str) -> bool {
+    PEOPLE.contains(&w) || crate::walkon::human(w)
+}
 const MOST: usize = 6;
 
 pub struct Thing {
@@ -119,7 +123,7 @@ fn wanted(film: &str, title: &str, all: &[Thing]) -> bool {
         return false;
     }
     let there = |t: &Thing| t.drawn.is_some() || film.contains(&format!(" id=\"{}", t.word)) || film.contains(&format!("data-stand-in=\"{}", t.word));
-    let drawn = all.iter().filter(|t| there(t) || !film.contains("<world") && PEOPLE.contains(&t.word.as_str())).count();
+    let drawn = all.iter().filter(|t| there(t) || !film.contains("<world") && folk(&t.word)).count();
     !own && all.len() > 1 && !there(&all[0]) && drawn * 2 < all.len()
 }
 
@@ -175,7 +179,7 @@ fn flat(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let floor = (h * 0.88).round();
     let line = (stage + floor) / full;
     let clear = if words / full < line { words / full + 0.03 } else { 0.03 };
-    let person = |t: &&Thing| t.drawn.is_none() && PEOPLE.contains(&t.word.as_str());
+    let person = |t: &&Thing| t.drawn.is_none() && folk(&t.word);
     let known = |t: &&Thing| t.drawn.is_some() || person(t);
     let high = |t: &&Thing| t.drawn.as_ref().is_some_and(|n| HIGH.contains(&n.as_str()));
     let pair = ["two people", "two friends", "two children", "two men", "two women"].iter().any(|p| seen.to_lowercase().contains(p));
@@ -270,8 +274,10 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
             };
         } else if let Some(name) = &t.drawn {
             let _ = writeln!(s, "    <thing name=\"{name}\" id=\"{}\" pos=\"{at}\"/>", t.word);
-        } else if PEOPLE.contains(&t.word.as_str()) {
-            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\"/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
+        } else if folk(&t.word) {
+            let nth = all.iter().filter(|o| o.drawn.is_none() && o.line.is_none() && folk(&o.word)).position(|o| o.word == t.word).unwrap_or(0);
+            let own = format!("{}{}", if crate::actor::woman(&t.word) { " look=\"bun\"" } else { "" }, ["", " top=\"#2f7f86\" skin=\"2\"", " top=\"#e8b04a\" skin=\"5\""][nth.min(2)]);
+            let _ = writeln!(s, "    <person id=\"{}\" pos=\"{at}\" face=\"smile\"{own}/> <!-- say where its hands and feet go: right-hand=\"#thing\" left-foot=\"0.3 0.5 0\" -->", t.word);
         } else {
             let _ = writeln!(s, "    <group id=\"{0}\" data-empty=\"{0}\" pos=\"{at}\"> <!-- {0}: build it here, standing on y 0, then take out data-empty and the glass box -->\n      <mesh shape=\"box\" size=\"1.2 1.4 1.2\" pos=\"0 0.7 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", t.word);
         }
@@ -285,7 +291,7 @@ fn stand(seen: &str, all: &[Thing]) -> Vec<crate::stands::Spot> {
     let solids = crate::things::solids();
     let size = |t: &Thing| match t.drawn.as_ref().and_then(|n| solids.iter().find(|s| s.name == *n)) {
         Some(s) => crate::stage::measured(s),
-        None if PEOPLE.contains(&t.word.as_str()) => [0.7, 1.75, 0.5],
+        None if folk(&t.word) => [0.7, 1.75, 0.5],
         None => [1.2, 1.4, 1.2],
     };
     let named = |said: &[String], i: usize| -> Vec<usize> { all.iter().position(|t| t.word == singular(&said[i])).into_iter().collect() };
@@ -338,7 +344,7 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
         !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && l.contains("Stand-in."))
     }).collect();
     let ready: Vec<&str> = all.iter().filter(|t| t.drawn.is_some()).map(|t| t.word.as_str()).collect();
-    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !PEOPLE.contains(&t.word.as_str())).map(|t| t.word.as_str()).collect();
+    let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !folk(&t.word)).map(|t| t.word.as_str()).collect();
     let count = beats(seen, 1.0, "").1;
     let first = said.lines().next().unwrap_or("").split(". ").next().unwrap_or("").split(", 3D world").next().unwrap_or("").to_string();
     let plan: String = said.split_inclusive('\n').filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()) && l.contains('–')).collect();
