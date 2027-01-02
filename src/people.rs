@@ -396,7 +396,7 @@ impl Person {
             view = 1.0 - much * if w.run { 0.6 } else { 0.55 };
             front *= 1.0 - much;
             lean = much * if w.run { 16.0 } else if w.hurry { 13.0 } else { 3.0 };
-            let high = if w.run { -0.08 - 0.13 * (2.0 * PI * (ph + 0.1)).cos() } else { -0.05 * long * (2.0 * PI * ph).cos() };
+            let high = if w.run { 0.04 - 0.14 * (2.0 * PI * (ph + 0.1)).cos() } else { -0.05 * long * (2.0 * PI * ph).cos() };
             hip = Point::new(0.0, -3.295 + 0.025 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
@@ -483,16 +483,16 @@ impl Person {
                 }
                 Deed::Talk => {
                     let beat = (gone * 2.0 * PI * 0.55).sin();
-                    arms[0] = blend(arms[0], Arm { up: 2.0 + 5.0 * beat, bend: 108.0 + 11.0 * beat, hand: OPEN }, k);
-                    arms[1] = blend(arms[1], Arm { up: 14.0, bend: 42.0 - 9.0 * beat, hand: REST }, k);
+                    arms[0] = blend(arms[0], Arm { up: 22.0 + 5.0 * beat, bend: 78.0 + 14.0 * beat, hand: OPEN }, k);
+                    arms[1] = blend(arms[1], Arm { up: 5.0, bend: 18.0 - 4.0 * beat, hand: REST }, k);
                     talk = talk.max(calm * ((gone * 2.0 * PI * 2.2).sin().abs() * (0.62 + 0.38 * (gone * 2.0 * PI * 0.83).sin())));
                     head += 3.0 * calm * (gone * 2.0 * PI * 0.4).sin();
                 }
                 Deed::Say => {
                     let beat = (gone * 2.0 * PI * 0.43).sin() + 0.4 * (gone * 2.0 * PI * 0.71 + 1.0).sin();
                     let hit = self.speech.as_ref().map_or(0.0, |s| s.nod(t));
-                    arms[0] = blend(arms[0], Arm { up: 2.0 + 4.0 * beat + 5.0 * hit, bend: 106.0 + 9.0 * beat + 8.0 * hit, hand: OPEN }, k);
-                    arms[1] = blend(arms[1], Arm { up: 14.0, bend: 42.0 - 7.0 * beat, hand: REST }, k);
+                    arms[0] = blend(arms[0], Arm { up: 22.0 + 4.0 * beat + 5.0 * hit, bend: 77.0 + 11.0 * beat + 9.0 * hit, hand: OPEN }, k);
+                    arms[1] = blend(arms[1], Arm { up: 5.0, bend: 18.0 - 3.0 * beat, hand: REST }, k);
                     head += calm * (1.6 * (gone * 2.0 * PI * 0.31).sin() + 1.1 * (gone * 2.0 * PI * 0.53 + 2.0).sin() - 4.0 * hit);
                     stress = stress.max(calm * hit);
                 }
@@ -727,7 +727,7 @@ impl Person {
         let [r, g, b, _] = shoe.components;
         let sole = if r + g + b > 2.0 { darker(shoe, 0.16) } else { darker(Color::new([1.0, 0.97, 0.92, 1.0]), if i == 0 { 0.0 } else { 0.14 }) };
         fill(out, flat(&[(-0.25, 0.17), (0.0, 0.17), (0.3, 0.17), (0.46, 0.17), (0.64, 0.17), (0.64, 0.25), (0.46, 0.25), (0.3, 0.25), (0.0, 0.25), (-0.25, 0.25)].map(bent)), sole);
-        fill(out, limb(joint, knee, end, &[0.7, 0.7, 0.52, 0.47, 0.43], 0.12, 0.93, true), cloth);
+        fill(out, limb(joint, knee, end, &[0.7, 0.7, 0.52, 0.46, 0.42], 0.12, 1.0, true), cloth);
     }
 
     fn arm(&self, out: &mut Vec<Part>, p: &Pose, i: usize, s: Point, cloth: Color, skin: Color) {
