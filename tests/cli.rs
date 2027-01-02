@@ -21668,7 +21668,7 @@ fn every_recipe_can_be_copied_into_a_world() {
     assert!(amber.contains("glow=\"soft\"") && amber.contains(" glass/>") && !amber.contains("data-empty"), "{amber}");
     let (text, gears, _) = draft_of(&d, "3D", "wall clocks", "Three gears of brass turn into each other, the small one fast, the large one slowly.");
     assert!(text.contains("#gears is gear, made from a recipe of the engine") && !text.contains("No movement of the brief") && gears.contains("n=\"24\"") && gears.contains("n=\"12\"") && !gears.contains("<thing name=\"gear\""), "{text}\n{gears}");
-    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\"")] {
+    for (name, brief, many) in [("octopus", "A red octopus sits on the sand and curls its arms.", "n=\"8\""), ("noodles", "Noodles lie in a dark bowl and chopsticks lift them slowly.", "n=\"46\""), ("lunch", "A plate of hot spaghetti stands on a table.", "n=\"46\""), ("desert", "A green snake crawls over sand.", "#snake-head")] {
         let (text, soft, _) = draft_of(&d, "3D", name, brief);
         assert!(soft.contains("shape=\"strand\"") && soft.contains(many) && !text.contains("EMPTY PLACE") && !soft.contains("<thing name=\"bowl\""), "{text}\n{soft}");
         let checked = run(&["check", d.join("f.html").to_str().unwrap()]);
