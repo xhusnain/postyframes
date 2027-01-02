@@ -331,11 +331,11 @@ fn open_now(cache: &Path, file: &Path, w: &Wish) -> Result<Clip, String> {
     let made = match recipe(&dir) {
         Some(r) => r,
         None => {
-            fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            crate::using::patient(|| fs::create_dir_all(&dir)).map_err(|e| e.to_string())?;
             let r = made(&dir, file, w, take, ["gif", "apng", "png"].contains(&kind.as_str()))?;
             let text = serde_json::json!({"file": r.file, "skip": r.skip, "take": r.take, "fps": r.fps, "most": [r.most.0, r.most.1], "clear": r.clear, "through": r.through, "part": r.part, "frames": r.frames, "size": [r.size.0, r.size.1], "seen": r.seen.json()}).to_string();
             let fresh = dir.join(format!("about.{}", std::process::id()));
-            fs::write(&fresh, text).and_then(|_| fs::rename(&fresh, &about)).map_err(|e| e.to_string())?;
+            fs::write(&fresh, text).and_then(|_| crate::using::patient(|| fs::rename(&fresh, &about))).map_err(|e| e.to_string())?;
             r
         }
     };
@@ -598,7 +598,7 @@ fn cut(dir: &Path, r: &Recipe, k: usize) -> Result<usize, String> {
     }
     let fresh = dir.join(format!("{k}.{}", std::process::id()));
     let _ = fs::remove_dir_all(&fresh);
-    fs::create_dir_all(&fresh).map_err(|e| e.to_string())?;
+    crate::using::patient(|| fs::create_dir_all(&fresh)).map_err(|e| e.to_string())?;
     let (kind, look, allowed) = if r.clear { ("png", "rgba", format!("{},gif,apng", crate::sound::MEDIA)) } else { ("jpg", "yuvj444p", crate::sound::MEDIA.to_string()) };
     let from = k as f64 * PART as f64;
     let ahead = if k > 0 { 1.0 } else { 0.0 };
@@ -625,7 +625,7 @@ fn cut(dir: &Path, r: &Recipe, k: usize) -> Result<usize, String> {
     if let Some((cube, _)) = &dim {
         let _ = fs::remove_file(fresh.join(cube));
     }
-    fs::rename(&fresh, &to).or_else(|e| if to.exists() { fs::remove_dir_all(&fresh) } else { Err(e) }).map_err(|e| e.to_string())?;
+    crate::using::patient(|| fs::rename(&fresh, &to).or_else(|e| if to.exists() { fs::remove_dir_all(&fresh) } else { Err(e) })).map_err(|e| e.to_string())?;
     room_for(&to);
     Ok(count(&to))
 }

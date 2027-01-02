@@ -1542,7 +1542,7 @@ pub fn mix_into(kind: &str, cues: &[Cue], loud: bool, seconds: f64, circle: bool
         let _ = fs::remove_file(&part);
     }
     done?;
-    fs::rename(&part, &out).map_err(|e| e.to_string())?;
+    crate::using::patient(|| fs::rename(&part, &out)).map_err(|e| e.to_string())?;
     Ok(out)
 }
 

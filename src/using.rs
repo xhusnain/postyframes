@@ -9,6 +9,19 @@ use std::{
 
 const WEEK: Duration = Duration::from_secs(7 * 86_400);
 
+pub fn patient<T>(mut act: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut left = if cfg!(windows) { 60 } else { 0 };
+    loop {
+        match act() {
+            Err(e) if left > 0 && e.kind() == ErrorKind::PermissionDenied => {
+                left -= 1;
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            done => return done,
+        }
+    }
+}
+
 fn open(p: &Path) -> Option<File> {
     File::options().create(true).truncate(false).write(true).open(p).ok()
 }
@@ -201,6 +214,19 @@ pub fn held(cache: &Path) -> Held {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_that_passes_is_waited_for_on_windows_and_any_other_error_is_told_at_once() {
+        let mut tries = 0;
+        let done = patient(|| {
+            tries += 1;
+            if tries < 4 { Err(std::io::Error::from(ErrorKind::PermissionDenied)) } else { Ok(tries) }
+        });
+        assert_eq!((done.ok(), tries), if cfg!(windows) { (Some(4), 4) } else { (None, 1) });
+        let mut tries = 0;
+        assert!(patient(|| -> std::io::Result<()> { tries += 1; Err(std::io::Error::from(ErrorKind::NotFound)) }).is_err());
+        assert_eq!(tries, 1);
+    }
 
     #[test]
     fn what_a_living_render_uses_is_known_and_a_dead_one_leaves_nothing() {
