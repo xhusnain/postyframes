@@ -5,6 +5,7 @@ const MOST: usize = 6_000_000;
 const SWELL: f32 = 0.7;
 const WIDE: usize = 16;
 const LEAF: usize = 2;
+const PULLS: usize = 3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Bone {
@@ -289,8 +290,14 @@ pub fn skin(bones: &[Bone], soft: f32, cell: f32) -> Skin {
             }
         }
         let p = add(f.place(x, y, z), mul(sum, f.cell / many));
-        let s = spot(near, p, soft);
-        let p = sub(p, mul(s.lean, s.far.clamp(-0.4 * f.cell, 0.4 * f.cell)));
+        let (mut p, mut s) = (p, spot(near, p, soft));
+        for _ in 0..PULLS {
+            p = sub(p, mul(s.lean, s.far.clamp(-0.4 * f.cell, 0.4 * f.cell)));
+            if s.far.abs() < 0.04 * f.cell {
+                break;
+            }
+            s = spot(near, p, soft);
+        }
         out.pos.push(p);
         made[f.at(x, y, z)] = out.pos.len() as u32;
         out.nor.push(s.lean);

@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 
 const FINE: f32 = 120.0;
 const PIECE: f32 = 2.5;
-const DOT: f32 = 12.0;
+const THIN: f32 = 1.0;
+const DOT: f32 = 10.0;
 const FINEST: [f32; 2] = [70.0, 160.0];
 const LOOKS: usize = 16;
 pub(super) const TOLD: &str = "melt=\"0.1\" on a <group> joins its parts into one smooth skin: the number is how far, in units, two parts reach for each other";
@@ -147,7 +148,7 @@ impl World {
             return vec![];
         }
         let cell = m.cell;
-        bones.iter_mut().filter(|b| b.round.is_none()).for_each(|b| b.thick = b.thick.map(|r| r.max(cell * 0.75)));
+        bones.iter_mut().filter(|b| b.round.is_none()).for_each(|b| b.thick = b.thick.map(|r| r.max(cell * THIN)));
         let home = bones[0].from;
         let s = melt::skin(&bones, m.soft / 3.0, cell);
         let mut out: Vec<Lit> = s.tri.iter().map(|k| {
