@@ -12,6 +12,7 @@ use vello_cpu::kurbo::Rect;
 const NAMED: f32 = 0.05;
 const ACROSS: f64 = 0.4;
 const DOWN: f64 = 0.22;
+const WIDEST: f64 = 0.8;
 const SIZES: [f64; 4] = [1.0, 0.9, 0.8, 0.7];
 
 struct Moment {
@@ -212,7 +213,7 @@ impl Ground<'_> {
                     let c = ink.center();
                     let now = Rect::new(c.x + dx - wide / 2.0, c.y + dy - tall / 2.0, c.x + dx + wide / 2.0, c.y + dy + tall / 2.0);
                     let card = padded(now, size * k, self.pad);
-                    if card.x0 >= self.safe.x0 && card.y0 >= self.safe.y0 && card.x1 <= self.safe.x1 && card.y1 <= self.safe.y1 {
+                    if (w <= h || card.width() <= w * WIDEST) && card.x0 >= self.safe.x0 && card.y0 >= self.safe.y0 && card.x1 <= self.safe.x1 && card.y1 <= self.safe.y1 {
                         tries.push(((dy.abs() + dx.abs() * 1.5) / h + (1.0 - k) * 1.2, k, now));
                     }
                 }

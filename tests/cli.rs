@@ -24993,6 +24993,15 @@ fn a_card_is_never_offered_over_a_head() {
 }
 
 #[test]
+fn a_card_is_never_as_wide_as_a_bar_in_a_wide_picture() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"60 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"60 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(16, 0.4, 0.62, -1.15, 9.0));
+    let film = over_a_busy_world("Every jar a shelf", "left: 40px; top: 60px; width: 1840px; text-align: center", &world).replace("width=\"1080\" height=\"1920\"", "width=\"1920\" height=\"1080\"").replace("font-size: 130px", "font-size: 190px");
+    let (line, _) = carded(&film);
+    let px = |key: &str| line.rsplit_once(&format!(" {key}: ")).unwrap().1.split_once("px").unwrap().0.parse::<f64>().unwrap();
+    assert!(px("width") + 0.8 * px("font-size") <= 1920.0 * 0.8 + 2.0, "{line}");
+}
+
+#[test]
 fn a_card_is_found_for_words_that_fit_their_box_and_stand_in_two_scenes() {
     let wall = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"40 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(20, 0.4, 0.62, -1.15, 7.0));
     let scene = |world: &str| format!("<scene duration=\"4s\" style=\"padding: 0px\">\n<world light=\"day\" background=\"#a98f74\" style=\"position: absolute; inset: 0px\">\n{world}</world>\n<h1 class=\"w\" fit=\"2\" style=\"animation: rise 0.4s both\">Every jar<br><span class=\"gold\">has a shelf</span></h1>\n</scene>\n");
