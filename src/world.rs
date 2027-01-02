@@ -3962,6 +3962,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
     let mut melts: Vec<melting::Melt> = vec![];
     let mut floor: Option<f32> = None;
     let mut shy = vec![];
+    let mut limbs: Vec<(String, usize)> = vec![];
     let mut pieces = vec![];
     let mut said = 0usize;
     let parts: Vec<(scraper::ElementRef, Vec<usize>, usize, Option<usize>)> = parts.into_iter().flat_map(|(c, inside)| {
@@ -4447,6 +4448,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                 None => props.push(Prop { name, named: true, who: vec![me], own: None }),
             }
         }
+        limbs.extend(g("data-of").map(|id| (format!("#{id}"), me)));
         if tag == "mesh" && g("shape") == Some("plane") {
             floor = Some(num3("pos", "0 0 0", 0.0)?[1].at(0.0)).filter(|_| inside.is_empty()).or(floor);
         }
@@ -4493,8 +4495,9 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                 let known: Vec<&str> = props.iter().filter(|p| p.named).map(|p| p.name.as_str()).collect();
                 format!("<shot> on=\"{n}\" is not in this world. {}", if known.is_empty() { "Give the object an id, like <group id=\"lamp\">".to_string() } else { format!("It has {}", known.join(", ")) })
             })?;
-            who.extend(&p.who);
-            each.push(p.who.clone());
+            let all: Vec<usize> = p.who.iter().copied().chain(limbs.iter().filter(|l| l.0 == n).map(|l| l.1)).collect();
+            who.extend(&all);
+            each.push(all);
         }
         let run = g("time").is_some_and(|v| v.trim() == "through");
         let point = g("look").map(|v| nums(v, 3, 0.0).map_err(|m| format!("<shot> look: {m}. It is the place the camera looks at, like look=\"0 1 0\""))).transpose()?;

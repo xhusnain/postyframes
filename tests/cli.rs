@@ -3951,6 +3951,25 @@ fn a_wall_of_equal_panels_is_a_ground_for_words_and_what_hangs_on_it_is_named() 
 }
 
 #[test]
+fn a_shot_on_a_person_keeps_hands_and_feet_in_the_picture() {
+    let d = temp("whole-person");
+    let f = d.join("f.html");
+    let said = |who: &str, on: &str, extra: &str| {
+        std::fs::write(&f, format!(r##"<film width="540" height="960" fps="10"><scene id="main" duration="5s"><world light="day" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#a9c48e"/><mesh shape="box" size="1 1 1" pos="-9 0.5 -9" color="#F2B636"/><person id="ana" size="2.3" {who}/>{extra}<shot on="{on}" angle="-20" height="6" fill="0.84"/><shot at="2.5s" on="{on}" move="approach" by="20" angle="20" height="8" fill="0.97"/></world></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let cut = |said: &str| said.lines().filter(|l| l.contains("is cut off")).map(str::to_string).collect::<Vec<_>>();
+    for who in [r#"pos="0 0 0""#, r#"pos="0 0 0" right-hand="-0.6 2.1 0.2""#, r#"goes="-1 0 0, 1 0 0 at 1s for 2s""#] {
+        let text = said(who, "ana", "");
+        assert!(text.contains(" 0 errors") && cut(&text).is_empty(), "{who}\n{text}");
+    }
+    assert!(!cut(&said(r#"pos="0 0 0""#, "ana-body", "")).is_empty(), "a shot on the body alone still leaves the legs out");
+    let other = r##"<group id="bot"><mesh shape="box" size="0.8 1 0.8" pos="3 2 0" color="#0E5A4A"/></group><mesh id="bot-left-leg" shape="box" size="0.3 0.8 0.3" pos="3 1.1 0" color="#F2B636"/>"##;
+    assert!(cut(&said(r#"pos="0 0 0""#, "bot", other)).iter().any(|l| l.contains("bot-left-leg")), "only a <person> brings its limbs along");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_person_walks_steps_onto_things_and_sits_with_feet_and_hands_in_place() {
     let dir = std::env::temp_dir().join("pf-person-goes");
     std::fs::create_dir_all(&dir).unwrap();
