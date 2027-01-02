@@ -171,6 +171,7 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)], who: &Who) -> Par
                             Deed::Up if stays && rel.is_some() && to.is_some() => Deed::By(rel.unwrap()),
                             Deed::Up if to.is_none() && c[j].starts_with("climb") => Deed::Go,
                             Deed::Up if to.as_ref().is_some_and(&seat) && !c.iter().any(|w| w == "stands") => Deed::Sit,
+                            Deed::Sit if still && !to.as_ref().is_some_and(&seat) => Deed::By(Where::Beside),
                             Deed::Sit | Deed::Ride if !to.as_ref().is_some_and(&seat) => Deed::Go,
                             d => d,
                         };
@@ -377,6 +378,10 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
         let b = bounds(&film, id, t).unwrap_or(box_);
         [(b.0[0] + b.1[0]) / 2.0 + side * ((b.1[0] - b.0[0]) / 2.0 + tall * 0.32), 0.0, b.1[2].max(0.0) + tall * 0.12]
     };
+    let dry = |id: &str, [x, y, z]: [f64; 3]| {
+        let wet = cast.iter().any(|c| c.0 == id && ["sailboat", "boat", "ferry", "canoe", "kayak"].contains(&c.1[0].as_str())) && bounds(&film, id, 0.0).is_some_and(|b| b.1[2] < 0.0);
+        [x, y, if wet { z.max(0.9) } else { z }]
+    };
     let start = |id: &str| {
         let b = bounds(&film, id, 0.0).unwrap_or(box_);
         let to = [(b.0[0] + b.1[0]) / 2.0, 0.0, b.1[2] + tall * 0.3];
@@ -412,7 +417,7 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
                     Where::Beside => vec![[a.1[0] + tall * 0.3, level, a.1[2]], [a.0[0] - tall * 0.3, level, a.1[2]]],
                 };
                 let near = others(&id, b.at);
-                fixed = spots.iter().copied().rev().max_by(|p, q| room(&near, *p, *p).min(tall * 0.2).total_cmp(&room(&near, *q, *q).min(tall * 0.2)));
+                fixed = spots.iter().map(|p| dry(&id, *p)).collect::<Vec<_>>().iter().copied().rev().max_by(|p, q| room(&near, *p, *p).min(tall * 0.2).total_cmp(&room(&near, *q, *q).min(tall * 0.2)));
                 did.push(format!("stands {} #{id}", match how { Where::Behind => "behind", Where::Front => "in front of", Where::Beside => "beside" }));
             }
             continue;
@@ -451,13 +456,13 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
             continue;
         }
         if goes.is_empty() {
-            goes.push(place(start(&id)));
+            goes.push(place(dry(&id, start(&id))));
         }
         let to = match b.deed {
             Deed::Go if id == word => spot.as_ref().map_or(String::new(), |p| p.pos.clone()),
             Deed::Go => {
                 let side = if goes[0].split(' ').next().and_then(|x| x.parse::<f64>().ok()).is_some_and(|x| x > bounds(&film, &id, at).map_or(0.0, |b| (b.0[0] + b.1[0]) / 2.0)) { 1.0 } else { -1.0 };
-                place(beside(&id, at + need, side))
+                place(dry(&id, beside(&id, at + need, side)))
             }
             Deed::Up => format!("#{id}"),
             _ => format!("sit #{id}"),
@@ -507,8 +512,7 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
         arms += &wave("left-hand", 1.0, [(a.0[0] + a.1[0]) / 2.0, a.0[1] - tall * 0.26 + (a.1[1] - a.0[1]) * 0.5, (a.0[2] + a.1[2]) / 2.0]);
         did.push("waves".into());
     } else if let Some((p, at)) = goes.last().filter(|g| waves && held.is_none() && sat.is_none() && !g.contains('#')).and_then(|g| point(g)) {
-        let down = place([p[0] + tall * 0.25, p[1] + tall * 0.33, p[2] + tall * 0.03]);
-        arms += &format!(" left-hand=\"{down},{} at {}s\"", wave("left-hand", 1.0, p).split('"').nth(1).map(|w| format!(" {w}")).unwrap_or_default(), num((at + pace * 2.4).max(film.scenes[0].dur * 0.5)));
+        arms += &format!(" left-hand=\"rest,{} at {}s\"", wave("left-hand", 1.0, p).split('"').nth(1).map(|w| format!(" {w}")).unwrap_or_default(), num((at + pace * 2.4).max(film.scenes[0].dur * 0.5)));
         did.push("waves".into());
     } else {
         left.extend(held.iter().map(|h| format!("holds #{h}")).chain(waves.then(|| "waves".to_string())));

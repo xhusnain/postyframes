@@ -8,7 +8,7 @@ const SHOE: [f32; 3] = [0.095, 0.068, 0.165];
 const TORSO: &str = "0 0.345, 0.07 0.352, 0.112 0.385, 0.127 0.44, 0.125 0.5, 0.122 0.57, 0.116 0.63, 0.095 0.675, 0.055 0.7, 0 0.708";
 
 pub fn told() -> String {
-    format!("<person pos=\"0 0 0\" right-hand=\"#cup\" face=\"wow\"/> in a <world> is a soft figure: pos is the ground between the feet, size the height, turn=\"0 180 0\" shows the back. right-hand, left-hand, right-foot and left-foot go where you say, a place in the world or on a thing (#cup 0 0.1 0), by formulas too, or from hold to hold with times (right-hand=\"#a, #b at 1s, #c at 2s\"), and the arms and legs bend by themselves. goes=\"#step-1, #step-2 at 1.7s, sit #bike at 4s\" lets the figure stand on things, step or jump from one to the next, walk to a place (2 0 0.5) and sit on a chair or a bicycle, feet on the pedals; at is when it leaves, and it looks where it goes. lean=\"10 0 0\" bows the body, head=\"0 30 0\" turns the head. look: {}. face: {}, also in turn, face=\"smile, wow at 2s\"", LOOKS.join(", "), FACES.join(", "))
+    format!("<person pos=\"0 0 0\" right-hand=\"#cup\" face=\"wow\"/> in a <world> is a soft figure: pos is the ground between the feet, size the height, turn=\"0 180 0\" shows the back. right-hand, left-hand, right-foot and left-foot go where you say, a place in the world or on a thing (#cup 0 0.1 0), by formulas too, or from hold to hold with times (right-hand=\"#a, #b at 1s, #c at 2s\"; rest, #c at 2s hangs or swings until then), and the arms and legs bend by themselves. goes=\"#step-1, #step-2 at 1.7s, sit #bike at 4s\" lets the figure stand on things, step or jump from one to the next, walk to a place (2 0 0.5) and sit on a chair or a bicycle, feet on the pedals; at is when it leaves, and it looks where it goes. lean=\"10 0 0\" bows the body, head=\"0 30 0\" turns the head. look: {}. face: {}, also in turn, face=\"smile, wow at 2s\"", LOOKS.join(", "), FACES.join(", "))
 }
 
 struct Make<'a> {
@@ -139,7 +139,7 @@ fn made(own: &std::collections::HashMap<&str, &str>, n: usize) -> Result<String,
     let text = |k: &str, usual: &str| given(k).unwrap_or(usual).replace('"', "&quot;");
     let mut out = String::new();
     let goes = given("goes").map_or(String::new(), |v| {
-        let own: Vec<&str> = ["turn", "lean", "head", "right-hand", "left-hand"].into_iter().filter(|k| given(k).is_some()).collect();
+        let own: Vec<&str> = ["turn", "lean", "head", "right-hand", "left-hand"].into_iter().filter(|k| given(k).is_some_and(|v| !v.trim_start().starts_with("rest,"))).collect();
         format!(" data-goes=\"{}\" data-tall=\"{tall}\" data-own=\"{}\"", v.replace('"', "&quot;"), own.join(" "))
     });
     if let Some(k) = ["pos", "right-foot", "left-foot"].into_iter().find(|k| given("goes").is_some() && given(k).is_some()) {
@@ -168,7 +168,8 @@ fn made(own: &std::collections::HashMap<&str, &str>, n: usize) -> Result<String,
     out += "</group>";
     let at = |x: f32, y: f32, z: f32| format!("{:.4} {:.4} {:.4}", x * tall, y * tall, z * tall);
     for (side, x) in [("right", -1.0f32), ("left", 1.0)] {
-        let hand = given(&format!("{side}-hand")).map_or(format!("#{id}-body {}", at(0.185 * x, 0.37 - 0.4, 0.05)), str::to_string);
+        let hangs = format!("#{id}-body {}", at(0.185 * x, 0.37 - 0.4, 0.05));
+        let hand = given(&format!("{side}-hand")).map_or(hangs.clone(), |h| h.trim_start().strip_prefix("rest,").map_or(h.to_string(), |then| format!("{hangs},{then}")));
         let sleeve = if bare { 0.42 } else { 0.9 };
         out += &format!("<mesh id=\"{id}-{side}-arm\" shape=\"limb\" path=\"#{id}-body {}, {}\" long=\"{:.4}\" stretch size=\"{:.4} {:.4}\" end=\"{:.4}\" bend=\"{} -0.3 -0.75\" color=\"{top}\" tip=\"{skin} {sleeve}\" shine=\"0.12\"></mesh>", at(0.108 * x, 0.635 - 0.4, 0.0), hand.replace('"', "&quot;"), 0.34 * tall, 0.086 * tall, 0.064 * tall, 0.088 * tall, 0.6 * x);
         let foot = given(&format!("{side}-foot")).map_or(format!("#{id} {}", at(0.075 * x, 0.045, 0.0)), str::to_string);

@@ -9863,6 +9863,9 @@ fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
     assert!(line("woman").contains("sit #bicycle") && line("man").contains("sit #chair") && line("man").contains("sin(t*7)") && film.contains("ride=\""), "{said}\n{film}");
     let (said, film) = drafted("Two hikers climb a hill. The first hiker reaches the top, and the second waves.");
     assert!(film.matches("<person ").count() == 2 && film.contains("id=\"hiker2\"") && said.contains("walks along"), "{said}\n{film}");
+    assert!(film.contains("left-hand=\"rest, "), "{film}");
+    let (_, checked) = run(&["check", f.to_str().unwrap()]);
+    assert!(!checked.contains("out-of-reach"), "{checked}");
     let (_, film) = drafted("A postman stops in front of a yellow mailbox. A house stands behind it. The postman opens the box.");
     assert!(!film.contains("cardboard-box") && film.contains("<person id=\"postman\""), "{film}");
     let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
