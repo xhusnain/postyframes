@@ -340,7 +340,7 @@ It needs no download and no network. The model is Stepout 0.1, our own (Apache 2
 
 ## Things that move together
 
-In an `<svg>` any number of a shape, `transform`, `opacity`, `stroke-width` and `stroke-dashoffset` can be a `{ }` formula, colours too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? 'gold' : '#ffb000'}"`. Running dashes: `stroke-dasharray="20 12" stroke-dashoffset="{-60*t}"`.
+In an `<svg>` any number of a shape, `transform`, `opacity`, `stroke-width` and `stroke-dashoffset` can be a `{ }` formula, colours too: `fill="#d9c27e #ffb000 {ramp(t, 1, 2)}"` or `fill="{t < 2 ? 'gold' : '#ffb000'}"`.
 
 ```html
 <svg viewBox="0 0 800 800">
