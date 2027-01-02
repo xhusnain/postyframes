@@ -595,6 +595,21 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_gets_a_card_only_where_words_stand_on_busy_scenery() {
+        let dir = std::env::temp_dir().join(format!("pf-carded-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("film.html");
+        let film = |boxes: &str| format!("<film width=\"540\" height=\"960\" fps=\"30\">\n<scene duration=\"2.5s\" style=\"padding: 0px\">\n<world light=\"soft\" camera=\"0 2 8\" look=\"0 2 0\" background=\"#a98f74\" style=\"position: absolute; inset: 0px\">\n{boxes}<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n</world>\n<h1 style=\"position: absolute; left: 30px; top: 90px; width: 480px; margin: 0px; font-size: 64px; color: #fdf6e3; text-shadow: 0 0 12px #1b2a1a\">A shelf for all</h1>\n</scene>\n</film>\n");
+        let boxes: String = (0..14).flat_map(|i| (0..16).map(move |j| (i, j))).map(|(i, j)| format!("<mesh shape=\"box\" size=\"0.22 0.2 0.2\" pos=\"{:.2} {:.2} 0\" color=\"{}\"/>\n", i as f64 * 0.36 - 2.3, j as f64 * 0.33 + 0.2, ["#c8714a", "#2f7d4a", "#3b6ea5", "#e0d5c0"][(i * 3 + j) % 4])).collect();
+        let (calm, busy) = (film(""), film(&boxes));
+        assert_eq!(carded(calm.clone(), &path), calm);
+        let done = carded(busy.clone(), &path);
+        assert!(done != busy && done.contains("border-radius: 0.2em; background: #1b2a1a"), "{done}");
+        assert_eq!(carded(done.clone(), &path), done);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_film_says_before_its_first_picture_which_shader_draws_it_and_both_draw_the_same() {
         let film = |inside: &str| {
             let src = format!(r##"<film width="320" height="180" fps="30"><scene duration="1s" style="padding:0px">{inside}</scene></film>"##);
