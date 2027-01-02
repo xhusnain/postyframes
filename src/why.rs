@@ -749,7 +749,7 @@ impl<'a> Case<'a> {
                     say("words", format!("x {:.0} to {:.0}, y {:.0} to {:.0}, {:.2}–{:.2} s", r.x0, r.x1, r.y0, r.y1, l.from, l.to));
                 }
             }
-            ("dead-time" | "calm" | "flicker" | "hard-cut" | "many-changes" | "double-words" | "only-fades" | "opens-empty" | "drawing-still" | "blank" | "frame-zero" | "first-frame" | "frozen-start" | "slow-start" | "sparse" | "small" | "hollow" | "lopsided" | "empty" | "full-ending", _) => {
+            ("dead-time" | "calm" | "flicker" | "hard-cut" | "many-changes" | "double-words" | "only-fades" | "opens-empty" | "drawing-still" | "blank" | "frame-zero" | "first-frame" | "frozen-start" | "slow-start" | "sparse" | "small" | "hollow" | "lopsided" | "empty" | "full-ending" | "late-close", _) => {
                 if let Some(i) = src.find(&format!("#{}", self.p.place)).first().or(src.find(&self.p.place).first()) {
                     say("scene", format!("{}  ({})", src.text(src.tags[*i].file, src.tags[*i].open.clone()).chars().take(150).collect::<String>(), src.spot(*i)));
                 }
@@ -1678,7 +1678,7 @@ fn decide(a: &Answer) -> &'static str {
         "flicker" => "a change at most three times a second, or two tones that are closer to each other",
         "dead-time" | "calm" | "drawing-still" | "only-fades" => "what happens in this time: a movement that shows the subject at work, or a shorter scene",
         "first-frame" | "frozen-start" | "frame-zero" | "opens-empty" | "slow-start" | "blank" => "what is seen first: put the main thing of the film there from the first frame",
-        "hard-cut" | "many-changes" | "double-words" | "full-ending" | "flash" => "how the scenes are joined: what carries over from one to the next",
+        "hard-cut" | "many-changes" | "double-words" | "full-ending" | "late-close" | "flash" => "how the scenes are joined: what carries over from one to the next",
         "sound" | "sound-clip" | "sound-cut" | "sound-late" | "sound-masked" | "sound-loud" | "sound-words" | "voice-under" | "over-music" | "loop-sound" => "how it should sound: check names the volume or the time to write, and postyframes hear tells whether it worked",
         "voice-away" => "none about the picture: fetch the voice, then check again",
         "clear-lost" => "none about the picture: install a full build of ffmpeg, then check again",

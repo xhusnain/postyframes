@@ -9766,6 +9766,33 @@ fn promises_are_kept_or_broken_with_numbers() {
 }
 
 #[test]
+fn a_3d_draft_lets_the_person_of_the_brief_walk_sit_and_ride() {
+    let d = temp("walkon");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    let drafted = |seen: &str| {
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Crumb Lane\n- **Shape:** Square (1080x1080). **Length:** 10 seconds.\n- **On-screen words, in order:** \"Fresh every morning\" / \"Crumb Lane\"\n- **Mood:** Warm\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let _ = std::fs::remove_file(&f);
+        let (code, said) = run(&["start", b.to_str().unwrap(), "--film", "1", "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        (said, std::fs::read_to_string(&f).unwrap())
+    };
+    let (said, film) = drafted("A red bicycle stands in front of a small house. A baker walks up to the bicycle and sits down on it. Then the bicycle rides off to the right.");
+    assert!(said.contains("The baker is a <person>: sits down on #bicycle") && film.contains("<person id=\"baker\" goes=\"") && film.contains(", sit #bicycle at "), "{said}\n{film}");
+    assert!(film.lines().filter(|l| l.contains("<shot ")).all(|l| l.contains("baker")) && film.contains("<expect what=\"#baker\""), "{film}");
+    assert!(film.contains("ride=\"") && film.lines().filter(|l| l.contains("<shot ")).count() > 2, "{film}");
+    let check = run(&["check", f.to_str().unwrap()]).1;
+    assert!(check.contains(" 0 errors") && !check.contains("broken"), "{check}");
+    let (said, film) = drafted("A gift box stands on the floor beside a tree. A small figure walks to the box and climbs onto it.");
+    assert!(said.contains("The figure is a <person>: gets onto #gift") && film.contains("#gift at ") && !film.contains("cardboard-box"), "{said}\n{film}");
+    let (_, film) = drafted("A lamp stands in front of a small house. The lamp turns on.");
+    let house = film.lines().find(|l| l.contains("id=\"house\"")).and_then(|l| l.split("pos=\"").nth(1)?.split('"').next()?.split(' ').next_back()?.parse::<f64>().ok()).unwrap();
+    assert!(house < 0.0, "{film}");
+    let (said, film) = drafted("A cup slides in and stops beside a lamp. The lamp turns on.");
+    assert!(!said.contains("<person>") && !film.contains("<person"), "{said}\n{film}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn start_writes_causes_and_promises_that_hold() {
     let d = temp("startcause");
     let b = d.join("brief.md");
@@ -23968,6 +23995,33 @@ fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_t
 }
 
 #[test]
+fn a_name_that_comes_too_late_to_be_read_is_named() {
+    let d = temp("closing");
+    let f = d.join("f.html");
+    let see = |dur: &str, body: &str| {
+        std::fs::write(&f, format!(r##"<film width="1000" height="1000"><style>h1, p {{ position: absolute; margin: 0; left: 100px; width: 800px; color: #fff; line-height: 1 }} h1 {{ top: 300px; font-size: 110px }} p {{ top: 600px; font-size: 50px }} .o {{ position: absolute; left: 300px; top: 700px; width: 400px; height: 200px; background: #e83 }}</style><scene duration="{dur}" camera="1.06" style="background: #123"><div class="o"></div>{body}</scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let name = |at: &str| format!(r#"<h1 style="animation: rise 0.4s both {at}">Brinkberry Soda</h1>"#);
+    let late = see("8s", &name("7.1s"));
+    assert!(late.contains("late-close") && late.contains("earlier"), "{late}");
+    for (dur, body) in [
+        ("8s", name("6s")),
+        ("3s", name("2.1s")),
+        ("8s", name("1s") + r#"<p style="animation: rise 0.3s both 7.2s">Out now</p>"#),
+        ("8s", r#"<h1 at="7s" until="7.6s">Brinkberry Soda</h1>"#.to_string()),
+        ("8s", r#"<h1 at="7.2s">2027</h1>"#.to_string()),
+    ] {
+        let told = see(dur, &body);
+        assert!(!told.contains("late-close"), "{body}\n{told}");
+    }
+    std::fs::write(&f, r#"<film width="1000" height="1000"><style>h1 { position: absolute; margin: 0; left: 100px; top: 300px; width: 800px; color: #fff; font-size: 110px }</style><scene duration="5s" style="background: #123"><h1>Brinkberry Soda</h1></scene><scene duration="0.8s" style="background: #321"><h1>Brinkberry Soda</h1></scene></film>"#).unwrap();
+    let told = run(&["check", f.to_str().unwrap()]).1;
+    assert!(!told.contains("late-close"), "{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn the_curve_example_in_the_guide_is_ready_to_copy() {
     let guide = include_str!("../GUIDE.md");
     let example = guide.split("`<curve>` draws one line from formulas").nth(1).unwrap().split("```html").nth(1).unwrap().split("```").next().unwrap();
@@ -24031,4 +24085,46 @@ fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip(
     green(&card, &[(160, 90), (5, 90), (280, 90)]);
     let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
     assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
+}
+
+#[test]
+fn the_flat_examples_and_templates_close_early_enough() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut films = vec![];
+    let mut folders = vec![root.join("examples"), root.join("templates")];
+    while let Some(folder) = folders.pop() {
+        for e in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if e.is_dir() {
+                folders.push(e);
+            } else if e.extension().is_some_and(|x| x == "html") && std::fs::read_to_string(&e).is_ok_and(|s| s.contains("<film") && !s.contains("<world")) {
+                films.push(e);
+            }
+        }
+    }
+    assert!(films.len() > 20, "{}", films.len());
+    for f in films {
+        let told = run(&["check", f.to_str().unwrap()]).1;
+        assert!(!told.contains("late-close"), "{}\n{told}", f.display());
+    }
+}
+
+#[test]
+fn a_moving_camera_of_a_brief_is_not_a_thing_in_the_film() {
+    let d = temp("moving-camera");
+    let draft = |seen: &str| {
+        let brief = d.join("b.md");
+        std::fs::write(&brief, format!("# Brief\n\n## 1. Copperkettle Tea\n- **Shape:** Tall (1080x1920). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Cold morning?\" / \"Copperkettle Tea\"\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let out = d.join("f.html");
+        let _ = std::fs::remove_file(&out);
+        let (code, told) = run(&["start", brief.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{told}");
+        std::fs::read_to_string(out).unwrap()
+    };
+    let moving = draft("A real 3D scene with a moving camera. A copper kettle on a table pours into a mug.");
+    assert!(moving.contains("name=\"kettle\"") && !moving.contains("name=\"camera\""), "{moving}");
+    let toy = draft("A real 3D scene. A toy camera stands next to a copper kettle on a table.");
+    assert!(toy.contains("name=\"camera\""), "{toy}");
+    let single = draft("A real 3D scene. A single camera stands on a table beside a mug.");
+    assert!(single.contains("name=\"camera\""), "{single}");
+    let _ = std::fs::remove_dir_all(d);
 }
