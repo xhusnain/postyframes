@@ -137,6 +137,7 @@ mod using;
 mod tidy;
 mod reuse;
 mod stretch;
+mod thin;
 mod tint;
 mod sets;
 mod spot;

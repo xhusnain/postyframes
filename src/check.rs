@@ -437,6 +437,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     let mut out: Vec<Problem> = film.notes.clone();
     out.extend(crate::judge::check(film));
     out.extend(crate::lensed::told(film));
+    out.extend(crate::thin::find(film));
     let mut hits: BTreeMap<(u8, Id, Id), Seen> = BTreeMap::new();
     let mut shown: BTreeMap<Id, (f64, f64, f64, f64, usize)> = BTreeMap::new();
     let mut raised: BTreeMap<Id, (f64, String, Option<&str>)> = BTreeMap::new();
