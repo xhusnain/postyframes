@@ -238,15 +238,13 @@ fn pores(q: vec3f, b: f32) -> f32 {
 fn crease(q: vec3f, b: f32) -> f32 {
     let k = fine(b, 18.0);
     if (k <= 0.0) { return 0.0; }
-    let h = hide(q);
-    let bend = noise(h * 0.028 + 9.3) * 13.0;
-    return noise((h + vec3f(0.0, bend, -bend)) * vec3f(0.05, 0.24, 0.24)) * k;
+    return noise(hide(q) * 0.13 + 9.3) * k;
 }
 
 fn cracks(q: vec3f) -> f32 {
     let h = hide(q);
-    let calm = noise(h * 0.11 + 3.7);
-    let p = h * vec3f(0.66, 1.1, 1.1) + calm * vec3f(1.2, -2.0, 2.0);
+    let calm = noise(h * 0.045 + 3.7);
+    let p = h * vec3f(0.8, 0.95, 0.95) + noise(h * 0.31 + 1.9) * vec3f(0.5, -0.6, 0.6);
     let b = floor(p);
     let f = p - b;
     let i = vec3i(b);
@@ -260,7 +258,7 @@ fn cracks(q: vec3f) -> f32 {
         two = min(two, max(e, one));
         one = min(one, e);
     }
-    return 1.0 - (1.0 - ease(-0.04, 0.4, sqrt(two) - sqrt(one))) * (0.68 + 0.32 * ease(-0.5, 0.4, calm));
+    return 1.0 - (1.0 - ease(-0.1, 0.62, sqrt(two) - sqrt(one))) * (0.45 + 0.55 * ease(-0.45, 0.45, calm));
 }
 
 fn scratched(along: u32, n: vec3f) -> u32 {
@@ -342,7 +340,7 @@ fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
             let k = fine(b, 76.0);
             var fold = 0.0;
             if (k > 0.0) { fold = (cracks(q) - 0.86) * k; }
-            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, b) * 0.07);
+            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.1 + fold * 0.34 + crease(q, b) * 0.05);
         }
         case 10u: {
             let h = 0.51 + (stitch(q, n) - 0.51) * fine(b, 36.0);
@@ -432,8 +430,8 @@ fn high(who: u32, p: vec3f, n: vec3f, blur: f32) -> f32 {
         case 20u: {
             let k = fine(b, 140.0);
             var fold = 0.0;
-            if (k > 0.0) { fold = cracks(q) * k * 0.0042; }
-            return fold + crease(q, b) * 0.009;
+            if (k > 0.0) { fold = cracks(q) * k * 0.0044; }
+            return fold + crease(q, b) * 0.0032;
         }
         case 19u: {
             let u = weave(q, n);
@@ -1227,10 +1225,11 @@ fn shade(id: u32, k: vec3f) -> Shaded {
         }
         n = unit(n - (t1 * s1 + t2 * s2));
         let filmed = has(s.flags, FILMED);
-        if (things[who].skin == 11u || (filmed && (things[who].skin == 8u || things[who].skin == 10u || things[who].skin == 19u))) {
+        if (things[who].skin == 11u || (filmed && (things[who].skin == 8u || things[who].skin == 10u || things[who].skin == 17u || things[who].skin == 19u))) {
             let r = 1.0 - min(abs(dot(n, view)), 1.0);
             var kind = vec3f(0.5, 1.9, 0.05);
             if (filmed) { kind = select(vec3f(0.9, 0.7, 0.05), vec3f(0.36, 3.1, 0.1), things[who].skin == 11u); }
+            if (things[who].skin == 17u) { kind = vec3f(0.95, 0.5, 0.03); }
             base = clamp(base * (kind.x + kind.y * r * r) + kind.z * r * r, vec3f(0.0), vec3f(1.0));
         }
         if (things[who].skin == 13u) {

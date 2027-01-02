@@ -103,7 +103,7 @@ pub fn tris_into(world: &World, job: &Job, first: &[u32], p: Parts, mut put: imp
         *to += 1;
         let l = job.lits.at(s, job.extra, &moved);
         let many = world.things[s.who as usize].mesh.mats.len() as u32 - 1;
-        put(at, GTri { scr: s.scr, p: l.p, n: l.n, rest: l.rest, uv: l.uv, area: s.area, who: s.who, mat: live[s.who as usize].filter(|_| (s.mat as u32).min(many) == 0).map_or(first[s.who as usize] + (s.mat as u32).min(many), |k| k | WORN) | (s.mat as u32).min(255) << 24 });
+        put(at, GTri { scr: s.scr, p: l.p, n: l.n, rest: world.things[s.who as usize].surface.as_ref().map_or(l.rest, |x| x.rest(l.rest)), uv: l.uv, area: s.area, who: s.who, mat: live[s.who as usize].filter(|_| (s.mat as u32).min(many) == 0).map_or(first[s.who as usize] + (s.mat as u32).min(many), |k| k | WORN) | (s.mat as u32).min(255) << 24 });
     }
 }
 

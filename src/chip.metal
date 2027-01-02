@@ -172,15 +172,13 @@ static float grain(float3 q, float b) {
 static float crease(float3 q, float b) {
     float k = fine(b, 18.0f);
     if (k <= 0.0f) return 0.0f;
-    float3 h = hide(q);
-    float bend = noise(h * 0.028f + 9.3f) * 13.0f;
-    return noise((h + float3(0.0f, bend, -bend)) * float3(0.05f, 0.24f, 0.24f)) * k;
+    return noise(hide(q) * 0.13f + 9.3f) * k;
 }
 
 static float cracks(float3 q) {
     float3 h = hide(q);
-    float calm = noise(h * 0.11f + 3.7f);
-    float3 p = h * float3(0.66f, 1.1f, 1.1f) + calm * float3(1.2f, -2.0f, 2.0f);
+    float calm = noise(h * 0.045f + 3.7f);
+    float3 p = h * float3(0.8f, 0.95f, 0.95f) + noise(h * 0.31f + 1.9f) * float3(0.5f, -0.6f, 0.6f);
     float3 b = floor(p), f = p - b;
     int3 i = int3(b);
     float one = 9.0f, two = 9.0f;
@@ -191,7 +189,7 @@ static float cracks(float3 q) {
         two = min(two, max(e, one));
         one = min(one, e);
     }
-    return 1.0f - (1.0f - smooth(-0.04f, 0.4f, fast::sqrt(two) - fast::sqrt(one))) * (0.68f + 0.32f * smooth(-0.5f, 0.4f, calm));
+    return 1.0f - (1.0f - smooth(-0.1f, 0.62f, fast::sqrt(two) - fast::sqrt(one))) * (0.45f + 0.55f * smooth(-0.45f, 0.45f, calm));
 }
 
 static uint scratched(uint along, float3 n) {
@@ -265,7 +263,7 @@ static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
         case 20: {
             float k = fine(b, 76.0f);
             float fold = k > 0.0f ? (cracks(q) - 0.86f) * k : 0.0f;
-            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.1f + fold * 0.5f + crease(q, b) * 0.07f);
+            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.1f + fold * 0.34f + crease(q, b) * 0.05f);
         }
         case 10: {
             float h = 0.51f + (stitch(q, n) - 0.51f) * fine(b, 36.0f);
@@ -341,7 +339,7 @@ static float high(const device Thing &th, float3 p, float3 n, float blur) {
         case 7: return hair(float3(q.x * 38.0f, q.y * 8.0f, q.z * 38.0f), b, 38.0f) * 0.012f;
         case 20: {
             float k = fine(b, 140.0f);
-            return (k > 0.0f ? cracks(q) * k * 0.0042f : 0.0f) + crease(q, b) * 0.009f;
+            return (k > 0.0f ? cracks(q) * k * 0.0044f : 0.0f) + crease(q, b) * 0.0032f;
         }
         case 19: {
             float2 u = abs(n.y) > 0.7f ? q.xz : float2(q.x + q.z, q.y);
@@ -955,9 +953,9 @@ static Shaded shade(thread const Kit &kit, uint id, float3 k) {
         }
         n = unit(n - (t1 * s1 + t2 * s2));
         bool filmed = s.flags & FILMED;
-        if (th.skin == 11 || (filmed && (th.skin == 8 || th.skin == 10 || th.skin == 19))) {
+        if (th.skin == 11 || (filmed && (th.skin == 8 || th.skin == 10 || th.skin == 17 || th.skin == 19))) {
             float r = 1.0f - min(abs(dot(n, view)), 1.0f);
-            float3 kind = !filmed ? float3(0.5f, 1.9f, 0.05f) : th.skin == 11 ? float3(0.36f, 3.1f, 0.1f) : float3(0.9f, 0.7f, 0.05f);
+            float3 kind = !filmed ? float3(0.5f, 1.9f, 0.05f) : th.skin == 11 ? float3(0.36f, 3.1f, 0.1f) : th.skin == 17 ? float3(0.95f, 0.5f, 0.03f) : float3(0.9f, 0.7f, 0.05f);
             base = clamp(base * (kind.x + kind.y * r * r) + kind.z * r * r, 0.0f, 1.0f);
         }
         if (th.skin == 13) {

@@ -9076,6 +9076,32 @@ fn filmed_leather_cloth_and_round_metal_look_worked_and_plain_ones_stay() {
 }
 
 #[test]
+fn filmed_leather_has_grain_without_ripples_and_rubber_a_soft_light_at_its_edge() {
+    let d = temp("hide-and-tyre");
+    let draw = |name: &str, view: &str, body: &str| {
+        let (f, png) = (d.join(format!("{name}.html")), d.join(format!("{name}.png")));
+        std::fs::write(&f, format!(r##"<film width="700" height="700" fps="10"><scene duration="1s"><world light="product" finish="filmed" fov="26" {view} look="0 0 0" style="position:absolute; inset:0px">{body}</world></scene></film>"##)).unwrap();
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(&png).unwrap().to_luma8()
+    };
+    let hide = draw("hide", r#"camera="0 5 2.4""#, r##"<mesh shape="box" size="4 0.4 4" color="#9a5a34" surface="leather"/>"##);
+    let at = |x: u32, y: u32| hide.get_pixel(x, y)[0] as f64;
+    let block = |i: u32, j: u32| (0..100).map(|k| at(150 + i * 10 + k % 10, 150 + j * 10 + k / 10)).sum::<f64>() / 100.0;
+    let swell = (0..39).flat_map(|i| (0..39).map(move |j| (i, j))).map(|(i, j)| (block(i, j) - block(i + 1, j)).abs() + (block(i, j) - block(i, j + 1)).abs()).sum::<f64>() / 39.0 / 39.0;
+    let fine = (150..549).flat_map(|x| (150..549).map(move |y| (x, y))).map(|(x, y)| (at(x, y) - at(x + 1, y)).abs()).sum::<f64>() / 399.0 / 399.0;
+    assert!(swell < 4.8 && fine > 2.5, "ripples {swell}, grain {fine}");
+    let rim = |name: &str, more: &str| {
+        let p = draw(name, r#"camera="0 0 6""#, &format!(r##"<mesh shape="sphere" size="2" color="#1d1e21" shine="0.16" {more}/>"##));
+        let left = (0..350).find(|x| p.get_pixel(*x, 350)[0] < 120).unwrap();
+        (330..370).flat_map(|y| (left + 4..left + 12).map(move |x| (x, y))).map(|(x, y)| p.get_pixel(x, y)[0] as f64).sum::<f64>() / 320.0
+    };
+    let (rubber, plain) = (rim("rubber", r#"surface="rubber""#), rim("plain", ""));
+    assert!(rubber > plain * 1.08, "{rubber} {plain}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn filmed_leather_has_no_lone_bright_specks_where_it_turns_away() {
     let d = temp("grains");
     let (f, png) = (d.join("hide.html"), d.join("hide.png"));
@@ -9148,6 +9174,7 @@ fn the_graphics_chip_and_the_processor_draw_the_same_picture() {
         ("real-glass", r#"light="soft""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d2c4"/><mesh shape="box" size="0.6 2 0.6" pos="-0.6 1 -1.4" color="#e4572e"/><mesh shape="sphere" size="1.4" pos="0 0.7 0" color="#ffffff" glass/>"##.to_string()),
         ("filmed", r#"light="product""#, r##"<mesh shape="plane" size="30 1 30" color="#d9d6d0"/><mesh shape="box" size="1.2 0.8 0.8" pos="-1.3 0.4 0" color="#c99a62" surface="wood"/><mesh shape="sphere" size="1" pos="0 0.5 0" color="#efece6" surface="marble"/><mesh shape="sphere" size="0.8" pos="1.1 0.4 0" color="#222224" surface="rubber"/><mesh shape="sphere" size="0.6" pos="0.6 0.3 1.2" color="#dca184" surface="skin"/><mesh shape="cylinder" size="0.7 0.9 0.7" pos="-0.7 0.45 1.2" color="#c9ccd2" metal="1" surface="brushed"/>"##.to_string()),
         ("cloth", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.2 0.9 0.9" pos="-1.4 0.45 0" round="0.12" color="#8a4b2a" surface="leather"/><mesh shape="box" size="1.2 0.9 0.9" pos="0 0.45 0" round="0.12" color="#cfc3ae" surface="fabric"/><mesh shape="cylinder" size="1.1 0.8 1.1" pos="1.4 0.4 0" color="#8d9094" metal="1" surface="brushed"/><mesh shape="box" size="1 0.5 0.6" pos="-0.7 0.25 1.4" color="#a9713f" surface="wood"/><mesh shape="sphere" size="0.6" pos="0.7 0.3 1.4" color="#d9a07e" surface="skin"/>"##.to_string()),
+        ("wool", r#"light="product" finish="filmed""#, r##"<mesh shape="box" size="1.5 0.6 1.2" pos="-0.8 0.3 0" turn="0 24 0" round="0.24" color="#3f6a78" surface="knit"/><mesh shape="sphere" size="1.1" pos="0.9 0.55 0.2" color="#c9574a" surface="knit"/><mesh shape="torus" size="1" pos="0.2 0.15 1.5" color="#1d1e21" surface="rubber"/>"##.to_string()),
         ("points", r#"light="night" aa="3""#, r##"<mesh shape="sphere" size="1.1" pos="-1 0.9 0" color="#ffb040" glow/><mesh shape="torus" size="1.2" pos="0.9 0.8 0" turn="70 20 0" color="#d8b040" metal="1" shine="0.8"/><mesh shape="box" size="4 0.2 2" pos="0 0.1 0" color="#4a5a48" surface="grass"/>"##.to_string()),
         ("points-glass", r#"light="day" aa="3""#, format!(r##"{ground}<mesh shape="sphere" size="0.5" pos="-0.9 1.9 0" color="#ffb040" glow/><mesh shape="sphere" size="1.4" pos="0.3 0.9 0.4" color="#cfe8ff" opacity="0.3" shine="0.95"/>"##)),
         ("soft-glow", r#"light="studio""#, r##"<mesh shape="sphere" size="2.4 2.4 0.1" pos="0 0.9 -0.5" color="#ffc440" glow="soft" opacity="0.8"/><mesh shape="sphere" size="2" pos="0 0.9 0" color="#e89b1c" shine="1" opacity="0.25"/><mesh shape="box" size="0.3 0.8 0.2" pos="0 0.9 0" color="#2a1206"/>"##.to_string()),
