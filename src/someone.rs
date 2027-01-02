@@ -12,6 +12,7 @@ pub fn told() -> String {
 }
 
 struct Make<'a> {
+    fine: bool,
     size: f32,
     out: &'a mut String,
 }
@@ -40,7 +41,11 @@ impl Make<'_> {
                 self.part("sphere", [0.27, 0.17, 0.235], [0.0, 0.69, 0.006], hair, " shine=\"0.12\"");
             }
             _ => {
-                self.part("sphere", [0.345, 0.33, 0.335], [0.0, 0.879, -0.036], hair, soft);
+                if self.fine {
+                    self.fringe(hair, soft);
+                } else {
+                    self.part("sphere", [0.345, 0.33, 0.335], [0.0, 0.879, -0.036], hair, soft);
+                }
                 match look {
                     "long" => {
                         self.part("capsule", [0.3, 0.37, 0.15], [0.0, 0.745, -0.095], hair, soft);
@@ -53,9 +58,28 @@ impl Make<'_> {
         }
     }
 
+    fn fringe(&mut self, hair: &str, soft: &str) {
+        self.part("sphere", [0.332, 0.318, 0.318], [0.0, 0.888, -0.034], hair, soft);
+        self.part("sphere", [0.29, 0.21, 0.2], [0.0, 0.815, -0.062], hair, soft);
+        for (round, up, wide, long, tilt) in [(-78.0f32, 20.0f32, 0.06, 0.1, 6.0), (-52.0, 42.0, 0.09, 0.085, 24.0), (-26.0, 47.0, 0.1, 0.09, 30.0), (2.0, 48.0, 0.1, 0.085, 26.0), (29.0, 50.0, 0.095, 0.075, 12.0), (55.0, 43.0, 0.085, 0.08, -18.0), (78.0, 20.0, 0.06, 0.1, -6.0)] {
+            let ((s, c), (high, out)) = (round.to_radians().sin_cos(), up.to_radians().sin_cos());
+            let at = [s * out * 0.15, 0.85 + high * 0.1525, c * out * 0.1425];
+            self.part("sphere", [wide, long, 0.042], at, hair, &format!("{soft} turn=\"{:.1} {round} {tilt}\"", -up * 0.9));
+        }
+    }
+
+    fn skin_at(&self, x: f32, y: f32) -> f32 {
+        0.1425 * (1.0 - (x / 0.15).powi(2) - ((y - 0.85) / 0.1525).powi(2)).max(0.0).sqrt()
+    }
+
     fn face(&mut self, face: &str, beard: bool) -> Result<(), String> {
         let blink = "scale=\"1 {abs(sin(t*0.83 + 0.7)) < 0.05 ? 0.12 : 1} 1\"";
-        for x in [-0.052, 0.052] {
+        let fine = self.fine;
+        for x in [-0.052, 0.052].into_iter().filter(|_| fine) {
+            let z = self.skin_at(x, 0.84);
+            self.part("sphere", [0.032, 0.047, 0.01], [x, 0.84, z], "#1d1a20", &format!(" shine=\"0.9\" turn=\"0 {:.1} 0\" {blink}", x * 400.0));
+        }
+        for x in [-0.052, 0.052].into_iter().filter(|_| !fine) {
             self.part("sphere", [0.031, 0.046, 0.018], [x, 0.84, 0.1385], "#1d1a20", &format!(" shine=\"0.9\" {blink}"));
         }
         let steps = said(face)?;
@@ -69,10 +93,10 @@ impl Make<'_> {
                 return Err(format!("face=\"{}\" needs its time, like {} at 2s: only the first face is there from the start", s.deed, s.name));
             }
             let when = from.map_or(String::new(), |t| format!(" from=\"{t}s\"")) + &to.map_or(String::new(), |t| format!(" to=\"{t}s\""));
-            let (ink, z) = if beard { ("#f4ece6", 0.153) } else { ("#7a2a2a", 0.1385) };
+            let (ink, z) = if beard { ("#f4ece6", 0.153) } else { ("#7a2a2a", if self.fine { self.skin_at(0.0, 0.772) + 0.002 } else { 0.1385 }) };
             match s.name {
                 "smile" => {
-                    let at = |x: f32, y: f32| format!("{:.4} {:.4} {:.4}", x * self.size, y * self.size, (z - x * x * 4.0) * self.size);
+                    let at = |x: f32, y: f32| format!("{:.4} {:.4} {:.4}", x * self.size, y * self.size, if self.fine && !beard { self.skin_at(x, y) + 0.001 } else { z - x * x * 4.0 } * self.size);
                     *self.out += &format!("<mesh shape=\"pipe\" path=\"{}, {}, {}, {}, {}\" tube=\"{:.4}\" color=\"{ink}\"{when}></mesh>", at(-0.04, 0.787), at(-0.022, 0.773), at(0.0, 0.768), at(0.022, 0.773), at(0.04, 0.787), 0.0052 * self.size);
                 }
                 "wow" => self.part("sphere", [0.05, 0.066, 0.02], [0.0, 0.768, z - 0.007], ink, &when),
@@ -124,7 +148,7 @@ fn made(own: &std::collections::HashMap<&str, &str>, n: usize) -> Result<String,
     out += &format!("<group{outer}><group id=\"{id}\" pos=\"{}\" turn=\"{}\"{goes}>", text("pos", "0 0 0"), text("turn", "0 0 0"));
     let hip = 0.4 * tall;
     out += &format!("<group id=\"{id}-body\" pos=\"0 {hip:.4} 0\" turn=\"{}\"><group pos=\"0 {:.4} 0\">", text("lean", "0 0 0"), -hip);
-    let mut m = Make { size: tall, out: &mut out };
+    let mut m = Make { fine: !goes.is_empty(), size: tall, out: &mut out };
     *m.out += &format!("<mesh shape=\"lathe\" profile=\"{TORSO}\" size=\"{tall}\" scale=\"1 1 0.78\" color=\"{top}\" shine=\"0.12\"></mesh>");
     m.part("sphere", [0.235, 0.15, 0.185], [0.0, 0.395, 0.0], &legs, " shine=\"0.12\"");
     m.part("cylinder", [0.075, 0.08, 0.075], [0.0, 0.715, 0.0], &skin, "");

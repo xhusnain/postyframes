@@ -3936,8 +3936,8 @@ fn a_person_walks_steps_onto_things_and_sits_with_feet_and_hands_in_place() {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_postyframes")).arg("check").arg(&f).output().unwrap();
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
     };
-    let way = "-2 0 0, #low at 0.2s for 0.8s, #high at 1.4s for 0.8s, sit #bike at 4.5s for 1s";
-    let asks = r##"<expect what="#ana-right-leg" touches="#low" at="1.2s"/><expect what="#ana-left-leg" touches="#low" at="1.2s"/><expect what="#ana-right-leg" touches="#high" at="2.6s"/><expect what="#ana-left-leg" touches="#high" at="4.2s"/><expect what="#ana-body" touches="#bike" at="6s"/><expect what="#ana-right-leg" touches="#bike-crank" at="6s"/><expect what="#ana-left-leg" touches="#bike-crank" at="6s"/><expect what="#ana-right-arm" touches="#bike-front" at="6s"/><expect what="#ana-left-arm" touches="#bike-front" at="6s"/>"##;
+    let way = "-2 0 0, #low at 0.2s for 0.8s, #high at 1.4s for 0.8s, sit #bike at 4.2s for 1.6s";
+    let asks = r##"<expect what="#ana-right-leg" touches="#low" at="1.2s"/><expect what="#ana-left-leg" touches="#low" at="1.2s"/><expect what="#ana-right-leg" touches="#high" at="2.6s"/><expect what="#ana-left-leg" touches="#high" at="4.1s"/><expect what="#ana-body" touches="#bike" at="6s"/><expect what="#ana-right-leg" touches="#bike-crank" at="6s"/><expect what="#ana-left-leg" touches="#bike-crank" at="6s"/><expect what="#ana-right-arm" touches="#bike-front" at="6s"/><expect what="#ana-left-arm" touches="#bike-front" at="6s"/>"##;
     let all = run("all", film(way, "").replace("PLEDGES", asks));
     assert!(all.contains("Promises: 9 of 9 kept"), "{all}");
     for (name, goes, more, says) in [

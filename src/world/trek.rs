@@ -55,6 +55,7 @@ struct Stop {
     grips: Option<[Hook; 2]>,
     front: f32,
     floor: f32,
+    beside: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -185,7 +186,7 @@ impl World {
     }
 
     fn stop_of(&self, me: &str, s: &Said, long: f64, seen: f64) -> Result<Stop, String> {
-        let base = |place: Hook, floor: f32| Stop { at: s.at, long, sits: s.sits, place, feet: None, grips: None, front: 0.0, floor };
+        let base = |place: Hook, floor: f32| Stop { at: s.at, long, sits: s.sits, place, feet: None, grips: None, front: 0.0, floor, beside: 0.0 };
         let id = match &s.to {
             Goal::At(p) => return Ok(base(Hook { thing: None, chain: vec![], at: *p }, 0.0)),
             Goal::On(id) => id,
@@ -225,7 +226,7 @@ impl World {
 
     fn stands_at(&self, s: &Stop, t: f64, tall: f32, yaw: f32) -> Pose {
         let p = self.hooked(&s.place, t);
-        let yaw = if s.sits { self.front_of(s, t) } else { yaw };
+        let yaw = if s.sits || s.beside != 0.0 { self.front_of(s, t) } else { yaw };
         let side = |k: usize| if k == 0 { -FOOT[0] } else { FOOT[0] };
         if !s.sits {
             let feet = [0, 1].map(|k| add(p, turn(yaw, [side(k) * tall, FOOT[1] * tall, 0.0])));
@@ -274,6 +275,28 @@ impl World {
         Pose { at, yaw, feet, seated, lift: 0.0, swing: beat }
     }
 
+    fn mounts(&self, a: &Pose, b: &Pose, u: f32, tall: f32, side: f32) -> Pose {
+        let near = usize::from(side < 0.0);
+        let mut at = mix(a.at, b.at, soft(part(u, 0.22, 0.85)));
+        at[1] += 0.05 * tall * arc(part(u, 0.22, 1.0));
+        let mut feet = a.feet;
+        for (k, foot) in feet.iter_mut().enumerate() {
+            let v = if k == near { part(u, 0.0, 0.34) } else { part(u, 0.3, 0.95) };
+            *foot = mix(a.feet[k], b.feet[k], soft(v));
+            let over = if k == near { [0.0, 0.05 * tall, 0.0] } else { add(turn(b.yaw, [0.0, 0.0, -0.26 * tall]), [0.0, 0.42 * tall, 0.0]) };
+            *foot = add(*foot, mul(over, arc(v)));
+        }
+        Pose { at, yaw: toward(a.yaw, b.yaw, soft(u * 3.0)), feet, seated: soft(part(u, 0.3, 0.9)), lift: 0.0, swing: 0.0 }
+    }
+
+    fn beside(&self, s: &Stop, from: V3) -> Option<Stop> {
+        s.grips.as_ref()?;
+        let here = |at: V3| Hook { thing: s.place.thing, chain: s.place.chain.clone(), at };
+        let to = self.unhooked(s.place.thing, &s.place.chain, s.at, from);
+        let side = if to[2] < -0.05 { -1.0 } else { 1.0 };
+        Some(Stop { at: s.at, long: 0.1, sits: false, place: here([s.place.at[0] + 0.1, 0.0, side * 0.52]), feet: None, grips: None, front: s.front, floor: s.floor, beside: side })
+    }
+
     fn trek(&self, goes: &Goes, own: &[Num], t: f64, stops: &[Stop]) -> Pose {
         let tall = goes.tall;
         let given = goes.turns.then(|| own[1].at(t));
@@ -290,6 +313,9 @@ impl World {
         let s = &stops[now];
         let u = ((t - s.at) / s.long) as f32;
         let (a, b) = (self.stands_at(&stops[now - 1], t, tall, faces(now - 1)), self.stands_at(s, t, tall, faces(now)));
+        if stops[now - 1].beside != 0.0 && s.sits {
+            return self.mounts(&a, &b, u, tall, stops[now - 1].beside);
+        }
         self.between(&a, &b, u, tall, self.strides_of(&stops[now - 1], s, tall), s.grips.is_some() || stops[now - 1].grips.is_some(), given.is_none().then(|| way(now)))
     }
 
@@ -301,6 +327,10 @@ impl World {
             (far, rise) if far <= 0.55 && rise.abs() <= 0.34 => 1,
             _ => 0,
         }
+    }
+
+    fn pace(&self, strides: usize, tall: f32) -> f64 {
+        (tall as f64 / 1.75).sqrt() * match strides { 0 => 0.6, 1 => 0.75, n => 0.36 * (n + 1) as f64 }
     }
 
     pub(super) fn treks(&mut self, film: f64) -> Result<(), String> {
@@ -315,11 +345,20 @@ impl World {
                     (_, None) => 0.0,
                     (Some(l), _) => l,
                     (None, Some(last)) => {
-                        let pace = (goes.tall as f64 / 1.75).sqrt();
-                        pace * match self.strides_of(last, &first, goes.tall) { 0 if s.sits => 0.9, 0 => 0.6, 1 => 0.75, n => 0.36 * (n + 1) as f64 }
+                        let n = self.strides_of(last, &first, goes.tall);
+                        self.pace(n, goes.tall) * if n == 0 && s.sits { 1.5 } else { 1.0 }
                     }
                 }.min((next - s.at).max(0.1));
-                stops.push(self.stop_of(&me, s, long, s.at + long)?);
+                let mut stop = self.stop_of(&me, s, long, s.at + long)?;
+                let way = stops.last().and_then(|last| { let mut b = self.beside(&stop, self.hooked(&last.place, s.at))?; b.long = self.pace(self.strides_of(last, &b, goes.tall), goes.tall); Some(b) });
+                if let Some(mut b) = way {
+                    let (walk, mount) = (b.long, self.pace(0, goes.tall) * 2.0);
+                    let whole = s.long.unwrap_or(walk + mount).min((next - s.at).max(0.1));
+                    b.long = whole * walk / (walk + mount);
+                    (stop.at, stop.long) = (s.at + b.long, whole - b.long);
+                    stops.push(b);
+                }
+                stops.push(stop);
             }
             let own = self.groups[g].turn.clone();
             let many = (film * FPS).ceil() as usize + 1;
