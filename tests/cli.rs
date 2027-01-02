@@ -24810,3 +24810,52 @@ fn juice_is_lit_from_one_side_and_glass_lets_coloured_light_onto_the_table() {
     assert!(yellow(&tea) > 300, "{}", yellow(&tea));
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn look_at_glass() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let seen = root.join("seen");
+    std::fs::create_dir_all(&seen).unwrap();
+    let new = env!("CARGO_BIN_EXE_postyframes");
+    let sh = |what: &str| {
+        let out = Command::new("bash").args(["-c", what]).current_dir(root).output().unwrap();
+        (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+    };
+    for i in 0..3 {
+        for n in ["a", "b"] {
+            let (code, text) = sh(&format!("{new} still look/{n}-3.html --at {i}.5 --big -o seen/{n}-{i}.png"));
+            assert_eq!(code, 0, "{text}");
+        }
+    }
+    if !cfg!(target_os = "linux") { return; }
+    let built = sh("git fetch -q --depth 1 origin d01b44a && git worktree add -q --detach /tmp/old FETCH_HEAD && cd /tmp/old && CARGO_TARGET_DIR=/tmp/old-target cargo build --release -q 2>&1 | tail -5");
+    let old = "/tmp/old-target/release/postyframes";
+    if !std::path::Path::new(old).exists() { println!("LOOK no old program {}", built.1); return; }
+    for film in ["still", "turns"] {
+        for round in 0..3 {
+            for (k, bin) in [old, new].iter().enumerate() {
+                let (code, text) = sh(&format!("{bin} render look/{film}.html -o /tmp/r{round}-{k}-{film}.mp4 >/dev/null 2>&1; code=$?; times; exit $code"));
+                println!("LOOK time {film} {round} {} exit {code} {}", ["old", "new"][k], text.trim().replace('\n', " | "));
+            }
+        }
+    }
+    let mut films = vec![];
+    for at in ["tests/format-1/films", "examples", "templates"] {
+        let mut open = vec![root.join(at)];
+        while let Some(p) = open.pop() {
+            for e in std::fs::read_dir(p).unwrap().flatten() {
+                if e.path().is_dir() { open.push(e.path()); } else if e.path().extension().is_some_and(|x| x == "html") { films.push(e.path()); }
+            }
+        }
+    }
+    films.sort();
+    let mut same = 0;
+    for (n, film) in films.iter().enumerate() {
+        let got: Vec<(i32, Vec<u8>)> = [old, new].iter().enumerate().map(|(k, bin)| {
+            let png = format!("/tmp/s{n}-{k}.png");
+            (sh(&format!("{bin} sheet {} -o {png}", film.to_str().unwrap())).0, std::fs::read(&png).unwrap_or_default())
+        }).collect();
+        if got[0] == got[1] { same += 1; } else { println!("LOOK differs {}", film.display()); }
+    }
+    println!("LOOK films {} same {same}", films.len());
+}
