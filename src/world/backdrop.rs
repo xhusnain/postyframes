@@ -73,7 +73,21 @@ fn drawn<'a>(v: &View, faces: impl Iterator<Item = &'a [V3; 3]>) -> Cells {
 
 impl World {
     pub fn backdrop(&self, t: f64, w: usize, h: usize, moving: bool) -> Vec<[f32; 4]> {
-        let hit = self.cells(t, w, h, moving);
+        let set = |k: &str| std::env::var_os(k).is_some();
+        if set("PB_NONE") || (!moving && (set("PB_FULL") || set("PB_OLD"))) {
+            return vec![];
+        }
+        let reference = |rough: bool| {
+            let pick: Vec<bool> = (0..self.things.len()).map(|k| self.scenery().contains(&k)).collect();
+            let laid: Vec<[V3; 3]> = self.set_of(t, rough, Some(&pick)).iter().map(|l| l.p).collect();
+            drawn(&self.view(t, w, h), laid.iter())
+        };
+        let began = std::time::Instant::now();
+        let hit = if set("PB_OLD") { reference(false) } else if !moving && set("PB_ROUGH") { reference(true) } else { self.cells(t, w, h, moving) };
+        eprintln!("BACK {:.2}", began.elapsed().as_secs_f64() * 1000.0);
+        if set("PB_SAME") && moving {
+            eprintln!("SAME {}", hit == reference(false));
+        }
         let (across, down) = (w as f32 / GRID as f32, h as f32 / GRID as f32);
         let mut out = vec![];
         for (y, row) in hit.iter().enumerate() {

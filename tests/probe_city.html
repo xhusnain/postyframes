@@ -1,0 +1,21 @@
+<film width="1080" height="1920" fps="30" alive="yes">
+  <style>
+    film { background: #2a1c14; color: #f6ead8 }
+    .word { position: absolute; left: 80px; top: 134px; width: 920px; height: 365px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="6.0s" style="padding: 0px">
+  <world light="night" finish="filmed" gloss="soft" sun="-1 1.2 1.5" background="sky #141a38 #3a3f78" sunlight="#c4c8ff" sky="#6468a8" ground="#4c4a84" stars="2" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="city" avoid="words"/>
+    <thing name="car" id="car" pos="0 0 0" turn="0 {-12 + 4*t} 0" colors="#d62828 #2a1c14"/>
+    <light pos="-1.6 2.8 2.6" color="#ffd9a0" power="1.8" reach="7"/>
+    <shot on="car" move="approach" by="24" angle="-28" height="9" clear="top 28%" fill="0.95"/>
+    <shot at="1.5s" time="1.3" on="car" move="orbit" by="-37" angle="20" height="9" clear="top 28%" fill="0.95"/>
+    <shot at="2.7s" time="1.5" on="car" move="approach" by="19" over="2.4s" angle="-5.4" height="9" clear="top 28%" fill="0.97"/>
+  </world>
+    <h1 id="name" class="word" fit="1" at="3.6s" style="animation: rise 0.4s soft both">night</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#car" fills="17%" at="3s"/>
+    <expect what="#car" stays="in frame"/>
+  </scene>
+</film>
+
