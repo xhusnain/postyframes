@@ -313,6 +313,8 @@ impl Trip {
         let (off, land) = if self.run { (-42.0, 6.0) } else { (-28.0, 16.0) };
         let lifts = |k: i32| match (k, self.run) {
             (1, _) => 0.2,
+            (2, true) => 0.9,
+            (_, true) if k == last => k as f64 - 1.15,
             (_, true) => k as f64 - 1.46,
             _ => k as f64 - 0.78,
         };
@@ -402,7 +404,8 @@ impl Person {
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
             let beat = if w.run { ph + 0.23 } else { ph };
-            let (s, l) = (-(PI * beat).cos() * much * long, -(PI * (beat - 0.13)).cos() * much * long);
+            let sharp = |x: f64| if w.run { x.signum() * x.abs().powf(0.65) } else { x };
+            let (s, l) = (-sharp((PI * beat).cos()) * much * long, -sharp((PI * (beat - 0.13)).cos()) * much * long);
             let swing = if w.run {
                 [Arm { up: -30.0 - 48.0 * s, bend: 112.0 - 14.0 * l, hand: FIST }, Arm { up: -28.0 + 48.0 * s, bend: 112.0 + 14.0 * l, hand: FIST }]
             } else {
@@ -411,7 +414,7 @@ impl Person {
             };
             arms = std::array::from_fn(|i| {
                 let arm = blend(stand[i], swing[i], much);
-                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, much.powf(0.4)), ..arm } } else { arm }
+                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, much.powf(if ph < 1.5 { 0.4 } else { 1.4 })), ..arm } } else { arm }
             });
         }
         let (mut sat, mut dip, mut hot) = (0.0_f64, 0.0_f64, 0.0_f64);
