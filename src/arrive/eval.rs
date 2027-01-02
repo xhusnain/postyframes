@@ -1065,7 +1065,7 @@ impl Run {
                 let o = first();
                 object(vec![("kind", text(&n[8..])), ("direction", get(&o, "direction"))])
             }
-            "Array" => V::Arr(Rc::new(vec![V::Undef; if args.len() == 1 { x.clamp(0.0, 10_000.0) as usize } else { 0 }])),
+            "Array" => V::Arr(Rc::new(if args.len() == 1 { vec![V::Undef; x.clamp(0.0, 10_000.0) as usize] } else { args.to_vec() })),
             "Array.from" => {
                 let src = first();
                 let items: Vec<V> = match &src {

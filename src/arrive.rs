@@ -215,8 +215,14 @@ fn cure(film: String, path: &Path, report: &mut Report) -> (String, Option<Strin
                 if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic() || c == '-') {
                     continue;
                 }
-                if let Some(next) = frames::dropped(&film, &p.place, &p.text, name) {
+                let gone = p.text.split('"').nth(1).is_some_and(|v| v != name && was.contains(v) && !film.contains(v));
+                if gone {
                     report.lose(format!("CSS {}", p.text.split(". ").next().unwrap_or(&p.text)));
+                } else if let Some((next, who)) = frames::dropped(&film, &p.place, &p.text, name) {
+                    report.lose(format!("CSS {}", p.text.split(". ").next().unwrap_or(&p.text)));
+                    if let Some(who) = who {
+                        report.lose(format!("{who} does not run: it sets that value"));
+                    }
                     film = next;
                 }
             }

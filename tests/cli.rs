@@ -18581,6 +18581,30 @@ fn a_card_inside_a_drawing_turns_over_in_real_depth() {
 }
 
 #[test]
+fn a_door_squeezed_shut_is_named_and_a_bar_that_shrinks_is_not() {
+    let d = temp("door-squeeze");
+    let f = d.join("f.html");
+    let p = f.to_str().unwrap();
+    let said = |inner: &str| {
+        std::fs::write(&f, format!(r##"<film width="600" height="600" fps="30"><scene id="s" duration="3s" style="padding: 0px; background: #ffffff"><svg viewBox="0 0 600 600" style="position: absolute; left: 0px; top: 0px; width: 600px; height: 600px">{inner}</svg></scene></film>"##)).unwrap();
+        run(&["check", p]).1
+    };
+    let door = r##"<rect x="-300" y="0" width="300" height="500" fill="#6c7bff"/><circle cx="-260" cy="260" r="18" fill="#202020"/>"##;
+    let text = said(&format!(r##"<let o="ramp(t, 0.4, 1.0)"/><g transform="translate(450 50) scale({{1 - 0.86*o}} 1)">{door}</g>"##));
+    assert!(text.contains("warning squash") && text.contains("fold=\"right 80\""), "{text}");
+    for fine in [
+        format!(r##"<g transform="translate(450 50) scale({{0.2 + 0.8*ramp(t, 0.4, 1.0)}} 1)">{door}</g>"##),
+        r##"<g transform="translate(50 50) scale({1 - ramp(t, 0.4, 2.0)} 1)"><rect x="0" y="0" width="400" height="40" fill="#cc2020"/></g>"##.to_string(),
+        format!(r##"<g transform="translate(450 50) scale({{1 - 0.86*ramp(t, 0.4, 1.0)}})">{door}</g>"##),
+        format!(r##"<g fold="right 80" at="0.4s" time="0.6s" transform="translate(450 50)">{door}</g>"##),
+    ] {
+        let text = said(&fine);
+        assert!(!text.contains("squash") && text.contains(" 0 errors"), "{fine}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn rows_go_from_one_list_to_the_other_and_never_cross() {
     let d = temp("transfer");
     let f = d.join("f.html");
@@ -19467,7 +19491,7 @@ fn a_word_for_a_retired_object_finds_what_there_is() {
     let (code, text) = ask(&["bird"]);
     assert!(code == 0 && text.contains("name=\"bird\""), "{text}");
     let text = ask(&[]).1;
-    assert!(text.contains("6903 more objects") && !text.contains("Quaternius"), "{text}");
+    assert!(text.contains("6913 more objects") && !text.contains("Quaternius"), "{text}");
     for page in ["guide", "schema"] {
         assert!(!run(&[page]).1.contains("Quaternius"));
     }
@@ -24110,6 +24134,138 @@ fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
 }
 
 #[test]
+fn a_hyperframes_root_without_a_size_fills_the_film_and_four_corner_clips_come_through() {
+    let d = temp("hyperframes-root");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+html, body { margin: 0; width: 640px; height: 360px; background: #101820 }
+#box { position: absolute; left: 100px; top: 100px; width: 200px; height: 100px; background: #ffffff; clip-path: inset(0px 10px 0px 10px round 0px 0px 25px 25px) }
+h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 40px; color: #ffffff }
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="box"></div><h1>Up here</h1></div></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("four corner sizes") && !text.contains("is not a number") && !text.contains("can't be used"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
+    assert!(facts.lines().any(|l| l.contains("Up here") && l.contains("x 42  y 46 ")), "{facts}");
+}
+
+#[test]
+fn a_hyperframes_style_that_is_dropped_leaves_no_half_of_it_and_no_broken_script() {
+    let d = temp("hyperframes-dropped");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+#t {
+  font-family: sans-serif;
+  font-feature-settings: "tnum", "ss01";
+  color: #ffffff; font-size: 40px;
+}
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="t">Before</div></div>
+<div id="n">Typed</div>
+<script>document.getElementById("t").textContent = "It ran";</script>
+<script>
+const narrow = { width: "0ex" };
+document.getElementById("n").style.width = narrow.width;
+</script></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(!text.contains("can't be used") && !text.contains("Unexpected token") && text.contains("does not run: it sets that value"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
+    assert!(facts.contains("It ran"), "{text}\n{facts}");
+}
+
+#[test]
+fn a_hyperframes_width_in_ch_is_turned_into_em_by_the_font_of_the_element() {
+    let d = temp("hyperframes-ch");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+:root { --code: "JetBrains Mono", monospace }
+div { height: 50px; background: #ffffff; font-size: 40px }
+#a { width: 10ch }
+.mono { font-family: var(--code) }
+#b { width: 10ch }
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="a"></div><div class="mono"><div id="b"></div></div><div class="mono"><div id="c"></div></div><div id="e" style="width: 8ch"></div></div>
+<script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = { seek(t) { document.getElementById("c").style.width = `${t < 1 ? 0 : 5}ch`; } };</script></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("0.6em in a monospace font") && !text.contains("not a supported value") && !text.contains("can't be used"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "1.5"]);
+    for (id, wide) in [("#a", "200×50"), ("#b", "240×50"), ("#c", "120×50"), ("#e", "160×50")] {
+        assert!(facts.lines().any(|l| l.trim_start().starts_with(&format!("{id} ")) && l.contains(wide)), "{id} {wide}\n{facts}");
+    }
+}
+
+#[test]
+fn a_radial_gradient_on_a_canvas_may_start_off_the_centre() {
+    let d = temp("canvas-off-centre");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="400" height="400" fps="30"><scene id="s" duration="1s" style="padding: 0px"><canvas id="c" width="400" height="400" style="width: 400px; height: 400px"></canvas><script>const c = document.getElementById("c").getContext("2d"); const g = c.createRadialGradient(100, 100, 10, 200, 200, 300); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, 400, 400);</script></scene></film>"##).unwrap();
+    let out = d.join("o.png");
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let i = image::open(out).unwrap().to_rgb8();
+    let (at_first, at_middle) = (i.get_pixel(100, 100).0[0], i.get_pixel(200, 200).0[0]);
+    assert!(at_first > 240 && at_middle < 220, "{at_first} {at_middle}");
+}
+
+#[test]
+fn a_remotion_list_written_with_new_array_is_read() {
+    let dir = temp("from-react-new-array");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r#"import {Composition, AbsoluteFill} from "remotion";
+const Ad = () => <AbsoluteFill>{new Array(3).fill(0).map((_, i) => <p key={i} style={{fontSize: 40}}>Row {i + 1}</p>)}</AbsoluteFill>;
+export const Root = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={30} />;
+"#).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(!said.contains("\"new\"") && ["1", "2", "3"].iter().all(|n| page.contains(&format!("Row {n}"))), "{said}\n{page}");
+}
+
+#[test]
+fn a_remotion_colour_no_browser_reads_does_not_take_the_other_backgrounds_with_it() {
+    let dir = temp("from-react-one-bad-colour");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r##"import {Composition, AbsoluteFill, useCurrentFrame, interpolateColors} from "remotion";
+const Ad = () => { const f = useCurrentFrame(); const c = interpolateColors(f, [0, 30], ["#ff0000", "#0000ff"]); return <AbsoluteFill>
+  <div style={{width: 100, height: 100, background: `radial-gradient(circle, #3B82F6${30 + f} 0%, #000000 70%)`}} />
+  <div style={{width: 100, height: 100, background: `${c}15`}} />
+</AbsoluteFill>; };
+export const Root = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={30} />;
+"##).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(said.contains("is not a colour") && page.contains("radial-gradient"), "{said}\n{page}");
+}
+
+#[test]
+fn a_figma_plugin_export_finds_its_pictures_and_draws_straight_lines() {
+    let dir = temp("from-figma-plugin");
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    image::RgbImage::from_pixel(8, 8, image::Rgb([200, 30, 30])).save(dir.join("images/abc123.png")).unwrap();
+    std::fs::write(dir.join("file.json"), r##"{"document":{"type":"DOCUMENT","children":[{"type":"CANVAS","children":[{"type":"FRAME","name":"One","absoluteBoundingBox":{"x":0,"y":0,"width":640,"height":360},"children":[
+{"type":"RECTANGLE","name":"Photo","absoluteBoundingBox":{"x":40,"y":40,"width":200,"height":100},"fills":[{"type":"IMAGE","imageHash":"abc123"}]},
+{"type":"LINE","name":"Rule","absoluteBoundingBox":{"x":40,"y":200,"width":400,"height":0},"strokeWeight":4,"strokes":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}]},
+{"type":"LINE","name":"Slant","absoluteBoundingBox":{"x":40,"y":250,"width":100,"height":50},"strokeWeight":4,"strokes":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}]}]}]}]}}"##).unwrap();
+    let film = dir.join("out/film.html");
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("\"Slant\"") && !said.contains("\"Rule\"") && !said.contains("picture is not on disk"), "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(page.contains("images/abc123.png") && page.contains("left: 40px; top: 198px; width: 400px; height: 4px"), "{page}");
+}
+
+#[test]
 fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
     let dir = temp("from-greedy");
     std::fs::create_dir_all(&dir).unwrap();
@@ -24382,7 +24538,7 @@ export const Ad: React.FC = () => <AbsoluteFill style={{fontSize: 40, padding: 4
 }
 
 #[test]
-fn the_flat_examples_and_templates_close_early_enough() {
+fn the_flat_examples_and_templates_close_early_enough_and_squeeze_nothing_flat() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut films = vec![];
     let mut folders = vec![root.join("examples"), root.join("templates")];
@@ -24398,7 +24554,7 @@ fn the_flat_examples_and_templates_close_early_enough() {
     assert!(films.len() > 20, "{}", films.len());
     for f in films {
         let told = run(&["check", f.to_str().unwrap()]).1;
-        assert!(!told.contains("late-close"), "{}\n{told}", f.display());
+        assert!(!told.contains("late-close") && !told.contains("warning squash"), "{}\n{told}", f.display());
     }
 }
 
@@ -24480,4 +24636,26 @@ fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line
     assert!(said.contains("That would give #other the perspective too: put this element alone into a box"), "{said}");
     let said = beside("transform: rotate(30deg)");
     assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
+}
+
+#[test]
+fn a_round_gradient_shines_where_its_focus_is_also_when_that_lies_outside() {
+    let d = temp("focus");
+    let light = |focus: &str| {
+        let (f, out) = (d.join("f.html"), d.join("f.png"));
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s"><svg viewBox="0 0 400 400" style="position:absolute; inset:0px"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200" {focus}><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg></scene></film>"##)).unwrap();
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let px = image::open(&out).unwrap().to_rgb8();
+        [80, 200, 320].map(|x| px.get_pixel(x, 200)[0])
+    };
+    let [left, middle, right] = light("");
+    assert!(middle > 240 && left.abs_diff(right) < 6, "{left} {middle} {right}");
+    for focus in [r#"fx="80""#, r#"fx="80" fr="4""#] {
+        let [left, middle, right] = light(focus);
+        assert!(left > 235 && left > middle + 40 && middle > right + 40, "{focus}: {left} {middle} {right}");
+    }
+    let [left, middle, right] = light(r#"fx="-300""#);
+    assert!(left > middle && middle > right, "{left} {middle} {right}");
+    let _ = std::fs::remove_dir_all(d);
 }

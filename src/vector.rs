@@ -666,7 +666,16 @@ pub fn shade(round: bool, a: &Attrs, stops: &[Attrs]) -> Result<Shade, String> {
         Gradient::new_linear((n(a, "x1", 0.0)?, n(a, "y1", 0.0)?), (n(a, "x2", 1.0)?, n(a, "y2", 0.0)?))
     };
     let place = get("gradientTransform").map_or(Ok(Affine::IDENTITY), transform)?;
-    Ok(Shade { gradient: gradient.with_stops(list.as_slice()), place, fits: get("gradientUnits") != Some("userSpaceOnUse") })
+    let mut gradient = gradient.with_stops(list.as_slice());
+    if round && ["fx", "fy", "fr"].iter().any(|k| a.contains_key(*k)) {
+        let (cx, cy, r) = (n(a, "cx", 0.5)?, n(a, "cy", 0.5)?, n(a, "r", 0.5)?.max(0.001));
+        let mut f = Point::new(n(a, "fx", cx)?, n(a, "fy", cy)?) - Point::new(cx, cy);
+        if f.hypot() > r * 0.99 {
+            f = f * (r * 0.99 / f.hypot());
+        }
+        gradient.kind = Gradient::new_two_point_radial((cx + f.x, cy + f.y), n(a, "fr", 0.0)?.max(0.0) as f32, (cx, cy), r as f32).kind;
+    }
+    Ok(Shade { gradient, place, fits: get("gradientUnits") != Some("userSpaceOnUse") })
 }
 
 impl Shade {

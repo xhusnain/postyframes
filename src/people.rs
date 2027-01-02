@@ -24,10 +24,10 @@ const BACK: f64 = 1.25;
 
 type Fingers = [(f64, f64); 5];
 const REST: Fingers = [(3.0, 0.29), (0.0, 0.33), (-3.0, 0.3), (-7.0, 0.24), (24.0, 0.25)];
-const OPEN: Fingers = [(13.0, 0.33), (3.0, 0.38), (-8.0, 0.34), (-21.0, 0.27), (58.0, 0.3)];
+const OPEN: Fingers = [(8.0, 0.315), (2.0, 0.35), (-5.0, 0.325), (-13.0, 0.26), (44.0, 0.27)];
 const FIST: Fingers = [(2.0, 0.1), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
 const POINT: Fingers = [(3.0, 0.37), (0.0, 0.115), (-2.0, 0.1), (-5.0, 0.075), (-38.0, 0.2)];
-const KNUCKLES: [(f64, f64, f64); 5] = [(0.125, 0.27, 0.1), (0.035, 0.285, 0.105), (-0.055, 0.28, 0.1), (-0.14, 0.26, 0.088), (0.1, 0.1, 0.125)];
+const KNUCKLES: [(f64, f64, f64); 5] = [(0.135, 0.28, 0.13), (0.04, 0.3, 0.135), (-0.06, 0.295, 0.13), (-0.152, 0.265, 0.115), (0.1, 0.1, 0.16)];
 
 #[derive(Clone, Copy)]
 struct Arm {
@@ -173,6 +173,12 @@ pub fn darker(c: Color, k: f64) -> Color {
     Color::new([r, g, b, a])
 }
 
+pub fn shaded(c: Color, k: f64) -> Color {
+    let [r, g, b, a] = c.components;
+    let k = k as f32;
+    Color::new([r * (1.0 - 0.5 * k), g * (1.0 - 1.1 * k), b * (1.0 - 1.5 * k), a])
+}
+
 fn area(p: &[Point]) -> f64 {
     (0..p.len()).map(|i| p[i].to_vec2().cross(p[(i + 1) % p.len()].to_vec2())).sum()
 }
@@ -271,7 +277,7 @@ pub fn member(s: Point, e: Point, w: Point, wide: &[f64], bend: f64, cut: f64, c
 
 fn two(from: Point, to: Point, a: f64, b: f64, side: f64) -> (f64, f64) {
     let v = to - from;
-    let d = v.hypot().clamp((a - b).abs() + 0.05, (a + b) * 0.995);
+    let d = v.hypot().clamp((a - b).abs() + 0.05, (a + b) * 0.999);
     let open = ((a * a + d * d - b * b) / (2.0 * a * d)).clamp(-1.0, 1.0).acos().to_degrees();
     let bend = 180.0 - ((a * a + b * b - d * d) / (2.0 * a * b)).clamp(-1.0, 1.0).acos().to_degrees();
     (v.x.atan2(v.y).to_degrees() + open * side, bend)
@@ -307,7 +313,9 @@ impl Trip {
         let (off, land) = if self.run { (-42.0, 6.0) } else { (-28.0, 16.0) };
         let lifts = |k: i32| match (k, self.run) {
             (1, _) => 0.2,
-            (_, true) => k as f64 - 1.32,
+            (2, true) => 0.9,
+            (_, true) if k == last => k as f64 - 1.15,
+            (_, true) => k as f64 - 1.46,
             _ => k as f64 - 0.78,
         };
         let mine = (1..=last).filter(|k| (k % 2 == 1) == near);
@@ -332,8 +340,8 @@ impl Trip {
             let (p, r) = (ankle(pos(k - 2), off), ankle(pos(k), set));
             let wave = (2.0 * PI * q).sin() * if self.run { -0.1 } else { -0.07 };
             let far = (q + wave).clamp(0.0, 1.0);
-            let high = if self.run { 1.35 } else { 0.36 } * ((pos(k) - pos(k - 2)) / (2.0 * step)).clamp(0.45, 1.0) * (step / 2.6).min(1.0);
-            let hump = high * (PI * q.powf(0.75)).sin().max(0.0).powf(1.3);
+            let high = if self.run { 1.2 } else { 0.36 } * ((pos(k) - pos(k - 2)) / (2.0 * step)).clamp(0.45, 1.0) * (step / 2.6).min(1.0);
+            let hump = high * (PI * q.powf(if self.run { 0.62 } else { 0.75 })).sin().max(0.0).powf(1.3);
             let tuck = if self.run { 30.0 * (PI * q).sin() } else { 0.0 };
             let tip = off * (1.0 - soft(q / 0.55)) + set * soft((q - 0.55) / 0.45) - tuck;
             return Foot { at: Point::new(mix(p.x, r.x, far), mix(p.y, r.y, soft(q)) - hump), tip, toe: off * (1.0 - soft(q / 0.3)) };
@@ -354,7 +362,8 @@ impl Trip {
     fn travelled(&self, ph: f64) -> f64 {
         let n = self.steps as f64;
         let steps = if ph <= 1.0 { ph * ph / 2.0 } else if ph < n { ph - 0.5 } else { n - (n + 1.0 - ph).powi(2) / 2.0 };
-        steps.clamp(0.0, n) * (self.to - self.from).abs() / n
+        let ahead = if self.run { 0.25 * soft(ph / 1.5).min(soft((n - ph) / 1.5)) } else { 0.0 };
+        (steps + ahead).clamp(0.0, n) * (self.to - self.from).abs() / n
     }
 }
 
@@ -380,7 +389,7 @@ impl Person {
         let stand = [Arm { up: -6.0, bend: 14.0, hand: REST }, if self.front { Arm { up: 6.0, bend: -14.0, hand: REST } } else { Arm { up: 3.0, bend: 15.0, hand: REST } }];
         let mut front = if self.front { 1.0 } else { 0.0 };
         let now = self.trips.iter().rev().find(|w| t >= w.start && t < w.end());
-        let (mut hip, mut lean, mut view, mut arms) = (Point::new(0.0, -3.295), 0.0, 1.0, stand);
+        let (mut hip, mut lean, mut view, mut arms) = (Point::new(0.0, -3.308), 0.0, 1.0, stand);
         let mut feet = [Foot { at: ankle(-APART, 0.0), tip: 0.0, toe: 0.0 }, Foot { at: ankle(APART, 0.0), tip: 0.0, toe: 0.0 }];
         if let Some(w) = now {
             let ph = w.phase(t);
@@ -389,19 +398,24 @@ impl Person {
             let long = ((w.to - w.from).abs() / w.steps as f64 / 2.6).clamp(0.35, 1.0);
             view = 1.0 - much * if w.run { 0.6 } else { 0.55 };
             front *= 1.0 - much;
-            lean = much * if w.run { 11.0 } else if w.hurry { 13.0 } else { 3.0 };
-            let high = if w.run { -0.08 - 0.13 * (2.0 * PI * (ph + 0.1)).cos() } else { -0.05 * long * (2.0 * PI * ph).cos() };
-            hip = Point::new(0.0, -3.295 + 0.025 * much - high * much);
+            lean = much * if w.run { 19.0 } else if w.hurry { 13.0 } else { 3.0 };
+            let high = if w.run { 0.11 * (2.0 * PI * (ph + 0.23)).cos() + 0.07 } else { -0.05 * long * (2.0 * PI * ph).cos() };
+            hip = Point::new(0.0, -3.308 + 0.038 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
-            let (s, l) = (-(PI * ph).cos() * much * long, -(PI * (ph - 0.13)).cos() * much * long);
+            let beat = if w.run { ph + 0.23 } else { ph };
+            let sharp = |x: f64| if w.run { x.signum() * x.abs().powf(0.65) } else { x };
+            let (s, l) = (-sharp((PI * beat).cos()) * much * long, -sharp((PI * (beat - 0.13)).cos()) * much * long);
             let swing = if w.run {
-                [Arm { up: -6.0 - 40.0 * s, bend: 88.0 - 10.0 * l, hand: FIST }, Arm { up: -2.0 + 40.0 * s, bend: 88.0 + 10.0 * l, hand: FIST }]
+                [Arm { up: -30.0 - 48.0 * s, bend: 112.0 - 14.0 * l, hand: FIST }, Arm { up: -28.0 + 48.0 * s, bend: 112.0 + 14.0 * l, hand: FIST }]
             } else {
                 let bent = if w.hurry { 34.0 } else { 0.0 };
-                [Arm { up: 1.0 - 24.0 * s, bend: bent + 18.0 - 9.0 * l, hand: REST }, Arm { up: 4.0 + 24.0 * s, bend: bent + 18.0 + 9.0 * l, hand: REST }]
+                [Arm { up: -6.0 - 28.0 * s, bend: bent + 15.0 - 11.0 * l, hand: REST }, Arm { up: -4.0 + 28.0 * s, bend: bent + 15.0 + 11.0 * l, hand: REST }]
             };
-            arms = std::array::from_fn(|i| blend(stand[i], swing[i], much));
+            arms = std::array::from_fn(|i| {
+                let arm = blend(stand[i], swing[i], much);
+                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, much.powf(if ph < 1.5 { 0.4 } else { 1.4 })), ..arm } } else { arm }
+            });
         }
         let (mut sat, mut dip, mut hot) = (0.0_f64, 0.0_f64, 0.0_f64);
         for s in self.seats.iter().filter(|s| t > s.start && t < s.end) {
@@ -477,16 +491,16 @@ impl Person {
                 }
                 Deed::Talk => {
                     let beat = (gone * 2.0 * PI * 0.55).sin();
-                    arms[0] = blend(arms[0], Arm { up: 8.0 + 6.0 * beat, bend: 74.0 + 16.0 * beat, hand: OPEN }, k);
-                    arms[1] = blend(arms[1], Arm { up: 26.0, bend: 62.0 - 8.0 * beat, hand: REST }, k);
+                    arms[0] = blend(arms[0], Arm { up: 12.0 + 6.0 * beat, bend: 112.0 + 16.0 * beat, hand: OPEN }, k);
+                    arms[1] = blend(arms[1], Arm { up: 5.0, bend: 18.0 - 4.0 * beat, hand: REST }, k);
                     talk = talk.max(calm * ((gone * 2.0 * PI * 2.2).sin().abs() * (0.62 + 0.38 * (gone * 2.0 * PI * 0.83).sin())));
                     head += 3.0 * calm * (gone * 2.0 * PI * 0.4).sin();
                 }
                 Deed::Say => {
                     let beat = (gone * 2.0 * PI * 0.43).sin() + 0.4 * (gone * 2.0 * PI * 0.71 + 1.0).sin();
                     let hit = self.speech.as_ref().map_or(0.0, |s| s.nod(t));
-                    arms[0] = blend(arms[0], Arm { up: 8.0 + 5.0 * beat + 5.0 * hit, bend: 74.0 + 12.0 * beat + 10.0 * hit, hand: OPEN }, k);
-                    arms[1] = blend(arms[1], Arm { up: 26.0, bend: 62.0 - 6.0 * beat, hand: REST }, k);
+                    arms[0] = blend(arms[0], Arm { up: 12.0 + 5.0 * beat + 4.0 * hit, bend: 110.0 + 13.0 * beat + 9.0 * hit, hand: OPEN }, k);
+                    arms[1] = blend(arms[1], Arm { up: 5.0, bend: 18.0 - 3.0 * beat, hand: REST }, k);
                     head += calm * (1.6 * (gone * 2.0 * PI * 0.31).sin() + 1.1 * (gone * 2.0 * PI * 0.53 + 2.0).sin() - 4.0 * hit);
                     stress = stress.max(calm * hit);
                 }
@@ -667,8 +681,9 @@ impl Person {
         let on = |u: f64, w: f64| p.hip + up * u + across * (w + 0.05 * (1.0 - (1.0 - v) * 1.2).max(0.0) * (PI * (u / 2.15).clamp(0.0, 1.0)).sin());
         let mut far = vec![];
         let dim = 1.0 - 0.75 * p.front;
-        self.leg(&mut far, p, 1, darker(legs, 0.14 * dim), darker(skin, 0.14 * dim), darker(shoes, 0.14 * dim));
-        self.arm(&mut far, p, 1, on(1.8, 0.37 * v), darker(top, 0.17 * dim), darker(skin, 0.14 * dim));
+        self.leg(&mut far, p, 1, darker(legs, 0.14 * dim), shaded(skin, 0.14 * dim), darker(shoes, 0.14 * dim));
+        let lift = soft((p.arms[1].up - 35.0) / 55.0) * (1.0 - p.front);
+        self.arm(&mut far, p, 1, on(1.8 - 0.03 * lift, 0.37 * v + 0.07 * lift), darker(top, 0.07 + 0.025 * dim), shaded(skin, 0.08 * dim));
         self.leg(&mut far, p, 0, legs, skin, shoes);
         let mut out = far;
         let centre = on(2.36, 0.0) + across * ((0.12 + 0.1 * (1.0 - v)) * (1.0 - 0.9 * p.front));
@@ -686,6 +701,9 @@ impl Person {
         collar.move_to(on(2.2, -0.16));
         collar.quad_to(on(2.0, 0.03), on(2.2, 0.2));
         line(&mut out, collar, darker(top, 0.2), 0.07);
+        let (root, grown) = (on(1.8 - 0.03 * lift, 0.37 * v + 0.07 * lift), lift.max(0.002));
+        let along = down(p.arms[1].up) * (UPPER * 0.5 * grown);
+        fill(&mut out, limb(root, root + along * 0.5, root + along, &[0.5, 0.47, 0.44, 0.41, 0.36].map(|w| w * grown), 0.1, 1.0, true), darker(top, 0.07));
         if self.apron {
             let mut straps = BezPath::new();
             straps.move_to(on(1.46, -0.13));
@@ -721,7 +739,7 @@ impl Person {
         let [r, g, b, _] = shoe.components;
         let sole = if r + g + b > 2.0 { darker(shoe, 0.16) } else { darker(Color::new([1.0, 0.97, 0.92, 1.0]), if i == 0 { 0.0 } else { 0.14 }) };
         fill(out, flat(&[(-0.25, 0.17), (0.0, 0.17), (0.3, 0.17), (0.46, 0.17), (0.64, 0.17), (0.64, 0.25), (0.46, 0.25), (0.3, 0.25), (0.0, 0.25), (-0.25, 0.25)].map(bent)), sole);
-        fill(out, limb(joint, knee, end, &[0.7, 0.7, 0.52, 0.47, 0.43], 0.3, 0.93, true), cloth);
+        fill(out, limb(joint, knee, end, &[0.58, 0.64, 0.52, 0.46, 0.42], 0.12, 1.0, true), cloth);
     }
 
     fn arm(&self, out: &mut Vec<Part>, p: &Pose, i: usize, s: Point, cloth: Color, skin: Color) {
@@ -739,18 +757,20 @@ impl Person {
             fill(out, at * RoundedRect::new(-0.16, -0.25, 0.16, 0.47, 0.03).to_path(0.01), Color::new([0.835, 0.94, 0.925, 1.0]));
         }
         if self.short {
-            fill(out, limb(s, e, w, &[0.4, 0.33, 0.29, 0.25, 0.2], 0.32, 1.0, true), skin);
-            fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.32, 0.33, true), cloth);
+            fill(out, limb(s, e, w, &[0.4, 0.33, 0.29, 0.25, 0.2], 0.1, 1.0, true), skin);
+            fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.1, 0.33, true), cloth);
         }
-        let put = |x: f64, y: f64| hand + turned(Point::new(x, y), -turn);
-        let mut whole = round(&[(-0.1, -0.12), (-0.165, 0.06), (-0.19, 0.18), (-0.185, 0.29), (-0.06, 0.325), (0.08, 0.32), (0.17, 0.29), (0.18, 0.16), (0.155, 0.04), (0.095, -0.12)].map(|(x, y)| put(x, y)));
+        let closed = 1.0 - soft((a.hand[1].1 - 0.12) / 0.12);
+        let size = mix(0.86, 1.04, closed);
+        let put = |x: f64, y: f64| hand + turned(Point::new(x * size * (1.0 + 0.04 * closed), y * size * (1.0 - 0.13 * closed)), -turn);
+        let mut whole = round(&[(-0.11, -0.12), (-0.175, 0.05), (-0.208, 0.18), (-0.203, 0.3), (-0.06, 0.345), (0.08, 0.34), (0.19, 0.305), (0.2, 0.17), (0.17, 0.04), (0.105, -0.12)].map(|(x, y)| put(x, y)));
         let mut folds = BezPath::new();
         for (n, ((x, y, wide), (way, long))) in KNUCKLES.into_iter().zip(a.hand).enumerate() {
             let u = down(way);
             let across = Vec2::new(u.y, -u.x);
             let base = Point::new(x, y);
             let (back, tip) = (base - u * 0.03, base + u * long);
-            let r = wide * 0.44;
+            let r = wide * 0.46;
             let (l, m) = (tip + across * r, tip - across * r);
             let [q0, q1, q2, q3, q4, q5] = [back + across * (wide / 2.0), back - across * (wide / 2.0), m, m + u * (r * 1.33), l + u * (r * 1.33), l].map(|q| put(q.x, q.y));
             let mut finger = BezPath::new();
@@ -767,16 +787,22 @@ impl Person {
                 let (way2, long2) = a.hand[n + 1];
                 let shut = ((9.0 - (way - way2).abs()) / 5.0).clamp(0.0, 1.0);
                 let curled = 1.0 - soft((long.min(long2) - 0.12) / 0.12);
-                let m = Point::new(x - 0.045, mix(0.3, 0.17, curled));
-                let to = m + down((way + way2) / 2.0) * (mix(long.min(long2) - 0.03, long.min(long2) + 0.1, curled) * shut).max(0.001);
+                let m = Point::new(x - 0.045, mix(0.3, 0.33, curled));
+                let to = m + down((way + way2) / 2.0) * (mix(long.min(long2) - 0.03, long.min(long2) - 0.03, curled) * shut).max(0.001);
                 let pen = Stroke::new(0.028 * shut.max(0.01)).with_caps(Cap::Round);
                 folds.extend(stroke(Line::new(put(m.x, m.y), put(to.x, to.y)).path_elements(0.01), &pen, &Default::default(), 0.002));
             }
         }
+        if closed > 0.0 {
+            let mut thumb = BezPath::new();
+            thumb.move_to(put(0.19, 0.24));
+            thumb.curve_to(put(0.12, 0.35), put(-0.1, 0.36), put(-0.11, 0.22));
+            folds.extend(stroke(thumb, &Stroke::new(0.028 * closed).with_caps(Cap::Round), &Default::default(), 0.002));
+        }
         fill(out, whole, skin);
-        fill(out, folds, darker(skin, 0.2));
+        fill(out, folds, shaded(skin, 0.24));
         if !self.short {
-            fill(out, limb(s, e, w, &[0.5, 0.44, 0.38, 0.33, 0.29], 0.32, 0.97, true), cloth);
+            fill(out, limb(s, e, w, &[0.5, 0.44, 0.38, 0.33, 0.29], 0.1, 0.97, true), cloth);
         }
     }
 
@@ -1160,6 +1186,10 @@ pub fn read(get: &dyn Fn(&str) -> Option<String>, when: &mut dyn FnMut(&str) -> 
                 }
             }
             let time = long.unwrap_or((steps + 1.0) * beat);
+            let widest = if run { 3.5 } else { 2.9 };
+            while far / steps > widest && time / (steps + 2.0) >= least {
+                steps += 1.0;
+            }
             let way = (to - spot).signum();
             if let Some(a) = open.map(|a| &mut acts[a]).filter(|a: &&mut Act| matches!(a.deed, Deed::Point(p) | Deed::Reach(p) if ((p.x - foot.x) / unit - to) * way < 0.0)) {
                 a.end = a.end.min(start + RAMP);
@@ -1317,6 +1347,17 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_short_way_is_gone_in_steps_of_a_natural_length_and_takes_no_longer() {
+        for (does, widest, time) in [("run 700 at 0.2s", 3.5, 2.0), ("walk 700 at 0.2s", 2.9, 3.0)] {
+            let p = who(does);
+            let w = &p.trips[0];
+            let far = (w.to - w.from).abs();
+            assert!(far / w.steps as f64 <= widest, "{does}: {} steps for {far:.1}", w.steps);
+            assert!(w.time < time, "{does}: {:.2}", w.time);
         }
     }
 
