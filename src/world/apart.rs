@@ -1,9 +1,10 @@
-use super::{V3, World, dot, sub};
+use super::{V3, World, cross, dot, sub};
 use std::collections::BTreeMap;
 
 const PACE: f64 = 0.5;
 const MANY: usize = 900;
-const FULL: [&str; 9] = ["sphere", "box", "cylinder", "capsule", "cone", "body", "lathe", "pyramid", "wedge"];
+const TOUCH: f32 = 0.08;
+const REACH: f32 = 0.35;
 
 pub struct Apart {
     pub who: String,
@@ -66,20 +67,47 @@ fn closest(p: V3, [a, b, c]: &[V3; 3]) -> V3 {
     [0, 1, 2].map(|i| a[i] + ab[i] * vb / all + ac[i] * vc / all)
 }
 
+fn pierces(a: V3, b: V3, q: &[V3; 3]) -> bool {
+    let (d, e1, e2) = (sub(b, a), sub(q[1], q[0]), sub(q[2], q[0]));
+    let p = cross(d, e2);
+    let det = dot(e1, p);
+    if det.abs() < 1e-12 {
+        return false;
+    }
+    let s = sub(a, q[0]);
+    let u = dot(s, p) / det;
+    let w = cross(s, e1);
+    let (v, t) = (dot(d, w) / det, dot(e2, w) / det);
+    u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&t)
+}
+
 fn between(a: &[[V3; 3]], b: &[[V3; 3]], limit: f32) -> Option<(f32, V3)> {
     let mut best: Option<(f32, V3)> = None;
     let mut least = limit * limit;
     for (from, to, sign) in [(a, b, 1.0), (b, a, -1.0)] {
         let boxes: Vec<Bounds> = to.iter().map(held).collect();
-        for p in from.iter().flatten() {
-            for (q, bound) in to.iter().zip(&boxes) {
-                if room(&(*p, *p), bound).powi(2) >= least {
-                    continue;
-                }
-                let d = sub(closest(*p, q), *p);
-                if dot(d, d) < least {
-                    least = dot(d, d);
-                    best = Some((least.sqrt(), d.map(|v| v * sign)));
+        let Some(all) = boxes.iter().copied().reduce(|x, y| join(x, &y)) else { return None };
+        for tri in from.iter().filter(|t| room(&held(t), &all) < limit) {
+            for (x, y) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+                let edge = held(&[x, y, y]);
+                let way = sub(y, x);
+                let steps = (dot(way, way).sqrt() / limit).ceil().clamp(1.0, 12.0) as usize;
+                for (q, bound) in to.iter().zip(&boxes) {
+                    let off = room(&edge, bound);
+                    if off * off >= least {
+                        continue;
+                    }
+                    if off == 0.0 && pierces(x, y, q) {
+                        return Some((0.0, [0.0; 3]));
+                    }
+                    for k in 0..steps {
+                        let p = [0, 1, 2].map(|i| x[i] + way[i] * k as f32 / steps as f32);
+                        let d = sub(closest(p, q), p);
+                        if dot(d, d) < least {
+                            least = dot(d, d);
+                            best = Some((least.sqrt(), d.map(|v| v * sign)));
+                        }
+                    }
                 }
             }
         }
@@ -107,10 +135,10 @@ impl World {
     fn lone(&self, t: f64) -> Vec<Lone> {
         let (at, fades) = (self.at_all(t), self.fades(t));
         let mut of: BTreeMap<usize, usize> = BTreeMap::new();
-        let mut parts: Vec<(Vec<usize>, Bounds, bool, bool)> = vec![];
+        let mut parts: Vec<(Vec<usize>, Bounds, bool)> = vec![];
         for (k, th) in self.things.iter().enumerate() {
             let clear = !th.mesh.mats.is_empty() && th.mesh.mats.iter().all(|m| m.alpha < 0.5) && th.glass.is_none();
-            if fades[k] < 0.5 || clear || th.emit.is_some() || th.flame.is_some() || th.soft || th.letters.is_some() || th.leafy {
+            if fades[k] < 0.5 || clear || th.emit.is_some() || th.flame.is_some() || th.soft || th.letters.is_some() || th.kind == "text" || th.leafy {
                 continue;
             }
             let Some(b) = self.corners(k, t, &at).iter().map(|p| (*p, *p)).reduce(|a, b| join(a, &b)).filter(|b| size(b) > 1e-4) else { continue };
@@ -126,7 +154,7 @@ impl World {
                     if let Some(g) = whole {
                         of.insert(g, parts.len());
                     }
-                    parts.push((vec![k], b, firm, whole.is_none() && FULL.contains(&th.kind)));
+                    parts.push((vec![k], b, firm));
                 }
             }
         }
@@ -137,7 +165,7 @@ impl World {
         let mut part = vec![usize::MAX; self.things.len()];
         parts.iter().enumerate().for_each(|(i, x)| x.0.iter().for_each(|k| part[*k] = i));
         let mut walls: Vec<Vec<[V3; 3]>> = vec![vec![]; parts.len()];
-        self.set_of(t, true, Some(&pick)).iter().filter(|l| part[l.who] != usize::MAX).for_each(|l| walls[part[l.who]].push(l.p));
+        self.set_of(t, false, Some(&pick)).iter().filter(|l| part[l.who] != usize::MAX).for_each(|l| walls[part[l.who]].push(l.p));
         let within = |a: &Bounds, b: &Bounds| (0..3).all(|c| { let m = (a.0[c] + a.1[c]) / 2.0; m >= b.0[c] && m <= b.1[c] });
         let mut up: Vec<usize> = (0..parts.len()).collect();
         let mut near: Vec<(usize, usize, f32, V3)> = vec![];
@@ -145,14 +173,14 @@ impl World {
             for j in i + 1..parts.len() {
                 let (a, b) = (&parts[i], &parts[j]);
                 let small = size(&a.1).min(size(&b.1));
-                let reach = small * 0.6;
+                let reach = small * REACH;
                 if room(&a.1, &b.1) > reach || a.2 && b.2 || root(&mut up, i) == root(&mut up, j) {
                     continue;
                 }
-                let tied = b.3 && within(&a.1, &b.1) || a.3 && within(&b.1, &a.1);
+                let tied = !a.2 && !b.2 && (within(&a.1, &b.1) || within(&b.1, &a.1)) || walls[i].is_empty() || walls[j].is_empty();
                 let found = if tied { Some((0.0, [0.0; 3])) } else { between(&walls[i], &walls[j], reach) };
                 let Some((gap, way)) = found else { continue };
-                if gap <= small * 0.08 {
+                if gap <= small * TOUCH {
                     let (x, y) = (root(&mut up, i), root(&mut up, j));
                     up[x] = y;
                 } else {
@@ -177,12 +205,15 @@ impl World {
             }
             let (a, b, way) = if size(&sets[&a].1) <= size(&sets[&b].1) { (a, b, way) } else { (b, a, way.map(|v| -v)) };
             let (small, large) = (&sets[&a], &sets[&b]);
-            if small.2 || size(&large.1) < size(&small.1) * 1.3 || gap > size(&small.1) * 0.6 || out.get(&a).is_some_and(|l| l.gap <= gap) {
+            let other = if b == root(&mut up, j) { j } else { i };
+            if parts[other].2 {
+                continue;
+            }
+            if small.2 || size(&large.1) < size(&small.1) * 1.3 || gap > size(&small.1) * REACH || out.get(&a).is_some_and(|l| l.gap <= gap) {
                 continue;
             }
             let corners: Vec<V3> = small.0.iter().flat_map(|k| self.corners(*k, t, &at)).collect();
-            let seen = World::frame_of(&view, &corners).filter(|f| super::keep::meets(&f.0, &[0.0, 0.0, 1.0, 1.0])).map_or(0.0, |f| (f.0[2] - f.0[0]).max(f.0[3] - f.0[1]));
-            let other = if b == root(&mut up, j) { j } else { i };
+            let seen = World::frame_of(&view, &corners).filter(|f| super::keep::meets(&f.0, &[0.0, 0.0, 1.0, 1.0])).map_or(0.0, |f| (f.0[2] - f.0[0]).max(f.0[3] - f.0[1])) * gap / size(&small.1);
             out.insert(a, Lone { who: small.0.clone(), near: parts[other].0.clone(), gap, way, seen });
         }
         out.into_values().collect()
@@ -212,7 +243,7 @@ impl World {
             open = next;
         }
         out.extend(open);
-        let mut out: Vec<Apart> = out.into_iter().filter(|r| r.1 - r.0 >= 2 && r.3 > 0.03).map(|(x, y, l, seen)| Apart { who: self.told(&l.who[..1], false), from_what: self.told(&l.near[..1], false), gap: l.gap, way: l.way, from: times[x] - 0.02, to: (times[y] - 0.02 + PACE).min(long), seen }).collect();
+        let mut out: Vec<Apart> = out.into_iter().filter(|r| r.1 - r.0 >= 2 && r.3 > 0.006).map(|(x, y, l, seen)| Apart { who: self.told(&l.who[..1], false), from_what: self.told(&l.near[..1], false), gap: l.gap, way: l.way, from: times[x] - 0.02, to: (times[y] - 0.02 + PACE).min(long), seen }).collect();
         out.sort_by(|a, b| b.seen.total_cmp(&a.seen));
         out
     }

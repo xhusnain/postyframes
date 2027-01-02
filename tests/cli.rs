@@ -4877,8 +4877,8 @@ fn check_names_a_part_that_floats_beside_its_thing_and_the_way_back() {
         run(&["check", f.to_str().unwrap()]).1
     };
     let lamp = |crank: &str| format!(r##"<group id="lamp" turn="0 {{t*20}} 0"><mesh shape="cylinder" size="1 1.6 1" pos="0 0.8 0" color="#cc3322"/><mesh shape="box" size="0.4 0.12 0.12" pos="{crank}" color="#dddddd"/></group>"##);
-    let off = said(&lamp("0.86 0.9 0"));
-    assert!(off.contains("apart-3d") && off.contains("floats 0.16 away from #lamp"), "{off}");
+    let off = said(&lamp("0.8 0.9 0"));
+    assert!(off.contains("apart-3d") && off.contains("floats 0.10 away from #lamp"), "{off}");
     let on = said(&lamp("0.68 0.9 0"));
     assert!(!on.contains("apart-3d"), "{on}");
     let bell = said(r##"<mesh shape="box" size="1.6 0.2 0.3" pos="0 0.1 0" color="#cc3322"/><mesh shape="sphere" size="0.3" pos="0.6 0.45 0" color="#ddaa22"/>"##);
