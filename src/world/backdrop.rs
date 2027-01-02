@@ -68,7 +68,15 @@ fn both(mut a: Cells, b: Cells) -> Cells {
 
 impl World {
     pub fn backdrop(&self, t: f64, w: usize, h: usize) -> Vec<[f32; 4]> {
-        let hit = self.cells(t, w, h, !self.busy() && self.heats.is_empty());
+        if std::env::var_os("PB_NONE").is_some() {
+            return vec![];
+        }
+        let began = std::time::Instant::now();
+        let hit = self.cells(t, w, h, std::env::var_os("PB_OLD").is_none() && !self.busy() && self.heats.is_empty());
+        eprintln!("BACK {:.2}", began.elapsed().as_secs_f64() * 1000.0);
+        if std::env::var_os("PB_SAME").is_some() {
+            eprintln!("SAME {}", hit == self.cells(t, w, h, false));
+        }
         let (across, down) = (w as f32 / GRID as f32, h as f32 / GRID as f32);
         let mut out = vec![];
         for (y, row) in hit.iter().enumerate() {
