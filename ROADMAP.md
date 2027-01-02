@@ -33,7 +33,7 @@ First what the judges marked down in our own films.
 | ✅ | The first second moves: `check` names an opening that stands still. None of ten new flat drafts opens still | No still opening in ten new drafts |
 | ✅ | No dead middle: `check` says how much of the picture changes and names the calmest two seconds | It names the two seconds both judges named in the savings film of round 40 |
 | ✅ | Things that travel never cross words or each other by accident | The to-do film of round 40, its list made again with `<transfer>`, is clean |
-| 🔨 | People and hands, flat: one line and a drawn person walks, runs, waves, points and talks; a large hand taps a button by its name, holds a phone, praises | A blind viewer names them, and nobody calls them crude |
+| ✅ | People and hands, flat: one line and a drawn person walks, runs, waves, points and talks; a large hand taps a button by its name, holds a phone, praises. On 2 January 2027 two viewers who knew nothing named 8 of 8 movements and called none crude, after eight rounds with corrections. They still see large hands and stiff listeners | A blind viewer names them, and nobody calls them crude |
 | ✅ | Fingers and hands in 3D, in six poses, also around a thing they hold | The same |
 | 🔨 | Cards turn in real depth: `flip` in drawings, and `check` names a flat squeeze | No flat squash in the next ten films |
 | 🙋 | Closes that hold still, with the product in its best pose | Column "close" at 8.0 |
