@@ -24464,3 +24464,353 @@ fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line
     let said = beside("transform: rotate(30deg)");
     assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
 }
+
+#[test]
+fn twins_of_all_world_films() {
+    let d = temp("twins");
+    let mut all = String::new();
+    let mut films: Vec<std::path::PathBuf> = vec![];
+    for (k, film) in [r####"<film width="1920" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 130px; width: 698px; height: 540px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: left }
+  </style>
+  <note for="#toaster">Empty place. Meant as: toaster, about 1.6 wide, 1.4 high, 1.4 deep. Draw it inside #toaster in place of #toaster-place, standing on y 0: first the outline that alone says toaster, then its opening, its knobs or buttons and the part that moves. What moves by itself gets its own &lt;group id>. Closest objects, to learn from: washing-machine, espresso-machine, blender (they are other things: learn from their parts, do not put one in its place). Then take out data-empty and this note.</note>
+  <scene id="main" duration="10.0s" style="padding: 0px">
+  <world light="food" finish="filmed" gloss="soft" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="kitchen" avoid="words"/>
+    <let slice_out="ramp(t, -0.39, 1.1)" slice_out2="ramp(t, 0.25, 1.6)" slice_out3="ramp(t, 2.82, 3.92)" slice_out4="ramp(t, 3.07, 4.42)"/>
+    <group id="toaster" pos="0 0 0" turn="0 {-16 + 5*t} 0"><group data-empty="toaster">
+      <mesh id="toaster-place" shape="box" size="1.6 1.4 1.4" pos="0 0.7 0" opacity="{0}"/>
+    </group></group>
+    <thing name="cup" id="cup" pos="1.6 0 0.35" turn="0 -14 0" scale="0.8" colors="#f3ecdc #4a2c1a #c8714a"/>
+    <thing name="jar" id="jar" pos="-1.75 0 0.35" turn="0 14 0" colors="#e4572e #1d2a44 #fff4e0"/>
+    <thing name="loaf" id="loaf" pos="3.4 0 0.35" turn="0 -14 0" colors="#bd7a3c #f0d7a6" slice="{slice_out3}"/>
+    <thing name="loaf" id="loaf2" pos="-3.7 0 0.35" turn="0 14 0" colors="#bd7a3c #f0d7a6" slice="{slice_out4}"/>
+    <shot on="toaster cup jar" move="approach" by="34" angle="-28" height="12" clear="left 42%" fill="0.95" over="2.4s"/>
+    <shot at="3.5s" time="1.3" on="toaster loaf loaf2" move="orbit" by="-29" angle="20" height="14" clear="left 42%" fill="0.95"/>
+    <shot at="6.7s" time="1.5" on="toaster cup jar loaf loaf2" move="approach" by="14" over="2.4s" angle="16" height="10" clear="left 46%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="2" until="7.6s">Warm bread</h1>
+    <h1 id="name" class="word" fit="2" at="#words1 leaves" style="animation: rise 0.4s soft both; width: 746px">Morning Crumb</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#loaf" moves="right 0.3" from="#loaf starts" to="#loaf ends"/>
+    <expect what="#loaf" seen="37%" from="#loaf starts" to="#loaf ends"/>
+    <expect what="#loaf" moves="right 0.3" from="#loaf starts" to="#loaf ends"/>
+    <expect what="#loaf" seen="37%" from="#loaf starts" to="#loaf ends"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1920" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 1421px; width: 920px; height: 365px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="9.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#a8b0a8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="street" avoid="words"/>
+    <let door_open="ramp(t, -0.21, 0.6)"/>
+    <thing name="house" id="house" pos="-4 0 -5.45" colors="#f2e3c4 #b8503c #2f6f8f #fbf8f1" door="{door_open}"/>
+    <person id="postman" goes="-3.22 0 1.22, 0 0 0 at 0.3s" size="2.3" face="smile"/>
+    <shot on="postman" move="orbit" by="24" angle="-28" height="9" clear="bottom" fill="0.86"/>
+    <shot at="3s" time="1.3" on="postman" move="orbit" by="-25" angle="14" height="9" clear="bottom" fill="0.95"/>
+    <shot at="5.7s" time="1.5" on="postman" move="approach" by="14" over="2.4s" angle="6" height="9" clear="bottom" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="2" until="6.6s">Letters home</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Corner Post</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#postman" moves="right 2.8" from="#postman starts" to="#postman ends"/>
+    <expect what="#postman" seen="60%" from="#postman starts" to="#postman ends"/>
+    <expect what="#postman" fills="12%" at="4.5s"/>
+    <expect what="#postman" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1920" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 54px; width: 1760px; height: 238px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="12.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#b8b4a0" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <mesh shape="plane" size="70 1 40" color="#f0d9a8" surface="stone"/>
+    <mesh id="sea" shape="sea" size="70 0.8 40" length="5" pos="0 0.05 -22.6" color="#1c8fb0" shore/>
+    <thing name="sailboat" id="sailboat" pos="0 -0.12 -5.4" turn="0 0 {1.8*sin(t*1.4)}" colors="#e4572e #1d2a44 #fff4e0 #e8503f"/>
+    <thing name="lighthouse" id="lighthouse" pos="4.54 0 -0.25" turn="0 -14 0" colors="#d8412f #ffffff #2f3b45"/>
+    <person id="fisherman" pos="2.38 0 0.9" left-hand="{2.98 + 0.11*sin(t*7)} 1.8 1.08" size="2.2" face="smile"/>
+    <shot on="sailboat fisherman" move="approach" by="24" angle="-28" height="12" clear="top 29%" fill="0.95" over="2.4s"/>
+    <shot at="4.26s" time="1.3" on="sailboat fisherman" move="orbit" by="-26" angle="20" height="14" clear="top 29%" fill="0.95"/>
+    <shot at="8.22s" time="1.5" on="sailboat lighthouse fisherman" move="orbit" by="30" over="2.4s" angle="-18" height="11" clear="top 29%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="9.1s">Home by dusk</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Saltline Harbour</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#sailboat" fills="4%" at="6s"/>
+    <expect what="#sailboat" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 54px; width: 920px; height: 281px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="8.0s" style="padding: 0px">
+  <world light="soft" finish="filmed" gloss="soft" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="workshop" avoid="words"/>
+    <thing name="hammer" id="hammer" pos="0.46 0.83 0.55" turn="0 -14 0" colors="#e4572e #1d2a44 #fff4e0" scale="0.38"/>
+    <person id="carpenter" pos="0 0 0" left-hand="#hammer" size="2.3" face="smile"/>
+    <shot on="carpenter hammer" move="approach" by="30" angle="-28" height="12" clear="top 33%" fill="0.95"/>
+    <shot at="2.5s" time="1.3" on="carpenter hammer" move="orbit" by="-33" angle="20" height="14" clear="top 33%" fill="0.95"/>
+    <shot at="4.7s" time="1.5" on="carpenter hammer" move="lower" by="26" over="2.4s" angle="6" height="9" clear="top 33%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="5.6s">Made by hand</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Oak Bench Co</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#carpenter" fills="6%" at="4s"/>
+    <expect what="#carpenter" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1920" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 134px; width: 920px; height: 365px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="11.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#a8b0a8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="meadow" avoid="words"/>
+    <let grow_up="ramp(t, 3.56, 7.11)"/>
+    <thing name="watering-can" id="can" pos="0.74 0.83 -1.05" turn="0 -14 0" colors="#e4572e #1d2a44 #fff4e0" scale="0.32"/>
+    <thing name="pot" id="pot" pos="-1.02 0 0.35" turn="0 14 0" colors="#c9704a #d9845c"/>
+    <thing name="sunflower" id="sunflower" pos="-1.02 0.62 0.35" turn="0 14 0" scale="0.69" colors="#f6b71c #5a3319 #4d8a3f" grow="{grow_up}"/>
+    <person id="girl" pos="0.28 0 -1.6" left-hand="#can" size="2.3" face="smile" look="bun"/>
+    <shot on="girl pot sunflower" move="approach" by="30" angle="-28" height="-5" clear="top 28%" fill="0.84" over="2.4s"/>
+    <shot at="3.88s" time="1.3" on="girl can pot sunflower" move="orbit" by="-28" angle="20" height="3" clear="top 28%" fill="0.84"/>
+    <shot at="7.46s" time="1.5" on="girl can pot sunflower" move="approach" by="-14" over="2.4s" angle="21" height="5" clear="top 28%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="2" until="8.4s">Watch it grow</h1>
+    <h1 id="name" class="word" fit="2" at="#words1 leaves" style="animation: rise 0.4s soft both">Little Sprout</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#sunflower" moves="up 0.8" from="#sunflower starts" to="#sunflower ends"/>
+    <expect what="#sunflower" seen="60%" at="#sunflower ends"/>
+    <expect what="#girl" fills="3%" at="5.5s"/>
+    <expect what="#girl" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1080" fps="30">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 54px; width: 920px; height: 281px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <note for="#boy">Empty place. Meant as: boy, about 0.9 wide, 2.4 high, 0.6 deep. Draw it inside #boy in place of #boy-place, standing on y 0: first the outline that alone says boy, then clothes, hair and one tool in the hand; a pose with bent arms and legs. What moves by itself gets its own &lt;group id>. Closest objects, to learn from: teddy-bear, sneaker (they are other things: learn from their parts, do not put one in its place). Then take out data-empty and this note.</note>
+  <scene id="main" duration="10.0s" style="padding: 0px">
+  <world light="soft" finish="filmed" gloss="soft" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <let beat1="ramp(t, 0.0, 1.6)"/> <!-- **What is seen and moves:** A shop counter has a cash register on it and a glass jar of sweets next to the register. -->
+    <let beat2="ramp(t, 1.9, 3.5)"/> <!-- A boy stands in front of the counter and a shopkeeper stands behind it. -->
+    <let beat3="ramp(t, 3.8, 5.4)"/> <!-- When the boy puts a coin on the counter, the drawer of the register slides open. -->
+    <let beat4="ramp(t, 5.7, 7.3)"/> <!-- Close view, camera still. -->
+    <set name="kitchen" avoid="words"/>
+    <group id="counter" data-empty="counter" pos="0.00 0 0"> <!-- counter: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <group id="register" data-empty="register" pos="0.00 1.4 0"> <!-- register: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <thing name="jar" id="jar" pos="1.57 1.4 0"/>
+    <person id="boy" pos="0.80 0 1.2"/> <!-- say where its hands and feet go: right-hand="#thing" left-foot="0.3 0.5 0" -->
+    <group id="shopkeeper" data-empty="shopkeeper" pos="1.01 0 -1.55"> <!-- shopkeeper: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <thing name="coin" id="coin" pos="-0.36 1.4 0"/>
+    <shot on="counter register jar boy shopkeeper coin" move="approach" by="24" angle="-16" height="12" clear="top" fill="0.95"/>
+    <shot at="3.8s" time="1.3" on="counter" move="orbit" by="-24" angle="18" height="14" clear="top" fill="0.8"/>
+    <shot at="7.6s" time="1.3" on="counter register jar boy shopkeeper coin" move="rise" by="18" angle="0" height="14" clear="top" fill="0.95"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="7.6s">Open every day</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Tick and Tock</h1>
+  </scene>
+</film>"####, r####"<film width="1920" height="1080" fps="30">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 54px; width: 1760px; height: 238px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="14.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#a8b0a8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <let beat1="ramp(t, 0.0, 1.8)"/> <!-- **What is seen and moves:** A fox runs through a forest and jumps over a fallen log. -->
+    <let beat2="ramp(t, 2.1, 3.9)"/> <!-- Behind the log is a tent with a campfire in front of it. -->
+    <let beat3="ramp(t, 4.3, 6.1)"/> <!-- An owl sits on a branch above the tent. -->
+    <let beat4="ramp(t, 6.4, 8.2)"/> <!-- When the fox lands, the owl flies away. -->
+    <let beat5="ramp(t, 8.5, 10.3)"/> <!-- The camera tracks the fox. -->
+    <set name="forest" avoid="words"/>
+    <group id="fox" data-empty="fox" pos="-1.10 0 0"> <!-- fox: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <group id="log" data-empty="log" pos="1.10 0 0"> <!-- log: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <thing name="tent" id="tent" pos="2.95 0 -2.7"/>
+    <thing name="campfire" id="campfire" pos="3.65 0 -0.05"/>
+    <group id="owl" data-empty="owl" pos="2.95 3.4 -2.7"> <!-- owl: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <group id="branch" data-empty="branch" pos="2.95 2 -2.7"> <!-- branch: build it here, standing on y 0, then take out data-empty and the glass box -->
+      <mesh shape="box" size="1.2 1.4 1.2" pos="0 0.7 0" color="#9aa4b2" opacity="0.35"/>
+    </group>
+    <shot on="fox log tent campfire owl branch" move="approach" by="24" angle="-16" height="12" clear="top" fill="0.95"/>
+    <shot at="5.3s" time="1.3" on="fox" move="orbit" by="-24" angle="18" height="14" clear="top" fill="0.8"/>
+    <shot at="10.6s" time="1.3" on="fox log tent campfire owl branch" move="rise" by="18" angle="0" height="14" clear="top" fill="0.95"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="10.6s">Wild and free</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Fox Hollow</h1>
+  </scene>
+</film>"####, r####"<film width="1080" height="1920" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 1421px; width: 920px; height: 365px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="10.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#a8b0a8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <mesh shape="plane" size="120 1 60" color="#474d61" surface="stone"/>
+    <mesh shape="box" size="120 0.12 14" pos="0 0.06 -11.6" color="#c9c6d2" surface="stone"/>
+    <repeat n="24" as="i"><mesh shape="box" size="1 0.01 0.12" pos="{-24 + i*2} 0.006 -1" color="#f4f2ff"/></repeat>
+    <thing name="shop" pos="-24 0 -16" scale="0.8" colors="#f8d5cb #e4572e #fff4e0 #1d2a44"/>
+    <thing name="tower" pos="-20.6 0 -16" scale="0.34" colors="#f3b3a1 #ec896d #1d2a44"/>
+    <thing name="house" pos="-17.2 0 -16" scale="0.6" colors="#fff9ee #e4572e #1d2a44 #ffffff"/>
+    <thing name="tower" pos="-13.8 0 -16" scale="0.38" colors="#fffbf3 #f2ab97 #1d2a44"/>
+    <thing name="shop" pos="-10.4 0 -16" scale="0.8" colors="#f8d5cb #e4572e #fff4e0 #1d2a44"/>
+    <thing name="tower" pos="-7 0 -16" scale="0.34" colors="#f3b3a1 #ec896d #1d2a44"/>
+    <thing name="house" pos="-3.6 0 -16" scale="0.6" colors="#fff9ee #e4572e #1d2a44 #ffffff"/>
+    <thing name="tower" pos="-0.2 0 -16" scale="0.38" colors="#fffbf3 #f2ab97 #1d2a44"/>
+    <thing name="shop" pos="3.2 0 -16" scale="0.8" colors="#f8d5cb #e4572e #fff4e0 #1d2a44"/>
+    <thing name="tower" pos="6.6 0 -16" scale="0.34" colors="#f3b3a1 #ec896d #1d2a44"/>
+    <thing name="house" pos="10 0 -16" scale="0.6" colors="#fff9ee #e4572e #1d2a44 #ffffff"/>
+    <thing name="tower" pos="13.4 0 -16" scale="0.38" colors="#fffbf3 #f2ab97 #1d2a44"/>
+    <thing name="shop" pos="16.8 0 -16" scale="0.8" colors="#f8d5cb #e4572e #fff4e0 #1d2a44"/>
+    <let ride="15.12*(1 - (1 - line(t, 0, 7.2))^1.7)"/>
+    <thing name="bicycle" id="bicycle" pos="{1.91 - 15.12 + ride} 0 0.35" turn="0 -14 0" colors="#2a7d4f #1d2a44" wheel="{106.91*ride}"/>
+    <thing name="table" id="table" pos="-1.27 0 1.65" turn="0 -14 0" colors="#c08a55 #8f5f38"/>
+    <thing name="chair" id="chair" pos="-2.75 0 1.25" turn="0 14 0" scale="0.62" colors="#b9794a #3f6f78"/>
+    <thing name="chair" id="chair2" pos="-3.35 0 1.25" turn="0 14 0" scale="0.62" colors="#b9794a #3f6f78"/>
+    <thing name="tree" id="tree" pos="-1.86 0 -0.7" turn="0 14 0" colors="#4f9a44 #6cb04a #7a5237"/>
+    <person id="woman" goes="sit #bicycle" size="2.46" face="smile" look="bun"/>
+    <person id="man" goes="sit #chair" left-hand="{-2.29 + 0.09*sin(t*7)} 1.43 1.36" size="1.73" face="smile" top="#2f7f86" skin="2"/>
+    <shot on="woman table tree" move="approach" by="34" angle="-28" height="9" clear="bottom 28%" fill="0.95" over="2.4s"/>
+    <shot at="3.5s" time="1.3" on="woman table tree man" move="orbit" by="-23" angle="14" height="9" clear="bottom 28%" fill="0.95"/>
+    <shot at="6.7s" time="1.5" on="woman bicycle table chair chair2 tree man" move="approach" by="14" over="2.4s" angle="6" height="9" clear="bottom 28%" fill="0.97"/>
+  </world>
+    <div id="calm" style="position: absolute; left: 0px; top: 1291px; width: 1080px; height: 629px; background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 40%, rgba(255, 255, 255, 0.5) 100%)"></div>
+    <h1 id="words1" class="word" fit="2" until="7.6s" style="color: #0d131f">Ride with us</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both; color: #0d131f">Pedal Club</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#bicycle" moves="right 13.6" from="#bicycle starts" to="#bicycle ends"/>
+    <expect what="#bicycle" seen="36%" from="#bicycle starts" to="#bicycle ends"/>
+    <expect what="#woman" moves="right 13.6" from="#woman starts" to="#woman ends"/>
+    <expect what="#woman" fills="3%" at="5s"/>
+    <expect what="#woman" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 54px; width: 920px; height: 281px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="8.0s" style="padding: 0px">
+  <world light="food" finish="filmed" gloss="soft" background="#fff4e0" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <mesh shape="plane" size="60 1 60" pos="0 -2.4 0" color="#fff4e0"/>
+    <mesh shape="box" size="34 0.26 9" round="0.06" pos="0 -0.13 2.3" color="#9a6236" surface="wood" shine="0.35"/>
+    <let stack_up="ramp(t, 0.3, 3.5)"/>
+    <thing name="burger" id="burger" pos="0 0 0" colors="#dc923c #5a3322 #6fae3b" stack="{stack_up}"/>
+    <thing name="drinking-glass" id="glass" pos="1.32 0 0.35" turn="0 -14 0" colors="#d6eef2 #3a1c12"/>
+    <shot on="burger glass" move="approach" by="34" angle="-28" height="12" clear="top 33%" fill="0.95"/>
+    <shot at="2.5s" time="1.3" on="burger glass" move="orbit" by="-33" angle="20" height="14" clear="top 33%" fill="0.95"/>
+    <shot at="4.7s" time="1.5" on="burger glass" move="orbit" by="31" over="2.4s" angle="-18" height="11" clear="top 33%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="5.6s">Stacked fresh</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Stack House</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#burger" fills="16%" at="4s"/>
+    <expect what="#burger" stays="in frame"/>
+  </scene>
+</film>"####, r####"<film width="1920" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 130px; width: 698px; height: 540px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: left }
+  </style>
+  <note for="#train">Empty place. Meant as: train, about 4.4 wide, 1.9 high, 1.3 deep. Draw it inside #train in place of #train-place, standing on y 0: first the outline that alone says train, then rails under it, a round boiler with a chimney, or a pointed nose with a row of windows. What moves by itself gets its own &lt;group id>. Closest objects, to learn from: bus, truck (they are other things: learn from their parts, do not put one in its place). Then take out data-empty and this note.</note>
+  <scene id="main" duration="12.0s" style="padding: 0px">
+  <world light="soft" finish="filmed" gloss="soft" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="living-room" colors="#fff5e3 #e0ded0 #c79a68 #ec896d #f3ecdf" pos="-5 0 -1.5" avoid="words"/>
+    <group id="train" pos="0 0 0" turn="0 {-12 + 2*t} 0"><group data-empty="train">
+      <mesh id="train-place" shape="box" size="4.4 1.9 1.3" pos="0 0.95 0" opacity="{0}"/>
+    </group></group>
+    <thing name="teddy-bear" id="bear" pos="5.63 0 0.35" turn="0 -14 0" colors="#e4572e #1d2a44 #fff4e0"/>
+    <thing name="bed" id="bed" pos="3.58 0 0.35" turn="0 -14 0" colors="#e4572e #1d2a44 #fff4e0 #e3b45a"/>
+    <shot on="train bed bear" move="approach" by="34" angle="-28" height="5" clear="left 42%" fill="0.95" over="2.4s"/>
+    <shot at="4.26s" time="1.3" on="train bear bed" move="orbit" by="-26" angle="20" height="6" clear="left 42%" fill="0.95"/>
+    <shot at="8.22s" time="1.5" on="train bear bed" move="lower" by="26" over="2.4s" angle="-18" height="8" clear="left 46%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="2" until="9.1s">Build anything</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both; width: 746px">Blockyard</h1>
+    <expect what="#name" still="1s"/>
+  </scene>
+</film>"####, r####"<film width="1920" height="1080" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #fff4e0 }
+    .word { position: absolute; left: 80px; top: 130px; width: 698px; height: 540px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: left }
+  </style>
+  <note for="#belt">Empty place. Meant as: belt, about 1.6 wide, 1.6 high, 0.3 deep. Draw it inside #belt in place of #belt-place, standing on y 0: first the outline that alone says belt, then what hangs on it or crosses it. What moves by itself gets its own &lt;group id>. Closest objects, to learn from: diamond-ring, tyre, medal (they are other things: learn from their parts, do not put one in its place). Then take out data-empty and this note.</note>
+  <scene id="main" duration="10.0s" style="padding: 0px">
+  <world light="studio" finish="filmed" gloss="soft" sun="-1 1.6 0.6" sunlight="#7d92c8" sky="#3a4a78" ground="#141a2a" spot="8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="stage" without="ring" colors="#172236 #4a5569 #312f42 #3b3141" light="0.1" scale="3.55" avoid="words"/>
+    <let box_lands="#box lands" lift="ramp(t, -0.52, 1.5)" set_down="ramp(t, 5.4, 6.5)" light_on="ramp(t, box_lands, box_lands + 0.45)"/>
+    <group id="belt" pos="0 0 {2.4*set_down}" turn="0 {-12 + 2*t} 0"><group data-empty="belt">
+      <mesh id="belt-place" shape="box" size="1.6 1.6 0.3" pos="0 0.8 0" opacity="{0}"/>
+    </group></group>
+    <group id="box" pos="1.88 0 0.35" lands="3.62s">
+    <thing name="cardboard-box" id="box-own" pos="0 {1.27*lift*(1 - set_down)} 0" turn="{34*lift*(1 - set_down)} -14 0" colors="#c99a63 #b98751 #e4572e" open="0" tape="1"/>
+    </group>
+    <thing name="cardboard-box" id="box2" pos="-1.88 0 0.35" lands="4.22s" turn="0 14 0" colors="#c99a63 #b98751 #e4572e" open="0" tape="1" strip="1"/>
+    <thing name="cardboard-box" id="box3" pos="4.04 0 0.35" lands="4.82s" turn="0 -14 0" colors="#c99a63 #b98751 #e4572e" open="0" tape="1"/>
+    <thing name="desk-lamp" id="lamp" pos="-3.58 0 0.35" scale="0.62" colors="#2a7d4f #f2c14e #172236" elbow="100" head="48" power="{5*light_on}" beam="0"/>
+    <group id="lamp-edge" pos="-3.58 0 0.35"><light pos="-1.4 3.8 3" to="0 0.8 0" cone="16" beam="0" color="#e8e6ff" power="{8*(1 - 0.8*light_on)}" reach="8"/></group>
+    <light pos="-2.46 3.4 0.95" to="-2.66 2.3 -2.65" cone="120" beam="0" color="#6f8fd8" power="2.4" reach="8"/>
+    <shot on="belt" move="approach" by="24" angle="-14" height="12" clear="left 42%" fill="0.95" over="2.4s" drift="6"/>
+    <shot at="3.5s" time="1.3" on="belt" move="orbit" by="-14" angle="14" height="13" clear="left 42%" fill="0.95"/>
+    <shot at="6.7s" time="1.5" on="belt box box2 box3" move="lower" by="24" over="2.4s" angle="-14" height="9" clear="left 46%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="2" until="7.6s">Nothing wasted</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both; width: 746px">Gearwright</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#box" moves="down 3" to="#box lands"/>
+  </scene>
+</film>"####, r####"<film width="1080" height="1920" fps="30" alive="yes">
+  <style>
+    film { background: #fff4e0; color: #1d2a44 }
+    .word { position: absolute; left: 80px; top: 134px; width: 920px; height: 365px; margin: 0px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center }
+  </style>
+  <scene id="main" duration="13.0s" style="padding: 0px">
+  <world light="day" finish="filmed" gloss="soft" ground="#a8b0a8" focus="soft" fov="34" style="position: absolute; inset: 0px">
+    <set name="meadow" avoid="words"/>
+    <person id="first-hiker" goes="-6.62 0 -0.38, 0.28 0 -1.6 at 0.3s" size="2.3" face="smile"/>
+    <person id="hiker2" goes="-8.05 0 -0.38, -1.15 0 -1.6 at 0.7s" left-hand="rest, {-0.53 + 0.11*sin(t*7)} 1.89 -1.42 at 6.5s" size="2.3" face="smile" top="#2f7f86" skin="2"/>
+    <shot on="first-hiker hiker2" move="approach" by="34" angle="-28" height="-5" clear="top 28%" fill="0.84" over="2.4s"/>
+    <shot at="4.64s" time="1.3" on="first-hiker hiker2" move="orbit" by="-25" angle="20" height="3" clear="top 28%" fill="0.84"/>
+    <shot at="8.98s" time="1.5" on="first-hiker hiker2" move="rise" by="26" over="2.4s" angle="31" height="5" clear="top 28%" fill="0.97"/>
+  </world>
+    <h1 id="words1" class="word" fit="1" until="9.9s">Go higher</h1>
+    <h1 id="name" class="word" fit="1" at="#words1 leaves" style="animation: rise 0.4s soft both">Summit Pals</h1>
+    <expect what="#name" still="1s"/>
+    <expect what="#first-hiker" moves="right 6.2" from="#first-hiker starts" to="#first-hiker ends"/>
+    <expect what="#first-hiker" seen="60%" from="#first-hiker starts" to="#first-hiker ends"/>
+    <expect what="#hiker2" moves="right 6.2" from="#hiker2 starts" to="#hiker2 ends"/>
+    <expect what="#hiker2" seen="60%" from="#hiker2 starts" to="#hiker2 ends"/>
+    <expect what="#first-hiker" fills="5%" at="6.5s"/>
+    <expect what="#first-hiker" stays="in frame"/>
+  </scene>
+</film>"####].iter().enumerate() {
+        let f = d.join(format!("draft{:02}.html", k + 1));
+        std::fs::write(&f, film).unwrap();
+        films.push(f);
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    films.extend(std::fs::read_dir(root.join("examples")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "html")));
+    films.extend(std::fs::read_dir(root.join("templates")).unwrap().map(|e| e.unwrap().path().join("film.html")).filter(|p| p.exists()));
+    for f in films.iter().filter(|f| std::fs::read_to_string(f).unwrap().contains("<world")) {
+        let (ok, said) = { let r = run(&["check", f.to_str().unwrap()]); (r.0, r.1) };
+        let lines: Vec<&str> = said.lines().filter(|l| l.contains("TWIN")).collect();
+        all += &format!("STOP {} ok {ok:?} worlds {}\n", f.display(), lines.len());
+        lines.iter().for_each(|l| all += &format!("STOP    {l}\n"));
+    }
+    panic!("printed on purpose\n{all}");
+}

@@ -2505,6 +2505,10 @@ mod pour;
 pub mod carry;
 pub mod rest;
 pub mod clash;
+#[allow(dead_code)]
+pub mod clash_old;
+#[allow(dead_code)]
+pub mod rest_old;
 pub mod lamps;
 pub mod brink;
 pub mod broad;
