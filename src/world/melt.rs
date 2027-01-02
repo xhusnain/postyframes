@@ -134,7 +134,7 @@ fn each_part(each: &[(usize, f32)], mut tell: impl FnMut(usize, f32)) {
 }
 
 fn melted(each: &[(usize, f32)], nearest: f32, soft: f32) -> f32 {
-    if soft <= 0.0 {
+    if soft <= 0.0 || each.first().map(|e| e.0) == each.last().map(|e| e.0) {
         return nearest;
     }
     let (mut wide, mut tight) = (0.0, 0.0);
@@ -154,15 +154,16 @@ fn melted(each: &[(usize, f32)], nearest: f32, soft: f32) -> f32 {
     nearest - tight - most * (1.0 - (-(wide - tight) / most).exp())
 }
 
-fn spot(bones: &[Ready], p: V3, soft: f32) -> Spot {
-    let each: Vec<(usize, f32)> = bones.iter().map(|b| (b.bone.of, b.away(p))).collect();
+fn spot(bones: &[Ready], p: V3, soft: f32, each: &mut Vec<(usize, f32)>) -> Spot {
+    each.clear();
+    each.extend(bones.iter().map(|b| (b.bone.of, b.away(p))));
     let (first, nearest) = each.iter().enumerate().fold((0, f32::MAX), |a, (k, e)| if e.1 < a.1 { (k, e.1) } else { a });
     let Bone { of, mark, .. } = bones[first].bone;
-    if soft <= 0.0 {
+    if soft <= 0.0 || bones[0].bone.of == bones[bones.len() - 1].bone.of {
         return Spot { far: nearest, lean: bones[first].lean(p), of, mark };
     }
     let (mut wide, mut tight, mut by, mut close) = (0.0, 0.0, [0.0; 3], [0.0; 3]);
-    each_part(&each, |k, d| {
+    each_part(each, |k, d| {
         let x = (nearest - d) / soft;
         if x > -FAR * 2.0 {
             let (w, n) = (x.exp(), bones[k].lean(p));
@@ -210,7 +211,7 @@ impl Field {
         let here = melted(&each, nearest, soft);
         let to = [0, 1, 2].map(|i| (from[i] + wide).min(self.n[i]));
         let round = if bones.iter().any(|b| b.bone.round.is_some()) { round * 1.6 } else { round };
-        if here.abs() > round + 1.8 * self.cell {
+        if here.abs() > round + 1.1 * self.cell {
             for z in from[2]..to[2] {
                 for y in from[1]..to[1] {
                     let a = self.at(from[0], y, z);
@@ -271,6 +272,7 @@ pub fn skin(bones: &[Bone], soft: f32, cell: f32) -> Skin {
     let mut out = Skin::default();
     let Some(f) = Field::new(bones, soft, cell) else { return out };
     let mut made = vec![0u32; f.far.len()];
+    let mut each = vec![];
     let corner = |c: usize| [c & 1, c >> 1 & 1, c >> 2].map(|k| k as f32);
     for ([x, y, z], near) in f.cells() {
         let v: [f32; 8] = std::array::from_fn(|c| f.far[f.at(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))]);
@@ -290,13 +292,13 @@ pub fn skin(bones: &[Bone], soft: f32, cell: f32) -> Skin {
             }
         }
         let p = add(f.place(x, y, z), mul(sum, f.cell / many));
-        let (mut p, mut s) = (p, spot(near, p, soft));
+        let (mut p, mut s) = (p, spot(near, p, soft, &mut each));
         for _ in 0..PULLS {
             p = sub(p, mul(s.lean, s.far.clamp(-0.4 * f.cell, 0.4 * f.cell)));
             if s.far.abs() < 0.04 * f.cell {
                 break;
             }
-            s = spot(near, p, soft);
+            s = spot(near, p, soft, &mut each);
         }
         out.pos.push(p);
         made[f.at(x, y, z)] = out.pos.len() as u32;
