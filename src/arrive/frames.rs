@@ -244,7 +244,7 @@ fn shadows(film: &str, width: f64) -> String {
     }).collect::<Vec<_>>().join("\n")
 }
 
-pub(super) fn dropped(film: &str, place: &str, said: &str, name: &str) -> Option<String> {
+pub(super) fn dropped(film: &str, place: &str, said: &str, name: &str) -> Option<(String, Option<String>)> {
     let lines: Vec<&str> = film.split('\n').collect();
     let line = place.split_once("line ").and_then(|x| x.1.split(|c: char| !c.is_ascii_digit()).next()?.parse::<usize>().ok());
     let value = said.split('"').nth(1).filter(|v| *v != name);
@@ -272,7 +272,11 @@ pub(super) fn dropped(film: &str, place: &str, said: &str, name: &str) -> Option
             script && !l.starts_with("[\"")
         })
         .collect();
+    let scripted = value.and_then(|v| at.iter().copied().find(|n| code.get(n - 1).copied().unwrap_or(false) && lines[n - 1].contains(v)));
     at.retain(|n| !code.get(n - 1).copied().unwrap_or(false));
+    if at.is_empty() {
+        return scripted.and_then(|n| silenced(film, n)).map(|(next, who)| (next, Some(who)));
+    }
     let mut out: Option<String> = None;
     let webkit = format!("-webkit-{name}");
     for n in at {
@@ -290,7 +294,7 @@ pub(super) fn dropped(film: &str, place: &str, said: &str, name: &str) -> Option
             out = Some(next);
         }
     }
-    out
+    out.map(|next| (next, None))
 }
 
 impl Room {

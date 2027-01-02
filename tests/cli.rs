@@ -24156,16 +24156,16 @@ fn a_hyperframes_style_that_is_dropped_leaves_no_half_of_it_and_no_broken_script
   color: #ffffff; font-size: 40px;
 }
 </style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="t">Before</div></div>
+<div id="n">Typed</div>
+<script>document.getElementById("t").textContent = "It ran";</script>
 <script>
 const narrow = { width: "0ch" };
-document.getElementById("t").style.width = narrow.width;
-document.getElementById("t").style.width = "300px";
-document.getElementById("t").textContent = "It ran";
+document.getElementById("n").style.width = narrow.width;
 </script></body></html>"##).unwrap();
     let out = d.join("film.html");
     let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
     assert_eq!(code, 0, "{text}");
-    assert!(!text.contains("can't be used") && !text.contains("Unexpected token"), "{text}");
+    assert!(!text.contains("can't be used") && !text.contains("Unexpected token") && text.contains("does not run: it sets that value"), "{text}");
     let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
     assert!(facts.contains("It ran"), "{text}\n{facts}");
 }
