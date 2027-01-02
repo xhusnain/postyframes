@@ -308,7 +308,9 @@ impl World {
         let faces = |k: usize| given.unwrap_or_else(|| if k > 0 { way(k) } else if stops.len() > 1 { way(1) } else { 0.0 });
         let now = stops.iter().rposition(|s| s.at <= t).unwrap_or(0);
         if now == 0 || t >= stops[now].at + stops[now].long {
-            return self.stands_at(&stops[now], t, tall, faces(now));
+            let rest = (t - stops[now].at - stops[now].long) as f32;
+            let yaw = if now > 0 && now + 1 == stops.len() && given.is_none() { toward(way(now), 0.0, soft(part(rest, 0.25, 0.95))) } else { faces(now) };
+            return self.stands_at(&stops[now], t, tall, yaw);
         }
         let s = &stops[now];
         let u = ((t - s.at) / s.long) as f32;
