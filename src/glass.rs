@@ -131,8 +131,13 @@ impl Panes {
     pub fn of(sides: Vec<Side>) -> Arc<Panes> {
         let mut told = std::hash::DefaultHasher::new();
         for s in &sides {
-            s.p.iter().chain(&s.n).for_each(|v| v.map(f32::to_bits).hash(&mut told));
-            (s.who, s.solid).hash(&mut told);
+            let all: [u32; 20] = std::array::from_fn(|i| match i {
+                0..9 => s.p[i / 3][i % 3].to_bits(),
+                9..18 => s.n[i / 3 - 3][i % 3].to_bits(),
+                18 => s.who,
+                _ => s.solid as u32,
+            });
+            all.hash(&mut told);
         }
         let key = told.finish();
         once(&PANES, key, || Arc::new(Panes::new(sides, key)))
