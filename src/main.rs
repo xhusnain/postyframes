@@ -20,6 +20,7 @@ mod area;
 mod atword;
 mod farm;
 mod key;
+mod lensed;
 mod net;
 mod pack;
 mod serve;
