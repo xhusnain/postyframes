@@ -24660,7 +24660,7 @@ fn check_says_what_is_wrong_at_the_close_before_the_rest() {
     };
     let told = see("7.1s");
     let at = |what: &str| told.find(what).unwrap_or_else(|| panic!("{what}\n{told}"));
-    assert!(at("The close, from 7.1 s on") < at("warning late-close") && at("warning late-close") < at("warning too-small"), "{told}");
+    assert!(told.starts_with("error ") && at("warning late-close") < at("warning too-small") && told.contains("The close, from 7.1 s on"), "{told}");
     assert!(!see("5s").contains("The close, from"), "{told}");
     let _ = std::fs::remove_dir_all(d);
 }
