@@ -1328,7 +1328,7 @@ const PATHS: [(&str, Course, f32, &str); 8] = [
     ("handover", Course::Handover, 18.0, "10"),
 ];
 
-fn span(shots: &[Shot], k: usize) -> (f64, f64) {
+fn reign(shots: &[Shot], k: usize) -> (f64, f64) {
     let s = &shots[k];
     let from = if !s.run { s.at } else if shots[k - 1].run { shots[k - 2].at } else { shots[k - 1].at };
     let to = match (shots.get(k + 1), shots.get(k + 2)) {
@@ -4543,7 +4543,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
     if shots.windows(2).any(|p| p[0].fly.is_some() && p[1].run) {
         return Err("<shot time=\"through\"> comes right after a <shot path>. The path is a way of its own: put its places into it as more points, or give this shot a time of its own".into());
     }
-    let begins: Vec<f64> = (0..shots.len()).map(|k| span(&shots, k).0).collect();
+    let begins: Vec<f64> = (0..shots.len()).map(|k| reign(&shots, k).0).collect();
     shots.iter_mut().zip(begins).for_each(|(s, from)| s.from = from);
     let slow = e.value().attr("drift").map(|v| v.trim().parse::<f32>().ok().filter(|v| v.abs() <= 40.0).ok_or_else(|| format!("drift=\"{v}\" is how many degrees a second the camera goes on turning, like drift=\"3\", and 0 stands still"))).transpose()?;
     let ends = shots.len().saturating_sub(1);
@@ -7342,7 +7342,7 @@ impl World {
     fn aim(&self, shots: &[Shot], k: usize, t: f64, f: f32, aspect: f32) -> [f32; 8] {
         let s = &shots[k];
         let end = shots.get(k + 1).map_or(s.end, |n| n.at + n.time);
-        let (from, to) = span(shots, k);
+        let (from, to) = reign(shots, k);
         let t = t.clamp(from, to.max(from));
         if let Some(r) = &s.fly {
             return self.flown(s, r, t, f, aspect);
@@ -7438,7 +7438,7 @@ impl World {
         let sets: Vec<Vec<Vec<Vec<V3>>>> = (0..self.shots.len())
             .map(|k| {
                 let s = &self.shots[k];
-                let (from, to) = span(&self.shots, k);
+                let (from, to) = reign(&self.shots, k);
                 let n = ((to - from).max(0.0) * SHOT_RATE).ceil() as usize + 1;
                 let key = same.map(|w| crate::film::hash(format!("{w}|{from}|{}|{n}|{:?}", s.end, s.keys).as_bytes()));
                 let old = key.and_then(|k| TRIED.with_borrow(|t| t.as_ref().and_then(|t| t.seen.get(&k).cloned())));
