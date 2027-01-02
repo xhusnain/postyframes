@@ -11,7 +11,7 @@ impl World {
         }
         let mut hit = [[false; GRID]; GRID];
         let cells = GRID as f32;
-        for tri in self.set_of(t, true, Some(&pick)).iter() {
+        for tri in self.set_of(t, std::env::var_os("PF_FINE").is_none(), Some(&pick)).iter() {
             let depth = tri.p.map(|p| dot(sub(p, v.eye), v.fwd));
             if depth.iter().any(|z| *z < 0.05) {
                 continue;

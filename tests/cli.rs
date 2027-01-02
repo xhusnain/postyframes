@@ -24102,6 +24102,16 @@ fn the_buildings_of_a_3d_set_count_as_picture_when_check_looks_for_an_empty_part
     assert!(city.is_empty(), "{city:?}");
     let alone = check("");
     assert!(alone.iter().any(|l| l.starts_with("warning hollow")) && alone.iter().any(|l| l.starts_with("warning lopsided")), "{alone:?}");
+    let seen = |behind: &str| {
+        std::fs::write(&f, format!(r##"<film width="1080" height="1920" fps="30"><style>film {{ background: #2a1c14; color: #f6ead8 }}</style><scene duration="3s" style="padding: 0px"><world light="day" background="sky #141a38 #3a3f78" fov="34" camera="0 3 12" look="0 3 0" style="position: absolute; inset: 0px">{behind}<thing name="car" pos="0 0 0" colors="#d62828 #2a1c14"/></world></scene></film>"##)).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        text.lines().filter(|l| l.starts_with("warning hollow") || l.starts_with("warning lopsided")).count()
+    };
+    assert!(seen("") > 0, "a car alone at the bottom");
+    assert!(seen(r##"<group scenery="on"><mesh shape="sphere" size="0.4 0.4 0.4" pos="0 4 -1" color="#f2c14e"/></group>"##) > 0, "a small ball fills no part of the frame");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="sphere" size="3.8 3.8 3.8" pos="0 3.4 -1" color="#f2c14e"/></group>"##), 0, "a large ball");
+    assert_eq!(seen(r##"<group scenery="on"><mesh shape="fir" size="1.6 4.5 1.6" pos="-1.3 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 5 1.6" pos="0 1.6 -1" color="#2f6b3a"/><mesh shape="fir" size="1.6 4.5 1.6" pos="1.3 1.6 -1" color="#2f6b3a"/></group>"##), 0, "a row of firs");
     let _ = std::fs::remove_dir_all(d);
 }
 
