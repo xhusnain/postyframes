@@ -6324,8 +6324,7 @@ impl World {
         let glowing = subs.iter().any(|q| mat_of(q.who as usize, q.mat).glow && loud[q.who as usize] > 0.0);
         let beams = lamps.iter().any(|l| l.aim.is_some_and(|a| a.3 > 0.0));
         let glassy = |who: usize| self.things[who].glass.is_some();
-        let panes_of = || glass::Panes::new(tris.iter().filter(|t| glassy(t.who) && fades[t.who] > 0.0).map(|t| glass::Side { p: t.p, n: t.n, who: t.who as u32 }).collect());
-        let pieces_of = || {
+        let ends_of = || {
             let mut ends = vec![([f32::MAX; 3], [f32::MIN; 3]); self.things.len()];
             for t in tris.iter() {
                 for p in t.p {
@@ -6333,6 +6332,19 @@ impl World {
                     (0..3).for_each(|c| (e.0[c], e.1[c]) = (e.0[c].min(p[c]), e.1[c].max(p[c])));
                 }
             }
+            ends
+        };
+        let panes_of = || {
+            let ends = ends_of();
+            let opaque = |i: usize| !self.things[i].ground && self.things[i].emit.is_none() && fades[i] >= 1.0 && self.things[i].mesh.mats.iter().all(|m| !m.blend || m.alpha >= 1.0);
+            let within: Vec<bool> = (0..ends.len()).map(|i| !glassy(i) && opaque(i)).collect();
+            glass::Panes::new(tris.iter().filter_map(|t| {
+                let solid = within[t.who] && (0..ends.len()).any(|j| glassy(j) && fades[j] > 0.0 && t.p.iter().all(|p| (0..3).all(|c| p[c] > ends[j].0[c] && p[c] < ends[j].1[c])));
+                (solid || glassy(t.who) && fades[t.who] > 0.0).then(|| glass::Side { p: t.p, n: t.n, who: t.who as u32, solid })
+            }).collect())
+        };
+        let pieces_of = || {
+            let ends = ends_of();
             let busy = (0..ends.len()).any(|i| !glassy(i) && !self.things[i].ground && self.things[i].emit.is_none() && (0..ends.len()).any(|j| glassy(j) && (0..3).all(|c| ends[i].0[c] < ends[j].1[c] && ends[i].1[c] > ends[j].0[c])));
             (ends.iter().map(|e| ((e.1[0] - e.0[0]) + (e.1[1] - e.0[1]) + (e.1[2] - e.0[2])).max(1e-4) / 5.0).collect::<Vec<f32>>(), busy)
         };
@@ -6548,6 +6560,9 @@ impl World {
                     };
                     let small = thick.iter().enumerate().filter(|(i, _)| glassy(*i)).map(|x| *x.1).fold(f32::MAX, f32::min);
                     let find = |way: &glass::Way| -> Option<(f32, f32)> {
+                        if way.solid {
+                            return project(way.o).map(|(x, y, _)| (x, y));
+                        }
                         if let Some((x, y, _)) = ahead(way.o, way.d, small * 0.06, small * 300.0, 20).and_then(|t| project(add(way.o, mul(way.d, t)))) {
                             return Some((x, y));
                         }
@@ -6624,7 +6639,7 @@ impl World {
                                     }
                                     None => trace(gx, gy),
                                 };
-                                let got = got.unwrap_or(glass::Seen { way: glass::Way { o: eye, d: look_px(gx, gy), left: [1.0; 3], kind: 0 }, spot: Some((gx, gy)), shine: [0.0; 3], pass: 1.0 });
+                                let got = got.unwrap_or(glass::Seen { way: glass::Way { o: eye, d: look_px(gx, gy), left: [1.0; 3], kind: 0, solid: false }, spot: Some((gx, gy)), shine: [0.0; 3], pass: 1.0 });
                                 let seen = got.spot.map_or_else(|| beyond(&got.way), |(x, y)| color_at(x, y));
                                 [0, 1, 2].map(|c| seen[c] * got.way.left[c] * got.pass + got.shine[c])
                             };

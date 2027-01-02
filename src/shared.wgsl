@@ -1860,7 +1860,7 @@ fn pile_on(had: Pile, id: u32, at: vec2u) -> Pile {
 }
 
 struct Hit { t: f32, side: u32, u: f32, v: f32 }
-struct Gone { o: vec3f, hit: bool, d: vec3f, left: vec3f, at: vec3f, n: vec3f }
+struct Gone { o: vec3f, hit: bool, d: vec3f, left: vec3f, at: vec3f, n: vec3f, solid: bool }
 struct Inside { who: u32, bend: f32, tint: vec3f, thick: f32 }
 
 const NOWHERE = 2e30;
@@ -1879,7 +1879,8 @@ fn not_flat(v: f32) -> f32 {
     if (abs(v) < 1e-12) { return 1e12; }
     return 1.0 / v;
 }
-fn meet(o: vec3f, d: vec3f) -> Hit {
+fn solid_side(j: u32) -> bool { return bitcast<u32>(quad(s.sides_at + j * 6u + 1u).w) == 1u; }
+fn meet(o: vec3f, d: vec3f, all: bool) -> Hit {
     let inv = vec3f(not_flat(d.x), not_flat(d.y), not_flat(d.z));
     var best = Hit(NOWHERE, NONE, 0.0, 0.0);
     var stack: array<u32, 48>;
@@ -1907,6 +1908,7 @@ fn meet(o: vec3f, d: vec3f) -> Hit {
             continue;
         }
         for (var j = start; j < start + many; j++) {
+            if (!all && solid_side(j)) { continue; }
             let at = s.sides_at + j * 6u;
             let p = quad(at).xyz;
             let e1 = quad(at + 1u).xyz - p;
@@ -2022,10 +2024,16 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
     var inside_of: array<Inside, 6>;
     var depth = 0u;
     var left = vec3f(1.0);
-    var gone = Gone(eye, false, way, left, vec3f(0.0), vec3f(0.0));
+    var gone = Gone(eye, false, way, left, vec3f(0.0), vec3f(0.0), false);
     for (var turn = 0; turn < 9; turn++) {
-        let h = meet(o, d);
+        let h = meet(o, d, gone.hit);
         if (h.side == NONE) { break; }
+        if (solid_side(h.side)) {
+            if (depth > 0u) { left = drunk(left, inside_of[depth - 1u], h.t); }
+            o += d * h.t;
+            gone.solid = true;
+            break;
+        }
         if (turn > 0 && s.busy != 0u) {
             let t = ahead(o, d, max(h.t * 0.02, s.small * 0.02), h.t, 10);
             if (t >= 0.0) {
@@ -2127,7 +2135,10 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
         let spark = power(max(dot(gone.n, unit(s.airs[0].sun + view)), 0.0), 260.0) * 1.6;
         let m = 1.0 - facing;
         let fr = 0.04 + 0.96 * sq(sq(m)) * m;
-        col = found(gone.o, gone.d) * gone.left * (1.0 - fr) + env * fr * 0.85 + max(env - 1.3, vec3f(0.0)) * 0.16 + spark * s.airs[0].sunlight;
+        var seen = vec3f(0.0);
+        let q = seen_at(gone.o);
+        if (gone.solid && q.z >= 0.0) { seen = tone_at(q.x, q.y); } else { seen = found(gone.o, gone.d); }
+        col = seen * gone.left * (1.0 - fr) + env * fr * 0.85 + max(env - 1.3, vec3f(0.0)) * 0.16 + spark * s.airs[0].sunlight;
     } else {
         col = tone_at(g.x, g.y);
     }

@@ -7,6 +7,7 @@ pub struct Side {
     pub p: [V3; 3],
     pub n: [V3; 3],
     pub who: u32,
+    pub solid: bool,
 }
 
 struct Node {
@@ -28,12 +29,13 @@ pub struct Way {
     pub d: V3,
     pub left: V3,
     pub kind: u32,
+    pub solid: bool,
 }
 
 impl Way {
     pub fn between(w: &[Way; 4], x: f32, y: f32) -> Way {
         let mix = |k: fn(&Way) -> V3| [0, 1, 2].map(|c| (k(&w[0])[c] * (1.0 - x) + k(&w[1])[c] * x) * (1.0 - y) + (k(&w[2])[c] * (1.0 - x) + k(&w[3])[c] * x) * y);
-        Way { o: mix(|w| w.o), d: norm(mix(|w| w.d)), left: mix(|w| w.left), kind: w[0].kind }
+        Way { o: mix(|w| w.o), d: norm(mix(|w| w.d)), left: mix(|w| w.left), kind: w[0].kind, solid: w[0].solid }
     }
 
     pub fn close(w: &[Way; 4]) -> bool {
@@ -103,13 +105,13 @@ impl Panes {
 
     pub fn flat(&self) -> (Vec<[f32; 4]>, Vec<[f32; 4]>, f32) {
         let four = |v: V3, k: u32| [v[0], v[1], v[2], f32::from_bits(k)];
-        let sides = self.sides.iter().flat_map(|s| [four(s.p[0], s.who), four(s.p[1], 0), four(s.p[2], 0), four(s.n[0], 0), four(s.n[1], 0), four(s.n[2], 0)]).collect();
+        let sides = self.sides.iter().flat_map(|s| [four(s.p[0], s.who), four(s.p[1], s.solid as u32), four(s.p[2], 0), four(s.n[0], 0), four(s.n[1], 0), four(s.n[2], 0)]).collect();
         let boxes = self.nodes.iter().flat_map(|n| [four(n.lo, n.from), four(n.hi, n.count)]).collect();
         (sides, boxes, self.tiny)
     }
 
     #[inline]
-    fn meet(&self, o: V3, d: V3) -> Option<(f32, usize, f32, f32)> {
+    fn meet(&self, o: V3, d: V3, solids: bool) -> Option<(f32, usize, f32, f32)> {
         let inv = d.map(|v| 1.0 / if v.abs() < 1e-12 { 1e-12 } else { v });
         let enter = |n: &Node| {
             let (mut a, mut b) = (0.0f32, f32::MAX);
@@ -139,6 +141,9 @@ impl Panes {
                 continue;
             }
             for k in n.from as usize..(n.from + n.count) as usize {
+                if !solids && self.sides[k].solid {
+                    continue;
+                }
                 let p = &self.sides[k].p;
                 let (e1, e2) = (sub(p[1], p[0]), sub(p[2], p[0]));
                 let q = cross(d, e2);
@@ -173,8 +178,19 @@ impl Panes {
         let mut left = [1.0f32; 3];
         let mut first = None;
         let mut kind = 17u32;
+        let mut solid = false;
         for turn in 0..DEEP {
-            let Some((t, k, u, v)) = self.meet(o, d) else { break };
+            let Some((t, k, u, v)) = self.meet(o, d, first.is_some()) else { break };
+            if self.sides[k].solid {
+                if depth > 0 {
+                    let (_, _, tint, thick) = inside[depth - 1];
+                    left = [0, 1, 2].map(|c| left[c] * tint[c].max(0.004).powf(t / thick));
+                }
+                o = add(o, mul(d, t));
+                solid = true;
+                kind = kind.wrapping_mul(31).wrapping_add(5);
+                break;
+            }
             if let Some(t) = if turn > 0 { stop(o, d, t) } else { None } {
                 let (_, _, tint, thick) = inside[depth.max(1) - 1];
                 if depth > 0 {
@@ -237,7 +253,7 @@ impl Panes {
             }
             o = add(at, mul(d, self.tiny * 2.0));
         }
-        first.map(|(at, n, who)| (Way { o, d, left, kind }, at, n, who))
+        first.map(|(at, n, who)| (Way { o, d, left, kind, solid }, at, n, who))
     }
 }
 
