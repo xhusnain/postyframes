@@ -18,6 +18,9 @@ for path in sorted(glob.glob(os.path.join(shots, "*.png"))):
     found = re.match(r"(firefox|safari)-(clip|three)-([\d.]+)b?\.png$", os.path.basename(path))
     if not found:
         continue
+    if os.path.getsize(path) == 0:
+        numbers[found[0]] = "empty picture"
+        continue
     a, b = raw(path), raw(os.path.join(shots, f"ref-{found[2]}-{found[3]}.png"))
     if len(a) != len(b):
         numbers[found[0]] = "size differs"

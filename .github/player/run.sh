@@ -18,6 +18,7 @@ pf="$(find "$work/release" -type f \( -name postyframes -o -name postyframes.exe
 cp "$here/test.html" "$work/film/test.html"
 cd "$work/film"
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=30:duration=5 -f lavfi -i sine=frequency=440:duration=5 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest clip.mp4
+ffmpeg -loglevel error -y -f lavfi -i sine=frequency=440:duration=5 tone.wav
 cat > clip.html <<'F'
 <film width="640" height="360" fps="30"><scene duration="5s" style="padding: 0px"><video src="clip.mp4" volume="1" style="position: absolute; inset: 0px; width: 640px; height: 360px"/></scene></film>
 F

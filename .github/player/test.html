@@ -22,7 +22,11 @@ try {
   document.body.appendChild(el);
   await el.ready;
   const seek = (t) => new Promise((good, bad) => { const to = setTimeout(() => bad(new Error("no seeked at " + t)), 60000); el.addEventListener("seeked", () => { clearTimeout(to); good(); }, { once: true }); el.currentTime = t; });
-  const grab = () => el.shadowRoot.querySelector("canvas").toDataURL("image/png");
+  const grab = () => {
+    const c = el.shadowRoot.querySelector("canvas"), url = c.toDataURL("image/png"), r = el.getBoundingClientRect();
+    out.canvas = { width: c.width, height: c.height, shown: [r.width, r.height, r.top], window: [innerWidth, innerHeight], head: url.slice(0, 22), length: url.length, note: el.shadowRoot.getElementById("note").textContent };
+    return url;
+  };
   await seek(0.1); await wait(6000);
   const times = f === "web-clip" ? [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2], ["1.2", 1.2], ["0.5b", 0.5]] : [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2]];
   for (const [k, t] of times) {
@@ -52,8 +56,19 @@ try {
     while (!el.paused && el.currentTime < 4.2 && performance.now() - t0 < 20000) { await wait(100); out.series.push(state()); }
     out.at3 = out.series.find((s) => s.film >= 3) || null;
     out.waits = waits;
+    out.audioMessage = audio?.error?.message || null;
     el.currentTime = 1; await wait(900); out.afterSeek = state();
-    el.pause(); await seek(3.5); await wait(300); shots["3.5"] = grab();
+    const alone = async (file) => {
+      const a = new A(file);
+      let refused = null;
+      await a.play().catch((e) => (refused = e.message));
+      await wait(5500);
+      return { time: a.currentTime, ended: a.ended, error: a.error?.code || null, message: a.error?.message || null, refused };
+    };
+    el.pause();
+    out.plainFilmSound = await alone(f + "/sound.m4a");
+    out.plainWave = await alone("tone.wav");
+    await seek(3.5); await wait(300); shots["3.5"] = grab();
   }
   await send("done");
 } catch (e) { out.errors.push(String(e.stack || e)); await send("failed"); }
