@@ -1899,7 +1899,7 @@ fn run() -> Result<bool, String> {
             print!("{}", talk::start(&a.files.iter().map(std::path::PathBuf::from).collect::<Vec<_>>(), a.out.as_deref(), a.size, a.short, a.title.clone())?);
             return Ok(true);
         }
-        let text = film::written(file)?;
+        let text = film::utf8_text(file)?;
         if page::is(file, &text) {
             let out = a.out.clone().unwrap_or("film.html".into());
             if text.contains("<film") && !["<html", "<head", "<body"].iter().any(|t| text.to_lowercase().contains(t)) {
@@ -2255,7 +2255,7 @@ fn run() -> Result<bool, String> {
         "brief" => {
             let film_file = a.files.iter().find(|f| f.ends_with(".html")).ok_or("brief needs the brief and the film: postyframes brief brief.md film.html")?;
             let text_file = a.files.iter().find(|f| !f.ends_with(".html")).ok_or("brief needs the brief and the film: postyframes brief brief.md film.html")?;
-            let text = film::written(text_file)?;
+            let text = film::utf8_text(text_file)?;
             let pick = a.film.or_else(|| Path::new(film_file).file_stem().and_then(|s| s.to_string_lossy().chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().ok()));
             let (said, fine) = brief::brief(&film, &note::strip(&film::source(Path::new(film_file), a.size)?), &text, pick)?;
             print!("{said}");

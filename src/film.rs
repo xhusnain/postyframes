@@ -5210,7 +5210,7 @@ pub fn film_text(path: &Path) -> Result<String, String> {
     })
 }
 
-pub fn written(path: impl AsRef<Path>) -> Result<String, String> {
+pub fn utf8_text(path: impl AsRef<Path>) -> Result<String, String> {
     let path = path.as_ref();
     let mut data = std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
     if data.starts_with(b"\xef\xbb\xbf") {
