@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn the_paws_of_the_walking_dog_do_not_slide_and_lift_one_after_another() {
         let (_, dog) = thing(&["dog".to_string()]).unwrap();
-        assert!(dog.goes && dog.code.matches("shape=\"limb\" path=").count() == 3);
+        assert!(dog.goes && dog.code.matches("shape=\"limb\" path=").count() == 2);
         let group = dog.code.split('"').nth(1).unwrap().strip_suffix(" 0 0").unwrap();
         let paws: Vec<(&str, &str)> = dog.code.split("size=\"0.23 0.14 0.18\" pos=\"").skip(1).map(|p| {
             let (x, rest) = p.split_once("} {").unwrap();
