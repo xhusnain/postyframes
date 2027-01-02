@@ -24768,3 +24768,80 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     assert!(!checked.contains("is not known"), "{checked}\n{}", std::fs::read_to_string(&f).unwrap());
     std::fs::remove_dir_all(d).unwrap();
 }
+
+fn over_a_busy_world(words: &str, place: &str, world: &str) -> String {
+    format!("<film width=\"1080\" height=\"1920\" fps=\"30\">\n<style>\nh1 {{ position: absolute; {place}; margin: 0px; font-size: 130px; font-weight: 800; line-height: 1; color: #fdf6e3; text-shadow: 0 4px 24px #1b2a1a }}\n</style>\n<scene duration=\"5s\" style=\"padding: 0px\">\n<world light=\"day\" style=\"position: absolute; inset: 0px\">\n{world}</world>\n<h1>{words}</h1>\n</scene>\n</film>\n")
+}
+
+fn part(k: usize, a: usize, b: usize) -> f64 {
+    (k * a % b) as f64 / b as f64
+}
+
+fn shelves(rows: usize, base: f64, step: f64, z: f64, wide: f64) -> String {
+    let colors = ["#c8714a", "#2f7d4a", "#3b6ea5", "#d9a441", "#8a4f7d", "#e0d5c0", "#b8503c", "#40808a"];
+    let (mut out, mut k) = (String::new(), 0);
+    for j in 0..rows {
+        let y = base + j as f64 * step;
+        out += &format!("<mesh shape=\"box\" pos=\"0 {y:.2} {:.2}\" size=\"{} 0.08 0.5\" color=\"#6b5138\"/>\n", z - 0.05, wide * 2.0 + 6.0);
+        let mut x = -wide;
+        while x < wide {
+            k += 1;
+            let (a, h) = (0.18 + 0.22 * part(k, 37, 23), 0.26 + 0.18 * part(k, 11, 17));
+            out += &format!("<mesh shape=\"box\" pos=\"{x:.2} {:.2} {z:.2}\" size=\"{a:.2} {h:.2} 0.3\" color=\"{}\"/>\n", y + 0.04 + h / 2.0, colors[(k * 5 + j) % 8]);
+            x += a + 0.06 + 0.16 * part(k, 13, 19);
+        }
+    }
+    out
+}
+
+fn warned(text: &str) -> Vec<&str> {
+    text.lines().filter_map(|l| l.strip_prefix("warning ").or(l.strip_prefix("error "))).filter_map(|l| l.split_whitespace().next()).collect()
+}
+
+fn checked_words(film: &str) -> String {
+    let f = temp("card").join("film.html");
+    std::fs::write(&f, film).unwrap();
+    run(&["check", f.to_str().unwrap()]).1
+}
+
+fn card_frees(film: &str) {
+    let before = checked_words(film);
+    assert!(before.contains("words-over-3d"), "{before}");
+    let line = before.split_once("Tested, frees the words: put a card behind them, write the line as ").unwrap_or_else(|| panic!("{before}")).1;
+    let (line, told) = line.split_once(". It covers ").unwrap_or_else(|| panic!("{before}"));
+    assert!(line.starts_with("<h1 style=\"") && line.contains("background: #1b2a1a") && told.starts_with("nothing the film names"), "{before}");
+    let after = checked_words(&film.replace("<h1>", line));
+    let new: Vec<&str> = warned(&after).into_iter().filter(|c| !warned(&before).contains(c)).collect();
+    assert!(!after.contains("words-over-3d") && new.is_empty(), "{line}\n{after}");
+}
+
+const ON_TOP: &str = "left: 60px; top: 150px; width: 960px; text-align: center";
+
+#[test]
+fn a_card_is_offered_where_words_stand_on_trees_and_a_roof() {
+    let mut world = "<mesh shape=\"box\" pos=\"0 -0.1 0\" size=\"60 0.2 60\" color=\"#5c8f4a\"/>\n<thing name=\"house\" pos=\"-2.4 0 -3.4\" scale=\"2.7\" turn=\"0 20 0\"/>\n<thing name=\"house\" id=\"house\" pos=\"0 0 0\" turn=\"0 18 0\"/>\n<thing name=\"house\" pos=\"5 0 -3\" scale=\"1.5\" turn=\"0 -25 0\"/>\n".to_string();
+    let mut k = 0;
+    for (z, s, step) in [(-6.0, 2.2, 2.2), (-10.0, 3.0, 2.8), (-14.0, 4.0, 3.4)] {
+        let mut x: f64 = -14.0;
+        while x < 14.0 {
+            k += 1;
+            world += &format!("<thing name=\"{}\" pos=\"{x:.2} 0 {:.2}\" scale=\"{:.2}\"/>\n", if k % 3 == 0 { "pine" } else { "tree" }, z + part(k, 7, 11) - 0.5, s * (0.85 + 0.35 * part(k, 5, 13)));
+            x += step;
+        }
+    }
+    world += "<shot on=\"#house\" angle=\"{10 - t*3}\" height=\"12\" fill=\"0.62\" clear=\"top 30%\"/>\n";
+    card_frees(&over_a_busy_world("Open house Sunday", ON_TOP, &world));
+}
+
+#[test]
+fn a_card_is_offered_where_words_stand_on_a_wall_of_small_things() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"40 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(20, 0.4, 0.62, -1.15, 7.0));
+    card_frees(&over_a_busy_world("Every jar has a shelf", ON_TOP, &world));
+}
+
+#[test]
+fn a_card_is_never_offered_over_a_head() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 5 -2.2\" size=\"30 14 0.3\" color=\"#6f8f9c\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#b9a688\"/>\n{}<person id=\"ana\" pos=\"0.35 0 0.2\" face=\"smile\" top=\"#d9553f\"/>\n<shot on=\"#ana-head\" angle=\"{{5 - t*1.5}}\" height=\"2\" fill=\"0.52\"/>\n", shelves(12, 0.35, 0.55, -1.85, 5.0));
+    let text = checked_words(&over_a_busy_world("Fresh bread", "left: 90px; top: 760px; width: 560px", &world));
+    assert!(text.contains("words-over-3d") && !text.contains("put a card"), "{text}");
+}

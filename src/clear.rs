@@ -4,13 +4,14 @@ use crate::{
     world::{Lend, keep::{Info, Said}},
 };
 use rayon::prelude::*;
-use std::{path::Path, sync::Arc};
+use std::{path::{Path, PathBuf}, sync::Arc};
 use vello_cpu::kurbo::Rect;
 
 thread_local! {
     pub static QUICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub static BARE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static PASSED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    static READ: std::cell::RefCell<(String, PathBuf)> = Default::default();
     static MEASURED: std::cell::RefCell<std::collections::HashMap<String, Arc<Measured>>> = Default::default();
     static WAITING: std::cell::RefCell<Vec<(u64, Arc<Lend>, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -23,6 +24,10 @@ struct Measured {
     lead: Option<usize>,
     effort: Vec<f32>,
     stir: f32,
+}
+
+pub fn source(src: &str, path: &Path) {
+    READ.set((src.to_string(), path.to_path_buf()));
 }
 
 pub fn forget() {
@@ -217,7 +222,7 @@ fn named(found: Vec<Vec<(usize, Said)>>) -> (Vec<Said>, Vec<usize>) {
     (out, who)
 }
 
-const PACE: f64 = 1.0 / 12.0;
+pub const PACE: f64 = 1.0 / 12.0;
 
 pub struct Ear {
     at: (usize, usize),
@@ -231,7 +236,7 @@ pub fn ears(film: &Film) -> Vec<Ear> {
 
 pub type Heard = Vec<((usize, usize, usize), Vec<(usize, Said)>)>;
 
-fn moment(film: &Film, i: usize, k: usize) -> f64 {
+pub fn moment(film: &Film, i: usize, k: usize) -> f64 {
     (film.scenes[i].start + k as f64 * PACE).min(film.end() - 1e-3)
 }
 
@@ -329,6 +334,7 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
     let step = PACE;
     PASSED.take();
     let mut out: Vec<Problem> = vec![];
+    let mut stuck: Vec<(usize, (usize, usize), usize)> = vec![];
     for Ear { at: (i, j), found } in ears {
         let s = &film.scenes[i];
         {
@@ -366,8 +372,11 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
                 }
                 let offers = if BARE.get() { vec![] } else { world.offers(f, faults.len(), &said, step, &info, s.dur, (film.w as f64, film.h as f64), &kept) };
                 let much = if f.letters >= 1.5 { format!("{:.0} letters", f.letters) } else if f.letters >= 0.75 { "a whole letter".to_string() } else { "part of a letter".to_string() };
+                if offers.is_empty() && !BARE.get() {
+                    stuck.push((out.len(), (i, j), who[f.who]));
+                }
                 let fix = match offers.len() {
-                    0 => "No single change that was tested frees them: change the shot, or show the words before or after this moment".to_string(),
+                    0 => STUCK.to_string(),
                     1 => format!("Tested, frees the words: {}", offers[0]),
                     _ => format!("Tested, each frees the words: 1) {}. 2) {}", offers[0], offers[1]),
                 };
@@ -376,8 +385,17 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
             }
         }
     }
+    let mut known: std::collections::HashMap<(usize, usize, usize), Option<String>> = Default::default();
+    for (n, stage, node) in stuck {
+        let card = known.entry((stage.0, stage.1, node)).or_insert_with(|| crate::card::card(film, stage, node, READ.with_borrow(Clone::clone)));
+        if let Some(card) = card {
+            out[n].text = out[n].text.replace(STUCK, &format!("Tested, frees the words: {card}"));
+        }
+    }
     out
 }
+
+const STUCK: &str = "No single change that was tested frees them: change the shot, or show the words before or after this moment";
 
 pub fn quick<T>(make: impl FnOnce() -> T) -> T {
     let was = QUICK.replace(true);

@@ -935,6 +935,59 @@ impl World {
         at.iter().sum::<f32>() / 12.0
     }
 
+    pub fn under_card(&self, cards: &[(f64, [f32; 4])]) -> (bool, Vec<(String, f32)>) {
+        let n = [90usize, (90.0 / self.wide).round().max(8.0) as usize];
+        let heads = |name: &str| {
+            let name = name.trim_start_matches('#');
+            name == "head" || ["-head", "_head", ".head"].iter().any(|end| name.ends_with(end))
+        };
+        let seen: Vec<(bool, Vec<f32>)> = cards.par_iter().map(|(t, r)| {
+            let v = self.view_by(*t, 1000, (1000.0 / self.wide).round() as usize, &Twist::default());
+            let fades = self.fades_by(*t, &Twist::default());
+            let pick: Vec<bool> = self.things.iter().enumerate().map(|(k, th)| fades[k] > 0.5 && th.emit.is_none() && th.flame.is_none() && !th.soft).collect();
+            let mut g = Grid { at: [0.0; 2], cell: [1.0 / n[0] as f32, 1.0 / n[1] as f32], n, inside: vec![], who: vec![0; n[0] * n[1]], near: vec![0.0; n[0] * n[1]], veil: vec![(0.0, 0); n[0] * n[1]] };
+            for l in self.set_of(*t, false, Some(&pick)).iter() {
+                let mat = self.things[l.who].mesh.mats.get(l.mat as usize).or(self.things[l.who].mesh.mats.first());
+                g.lay(&v, l.p, l.who as u32 + 1, mat.map_or(1.0, |m| m.alpha) * fades[l.who]);
+            }
+            let within = |i: usize| {
+                let (x, y) = (((i % n[0]) as f32 + 0.5) / n[0] as f32, ((i / n[0]) as f32 + 0.5) / n[1] as f32);
+                x > r[0] && x < r[2] && y > r[1] && y < r[3]
+            };
+            let mut cells = vec![[0.0f32; 2]; self.things.len()];
+            for (i, who) in g.who.iter().enumerate() {
+                if let Some(k) = (*who as usize).checked_sub(1) {
+                    cells[k][0] += 1.0;
+                    cells[k][1] += within(i) as u8 as f32;
+                }
+            }
+            let mut head = false;
+            let shares: Vec<f32> = self.props.iter().map(|p| {
+                if !p.named {
+                    return 0.0;
+                }
+                let sum = p.who.iter().fold([0.0, 0.0], |a: [f32; 2], k| [a[0] + cells[*k][0], a[1] + cells[*k][1]]);
+                head |= sum[1] > 0.0 && heads(&p.name);
+                sum[1] / f32::max(sum[0], 1.0)
+            }).collect();
+            let at = self.at_all(*t);
+            for (k, _) in self.things.iter().enumerate().filter(|(k, th)| pick[*k] && th.line.as_deref().is_some_and(|l| l.contains("name=\"character-"))) {
+                let found: Vec<[f32; 3]> = self.corners(k, *t, &at).iter().filter_map(|c| World::seen(&v, *c)).collect();
+                let low = |i: usize| found.iter().map(|p| p[i]).fold(f32::MAX, f32::min);
+                let high = |i: usize| found.iter().map(|p| p[i]).fold(f32::MIN, f32::max);
+                let chin = low(1) + (high(1) - low(1)) * 0.4;
+                head |= !found.is_empty() && low(0) < r[2] && high(0) > r[0] && low(1) < r[3] && chin > r[1];
+            }
+            (head, shares)
+        }).collect();
+        let mut named: Vec<(String, f32)> = self.props.iter().enumerate().filter(|(_, p)| p.named).filter_map(|(i, p)| {
+            let most = seen.iter().map(|s| s.1[i]).fold(0.0, f32::max);
+            (most >= 0.005).then(|| (p.name.clone(), most))
+        }).collect();
+        named.sort_by(|a, b| b.1.total_cmp(&a.1));
+        (seen.iter().any(|s| s.0), named)
+    }
+
     pub fn offers(&self, f: &Fault, count: usize, said: &[Said], step: f64, info: &[Info], long: f64, (w, h): (f64, f64), kept: &std::cell::OnceCell<Pulled>) -> Vec<String> {
         let cache: Cache = Default::default();
         let own: Vec<&Said> = said.iter().filter(|s| s.who == f.who).collect();
