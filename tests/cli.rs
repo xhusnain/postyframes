@@ -23845,3 +23845,22 @@ fn a_hyperframes_project_with_odd_styles_and_taken_names_is_said_and_does_not_ha
     assert!(said.contains("note.svg: another file of this name"), "{said}");
     assert_eq!(std::fs::read_to_string(dir.join("out/note.svg")).unwrap(), "something else");
 }
+
+#[test]
+fn survey_of_the_new_camera_and_part_notes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all: Vec<PathBuf> = std::fs::read_dir(root.join("examples")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "html")).collect();
+    all.extend(std::fs::read_dir(root.join("templates")).unwrap().map(|e| e.unwrap().path().join("film.html")).filter(|p| p.exists()));
+    all.retain(|p| std::fs::read_to_string(p).unwrap().contains("<world"));
+    let many = temp("many").join("many.html");
+    let parts: String = (0..400).map(|i| format!("<mesh shape=\"{}\" size=\"0.3\" pos=\"{} {} {}\" color=\"#cc3322\"/>", ["box", "sphere", "cylinder", "torus"][i % 4], (i % 20) as f32 * 0.42 - 4.0, (i / 20 % 5) as f32 * 0.42 + 0.2, (i / 100) as f32 * -0.42)).collect();
+    std::fs::write(&many, format!("<film width=\"640\" height=\"360\" fps=\"30\"><scene id=\"a\" duration=\"10s\" style=\"padding:0px\"><world camera=\"{{0.3*t}} 1.5 7\" look=\"0 1 0\" background=\"#101010\" style=\"position:absolute; inset:0px\">{parts}</world></scene></film>")).unwrap();
+    all.push(many);
+    for f in all {
+        let clock = std::time::Instant::now();
+        let text = run(&["check", f.to_str().unwrap()]).1;
+        println!("SURVEY {} {:.1}s", f.display(), clock.elapsed().as_secs_f64());
+        text.lines().filter(|l| ["APARTTIME", "apart-3d", "camera-brakes", "camera-jumps"].iter().any(|c| l.contains(c))).for_each(|l| println!("SURVEY   {l}"));
+    }
+    panic!("SURVEY end");
+}
