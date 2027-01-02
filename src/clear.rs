@@ -4,13 +4,14 @@ use crate::{
     world::{Lend, keep::{Info, Said}},
 };
 use rayon::prelude::*;
-use std::{path::Path, sync::Arc};
+use std::{path::{Path, PathBuf}, sync::Arc};
 use vello_cpu::kurbo::Rect;
 
 thread_local! {
     pub static QUICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub static BARE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static PASSED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    static READ: std::cell::RefCell<(String, PathBuf)> = Default::default();
     static MEASURED: std::cell::RefCell<std::collections::HashMap<String, Arc<Measured>>> = Default::default();
     static WAITING: std::cell::RefCell<Vec<(u64, Arc<Lend>, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -23,6 +24,10 @@ struct Measured {
     lead: Option<usize>,
     effort: Vec<f32>,
     stir: f32,
+}
+
+pub fn source(src: &str, path: &Path) {
+    READ.set((src.to_string(), path.to_path_buf()));
 }
 
 pub fn forget() {
@@ -149,7 +154,7 @@ fn near(film: &Film, (i, j): (usize, usize), t: f64, facts: &[Fact], all: bool) 
                 let part = || if p.solid { Some(p.rect) } else { opaque(p.rect, &s.nodes[p.node].style.fills) };
                 p.scene == i && p.node != j && p.order > stage.order && p.order < f.order && p.opacity > 0.9 && part().is_some_and(|part| f.ink.iter().all(|r| { let c = r.intersect(part); c.width().max(0.0) * c.height().max(0.0) > r.area() * 0.95 }))
             };
-            let card = (f.solid && f.opacity > 0.9) || facts.iter().any(covers);
+            let card = (f.solid && (f.opacity > 0.9 || !node.moves.is_empty())) || facts.iter().any(covers);
             if card {
                 return None;
             }
@@ -217,7 +222,7 @@ fn named(found: Vec<Vec<(usize, Said)>>) -> (Vec<Said>, Vec<usize>) {
     (out, who)
 }
 
-const PACE: f64 = 1.0 / 12.0;
+pub const PACE: f64 = 1.0 / 12.0;
 
 pub struct Ear {
     at: (usize, usize),
@@ -231,7 +236,7 @@ pub fn ears(film: &Film) -> Vec<Ear> {
 
 pub type Heard = Vec<((usize, usize, usize), Vec<(usize, Said)>)>;
 
-fn moment(film: &Film, i: usize, k: usize) -> f64 {
+pub fn moment(film: &Film, i: usize, k: usize) -> f64 {
     (film.scenes[i].start + k as f64 * PACE).min(film.end() - 1e-3)
 }
 
@@ -329,6 +334,7 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
     let step = PACE;
     PASSED.take();
     let mut out: Vec<Problem> = vec![];
+    let mut stuck: Vec<(usize, (usize, usize), usize)> = vec![];
     for Ear { at: (i, j), found } in ears {
         let s = &film.scenes[i];
         {
@@ -366,8 +372,11 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
                 }
                 let offers = if BARE.get() { vec![] } else { world.offers(f, faults.len(), &said, step, &info, s.dur, (film.w as f64, film.h as f64), &kept) };
                 let much = if f.letters >= 1.5 { format!("{:.0} letters", f.letters) } else if f.letters >= 0.75 { "a whole letter".to_string() } else { "part of a letter".to_string() };
+                if offers.is_empty() && !BARE.get() {
+                    stuck.push((out.len(), (i, j), who[f.who]));
+                }
                 let fix = match offers.len() {
-                    0 => "No single change that was tested frees them: change the shot, or show the words before or after this moment".to_string(),
+                    0 => STUCK.to_string(),
                     1 => format!("Tested, frees the words: {}", offers[0]),
                     _ => format!("Tested, each frees the words: 1) {}. 2) {}", offers[0], offers[1]),
                 };
@@ -376,7 +385,55 @@ pub fn problems(film: &Film, ears: Vec<Ear>) -> Vec<Problem> {
             }
         }
     }
+    let mut known: std::collections::HashMap<(usize, usize, usize), Option<String>> = Default::default();
+    for (n, stage, node) in stuck {
+        let card = known.entry((stage.0, stage.1, node)).or_insert_with(|| {
+            let (src, path) = READ.with_borrow(Clone::clone);
+            crate::card::card(film, stage, node, (&src, &path)).map(|c| c.text(&src))
+        });
+        if let Some(card) = card {
+            out[n].text = out[n].text.replace(STUCK, &format!("Tested, frees the words: {card}"));
+        }
+    }
     out
+}
+
+const STUCK: &str = "No single change that was tested frees them: change the shot, or show the words before or after this moment";
+
+fn burdened(film: &Film, (i, j): (usize, usize), step: f64) -> Vec<(usize, f64)> {
+    let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &film.scenes[i].nodes[j].kind else { return vec![] };
+    let (said, who) = words(film, (i, j), step, false);
+    let held = spots.world.get();
+    let Some(world) = held.as_ref() else { return vec![] };
+    let found: Vec<_> = world.faults(&said, step, &Default::default()).into_par_iter().filter(|f| world.shows(f, &said)).collect();
+    let mut out: Vec<(usize, f64)> = vec![];
+    for f in &found {
+        let much = f.secs * (0.5 + f.letters as f64);
+        match out.iter_mut().find(|o| o.0 == who[f.who]) {
+            Some(o) => o.1 += much,
+            None => out.push((who[f.who], much)),
+        }
+    }
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out
+}
+
+pub fn runs_into(film: &Film, stage: (usize, usize), node: usize) -> bool {
+    burdened(film, stage, PACE).iter().any(|o| o.0 == node)
+}
+
+pub fn carded(src: String, path: &Path) -> String {
+    if !src.contains("<world") {
+        return src;
+    }
+    let mut now = src;
+    for _ in 0..4 {
+        let Ok((film, _)) = quick(|| crate::film::read(&now, path)) else { break };
+        let card = ears(&film).iter().flat_map(|e| burdened(&film, e.at, PACE).into_iter().map(|o| (e.at, o.0))).find_map(|(at, node)| crate::card::card(&film, at, node, (&now, path)));
+        let Some(card) = card else { break };
+        now = card.put(&now);
+    }
+    now
 }
 
 pub fn quick<T>(make: impl FnOnce() -> T) -> T {
@@ -535,6 +592,21 @@ mod tests {
             assert!(Arc::ptr_eq(&one, &two) && one.len() > 30);
             assert_eq!(*one, spots.world.get().as_ref().as_ref().unwrap().steps(one.len(), 30.0)[..one.len()]);
         }
+    }
+
+    #[test]
+    fn a_draft_gets_a_card_only_where_words_stand_on_busy_scenery() {
+        let dir = std::env::temp_dir().join(format!("pf-carded-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("film.html");
+        let film = |boxes: &str| format!("<film width=\"540\" height=\"960\" fps=\"30\">\n<scene duration=\"2.5s\" style=\"padding: 0px\">\n<world light=\"soft\" camera=\"0 2 8\" look=\"0 2 0\" background=\"#a98f74\" style=\"position: absolute; inset: 0px\">\n{boxes}<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n</world>\n<h1 style=\"position: absolute; left: 30px; top: 90px; width: 480px; margin: 0px; font-size: 64px; color: #fdf6e3; text-shadow: 0 0 12px #1b2a1a\">A shelf for all</h1>\n</scene>\n</film>\n");
+        let boxes: String = (0..14).flat_map(|i| (0..16).map(move |j| (i, j))).map(|(i, j)| format!("<mesh shape=\"box\" size=\"0.22 0.2 0.2\" pos=\"{:.2} {:.2} 0\" color=\"{}\"/>\n", i as f64 * 0.36 - 2.3, j as f64 * 0.33 + 0.2, ["#c8714a", "#2f7d4a", "#3b6ea5", "#e0d5c0"][(i * 3 + j) % 4])).collect();
+        let (calm, busy) = (film(""), film(&boxes));
+        assert_eq!(carded(calm.clone(), &path), calm);
+        let done = carded(busy.clone(), &path);
+        assert!(done != busy && done.contains("border-radius: 0.2em; background: #1b2a1a"), "{done}");
+        assert_eq!(carded(done.clone(), &path), done);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

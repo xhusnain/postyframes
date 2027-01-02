@@ -6200,6 +6200,7 @@ fn build(src: &str, raw: &str, path: &Path, wide: bool, mut bad: Vec<(String, St
         film.scenes[i].frame = Some((rect, round, color));
         film.scenes[i].rush = if grow { crate::carry::speed_of(&film, i, n) } else { (0.0, 0.0) };
     }
+    crate::clear::source(raw, path);
     crate::memo::beside(l.dir, || crate::clear::finish(&mut film, &cache, raw));
     crate::carry::join(&mut film, &cache, &mut l.problems);
     for i in later {

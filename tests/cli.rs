@@ -24901,6 +24901,115 @@ fn a_thing_that_sways_beside_one_that_stays_still_keeps_the_time_its_sway_starts
     std::fs::remove_dir_all(d).unwrap();
 }
 
+fn over_a_busy_world(words: &str, place: &str, world: &str) -> String {
+    format!("<film width=\"1080\" height=\"1920\" fps=\"30\">\n<style>\nh1 {{ position: absolute; {place}; margin: 0px; font-size: 130px; font-weight: 800; line-height: 1; color: #fdf6e3; text-shadow: 0 4px 24px #1b2a1a }}\n</style>\n<scene duration=\"5s\" style=\"padding: 0px\">\n<world light=\"day\" style=\"position: absolute; inset: 0px\">\n{world}</world>\n<h1>{words}</h1>\n</scene>\n</film>\n")
+}
+
+fn part(k: usize, a: usize, b: usize) -> f64 {
+    (k * a % b) as f64 / b as f64
+}
+
+fn shelves(rows: usize, base: f64, step: f64, z: f64, wide: f64) -> String {
+    let colors = ["#c8714a", "#2f7d4a", "#3b6ea5", "#d9a441", "#8a4f7d", "#e0d5c0", "#b8503c", "#40808a"];
+    let (mut out, mut k) = (String::new(), 0);
+    for j in 0..rows {
+        let y = base + j as f64 * step;
+        out += &format!("<mesh shape=\"box\" pos=\"0 {y:.2} {:.2}\" size=\"{} 0.08 0.5\" color=\"#6b5138\"/>\n", z - 0.05, wide * 2.0 + 6.0);
+        let mut x = -wide;
+        while x < wide {
+            k += 1;
+            let (a, h) = (0.18 + 0.22 * part(k, 37, 23), 0.26 + 0.18 * part(k, 11, 17));
+            out += &format!("<mesh shape=\"box\" pos=\"{x:.2} {:.2} {z:.2}\" size=\"{a:.2} {h:.2} 0.3\" color=\"{}\"/>\n", y + 0.04 + h / 2.0, colors[(k * 5 + j) % 8]);
+            x += a + 0.06 + 0.16 * part(k, 13, 19);
+        }
+    }
+    out
+}
+
+fn warned(text: &str) -> Vec<&str> {
+    text.lines().filter_map(|l| l.strip_prefix("warning ").or(l.strip_prefix("error "))).filter_map(|l| l.split_whitespace().next()).collect()
+}
+
+fn checked_words(film: &str) -> String {
+    let f = temp("card").join("film.html");
+    std::fs::write(&f, film).unwrap();
+    run(&["check", f.to_str().unwrap()]).1
+}
+
+fn carded(film: &str) -> (String, String) {
+    let before = checked_words(film);
+    assert!(before.contains("words-over-3d"), "{before}");
+    let (row, line) = before.split_once("Tested, frees the words: put a card behind them, write the tag in line ").and_then(|x| x.1.split_once(" as ")).unwrap_or_else(|| panic!("{before}"));
+    let (line, told) = line.split_once(">. It st").unwrap_or_else(|| panic!("{before}"));
+    let row: usize = row.parse().unwrap();
+    let now: Vec<String> = film.lines().enumerate().map(|(k, l)| if k + 1 == row { format!("{line}>{}", l.split_once('>').unwrap().1) } else { l.to_string() }).collect();
+    let now = now.join("\n") + "\n";
+    let after = checked_words(&now);
+    let new: Vec<&str> = warned(&after).into_iter().filter(|c| !warned(&before).contains(c)).collect();
+    assert!(new.is_empty() && warned(&after).iter().filter(|c| **c == "words-over-3d").count() < warned(&before).iter().filter(|c| **c == "words-over-3d").count(), "{line}\n{before}\n{after}");
+    (format!("{line}>"), told.lines().next().unwrap().to_string())
+}
+
+fn card_frees(film: &str) {
+    let (line, told) = carded(film);
+    assert!(line.starts_with("<h1 style=\"") && line.contains("background: #1b2a1a") && line.contains("border-radius: 0.2em"), "{line}");
+    assert!(told.starts_with("ays where the words are. It covers nothing the film names"), "{told}");
+}
+
+const ON_TOP: &str = "left: 60px; top: 150px; width: 960px; text-align: center";
+
+#[test]
+fn a_card_is_offered_where_words_stand_on_trees_and_a_roof() {
+    let mut world = "<mesh shape=\"box\" pos=\"0 -0.1 0\" size=\"60 0.2 60\" color=\"#5c8f4a\"/>\n<thing name=\"house\" pos=\"-2.4 0 -3.4\" scale=\"2.7\" turn=\"0 20 0\"/>\n<thing name=\"house\" id=\"house\" pos=\"0 0 0\" turn=\"0 18 0\"/>\n<thing name=\"house\" pos=\"5 0 -3\" scale=\"1.5\" turn=\"0 -25 0\"/>\n".to_string();
+    let mut k = 0;
+    for (z, s, step) in [(-6.0, 2.2, 2.2), (-10.0, 3.0, 2.8), (-14.0, 4.0, 3.4)] {
+        let mut x: f64 = -14.0;
+        while x < 14.0 {
+            k += 1;
+            world += &format!("<thing name=\"{}\" pos=\"{x:.2} 0 {:.2}\" scale=\"{:.2}\"/>\n", if k % 3 == 0 { "pine" } else { "tree" }, z + part(k, 7, 11) - 0.5, s * (0.85 + 0.35 * part(k, 5, 13)));
+            x += step;
+        }
+    }
+    world += "<shot on=\"#house\" angle=\"{10 - t*3}\" height=\"12\" fill=\"0.62\" clear=\"top 30%\"/>\n";
+    card_frees(&over_a_busy_world("Open house Sunday", ON_TOP, &world));
+}
+
+#[test]
+fn a_card_is_offered_where_words_stand_on_a_wall_of_small_things() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"40 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(20, 0.4, 0.62, -1.15, 7.0));
+    card_frees(&over_a_busy_world("Every jar has a shelf", ON_TOP, &world));
+}
+
+#[test]
+fn a_card_is_never_offered_over_a_head() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 5 -2.2\" size=\"30 14 0.3\" color=\"#6f8f9c\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#b9a688\"/>\n{}<person id=\"ana\" pos=\"0.35 0 0.2\" face=\"smile\" top=\"#d9553f\"/>\n<shot on=\"#ana-head\" angle=\"{{5 - t*1.5}}\" height=\"2\" fill=\"0.52\"/>\n", shelves(12, 0.35, 0.55, -1.85, 5.0));
+    let film = over_a_busy_world("Fresh bread", "left: 90px; top: 760px; width: 560px", &world);
+    let text = checked_words(&film);
+    assert!(text.contains("words-over-3d") && !text.contains("It stays where the words are"), "{text}");
+    if text.contains("put a card") {
+        let (line, told) = carded(&film);
+        assert!(told.starts_with("ands where it hides no head"), "{line} {told}");
+    }
+}
+
+#[test]
+fn a_card_is_never_as_wide_as_a_bar_in_a_wide_picture() {
+    let world = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"60 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"60 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(16, 0.4, 0.62, -1.15, 9.0));
+    let film = over_a_busy_world("Every jar a shelf", "left: 40px; top: 60px; width: 1840px; text-align: center", &world).replace("width=\"1080\" height=\"1920\"", "width=\"1920\" height=\"1080\"").replace("font-size: 130px", "font-size: 190px");
+    let (line, _) = carded(&film);
+    let px = |key: &str| line.rsplit_once(&format!(" {key}: ")).unwrap().1.split_once("px").unwrap().0.parse::<f64>().unwrap();
+    assert!(px("width") + 0.8 * px("font-size") <= 1920.0 * 0.8 + 2.0, "{line}");
+}
+
+#[test]
+fn a_card_is_found_for_words_that_fit_their_box_and_stand_in_two_scenes() {
+    let wall = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"40 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(20, 0.4, 0.62, -1.15, 7.0));
+    let scene = |world: &str| format!("<scene duration=\"4s\" style=\"padding: 0px\">\n<world light=\"day\" background=\"#a98f74\" style=\"position: absolute; inset: 0px\">\n{world}</world>\n<h1 class=\"w\" fit=\"2\" style=\"animation: rise 0.4s both\">Every jar<br><span class=\"gold\">has a shelf</span></h1>\n</scene>\n");
+    let film = format!("<film width=\"1080\" height=\"1920\" fps=\"30\">\n<style>\n.w {{ position: absolute; left: 60px; top: 150px; width: 960px; height: 330px; margin: 0px; font-weight: 800; line-height: 1; text-align: center; color: #fdf6e3; text-shadow: 0 0 24px #1b2a1a }}\n.gold {{ color: #ffd879 }}\n</style>\n{}{}</film>\n", scene("<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n"), scene(&wall));
+    let (line, _) = carded(&film);
+    assert!(line.starts_with("<h1 class=\"w\" style=\"animation: rise 0.4s both; ") && line.contains("font-size: ") && !line.contains("fit="), "{line}");
+}
+
 #[test]
 fn who_asks_for_an_animal_or_gears_gets_the_recipe_the_engine_has() {
     for (word, has) in [("cat", "a cat that walks"), ("walking dog", "a dog that walks"), ("octopus", "eight soft arms"), ("gears", "three gears that mesh"), ("snake", "a snake that crawls"), ("noodles", "a bowl full of soft noodles")] {
