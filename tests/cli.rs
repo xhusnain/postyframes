@@ -24804,15 +24804,24 @@ fn checked_words(film: &str) -> String {
     run(&["check", f.to_str().unwrap()]).1
 }
 
-fn card_frees(film: &str) {
+fn carded(film: &str) -> (String, String) {
     let before = checked_words(film);
     assert!(before.contains("words-over-3d"), "{before}");
-    let line = before.split_once("Tested, frees the words: put a card behind them, write the line as ").unwrap_or_else(|| panic!("{before}")).1;
-    let (line, told) = line.split_once(". It covers ").unwrap_or_else(|| panic!("{before}"));
-    assert!(line.starts_with("<h1 style=\"") && line.contains("background: #1b2a1a") && told.starts_with("nothing the film names"), "{before}");
-    let after = checked_words(&film.replace("<h1>", line));
+    let (row, line) = before.split_once("Tested, frees the words: put a card behind them, write the tag in line ").and_then(|x| x.1.split_once(" as ")).unwrap_or_else(|| panic!("{before}"));
+    let (line, told) = line.split_once(">. It st").unwrap_or_else(|| panic!("{before}"));
+    let row: usize = row.parse().unwrap();
+    let now: Vec<String> = film.lines().enumerate().map(|(k, l)| if k + 1 == row { format!("{line}>{}", l.split_once('>').unwrap().1) } else { l.to_string() }).collect();
+    let now = now.join("\n") + "\n";
+    let after = checked_words(&now);
     let new: Vec<&str> = warned(&after).into_iter().filter(|c| !warned(&before).contains(c)).collect();
-    assert!(!after.contains("words-over-3d") && new.is_empty(), "{line}\n{after}");
+    assert!(new.is_empty() && warned(&after).iter().filter(|c| **c == "words-over-3d").count() < warned(&before).iter().filter(|c| **c == "words-over-3d").count(), "{line}\n{before}\n{after}");
+    (format!("{line}>"), told.lines().next().unwrap().to_string())
+}
+
+fn card_frees(film: &str) {
+    let (line, told) = carded(film);
+    assert!(line.starts_with("<h1 style=\"") && line.contains("background: #1b2a1a") && line.contains("border-radius: 0.2em"), "{line}");
+    assert!(told.starts_with("ays where the words are. It covers nothing the film names"), "{told}");
 }
 
 const ON_TOP: &str = "left: 60px; top: 150px; width: 960px; text-align: center";
@@ -24842,6 +24851,20 @@ fn a_card_is_offered_where_words_stand_on_a_wall_of_small_things() {
 #[test]
 fn a_card_is_never_offered_over_a_head() {
     let world = format!("<mesh shape=\"box\" pos=\"0 5 -2.2\" size=\"30 14 0.3\" color=\"#6f8f9c\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#b9a688\"/>\n{}<person id=\"ana\" pos=\"0.35 0 0.2\" face=\"smile\" top=\"#d9553f\"/>\n<shot on=\"#ana-head\" angle=\"{{5 - t*1.5}}\" height=\"2\" fill=\"0.52\"/>\n", shelves(12, 0.35, 0.55, -1.85, 5.0));
-    let text = checked_words(&over_a_busy_world("Fresh bread", "left: 90px; top: 760px; width: 560px", &world));
-    assert!(text.contains("words-over-3d") && !text.contains("put a card"), "{text}");
+    let film = over_a_busy_world("Fresh bread", "left: 90px; top: 760px; width: 560px", &world);
+    let text = checked_words(&film);
+    assert!(text.contains("words-over-3d") && !text.contains("It stays where the words are"), "{text}");
+    if text.contains("put a card") {
+        let (line, told) = carded(&film);
+        assert!(told.starts_with("ands where it hides no head"), "{line} {told}");
+    }
+}
+
+#[test]
+fn a_card_is_found_for_words_that_fit_their_box_and_stand_in_two_scenes() {
+    let wall = format!("<mesh shape=\"box\" pos=\"0 6 -1.6\" size=\"40 22 0.4\" color=\"#a98f74\"/>\n{}<thing name=\"chair\" id=\"chair\" pos=\"0 0 0.4\" scale=\"1.5\" turn=\"0 25 0\"/>\n<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n<shot on=\"#chair\" angle=\"{{8 - t*3}}\" height=\"6\" fill=\"0.5\" clear=\"top 30%\"/>\n", shelves(20, 0.4, 0.62, -1.15, 7.0));
+    let scene = |world: &str| format!("<scene duration=\"4s\" style=\"padding: 0px\">\n<world light=\"day\" background=\"#a98f74\" style=\"position: absolute; inset: 0px\">\n{world}</world>\n<h1 class=\"w\" fit=\"2\" style=\"animation: rise 0.4s both\">Every jar<br><span class=\"gold\">has a shelf</span></h1>\n</scene>\n");
+    let film = format!("<film width=\"1080\" height=\"1920\" fps=\"30\">\n<style>\n.w {{ position: absolute; left: 60px; top: 150px; width: 960px; height: 330px; margin: 0px; font-weight: 800; line-height: 1; text-align: center; color: #fdf6e3; text-shadow: 0 0 24px #1b2a1a }}\n.gold {{ color: #ffd879 }}\n</style>\n{}{}</film>\n", scene("<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n"), scene(&wall));
+    let (line, _) = carded(&film);
+    assert!(line.starts_with("<h1 class=\"w\" style=\"animation: rise 0.4s both; ") && line.contains("font-size: ") && !line.contains("fit="), "{line}");
 }

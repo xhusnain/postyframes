@@ -1527,6 +1527,7 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     let (film, more) = plot::renew(film, out);
     let more = lost + &more;
     let (film, faint) = vapor::clear(film, out);
+    let film = clear::carded(film, out);
     let lively = laid + &lively + &faint;
     world::trying(false);
     cause::keep(false);

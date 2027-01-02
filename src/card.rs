@@ -3,22 +3,44 @@ use crate::{
     draw::{Fact, shot},
     film::{Film, Kind, Text},
     style::{Color, Fill},
+    world::keep::Laid,
 };
-use std::path::PathBuf;
+use rayon::prelude::*;
+use std::path::Path;
 use vello_cpu::kurbo::Rect;
 
-const NAMED: f32 = 0.1;
+const NAMED: f32 = 0.05;
+const ACROSS: f64 = 0.4;
+const DOWN: f64 = 0.22;
+const SIZES: [f64; 4] = [1.0, 0.9, 0.8, 0.7];
 
 struct Moment {
-    t: f64,
+    k: usize,
     facts: Vec<Fact>,
+}
+
+pub struct Card {
+    from: usize,
+    to: usize,
+    line: String,
+    told: String,
+}
+
+impl Card {
+    pub fn put(&self, src: &str) -> String {
+        format!("{}{}{}", &src[..self.from], self.line, &src[self.to..])
+    }
+
+    pub fn text(&self, src: &str) -> String {
+        format!("put a card behind them, write the tag in line {} as {}. {}", src[..self.from].matches('\n').count() + 1, self.line, self.told)
+    }
 }
 
 fn moments(film: &Film, i: usize, node: usize) -> Vec<Moment> {
     (0..(film.reads(&film.scenes[i]) / PACE).ceil() as usize).filter_map(|k| {
         let facts = shot(film, moment(film, i, k)).facts;
         let shown = facts.iter().any(|f| f.scene == i && f.node == node && f.opacity > 0.3 && !f.ink.is_empty());
-        shown.then_some(Moment { t: k as f64 * PACE, facts })
+        shown.then_some(Moment { k, facts })
     }).collect()
 }
 
@@ -49,7 +71,12 @@ fn ground(film: &Film, i: usize, node: usize, words: &[Color], need: f64) -> Opt
     let named = style.vars.get("--card").and_then(|v| crate::style::color(v.trim()).ok());
     let shadow = style.casts.first().map(|c| c.1);
     let behind = s.nodes[0].style.fills.iter().find_map(|f| if let Fill::Solid(c) = f { Some(*c) } else { None });
-    [named, shadow, behind].into_iter().flatten().map(|c| {
+    let mixed = |c: Color, to: f32, part: f32| {
+        let m = |i: usize| c.components[i] * part + to * (1.0 - part);
+        Color::new([m(0), m(1), m(2), 1.0])
+    };
+    let own = behind.unwrap_or(Color::from_rgb8(30, 30, 30));
+    [named, shadow, behind, Some(mixed(own, 0.0, 0.2)), Some(mixed(own, 1.0, 0.12))].into_iter().flatten().map(|c| {
         let c = c.to_rgba8();
         Color::from_rgb8(c.r, c.g, c.b)
     }).find(|c| words.iter().all(|w| ratio(*w, *c) >= need)).map(|c| {
@@ -86,15 +113,50 @@ fn closing(src: &str, from: usize) -> Option<usize> {
     None
 }
 
-fn opening(src: &str, tag: &str, words: &str) -> Option<(usize, usize)> {
-    let (open, close) = (format!("<{tag}"), format!("</{tag}>"));
-    let found: Vec<(usize, usize)> = src.match_indices(&open).filter_map(|(a, _)| {
-        src[a + open.len()..].chars().next().filter(|c| c.is_whitespace() || *c == '>')?;
-        let b = closing(src, a)?;
-        let end = src[b..].find(&close)?;
-        (plain(&src[b + 1..b + end]) == plain(words)).then_some((a, b + 1))
-    }).collect();
-    (found.len() == 1).then(|| found[0])
+fn called(tag: &str, label: &str) -> bool {
+    let name: String = label.chars().skip(1).take_while(|c| !c.is_whitespace() && !matches!(c, '.' | '#' | '"')).collect();
+    let has = |key: &str| crate::things::value(tag, key).is_some_and(|v| v.split_whitespace().any(|w| w == name));
+    match label.chars().next() {
+        Some('#') => has("id"),
+        Some('.') => has("class"),
+        _ => tag[1..].starts_with(label.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap_or("")),
+    }
+}
+
+fn openings(src: &str, label: &str, words: &str) -> Vec<(usize, usize)> {
+    let want = plain(words);
+    let mut out: Vec<(usize, usize)> = vec![];
+    let mut past = 0;
+    for (a, _) in src.match_indices('<') {
+        let tag: String = src[a + 1..].chars().take_while(char::is_ascii_alphanumeric).collect();
+        if a < past || tag.is_empty() || ["film", "scene", "world", "style", "script"].contains(&tag.as_str()) {
+            continue;
+        }
+        let Some(b) = closing(src, a) else { continue };
+        let Some(end) = src[b..].find(&format!("</{tag}>")) else { continue };
+        if called(&src[a..=b], label) && plain(&src[b + 1..b + end]) == want {
+            out.push((a, b + 1));
+            past = b + end;
+        }
+    }
+    out
+}
+
+fn opening(film: &Film, src: &str, (i, node): (usize, usize)) -> Option<(usize, usize)> {
+    let own = &film.scenes[i].nodes[node];
+    let Kind::Text(x) = &own.kind else { return None };
+    let want = plain(&x.words);
+    let same: Vec<(usize, usize)> = film.scenes.iter().enumerate().flat_map(|(k, s)| s.nodes.iter().enumerate().map(move |(m, n)| (k, m, n))).filter(|(_, _, n)| n.label == own.label && matches!(&n.kind, Kind::Text(t) if plain(&t.words) == want)).map(|n| (n.0, n.1)).collect();
+    let found = openings(src, &own.label, &x.words);
+    (found.len() == same.len()).then(|| same.iter().position(|n| *n == (i, node)).map(|k| found[k])).flatten()
+}
+
+fn without(tag: &str, key: &str) -> String {
+    let Some(a) = tag.find(&format!(" {key}=")) else { return tag.to_string() };
+    let from = a + key.len() + 2;
+    let Some(quote) = tag[from..].chars().next().filter(|c| matches!(c, '"' | '\'')) else { return tag.to_string() };
+    let Some(b) = tag[from + 1..].find(quote) else { return tag.to_string() };
+    format!("{}{}", &tag[..a], &tag[from + b + 2..])
 }
 
 fn styled(tag: &str, css: &str) -> String {
@@ -116,129 +178,132 @@ fn steady(x: &Text) -> bool {
     !x.split && x.count.is_none() && x.caret.is_none() && x.stagger.iter().all(|d| *d <= 0.0) && x.spans.iter().all(|s| s.moves.is_empty())
 }
 
-pub fn card(film: &Film, (i, j): (usize, usize), node: usize, (src, path): (String, PathBuf)) -> Option<String> {
+fn padded(ink: Rect, size: f64) -> Rect {
+    Rect::new(ink.x0 - size * (ACROSS + 0.05), ink.y0 - size * DOWN, ink.x1 + size * (ACROSS + 0.05), ink.y1 + size * DOWN)
+}
+
+struct Ground<'a> {
+    laid: &'a Laid,
+    place: Vec<Rect>,
+    taken: Vec<Vec<Rect>>,
+    safe: Rect,
+}
+
+impl Ground<'_> {
+    fn free(&self, k: usize, card: Rect) -> Option<Vec<f32>> {
+        let inside = card.x0 >= self.safe.x0 && card.y0 >= self.safe.y0 && card.x1 <= self.safe.x1 && card.y1 <= self.safe.y1;
+        if !inside || self.taken[k].iter().any(|r| meets(*r, card)) {
+            return None;
+        }
+        let p = self.place[k];
+        let part = [(card.x0 - p.x0) / p.width(), (card.y0 - p.y0) / p.height(), (card.x1 - p.x0) / p.width(), (card.y1 - p.y0) / p.height()].map(|v| v as f32);
+        self.laid.under(k, &part).filter(|all| all.iter().all(|s| *s <= NAMED))
+    }
+
+    fn spot(&self, ink: Rect, size: f64, (w, h): (f64, f64)) -> Option<(f64, Rect)> {
+        let mut tries: Vec<(f64, f64, Rect)> = vec![];
+        for k in SIZES {
+            let (wide, tall) = (ink.width() * k, ink.height() * k);
+            for a in -24..=24i32 {
+                for b in -48..=48i32 {
+                    let (dx, dy) = (f64::from(a) * 0.04 * w, f64::from(b) * 0.02 * h);
+                    let c = ink.center();
+                    let now = Rect::new(c.x + dx - wide / 2.0, c.y + dy - tall / 2.0, c.x + dx + wide / 2.0, c.y + dy + tall / 2.0);
+                    let card = padded(now, size * k);
+                    if card.x0 >= self.safe.x0 && card.y0 >= self.safe.y0 && card.x1 <= self.safe.x1 && card.y1 <= self.safe.y1 {
+                        tries.push(((dy.abs() + dx.abs() * 1.5) / h + (1.0 - k) * 1.2, k, now));
+                    }
+                }
+            }
+        }
+        tries.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let n = self.place.len();
+        let order: Vec<usize> = (0..n).step_by(n.div_ceil(9).max(1)).chain(0..n).collect();
+        tries.par_iter().find_first(|(_, k, now)| order.iter().all(|m| self.free(*m, padded(*now, size * k)).is_some())).map(|t| (t.1, t.2))
+    }
+}
+
+pub fn card(film: &Film, (i, j): (usize, usize), node: usize, (src, path): (&str, &Path)) -> Option<Card> {
     let s = &film.scenes[i];
-    eprintln!("CARDAT ok 1");
     let n = &s.nodes[node];
-    eprintln!("CARDAT ok 2");
     let Kind::Text(x) = &n.kind else { return None };
-    eprintln!("CARDAT ok 3");
     let style = &n.style;
-    eprintln!("CARDAT ok 4");
     if !steady(x) || n.parents.len() > 1 || style.clip_text || !style.hues.is_empty() || !style.fills.is_empty() || style.border.0 > 0.0 {
-        eprintln!("CARDAT ret 6");
         return None;
     }
+    let (from, to) = opening(film, src, (i, node))?;
     let seen = moments(film, i, node);
-    eprintln!("CARDAT ok 8");
-    let rest = own(&seen.get(seen.len() * 3 / 4)?.facts, i, node)?;
-    eprintln!("CARDAT ok 9");
+    let late = seen.len() * 3 / 4;
+    let rest = own(&seen.get(late)?.facts, i, node)?;
     if rest.lent || rest.turn.abs() > 0.1 || (rest.scale - 1.0).abs() > 0.02 {
-        eprintln!("CARDAT ret 11");
         return None;
     }
     let size = x.glyphs.iter().map(|g| g.size as f64).fold(0.0, f64::max);
-    eprintln!("CARDAT ok 13");
+    let grown = x.glyphs.first().and_then(|g| Some(g.size as f64 / x.spans.get(g.span)?.style.size))?;
     let words: Vec<Color> = x.glyphs.iter().map(|g| if g.span == 0 { rest.color } else { x.spans.get(g.span).map_or(rest.color, |s| s.style.color) }).collect();
-    eprintln!("CARDAT ok 14");
-    let back = ground(film, i, node, &words, if size / film.h as f64 > 0.05 { 3.0 } else { 4.5 })?;
-    eprintln!("CARDAT ok 15");
+    let (w, h) = (film.w as f64, film.h as f64);
     let ink = around(&rest.ink)?;
-    eprintln!("CARDAT ok 16");
-    let tag = n.label.chars().take_while(char::is_ascii_alphanumeric).collect::<String>();
-    eprintln!("CARDAT ok 17");
-    let (a, b) = opening(&src, &tag, &x.words)?;
-    eprintln!("CARDAT ok 18");
-    let width = (ink.width() + size * 0.1).ceil();
-    eprintln!("CARDAT ok 19");
-    let mut at = [ink.center().x - width / 2.0 - size * 0.4, ink.y0 - size * 0.22];
-    eprintln!("CARDAT ok 20");
-    let mut made = None;
-    eprintln!("CARDAT ok 21");
-    for _ in 0..3 {
-        let css = format!("position: absolute; left: {:.0}px; top: {:.0}px; width: {width:.0}px; margin: 0px; box-sizing: content-box; padding: 0.22em 0.4em; border-radius: 0.2em; background: {back}", at[0], at[1]);
-        eprintln!("CARDAT ok 23");
-        let line = styled(&src[a..b], &css);
-        eprintln!("CARDAT ok 24");
-        let changed = format!("{}{line}{}", &src[..a], &src[b..]);
-        eprintln!("CARDAT ok 25");
-        let read = crate::clear::quick(|| crate::film::read(&changed, &path));
-        eprintln!("CARDAT ok 26");
-        crate::clear::source(&src, &path);
-        crate::world::keep::source(&src);
-        let after = read.ok()?.0;
-        eprintln!("CARDAT ok 29");
-        let new = after.scenes.get(i)?.nodes.get(node)?;
-        eprintln!("CARDAT ok 30");
-        if new.label != n.label || after.scenes[i].nodes.len() != s.nodes.len() {
-            eprintln!("CARDAT ret 32");
-            return None;
-        }
-        let facts = shot(&after, moment(&after, i, (seen[seen.len() * 3 / 4].t / PACE).round() as usize)).facts;
-        eprintln!("CARDAT ok 34");
-        let now = own(&facts, i, node)?;
-        eprintln!("CARDAT ok 35");
-        let moved = around(&now.ink)?;
-        eprintln!("CARDAT ok 36");
-        let off = [ink.x0 - moved.x0, ink.y0 - moved.y0];
-        eprintln!("CARDAT ok 37");
-        if now.ink.len() != rest.ink.len() || (moved.width() - ink.width()).abs() > 3.0 || (moved.height() - ink.height()).abs() > 3.0 {
-            eprintln!("CARDAT ret 39");
-            return None;
-        }
-        if off[0].abs() <= 1.5 && off[1].abs() <= 1.5 {
-            made = Some((after, line));
-            break;
-        }
-        at = [at[0] + off[0], at[1] + off[1]];
-    }
-    let (after, line) = made?;
-    eprintln!("CARDAT ok 47");
-    let (w, h) = (after.w as f64, after.h as f64);
-    eprintln!("CARDAT ok 48");
     let edge = if w < h { [0.035, 0.04] } else { [0.03, 0.03] };
-    eprintln!("CARDAT ok 49");
-    let safe = Rect::new(w * edge[0], h * edge[1], w * (1.0 - edge[0]), h * (1.0 - edge[1]));
-    eprintln!("CARDAT ok 50");
-    let mut cards: Vec<(f64, [f32; 4])> = vec![];
-    eprintln!("CARDAT ok 51");
-    for m in &seen {
-        let facts = shot(&after, moment(&after, i, (m.t / PACE).round() as usize)).facts;
-        eprintln!("CARDAT ok 53");
-        let (stage, words) = (own(&facts, i, j)?, own(&facts, i, node)?);
-        eprintln!("CARDAT ok 54");
-        let card = words.rect;
-        eprintln!("CARDAT ok 55");
-        if words.opacity > 0.9 {
-            let ink = around(&words.ink)?;
+    let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &s.nodes[j].kind else { return None };
+    let held = spots.world.get();
+    let world = held.as_ref().as_ref()?;
+    let settled: Vec<&Moment> = seen.iter().filter(|m| own(&m.facts, i, node).is_some_and(|f| (f.scale - 1.0).abs() < 0.02 && f.opacity > 0.9)).collect();
+    let times: Vec<f64> = settled.iter().map(|m| m.k as f64 * PACE).collect();
+    let laid = world.laid(&times);
+    let mut ground_of = Ground { laid: &laid, place: vec![], taken: vec![], safe: Rect::new(w * edge[0], h * edge[1], w * (1.0 - edge[0]), h * (1.0 - edge[1])) };
+    for m in &settled {
+        let stage = own(&m.facts, i, j)?;
+        ground_of.place.push(crate::style::seat(stage.rect, (w, h), &s.nodes[j].style).transform_rect_bbox(Rect::new(0.0, 0.0, w, h)));
+        ground_of.taken.push(m.facts.iter().filter(|f| f.scene == i && f.order > stage.order && f.node != node && f.opacity > 0.1 && !n.parents.contains(&f.node)).flat_map(|f| if f.ink.is_empty() { vec![f.rect].into_iter().filter(|r| r.area() > 0.0 && r.area() < w * h * 0.5).collect() } else { f.ink.clone() }).collect());
+    }
+    let (k, want) = ground_of.spot(ink, size, (w, h))?;
+    let back = ground(film, i, node, &words, if size * k / h > 0.05 { 3.0 } else { 4.5 })?;
+    let tag = if x.fit { without(&src[from..to], "fit") } else { src[from..to].to_string() };
+    let set = if x.fit || k < 1.0 { format!("font-size: {:.1}px; ", style.size * grown * k) } else { String::new() };
+    let width = (want.width() + size * k * 0.1).ceil();
+    let mut at = [want.center().x - width / 2.0 - size * k * ACROSS, want.y0 - size * k * DOWN];
+    for _ in 0..4 {
+        let css = format!("position: absolute; left: {:.0}px; top: {:.0}px; width: {width:.0}px; height: auto; margin: 0px; {set}box-sizing: content-box; padding: {DOWN}em {ACROSS}em; border-radius: 0.2em; background: {back}", at[0], at[1]);
+        let mut card = Card { from, to, line: styled(&tag, &css), told: String::new() };
+        let read = crate::clear::quick(|| crate::film::read(&card.put(src), path));
+        crate::clear::source(src, path);
+        crate::world::keep::source(src);
+        let after = read.ok()?.0;
+        let new = after.scenes.get(i)?.nodes.get(node)?;
+        if new.label != n.label || after.scenes[i].nodes.len() != s.nodes.len() {
+            return None;
+        }
+        let facts = shot(&after, moment(&after, i, seen[late].k)).facts;
+        let now = own(&facts, i, node)?;
+        let moved = around(&now.ink)?;
+        if now.ink.len() != rest.ink.len() || (moved.width() - want.width()).abs() > 0.02 * want.width() + 3.0 || (moved.height() - want.height()).abs() > 0.02 * want.height() + 3.0 {
+            return None;
+        }
+        let off = [want.center().x - moved.center().x, want.center().y - moved.center().y];
+        if off[0].abs() > 1.5 || off[1].abs() > 1.5 {
+            at = [at[0] + off[0], at[1] + off[1]];
+            continue;
+        }
+        let mut most: Vec<f32> = vec![];
+        for (k, m) in settled.iter().enumerate() {
+            let facts = shot(&after, moment(&after, i, m.k)).facts;
+            let words = own(&facts, i, node)?;
+            let (card, ink) = (words.rect, around(&words.ink)?);
             let out = (card.x0 - ink.x0).max(ink.x1 - card.x1).max(card.y0 - ink.y0).max(ink.y1 - card.y1);
-            if !words.solid || out > 3.0 || card.x0 < safe.x0 || card.y0 < safe.y0 || card.x1 > safe.x1 || card.y1 > safe.y1 {
-                eprintln!("CARDAT ret 60");
+            let loose = (card.height() - ink.height()).max(card.width() - ink.width());
+            if !words.solid || out > 3.0 || loose > size * 1.6 {
                 return None;
             }
+            let under = ground_of.free(k, card.inset(-2.0))?;
+            most.resize(under.len(), 0.0);
+            most.iter_mut().zip(under).for_each(|(a, b)| *a = a.max(b));
         }
-        let hides = facts.iter().filter(|f| f.scene == i && f.order > stage.order && f.node != node && f.node != j && f.opacity > 0.1 && !n.parents.contains(&f.node)).any(|f| {
-            if f.ink.is_empty() { f.rect.area() < w * h * 0.5 && meets(f.rect, card) } else { f.ink.iter().any(|r| meets(*r, card)) }
-        });
-        if hides {
-            eprintln!("CARDAT ret 67");
+        if crate::clear::runs_into(&after, (i, j), node) {
             return None;
         }
-        let place = crate::style::seat(stage.rect, (w, h), &after.scenes[i].nodes[j].style).transform_rect_bbox(Rect::new(0.0, 0.0, w, h));
-        eprintln!("CARDAT ok 69");
-        cards.push((m.t, [(card.x0 - place.x0) / place.width(), (card.y0 - place.y0) / place.height(), (card.x1 - place.x0) / place.width(), (card.y1 - place.y0) / place.height()].map(|v| v as f32)));
+        let place = if k < 1.0 || (want.center() - ink.center()).hypot() > 2.0 { "It stands where it hides no head and no main thing" } else { "It stays where the words are" };
+        card.told = format!("{place}. {}", laid.told(&most));
+        return Some(card);
     }
-    let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &s.nodes[j].kind else { return None };
-    eprintln!("CARDAT ok 72");
-    let held = spots.world.get();
-    eprintln!("CARDAT ok 73");
-    let (head, named) = held.as_ref().as_ref()?.under_card(&cards);
-    eprintln!("CARDAT ok 74");
-    if head || named.iter().any(|n| n.1 > NAMED) {
-        eprintln!("CARDAT ret 76");
-        return None;
-    }
-    let covers = if named.is_empty() { "It covers nothing the film names".to_string() } else { format!("It covers {}", named.iter().map(|n| format!("{:.0}% of {}", (n.1 * 100.0).max(1.0), n.0)).collect::<Vec<_>>().join(", ")) };
-    eprintln!("CARDAT ok 78");
-    Some(format!("put a card behind them, write the line as {line}. {covers}"))
+    None
 }
