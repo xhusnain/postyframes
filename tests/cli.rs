@@ -24614,3 +24614,25 @@ fn a_perspective_written_in_transform_that_draws_otherwise_is_warned_with_a_line
     let said = beside("transform: rotate(30deg)");
     assert!(said.contains("perspective: 400px") && !said.contains("That would give"), "{said}");
 }
+
+#[test]
+fn a_round_gradient_shines_where_its_focus_is_also_when_that_lies_outside() {
+    let d = temp("focus");
+    let light = |focus: &str| {
+        let (f, out) = (d.join("f.html"), d.join("f.png"));
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s"><svg viewBox="0 0 400 400"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200" {focus}><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg></scene></film>"##)).unwrap();
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", out.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let px = image::open(&out).unwrap().to_rgb8();
+        [80, 200, 320].map(|x| px.get_pixel(x, 200)[0])
+    };
+    let [left, middle, right] = light("");
+    assert!(middle > 240 && left.abs_diff(right) < 6, "{left} {middle} {right}");
+    for focus in [r#"fx="80""#, r#"fx="80" fr="4""#] {
+        let [left, middle, right] = light(focus);
+        assert!(left > 235 && left > middle + 40 && middle > right + 40, "{focus}: {left} {middle} {right}");
+    }
+    let [left, middle, right] = light(r#"fx="-300""#);
+    assert!(left > middle && middle > right, "{left} {middle} {right}");
+    let _ = std::fs::remove_dir_all(d);
+}

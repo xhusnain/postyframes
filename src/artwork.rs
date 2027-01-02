@@ -621,15 +621,6 @@ impl<'a> Reader<'a> {
         }
         let made = vector::shade(round == Some(true), &own, &stops).map_err(|m| format!("has a gradient that can't be used: {m}"))?;
         let mut gradient = made.gradient;
-        let n = |k: &str| own.get(k).and_then(|v| v.parse::<f64>().ok());
-        if round == Some(true) && (n("fx").is_some() || n("fy").is_some() || n("fr").is_some()) {
-            let (cx, cy, r) = (n("cx").unwrap_or(0.5), n("cy").unwrap_or(0.5), n("r").unwrap_or(0.5).max(0.001));
-            let mut f = Point::new(n("fx").unwrap_or(cx), n("fy").unwrap_or(cy)) - Point::new(cx, cy);
-            if f.hypot() > r * 0.99 {
-                f = f * (r * 0.99 / f.hypot());
-            }
-            gradient.kind = vello_cpu::peniko::Gradient::new_two_point_radial((cx + f.x, cy + f.y), n("fr").unwrap_or(0.0).max(0.0) as f32, (cx, cy), r as f32).kind;
-        }
         gradient.extend = match own.get("spreadMethod").map(|v| v.trim()) {
             Some("reflect") => vello_cpu::peniko::Extend::Reflect,
             Some("repeat") => vello_cpu::peniko::Extend::Repeat,
