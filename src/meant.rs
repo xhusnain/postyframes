@@ -498,7 +498,7 @@ impl Main {
         }
         let size = self.shape().1;
         let id = &self.id;
-        let place = format!("<group {FREE}=\"{id}\">\n      <mesh id=\"{id}-place\" shape=\"box\" size=\"{}\" pos=\"0 {} 0\" opacity=\"{{0}}\"/>\n    </group>", size.map(num).join(" "), num(size[1] / 2.0));
+        let place = format!("<group {FREE}=\"{id}\">\n      <mesh id=\"{id}-place\" shape=\"box\" size=\"{}\" pos=\"0 {} 0\" color=\"#9aa4b2\" opacity=\"0.35\"/>\n    </group>", size.map(num).join(" "), num(size[1] / 2.0));
         Some((self.id.clone(), place, size))
     }
 
