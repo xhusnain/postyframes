@@ -379,6 +379,7 @@ A time can be an event of something else. It works wherever a time does: `at`, `
 `<expect>` lines, in the scene they are about, say what must stay true. They draw nothing. `check` answers each with `kept` or `broken`, the numbers and what would fix it:
 
 ```html
+<expect what="#saw" seen="60%" from="6s" to="8s"/>          3D: that much of it is in the frame, not behind a thing, not under words, and not tiny
 <expect what="#jar" fills="35%" at="0s"/>                   its box covers at least 35% of the frame ("20% to 40%": a range)
 <expect what="#lid" moves="up 200px" from="1s" to="1.8s"/>  at least that far. In a <world> also in units: "up 0.8"
 <expect what="#coin" touches="#slot" at="#coin lands"/>     at that frame. Without a time: at some moment

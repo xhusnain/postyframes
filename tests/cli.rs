@@ -3926,6 +3926,43 @@ fn a_wall_of_equal_panels_is_a_ground_for_words_and_what_hangs_on_it_is_named() 
 }
 
 #[test]
+fn a_promise_that_a_thing_is_seen_names_what_covers_it() {
+    let dir = std::env::temp_dir().join("pf-seen-promise");
+    std::fs::create_dir_all(&dir).unwrap();
+    let film = |more: &str, text: &str, ask: &str| format!(r##"<film width="540" height="540" fps="10" style="background:#111"><scene id="main" duration="2s"><world camera="0 1 6" look="0 1 0" style="position:absolute; inset:0px"><mesh id="saw" shape="box" size="1.2" color="#c33" pos="0 1 0"/>{more}</world>{text}<expect what="#saw" {ask}/></scene></film>"##);
+    let words = |top: u32| format!(r##"<h1 id="line" style="position:absolute; left:120px; top:{top}px; width:300px; font-size:90px; line-height:1; color:#fff">Cut it now</h1>"##);
+    let wall = r##"<mesh id="wall" shape="box" size="2 2 0.1" color="#4a4" pos="0.6 1 1"/>"##;
+    let glass = r##"<group id="pane" opacity="0.3"><mesh shape="box" size="3 3 0.1" color="#4a4" pos="0 1 1"/></group>"##;
+    let run = |name: &str, body: String| {
+        let f = dir.join(format!("{name}.html"));
+        std::fs::write(&f, body).unwrap();
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_postyframes")).arg("check").arg(&f).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    let at = r#"seen="60%" at="1s""#;
+    let free = run("free", film("", "", at));
+    assert!(free.contains("kept    #saw is seen 60% at 1 s: 100% at least"), "{free}");
+    let pane = run("glass", film(glass, "", at));
+    assert!(pane.contains("kept    #saw is seen 60%"), "what can be looked through hides nothing: {pane}");
+    let hid = run("wall", film(wall, "", at));
+    assert!(hid.contains("broken") && hid.contains("is behind #wall"), "{hid}");
+    let under = run("words", film("", &words(180), at));
+    assert!(under.contains("broken") && under.contains("is under #line") && under.contains("move the words away"), "{under}");
+    let above = run("above", film("", &words(0), at));
+    assert!(above.contains("kept    #saw is seen 60%"), "{above}");
+    let gone = run("gone", film("", "", at).replace(r#"camera="0 1 6" look="0 1 0""#, r#"camera="2.2 1 6" look="2.2 1 0""#));
+    assert!(gone.contains("broken") && gone.contains("outside the frame"), "{gone}");
+    let tiny = run("tiny", film("", "", at).replace(r#"size="1.2""#, r#"size="0.08""#));
+    assert!(tiny.contains("broken") && tiny.contains("too small to notice"), "{tiny}");
+    for (name, ask, says) in [("when", r#"seen="60%""#, "needs the moment"), ("share", r#"seen="most" at="1s""#, "is not a share")] {
+        let out = run(name, film("", "", ask));
+        assert!(out.contains(says), "{out}");
+    }
+    let flat = run("flat", film("", &words(0), at).replace(r##"what="#saw""##, r##"what="#line""##));
+    assert!(flat.contains("seen= is for things in a <world>"), "{flat}");
+}
+
+#[test]
 fn words_over_a_3d_object_are_warned() {
     let dir = std::env::temp_dir().join("pf-over3d");
     std::fs::create_dir_all(&dir).unwrap();

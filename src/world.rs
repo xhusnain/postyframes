@@ -28,6 +28,8 @@ mod melt;
 mod melting;
 mod loft;
 mod strand;
+mod sight;
+pub use sight::Sight;
 pub use land::Field;
 
 fn add(a: V3, b: V3) -> V3 {
