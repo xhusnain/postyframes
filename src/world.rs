@@ -8498,7 +8498,7 @@ mod tests {
         assert!((pace(&run, 0.97) - pace(&run, 1.03)).abs() < 0.4);
         assert!(pace(&shots("time=\"1s\""), 1.0) < 0.2);
         let after = world("<mesh id=\"ball\" shape=\"sphere\" size=\"1\" pos=\"{2*t} 1 0\"/><shot on=\"ball\" far=\"7\" angle=\"0\"></shot><shot at=\"1.5s\" time=\"through\" on=\"ball\" far=\"5\" angle=\"0\"></shot>");
-        for t in [0.4, 0.9, 1.5, 2.2] {
+        for t in [0.8, 1.1, 1.5, 2.1] {
             let v = after.view(t, 1620, 1080);
             assert!((v.eye[0] - 2.0 * t as f32).abs() < 0.3, "{t}: {:?}", v.eye);
         }
