@@ -1,0 +1,354 @@
+{
+ "film1": {
+  "U": {
+   "first": 7.8,
+   "read": 8,
+   "frame": 7.8,
+   "design": 8,
+   "motion": 7,
+   "close": 7.8,
+   "brief": 8,
+   "defects": [
+    "Tuning lever is clipped by the right edge around 5.5-6.0s",
+    "Notes drift and rarely bump into one another",
+    "Words change by plain fades"
+   ],
+   "best": "Elegant high-contrast serif, and the string visibly tames with each turn of the lever before the stuck key pops and the notes march off.",
+   "worst": "Hand-overs between lines are only fades, and the wobble stays jagged for long before resolving abruptly."
+  },
+  "V": {
+   "first": 7.3,
+   "read": 6.8,
+   "frame": 7.2,
+   "design": 6.8,
+   "motion": 7.2,
+   "close": 7.2,
+   "brief": 8,
+   "defects": [
+    "Very tight condensed headline reads cramped ('Sounds a bit off?')",
+    "Outgoing words exit off the top edge and are cut at 6.75s",
+    "Background circle is arbitrary and cut by the keyboard",
+    "Near-empty frame at 7.0s between lines and brand"
+   ],
+   "best": "Notes really collide with sparks and then line up in step, and the keyboard and string carry through into the close.",
+   "worst": "Squeezed lettering and the flat circle weaken an otherwise elegant idea."
+  },
+  "W": {
+   "first": 7.4,
+   "read": 8.2,
+   "frame": 7.8,
+   "design": 7.5,
+   "motion": 7,
+   "close": 7.8,
+   "brief": 7.8,
+   "defects": [
+    "Wobble is a hard-edged zigzag, more like a chart than a string",
+    "Lever covers notes",
+    "Vibrating string dips into the keyboard at the close and crosses the ornament",
+    "Pop burst is small and partly lost"
+   ],
+   "best": "Clean, very readable type hierarchy and a handsome large brand lockup over a ringing string.",
+   "worst": "The jagged polyline looks mechanical and the notes feel scattered rather than bumping."
+  },
+  "rank": [
+   "U",
+   "W",
+   "V"
+  ]
+ },
+ "film2": {
+  "U": {
+   "first": 6,
+   "read": 5.8,
+   "frame": 5.8,
+   "design": 6.5,
+   "motion": 6,
+   "close": 6.2,
+   "brief": 7,
+   "defects": [
+    "Headlines are small for a 1920x1080 frame",
+    "Suitcase rides up in front of the plane instead of going into it",
+    "Hand is an odd long orange wedge",
+    "Map leaves large dead area, lower third empty",
+    "Plane leaving leaves a bare belt around 4.0s"
+   ],
+   "best": "Tidy flat map with tags, search circle and a green return route that is easy to follow.",
+   "worst": "Small timid type and a strange beam-like arm at the delivery."
+  },
+  "V": {
+   "first": 7,
+   "read": 8,
+   "frame": 6.8,
+   "design": 6.8,
+   "motion": 6.5,
+   "close": 5.8,
+   "brief": 7.2,
+   "defects": [
+    "Brand is boxed in a small panel with tiny 'Luggage Recovery'",
+    "Luggage tags float detached from the case",
+    "Empty dark text box at 10.0s before words arrive",
+    "Hand sits above the case without clearly gripping the handle",
+    "Flat orange wipes used for transitions"
+   ],
+   "best": "Heavy two-colour headlines read instantly and the fork with its switch makes the wrong turn clear.",
+   "worst": "The close is crowded by the door scene, so the brand name feels like a side label."
+  },
+  "W": {
+   "first": 7.3,
+   "read": 7.5,
+   "frame": 7.4,
+   "design": 7.5,
+   "motion": 7.2,
+   "close": 8,
+   "brief": 8,
+   "defects": [
+    "Hand and green sleeve look like a stiff bar with a block fist",
+    "Map headline is modest in size",
+    "White iris circle at 12.0s looks like a blob",
+    "Background bags and belt are busy at the start"
+   ],
+   "best": "Night clock, palm-stickered case, magnifier and sunrise tell the whole story, ending on a large clean brand card.",
+   "worst": "The hand taking the handle is crudely drawn."
+  },
+  "rank": [
+   "W",
+   "V",
+   "U"
+  ]
+ },
+ "film3": {
+  "U": {
+   "first": 6.8,
+   "read": 7.5,
+   "frame": 7,
+   "design": 7.3,
+   "motion": 6.5,
+   "close": 7.3,
+   "brief": 7.5,
+   "defects": [
+    "Split is weak: splash then three tiny drops reappear in mid-air",
+    "Drop hangs almost unchanged for over a second",
+    "Town hall pill and vignettes are small at the close",
+    "Heart forms from broken, awkward strokes around 7.0-7.5s"
+   ],
+   "best": "The three vignettes clearly wake up (swing, cycle, old man standing, flowers blooming) and stay alive in the end card.",
+   "worst": "The landing and split, the key moment, barely registers."
+  },
+  "V": {
+   "first": 8,
+   "read": 8,
+   "frame": 7.5,
+   "design": 7.8,
+   "motion": 7.5,
+   "close": 7.3,
+   "brief": 8.3,
+   "defects": [
+    "Drop passes through its landing shadow at 1.75s",
+    "Path drops overlap the swing and window",
+    "Text inside the heart is small relative to the heart",
+    "Path breaks into loose fragments before re-forming at 6.75s"
+   ],
+   "best": "Huge warm headline and characterful unboxed vignettes on winding paths that become a heart around the words.",
+   "worst": "The middle is crowded and the heart hand-over briefly falls apart."
+  },
+  "W": {
+   "first": 7,
+   "read": 7.6,
+   "frame": 7,
+   "design": 7.2,
+   "motion": 7,
+   "close": 7.6,
+   "brief": 7.6,
+   "defects": [
+    "Vignettes shrink to stray specks during the heart morph (6.5s)",
+    "Figures are crude and clipped by their circles",
+    "Blank headline gap at 5.0s",
+    "The three people vanish from the ending"
+   ],
+   "best": "Bold filled crimson heart with white brand name is a clear, confident close.",
+   "worst": "The people disappear abruptly and the morph passes through shapeless strokes."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film4": {
+  "U": {
+   "first": 6.8,
+   "read": 7.4,
+   "frame": 7.4,
+   "design": 7.5,
+   "motion": 7.4,
+   "close": 7.4,
+   "brief": 8,
+   "defects": [
+    "Sun passes behind and tangles with the headlines",
+    "Moon collides with the 'k' of 'Lights on after dark'",
+    "Roof shows a ghost panel grid so does not read as truly bare",
+    "'Community Power' is small compared with 'Brackenfold'",
+    "Shop and houses cramped against the right edge"
+   ],
+   "best": "Rich day-to-night cycle with clear wires, battery bands, gauge and lights coming on one by one.",
+   "worst": "Headlines sit on top of the sun and clouds."
+  },
+  "V": {
+   "first": 7.5,
+   "read": 7.8,
+   "frame": 7.6,
+   "design": 8,
+   "motion": 7.8,
+   "close": 7.8,
+   "brief": 8.5,
+   "defects": [
+    "No headline between about 5.25 and 7.0s",
+    "Headline size is modest for the wide frame",
+    "Decorative rings around landing panels add noise"
+   ],
+   "best": "Cleanest illustration with a bare roof, legible gauge and battery, and a clear power line feeding each building in turn.",
+   "worst": "Type is a bit small and the sunset stretch runs wordless."
+  },
+  "W": {
+   "first": 5.5,
+   "read": 6,
+   "frame": 7,
+   "design": 7,
+   "motion": 7,
+   "close": 5,
+   "brief": 7.4,
+   "defects": [
+    "Empty text pill visible at the start and around 7.25s",
+    "Headlines are small inside pills",
+    "Brand is a single small line in a pill, a weak ending",
+    "Buildings crowd the side edges"
+   ],
+   "best": "Lovely sunset colour progression while panels fill and the battery charges.",
+   "worst": "The brand moment is just a small caption."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film5": {
+  "U": {
+   "first": 8,
+   "read": 7.8,
+   "frame": 7.8,
+   "design": 8,
+   "motion": 7.5,
+   "close": 7.8,
+   "brief": 8,
+   "defects": [
+    "Headline touches the hive roof and bee at the start",
+    "Dance trail reads as a circle with a slash, like a prohibition sign, not a figure of eight",
+    "'All within two miles' pill is small",
+    "Jar label carries a bee picture, not the name",
+    "Stream of bees is a stiff overlapping chain"
+   ],
+   "best": "Charming happy bee, a clear two-mile map and clover opening, ending on a strong jar and brand.",
+   "worst": "The waggle trail looks like a 'no' symbol."
+  },
+  "V": {
+   "first": 7,
+   "read": 8.3,
+   "frame": 7.8,
+   "design": 7.8,
+   "motion": 7.6,
+   "close": 8.3,
+   "brief": 8.3,
+   "defects": [
+    "First frames have no headline and words trickle in",
+    "Dance trail is a loop with a zigzag rather than a clear figure of eight",
+    "Honeycomb cluster leaves much of the frame empty",
+    "Semi-transparent crossfades muddy the scene changes"
+   ],
+   "best": "Big readable headlines, lush clover bloom, and the last cell grows into a properly labelled jar.",
+   "worst": "Crossfade transitions and a small, sparse comb-filling beat."
+  },
+  "W": {
+   "first": 6.5,
+   "read": 6,
+   "frame": 7.4,
+   "design": 7,
+   "motion": 7,
+   "close": 7.4,
+   "brief": 7.5,
+   "defects": [
+    "Headlines are small single lines in pills",
+    "Blank full-colour hex wipe frames at 2.25, 6.5 and 9.25s",
+    "Flowers look like daisies, not clover",
+    "Empty pill before words appear",
+    "Bee overlaps the jar"
+   ],
+   "best": "Lively waggle with a visible trail and an arrow that swings clearly into direction.",
+   "worst": "Small text and wipes that repeatedly blank the screen."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film6": {
+  "U": {
+   "first": 7,
+   "read": 7,
+   "frame": 7,
+   "design": 6.8,
+   "motion": 7,
+   "close": 6.8,
+   "brief": 7.6,
+   "defects": [
+    "Seated legs splay unnaturally",
+    "No clear twirl",
+    "Partner arm and disco ball cut by the right edge",
+    "Footprints are messy white and yellow blobs",
+    "Pill text is modest and builds word by word from an empty box"
+   ],
+   "best": "Lively disco floor, armchair sliding away and a joyful grinning dip.",
+   "worst": "Awkward pipe-like limbs and a cluttered floor."
+  },
+  "V": {
+   "first": 7.3,
+   "read": 8.8,
+   "frame": 8,
+   "design": 7.8,
+   "motion": 6.8,
+   "close": 6.8,
+   "brief": 7.8,
+   "defects": [
+    "In the final dip her head floats detached from her body and the anatomy collapses, held for over two seconds",
+    "Twirl squashes her to a thin vertical sliver at 7.25s, looking like a glitch",
+    "Crossfade between room and dance floor",
+    "Footprints look like scattered beans"
+   ],
+   "best": "Outstanding huge type and a clear, well-staged rise from chair to dance floor.",
+   "worst": "The broken dip pose ruins the ending."
+  },
+  "W": {
+   "first": 7.6,
+   "read": 8.3,
+   "frame": 7.8,
+   "design": 7.8,
+   "motion": 7.6,
+   "close": 7.8,
+   "brief": 8.5,
+   "defects": [
+    "Cup overlaps her face at the start",
+    "Partner's white arms look like detached tubes",
+    "Footprints pile into blobs",
+    "Dip is held nearly still for the last three seconds"
+   ],
+   "best": "Every beat lands in order: tap, cup down, rise, sliding chair, spinning twirl, partner and dip, with consistent readable type.",
+   "worst": "Stiff limbs and a long static dip."
+  },
+  "rank": [
+   "W",
+   "U",
+   "V"
+  ]
+ }
+}

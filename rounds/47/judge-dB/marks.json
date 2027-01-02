@@ -1,0 +1,352 @@
+{
+ "film1": {
+  "U": {
+   "first": 7.5,
+   "read": 8,
+   "frame": 7,
+   "design": 7.3,
+   "motion": 7.2,
+   "close": 7.3,
+   "brief": 7.8,
+   "defects": [
+    "Title cards cover the mover's face during wrapping and hide the cat",
+    "Empty card visible while the second line fades in (5.25s)",
+    "Cat pat is weak: paw reaches but the vase tips in a cut-like jump to 3.75s"
+   ],
+   "best": "A real dive-and-catch with dust puffs, an expressive cat looking at camera and a strong taped-card brand lockup.",
+   "worst": "The second beat is crowded: card over the mover's head while wrapping."
+  },
+  "V": {
+   "first": 7,
+   "read": 6.5,
+   "frame": 6.5,
+   "design": 7,
+   "motion": 5.8,
+   "close": 6,
+   "brief": 6.3,
+   "defects": [
+    "No dive: the mover appears already bent over the vase, the catch is missed",
+    "Headlines sit directly on picture frames and door, hurting legibility",
+    "Brand text overlaps picture frame in the close",
+    "Mover's head fills the shot from above during the catch"
+   ],
+   "best": "The pat and the tipping vase are the clearest of the three, with soft convincing shading.",
+   "worst": "The catch, the key comic moment, simply does not happen on screen."
+  },
+  "W": {
+   "first": 6.8,
+   "read": 8,
+   "frame": 7.3,
+   "design": 7,
+   "motion": 7.4,
+   "close": 7,
+   "brief": 8,
+   "defects": [
+    "Title card is empty/fading in the first 0.15s",
+    "Cat legs and body pieces look toy-like; cat overlaps mover's face on landing",
+    "Box sometimes hides the mover's hands and the vase"
+   ],
+   "best": "The most complete telling: pat, fall, flying dive, wrap, tape, cat leaps aboard and is carried to the door.",
+   "worst": "Flat pale lighting and a staging that leaves the story small in the lower frame."
+  },
+  "rank": [
+   "U",
+   "W",
+   "V"
+  ]
+ },
+ "film2": {
+  "U": {
+   "first": 7.6,
+   "read": 8.4,
+   "frame": 7.2,
+   "design": 6.6,
+   "motion": 6.8,
+   "close": 7.5,
+   "brief": 6.8,
+   "defects": [
+    "Camera rams into the hub so a huge brass ball fills the frame (2.75s)",
+    "Broken tooth and new tooth are barely legible; red ring marks nothing clear",
+    "Repairer is an over-glossy, glowing toy that clashes with the scene",
+    "Time moves again sits over the bright clock face and wheels",
+    "Bell and pigeon partly cut off at top"
+   ],
+   "best": "Big confident type and a bright warm palette that reads instantly, with a solid ending on the tower.",
+   "worst": "The key repair beat is unreadable, so the cause of the restart is lost."
+  },
+  "V": {
+   "first": 7,
+   "read": 7,
+   "frame": 7,
+   "design": 7.5,
+   "motion": 7.2,
+   "close": 7.3,
+   "brief": 8.0,
+   "defects": [
+    "Interior is very dark and muddy",
+    "Type is small for a tall frame",
+    "Pigeon lies flat on the face like a sticker",
+    "Wheels' start of motion is hard to see in the dimness"
+   ],
+   "best": "Handsome detailed clock face and a clear lamp, broken wheel, new tooth sequence with passage through the dial.",
+   "worst": "Dim low-contrast workshop hides the payoff of the wheels starting."
+  },
+  "W": {
+   "first": 6.8,
+   "read": 7.8,
+   "frame": 7.2,
+   "design": 7.5,
+   "motion": 7.5,
+   "close": 6.8,
+   "brief": 8.2,
+   "defects": [
+    "Blank cream frame at 8.75s",
+    "Title card is empty at first and covers the clock during the climb",
+    "Close pulls back so far that the tower and clock become small",
+    "Hands drift to odd time at the end"
+   ],
+   "best": "The clearest tooth fitting, with spark and ring, followed by a legible chain of wheels and a sunny release.",
+   "worst": "The flat white flash and the shrunken final tower weaken the ending."
+  },
+  "rank": [
+   "W",
+   "V",
+   "U"
+  ]
+ },
+ "film3": {
+  "U": {
+   "first": 7.4,
+   "read": 7.6,
+   "frame": 6.8,
+   "design": 7,
+   "motion": 6.8,
+   "close": 7.4,
+   "brief": 7.3,
+   "defects": [
+    "Long hold on the lock from 6 to 10.5s with little change",
+    "Water rise is subtle and hard to feel",
+    "Long caption becomes small",
+    "Ducks are no longer clearly ahead in the golden valley",
+    "Person winding and pushing the beam is tiny"
+   ],
+   "best": "Rich, colourful canal world with a clear lock and a strong golden close with raised mug and brand plate.",
+   "worst": "The lock section plays as a static wide with tiny actions."
+  },
+  "V": {
+   "first": 7.2,
+   "read": 7.5,
+   "frame": 7.4,
+   "design": 7.6,
+   "motion": 7,
+   "close": 7,
+   "brief": 8,
+   "defects": [
+    "Unbacked headlines sit over trees and roofs",
+    "Gate post covers the boat in the foreground",
+    "Brand line overlaps house and trees",
+    "Ducks and mug are tiny in the close"
+   ],
+   "best": "Soft lighting, depth and translucent water make the boat's rise plainly visible, and every beat including ducks ahead is there.",
+   "worst": "The headlines feel pasted over busy scenery and foreground timbers block the hero."
+  },
+  "W": {
+   "first": 6.6,
+   "read": 7,
+   "frame": 6.5,
+   "design": 6.8,
+   "motion": 6.6,
+   "close": 6.4,
+   "brief": 7.2,
+   "defects": [
+    "First card is empty for the first frames",
+    "Gates and beams hide the boat",
+    "Rise is barely perceptible",
+    "Small actors and small captions",
+    "Empty grass fills the lower third"
+   ],
+   "best": "The person's hop ashore, winding, foaming water and beam push are each staged.",
+   "worst": "Flat distant framing with timbers occluding the boat makes the lock confusing."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film4": {
+  "U": {
+   "first": 7.8,
+   "read": 7.8,
+   "frame": 7.6,
+   "design": 8,
+   "motion": 7.7,
+   "close": 7.4,
+   "brief": 8.5,
+   "defects": [
+    "Look closer overlaps the ring",
+    "Dip to full black at about 8.9s before the child",
+    "Telescope and guide tiny in the opening",
+    "Brand lockup is modest in size, first line small"
+   ],
+   "best": "Glowing dusk camp, a real rush up the tube and a luminous ringed planet, then a lovely planet-in-the-eye wonder face.",
+   "worst": "The black dip and text crowding the planet interrupt an otherwise fluid journey."
+  },
+  "V": {
+   "first": 7,
+   "read": 8,
+   "frame": 7.2,
+   "design": 6.5,
+   "motion": 6.5,
+   "close": 7.2,
+   "brief": 6.8,
+   "defects": [
+    "No real trip up the tube: camera drifts past the telescope to empty sky",
+    "Planet looks flat plastic with little ring shadow",
+    "Tents look like toy cards and overlap as a cluster in the close",
+    "Long near-static planet hold from 6 to 8s"
+   ],
+   "best": "Large, crisp two-tone type and a clear simple story with a bright close.",
+   "worst": "The tube transition is the weakest and the planet lacks awe."
+  },
+  "W": {
+   "first": 7.6,
+   "read": 7.5,
+   "frame": 7.4,
+   "design": 8,
+   "motion": 7.6,
+   "close": 7.2,
+   "brief": 8.3,
+   "defects": [
+    "Several dips to near black between shots",
+    "Dusk scene and tripod legs get murky",
+    "Serif captions are rather small",
+    "Guide is cut off at the frame edge in the child shot"
+   ],
+   "best": "The most refined lighting and planet, with a convincing tube fly-through.",
+   "worst": "Dark fades and modest type soften the impact."
+  },
+  "rank": [
+   "U",
+   "W",
+   "V"
+  ]
+ },
+ "film5": {
+  "U": {
+   "first": 8,
+   "read": 8.2,
+   "frame": 7.6,
+   "design": 7.8,
+   "motion": 7,
+   "close": 7.7,
+   "brief": 7.6,
+   "defects": [
+    "Captions overlap holds and the bell",
+    "Slip and swing are mild; friend barely braces",
+    "Climber is small and doll-like",
+    "Rope passes through the harness and reads oddly"
+   ],
+   "best": "Bright, on-brand and instantly legible, with a convincing chalk puff and a bold final frame.",
+   "worst": "The tense slip has little weight or swing."
+  },
+  "V": {
+   "first": 7.4,
+   "read": 7.6,
+   "frame": 7.2,
+   "design": 7,
+   "motion": 7.4,
+   "close": 6.8,
+   "brief": 8,
+   "defects": [
+    "Near-white flash frame at 1.0s",
+    "No caption for long stretches (2.5 to 4.5s)",
+    "Dark muted wall",
+    "Close framing leaves the friend small and static on a plain floor"
+   ],
+   "best": "The slip shot clearly shows the climber on the rope and the belayer bracing, and the bell slap lands.",
+   "worst": "The look-down ending is flat and the type modest."
+  },
+  "W": {
+   "first": 7.3,
+   "read": 8,
+   "frame": 6.8,
+   "design": 6.4,
+   "motion": 6.8,
+   "close": 6.4,
+   "brief": 6.8,
+   "defects": [
+    "Bell is nearly invisible against the dark wall",
+    "Very dim palette; lime and chalk accents lost",
+    "Glove hands and stick figures look crude",
+    "Large captions cover the bell and climber",
+    "Close shows friend cropped at the right edge"
+   ],
+   "best": "Huge condensed type reads superbly and the camera pulls out to show the belayer.",
+   "worst": "The bell payoff, the climax, is barely visible."
+  },
+  "rank": [
+   "U",
+   "V",
+   "W"
+  ]
+ },
+ "film6": {
+  "U": {
+   "first": 7.4,
+   "read": 8.8,
+   "frame": 7.5,
+   "design": 7.4,
+   "motion": 7,
+   "close": 8,
+   "brief": 7.8,
+   "defects": [
+    "Bottle looks opaque plastic and shards are flat rectangles",
+    "Long holds on furnace (4.5-5.5s) and blower",
+    "Scissors and mallet float with no hands",
+    "Flames are simple cones"
+   ],
+   "best": "Crisp colour-keyed type, clear steps and a bright airy close with water and ice.",
+   "worst": "Toy-like materials undercut the craft and glass feel."
+  },
+  "V": {
+   "first": 7.5,
+   "read": 8.4,
+   "frame": 7.4,
+   "design": 8,
+   "motion": 7.4,
+   "close": 7.4,
+   "brief": 8,
+   "defects": [
+    "Flat orange full-frame flashes at 3.25s and 5.5s",
+    "Tumbler spends 10-11s with no words",
+    "Blower barely turns the pipe and tools float",
+    "Lens-flare blobs on the final glass"
+   ],
+   "best": "Convincing fire, molten gather and refractive glass with consistent rich lighting.",
+   "worst": "Transitions rely on orange washes and the brand arrives late over a busy window."
+  },
+  "W": {
+   "first": 7,
+   "read": 8.2,
+   "frame": 7.5,
+   "design": 7.5,
+   "motion": 7.4,
+   "close": 7.8,
+   "brief": 7.8,
+   "defects": [
+    "Bottle overlaps the headline at 1.75-2.0s",
+    "Furnace reads as a ring with a red, murky surround",
+    "Tumbler looks like glowing plastic and ice barely visible",
+    "Dip frames between scenes"
+   ],
+   "best": "Bold legible type, a clear cooling colour change from orange to green and a strong centred close.",
+   "worst": "The ice and water payoff is nearly invisible."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ }
+}

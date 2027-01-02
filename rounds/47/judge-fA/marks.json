@@ -1,0 +1,355 @@
+{
+ "film1": {
+  "U": {
+   "first": 7.8,
+   "read": 7.8,
+   "frame": 7.6,
+   "design": 7.9,
+   "motion": 7.2,
+   "close": 7.7,
+   "brief": 8.0,
+   "defects": [
+    "Lever handle is clipped by the right edge after the last turn (5.5-6.0s)",
+    "Notes touch the descender of 'off?' and the string in the opening",
+    "Text changes are plain fades with slight drift"
+   ],
+   "best": "The sagging brass 'o' in 'off?' makes the headline itself out of tune, and the notes really line up and march off.",
+   "worst": "The thin jagged string flickers from frame to frame and looks like noise more than a swinging string."
+  },
+  "V": {
+   "first": 7.6,
+   "read": 7.9,
+   "frame": 7.7,
+   "design": 7.8,
+   "motion": 7.5,
+   "close": 7.6,
+   "brief": 8.0,
+   "defects": [
+    "Empty frame with no words or focus at about 7.0-7.3s before the name",
+    "Notes crowd right under 'Every string.' and the bump sparks touch the letters",
+    "Opening line is smaller than the space allows"
+   ],
+   "best": "Clear cause and effect: each lever turn calms the string, the plum key pops up, the notes march off and the string becomes the rule under the name.",
+   "worst": "The notes stay messy until long after the string is smooth, then snap into line, with a dead beat before the brand."
+  },
+  "W": {
+   "first": 7.3,
+   "read": 7.6,
+   "frame": 7.3,
+   "design": 7.3,
+   "motion": 6.8,
+   "close": 7.9,
+   "brief": 7.3,
+   "defects": [
+    "Lever covers and collides with the notes from 2.5s to 6.0s",
+    "Notes fade out mid-march at 6.25s instead of leaving the frame",
+    "String dips behind the keyboard edge at 7.0s and 7.5s and crosses the ornament rule at 7.75s"
+   ],
+   "best": "Big two-colour name fills the closing frame with real authority.",
+   "worst": "The lower half is cluttered: string, notes, sparks and lever all overlap in the same band."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film2": {
+  "U": {
+   "first": 7.0,
+   "read": 7.1,
+   "frame": 6.4,
+   "design": 7.0,
+   "motion": 7.2,
+   "close": 6.9,
+   "brief": 7.7,
+   "defects": [
+    "Suitcase slides over the headline at 2.5-2.75s and is drawn in front of the plane, then vanishes",
+    "'We follow the trail' is small in a pill, with a third of the map frame empty",
+    "Sky-blue case is lost on the sky-blue snow island",
+    "Arm is a stiff tapered orange bar crossing the facade",
+    "Dark text on a dusky sky is hard to read at 9.75s"
+   ],
+   "best": "Clean fork gag with a turning arrow and a home sign that makes the wrong turn clear.",
+   "worst": "The map scene is sparse, with small shapes and a small caption, and the blue case camouflages in the snow."
+  },
+  "V": {
+   "first": 7.0,
+   "read": 7.3,
+   "frame": 7.0,
+   "design": 6.8,
+   "motion": 6.8,
+   "close": 6.7,
+   "brief": 7.6,
+   "defects": [
+    "Suitcase handle covers 'a holiday' from 0.1s to 1.0s",
+    "Tags float detached above the case",
+    "Empty dark panel waits for words at 10.0s",
+    "Full-frame flat orange wipes at 3.5s and 9.75s",
+    "Brand name boxed in a panel, with the last two words small"
+   ],
+   "best": "Large case, door and hand make the delivery scene easy to read.",
+   "worst": "The headline is overlapped by its own hero in the first second, and the brand sits in a cramped box."
+  },
+  "W": {
+   "first": 7.8,
+   "read": 7.9,
+   "frame": 7.7,
+   "design": 8.0,
+   "motion": 7.8,
+   "close": 8.2,
+   "brief": 8.2,
+   "defects": [
+    "Arm is a floating green capsule whose end is visible in front of the door, not attached to anyone",
+    "Case passes over the clock and window",
+    "Two suitcases visible during the 10.0s pan",
+    "'At your door by breakfast' starts while still on the map"
+   ],
+   "best": "Richest staging, a real searching lens, blurred pans between scenes and a dedicated closing card with the case on its route.",
+   "worst": "The disembodied arm with a rounded end looks unfinished at the emotional payoff."
+  },
+  "rank": [
+   "W",
+   "U",
+   "V"
+  ]
+ },
+ "film3": {
+  "U": {
+   "first": 7.2,
+   "read": 7.3,
+   "frame": 6.8,
+   "design": 6.8,
+   "motion": 6.9,
+   "close": 6.5,
+   "brief": 7.5,
+   "defects": [
+    "Cyclist's head is cut off by the top of his circle for the whole film",
+    "'Blood Drive' touches the heart outline on both sides in the closing hold",
+    "Scene circles pop in half transparent and overlap at 7.25s",
+    "The top fifth of the frame is empty from 2s to 7.5s"
+   ],
+   "best": "The three paths really become the heart, with the three helped people kept beneath it.",
+   "worst": "The brand name collides with the heart line in the one frame that must be perfect."
+  },
+  "V": {
+   "first": 7.5,
+   "read": 7.2,
+   "frame": 6.8,
+   "design": 6.9,
+   "motion": 7.0,
+   "close": 6.9,
+   "brief": 7.6,
+   "defects": [
+    "Drop passes through its landing ellipse at 1.75s, with the ellipse drawn over it",
+    "Window overlaps the cycle path, and drop, wheel and window crowd together from 3.25s to 6s",
+    "Nearly empty frames at 2.0-2.25s",
+    "'Saturday at the town hall' is small in the heart"
+   ],
+   "best": "The biggest opening type and full figures with varied skin and clothes give it warmth.",
+   "worst": "The middle scene is a tangle of paths, drops and props touching each other."
+  },
+  "W": {
+   "first": 7.9,
+   "read": 7.8,
+   "frame": 7.5,
+   "design": 7.9,
+   "motion": 7.7,
+   "close": 8.2,
+   "brief": 8.2,
+   "defects": [
+    "Words cross the heart lines while both move at 6.5-6.75s",
+    "Visible kinks where the heart segments join at 7.0s",
+    "Top quarter of the closing frame is empty",
+    "Caption is missing at 5.0s"
+   ],
+   "best": "Drop, split, rolling drops, paths and a solid crimson heart with white name form one continuous idea.",
+   "worst": "The heart assembles awkwardly through the caption for half a second."
+  },
+  "rank": [
+   "W",
+   "V",
+   "U"
+  ]
+ },
+ "film4": {
+  "U": {
+   "first": 6.9,
+   "read": 6.7,
+   "frame": 7.4,
+   "design": 6.8,
+   "motion": 7.1,
+   "close": 7.4,
+   "brief": 7.7,
+   "defects": [
+    "Sun sits behind the headline from 1s to 5.5s, cutting through the letters",
+    "Moon collides with the 'k' of 'dark' from 7.0s to 9.25s",
+    "White outlined type looks cheap",
+    "Roof and panels are nearly the same blue, so the empty and filled roof differ little"
+   ],
+   "best": "Large type and a big yellow brand name over a fully lit street make a confident close.",
+   "worst": "The sun and then the moon run straight into the words."
+  },
+  "V": {
+   "first": 7.5,
+   "read": 7.7,
+   "frame": 7.7,
+   "design": 7.9,
+   "motion": 7.7,
+   "close": 7.9,
+   "brief": 8.3,
+   "defects": [
+    "Birds and sun crowd the end of 'Panels by June'",
+    "'Community Power' crosses the meter and chimney while entering at 10.0s",
+    "No caption between 5.25s and 7.0s",
+    "Pale ring pulses clutter the panel placement"
+   ],
+   "best": "The best drawn street, with a grey roof that really looks bare, and a line that lights each building in clear order while the meter falls.",
+   "worst": "Headline type is modest for the width, and the first 1.5 seconds move little."
+  },
+  "W": {
+   "first": 6.3,
+   "read": 7.2,
+   "frame": 7.2,
+   "design": 6.7,
+   "motion": 7.2,
+   "close": 6.3,
+   "brief": 7.7,
+   "defects": [
+    "Opens without words, then shows an empty white label at 0.1s",
+    "Empty label boxes flash before the words at 7.25s and 9.7s",
+    "Sun is hidden behind the houses, then behind the roof and caption",
+    "Brand name is small, in a caption box"
+   ],
+   "best": "Panels flip on in a neat wave and the sunset colour sequence is attractive.",
+   "worst": "Every line sits in the same white label, so even the brand reads as a subtitle."
+  },
+  "rank": [
+   "V",
+   "U",
+   "W"
+  ]
+ },
+ "film5": {
+  "U": {
+   "first": 8.2,
+   "read": 8.0,
+   "frame": 8.1,
+   "design": 8.2,
+   "motion": 8.0,
+   "close": 8.2,
+   "brief": 8.5,
+   "defects": [
+    "Bee wing and sun touch 'good stuff?' at 0.25-0.5s",
+    "Second line of the old caption overlaps the map at 6.0s",
+    "Dancer's halo covers a watching bee at 3.0s and 5.25s",
+    "Arrow is a cross-fade over the trail, not a swing",
+    "Jar label carries a bee picture, with the name outside the jar"
+   ],
+   "best": "The last gold cell lifts out and truly reshapes into the jar, after an arrow that carries straight from comb to map.",
+   "worst": "The arrow fades in where the brief asks for the straight run to swing round."
+  },
+  "V": {
+   "first": 7.0,
+   "read": 7.5,
+   "frame": 7.3,
+   "design": 7.0,
+   "motion": 7.0,
+   "close": 7.7,
+   "brief": 7.7,
+   "defects": [
+    "Words wrap into an oversized empty box at 2.75s and 7.0s",
+    "Muddy cross-dissolves at 6.25s and 9.5s",
+    "Comb scene floats small on a plain background at 9.75-10.5s, without text",
+    "Caption overruns its shrinking label at 9.25s",
+    "Hive dominates and hides the bee's flight in the opening"
+   ],
+   "best": "Big jar with the brand on its label fills the closing frame and the clover bursts well.",
+   "worst": "Scene changes are soft dissolves, and the cells grow as dots, so the story loses drive."
+  },
+  "W": {
+   "first": 7.1,
+   "read": 7.1,
+   "frame": 7.3,
+   "design": 7.3,
+   "motion": 7.5,
+   "close": 7.6,
+   "brief": 8.0,
+   "defects": [
+    "Full blank orange frames at 2.25s, 6.5s and 9.25s",
+    "Bees pile up on the hive at 6.75-7.25s",
+    "Captions are small in label bars",
+    "Flowers look like daisies, not clover, and run off the right edge",
+    "Empty label at the first frames"
+   ],
+   "best": "The waggle run becomes an arrow that really swings round, and the dancer flies off along it.",
+   "worst": "Three flat orange wipes stop the film, and the small caption bars weaken the words."
+  },
+  "rank": [
+   "U",
+   "W",
+   "V"
+  ]
+ },
+ "film6": {
+  "U": {
+   "first": 7.0,
+   "read": 7.3,
+   "frame": 7.3,
+   "design": 7.0,
+   "motion": 7.2,
+   "close": 7.3,
+   "brief": 7.7,
+   "defects": [
+    "Empty caption bar before each line (0.07s, 2.75s, 8.8s)",
+    "Label covers the mirror ball and the top of her hair at 4.5s",
+    "Seated pose with wide splayed knees is awkward",
+    "Twirl is only a slight narrowing of the body",
+    "Footprints look like scattered bones"
+   ],
+   "best": "Her face goes from grumpy to delighted, and the creak, floor change and dip all read clearly.",
+   "worst": "Words locked in heavy label bars feel like subtitles, and the poses are stiff."
+  },
+  "V": {
+   "first": 7.3,
+   "read": 7.7,
+   "frame": 7.4,
+   "design": 6.5,
+   "motion": 6.6,
+   "close": 7.0,
+   "brief": 7.4,
+   "defects": [
+    "Heads float detached from the bodies through the whole film, worst in the closing dip",
+    "The twirl squashes her to a paper-thin sliver at 7.25s",
+    "Nimblestep nearly touches both frame edges",
+    "Outlined type on busy orange and violet rays",
+    "Armchair and room cross-fade muddily at 5.25-5.5s"
+   ],
+   "best": "Huge lively type and a sunburst stage give the strongest poster impact.",
+   "worst": "Neckless floating heads, held for two seconds in the final pose, look broken."
+  },
+  "W": {
+   "first": 7.9,
+   "read": 7.9,
+   "frame": 7.9,
+   "design": 8.0,
+   "motion": 7.8,
+   "close": 8.0,
+   "brief": 8.3,
+   "defects": [
+    "Steam is drawn over her mouth and looks like drool in the opening",
+    "Her raised arms bend oddly in front of her face at 7.25-7.5s",
+    "Partner has dark hair and looks much younger than the audience",
+    "Footprints pile up into blobs",
+    "Upright turntable is odd"
+   ],
+   "best": "Tap, fingers, shoulders, rise, twirl with ribbons and a convincing dip follow one another with real character.",
+   "worst": "The catch before the dip is a muddled tangle of arms."
+  },
+  "rank": [
+   "W",
+   "U",
+   "V"
+  ]
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "1": {
+  "U": "hyperframes",
+  "V": "postyframes",
+  "W": "remotion"
+ },
+ "2": {
+  "U": "postyframes",
+  "V": "hyperframes",
+  "W": "remotion"
+ },
+ "3": {
+  "U": "hyperframes",
+  "V": "postyframes",
+  "W": "remotion"
+ },
+ "4": {
+  "U": "remotion",
+  "V": "postyframes",
+  "W": "hyperframes"
+ },
+ "5": {
+  "U": "postyframes",
+  "V": "hyperframes",
+  "W": "remotion"
+ },
+ "6": {
+  "U": "postyframes",
+  "V": "remotion",
+  "W": "hyperframes"
+ }
+}
