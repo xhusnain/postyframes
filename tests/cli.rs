@@ -24726,3 +24726,33 @@ fn a_draft_asks_only_for_what_has_an_empty_place_in_the_film() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn look_at_glass() {
+    let d = temp("glass-look");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="800" height="800" fps="30">
+<scene id="v0" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v1" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v2" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v3" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v4" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v5" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="box" size="0.6 0.8 0.6" pos="0 0.4 0" opacity="0"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v6" duration="1s"><world light="food" finish="filmed" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" glass="water" color="#ffcf6b"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v7" duration="1s"><world light="food" gloss="soft" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+<scene id="v8" duration="1s"><world light="food" finish="filmed" aa="4" background="#f3e9da" style="position:absolute; inset:0px"><mesh shape="plane" size="40 1 40" color="#f3e9da"></mesh><group id="it"><mesh shape="lathe" profile="0 0, 0.24 0, 0.262 0.02, 0.3 0.79, 0.293 0.8, 0.282 0.79, 0.246 0.07, 0 0.07" detail="96" glass color="#ffffff"></mesh><mesh shape="lathe" profile="0 0.071, 0.24 0.071, 0.248 0.09, 0.2755 0.6, 0.27 0.607, 0 0.604" detail="96" color="#ff9d1c" glow="0.25" shine="0.5"></mesh></group><shot on="it" angle="-24" height="12" fill="0.8"></shot></world></scene>
+</film>
+"##).unwrap();
+    let mut said = String::new();
+    for i in 0..9 {
+        let png = d.join(format!("g{i}.png"));
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", &format!("{}.5", i), "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let img = image::open(&png).unwrap().to_rgb8();
+        let jpg = d.join("g.jpg");
+        image::codecs::jpeg::JpegEncoder::new_with_quality(std::fs::File::create(&jpg).unwrap(), 88).encode_image(&img).unwrap();
+        let hex: String = std::fs::read(&jpg).unwrap().iter().map(|b| format!("{b:02x}")).collect();
+        for c in hex.as_bytes().chunks(6000) { said += &format!("PICT{:02}|{}\n", i, std::str::from_utf8(c).unwrap()); }
+    }
+    panic!("printed on purpose\n{said}");
+}
