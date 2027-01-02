@@ -77,7 +77,8 @@ impl Make<'_> {
         let fine = self.fine;
         for x in [-0.052, 0.052].into_iter().filter(|_| fine) {
             let z = self.skin_at(x, 0.84);
-            self.part("sphere", [0.032, 0.047, 0.01], [x, 0.84, z], "#1d1a20", &format!(" shine=\"0.9\" turn=\"0 {:.1} 0\" {blink}", x * 400.0));
+            self.part("sphere", [0.032, 0.047, 0.01], [x, 0.84, z], "#1d1a20", &format!(" shine=\"0.15\" turn=\"0 {:.1} 0\" {blink}", x * 400.0));
+            self.part("sphere", [0.009, 0.009, 0.004], [x - 0.005, 0.85, z + 0.0045], "#ffffff", &format!(" shine=\"0\" {}", blink.replace("0.12", "0.01")));
         }
         for x in [-0.052, 0.052].into_iter().filter(|_| !fine) {
             self.part("sphere", [0.031, 0.046, 0.018], [x, 0.84, 0.1385], "#1d1a20", &format!(" shine=\"0.9\" {blink}"));
