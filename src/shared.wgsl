@@ -32,7 +32,7 @@ struct Scene {
     mid_at: u32, far_at: u32, mats_at: u32, kept_at: u32,
     halo_at: u32, nodes_at: u32, room: u32, kinds_at: u32,
     sides_at: u32, boxes_at: u32, busy: u32, rang: u32,
-    tiny: f32, small: f32, x2: f32, x3: f32,
+    tiny: f32, small: f32, fall_at: f32, x3: f32,
     fill: vec3f, x4: f32,
     pond_at: u32, pond_w: u32, pond_h: u32, top: u32,
     rows: u32, span: u32, deep_at: u32, live_at: u32,
@@ -1835,18 +1835,54 @@ fn pile_on(had: Pile, id: u32, at: vec2u) -> Pile {
     made[o + 2u] = bitcast<u32>(sum.z);
 }
 
+fn fallen(x: f32, z: f32) -> vec3f {
+    let k = u32(s.fall_at);
+    let about = quad(k);
+    let p = (vec2f(x, z) - about.xy) / about.zw * 64.0 - 0.5;
+    if (any(p <= vec2f(-1.0)) || any(p >= vec2f(64.0))) { return vec3f(0.0); }
+    var sum = vec3f(0.0);
+    for (var i = 0; i < 4; i++) {
+        let c = floor(p) + vec2f(f32(i & 1), f32(i >> 1u));
+        if (any(c < vec2f(0.0)) || any(c >= vec2f(64.0))) { continue; }
+        let w = 1.0 - abs(p - c);
+        sum += quad(k + 1u + u32(c.y) * 64u + u32(c.x)).xyz * w.x * w.y;
+    }
+    return sum;
+}
+fn light_on(at: vec2u) -> vec4f {
+    if (s.fall_at <= 0.0) { return vec4f(0.0); }
+    let g = vec2f(at) + vec2f(0.5, 0.5 + f32(s.first));
+    let d = s.fwd + s.right * ((g.x / f32(s.w) * 2.0 - 1.0) * s.aspect / s.f) + s.up * ((1.0 - g.y / f32(s.h) * 2.0) / s.f);
+    let away = (s.ground_y - s.eye.y) / d.y;
+    if (!(away > 0.05)) { return vec4f(0.0); }
+    let more = fallen(s.eye.x + d.x * away, s.eye.z + d.z * away);
+    if (all(more == vec3f(0.0))) { return vec4f(0.0); }
+    let sky = s.airs[0].sky * 0.46;
+    let sun = s.airs[0].sunlight * 0.95 * max(s.airs[0].sun.y, 0.0);
+    return vec4f((sky + sun * clamp(1.0 + more, vec3f(0.0), vec3f(3.0))) / max(sky + sun, vec3f(1e-4)), away);
+}
+fn lighted(o: vec2u, light: vec4f) -> vec4f {
+    let p = textureLoad(px, o, 0);
+    if (light.w <= 0.0 || p.w <= 0.0) { return p; }
+    let g = vec2f(o) + vec2f(0.5, 0.5 + f32(s.first * s.ss));
+    let slope = s.fwd.y + s.right.y * (g.x / f32(s.bw) * 2.0 - 1.0) * s.aspect / s.f + s.up.y * (1.0 - g.y / f32(s.bh) * 2.0) / s.f;
+    if (abs(textureLoad(deep, o, 0) / 0.05 * (s.ground_y - s.eye.y) / slope - 1.0) < 0.003) { return vec4f(p.xyz * light.xyz, p.w); }
+    return p;
+}
+
 @compute @workgroup_size(8, 4) fn backdrop(@builtin(global_invocation_id) here: vec3u) {
     let at = here.xy;
     if (at.x >= s.w || at.y >= rows()) { return; }
     let many = s.ss * s.ss;
     let first = at * s.ss;
     let corner_at = vec2f(first) + vec2f(0.5, 0.5 + f32(s.first * s.ss));
+    let light = light_on(at);
     var sum = vec3f(0.0);
     var n = 0.0;
     var far = 0.0;
     for (var k = 0u; k < many; k++) {
         let o = spot(k);
-        var p = textureLoad(px, first + o, 0);
+        var p = lighted(first + o, light);
         if (p.w == 0.0) {
             let b = back_at(corner_at + vec2f(o));
             p = vec4f(0.0);
@@ -1860,8 +1896,8 @@ fn pile_on(had: Pile, id: u32, at: vec2u) -> Pile {
 }
 
 struct Hit { t: f32, side: u32, u: f32, v: f32 }
-struct Gone { o: vec3f, hit: bool, d: vec3f, left: vec3f, at: vec3f, n: vec3f, solid: bool }
-struct Inside { who: u32, bend: f32, tint: vec3f, thick: f32 }
+struct Gone { o: vec3f, hit: bool, d: vec3f, left: vec3f, at: vec3f, n: vec3f, solid: bool, gain: vec3f, who: u32, full: bool }
+struct Inside { who: u32, bend: f32, tint: vec3f, thick: f32, lit: vec3f, cloud: f32 }
 
 const NOWHERE = 2e30;
 const OPEN = -1e9;
@@ -1995,8 +2031,10 @@ fn beyond(o: vec3f, d: vec3f) -> vec3f {
     }
     let room = studio(d, 0.6, 0.0);
     let b = back_dir(d);
-    if (b.w > 0.0) { return b.xyz * 0.85 + room * 0.15; }
-    return room;
+    var shade_of_room = 1.0;
+    if (!has(s.airs[0].has, ZENITH) && !has(s.airs[0].has, PANO)) { shade_of_room = 0.35 + 0.65 * max(ease(-0.2, 0.85, dot(d, s.fwd)), ease(0.5, 0.9, d.y)); }
+    if (b.w > 0.0) { return (b.xyz * 0.85 + room * 0.15) * shade_of_room; }
+    return room * shade_of_room;
 }
 fn found(o: vec3f, d: vec3f) -> vec3f {
     let t = ahead(o, d, s.small * 0.06, s.small * 300.0, 20);
@@ -2016,20 +2054,39 @@ fn found(o: vec3f, d: vec3f) -> vec3f {
     }
     return beyond(o, d);
 }
-fn drunk(left: vec3f, by: Inside, t: f32) -> vec3f { return left * pow(max(by.tint, vec3f(0.004)), vec3f(t / by.thick)); }
+fn drink(gone: ptr<function, Gone>, by: Inside, t: f32) {
+    if (by.cloud > 0.0) {
+        let stays = exp(-t * by.cloud / by.thick);
+        (*gone).gain += (*gone).left * by.lit * (1.0 - stays);
+        (*gone).left *= stays;
+    }
+    (*gone).left *= pow(max(by.tint, vec3f(0.004)), vec3f(t / by.thick));
+}
+fn lit_drink(at: vec3f, n: vec3f, color: vec3f, high: f32, thick: f32) -> vec3f {
+    let sun = pow(max((dot(n, s.airs[0].sun) + 1.0) / 2.0, 0.0), 1.4);
+    let sunk = exp(-max(high - at.y, 0.0) / (thick * 0.5));
+    return pow(max(color, vec3f(0.004)), vec3f(1.0 + 0.45 * (1.0 - sun) * (1.0 - sunk))) * ((s.airs[0].ground + (s.airs[0].sky - s.airs[0].ground) * (n.y * 0.5 + 0.5)) * 0.5 + s.airs[0].sunlight * (0.72 * sun + 0.2 + 0.18 * sunk));
+}
+fn pane_of(az: f32, half: f32, low: f32, high: f32, y: f32) -> f32 {
+    let d = abs(az - round(az / TURN) * TURN);
+    return ease(half + 0.05, half - 0.05, d) * ease(low - 0.1, low + 0.1, y) * ease(high + 0.1, high - 0.1, y);
+}
+fn boxes(r: vec3f) -> f32 {
+    let az = atan2(r.x, r.z) - s.home;
+    return pane_of(az - 0.9, 0.2, -0.25, 0.5, r.y) * (2.0 + 1.6 * r.y) + pane_of(az + 1.7, 0.12, -0.2, 0.4, r.y) * 1.3;
+}
 
 fn through(eye: vec3f, way: vec3f) -> Gone {
     var o = eye;
     var d = way;
     var inside_of: array<Inside, 6>;
     var depth = 0u;
-    var left = vec3f(1.0);
-    var gone = Gone(eye, false, way, left, vec3f(0.0), vec3f(0.0), false);
+    var gone = Gone(eye, false, way, vec3f(1.0), vec3f(0.0), vec3f(0.0), false, vec3f(0.0), 0u, false);
     for (var turn = 0; turn < 9; turn++) {
         let h = meet(o, d, gone.hit);
         if (h.side == NONE) { break; }
         if (solid_side(h.side)) {
-            if (depth > 0u) { left = drunk(left, inside_of[depth - 1u], h.t); }
+            if (depth > 0u) { drink(&gone, inside_of[depth - 1u], h.t); }
             o += d * h.t;
             gone.solid = true;
             break;
@@ -2037,7 +2094,7 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
         if (turn > 0 && s.busy != 0u) {
             let t = ahead(o, d, max(h.t * 0.02, s.small * 0.02), h.t, 10);
             if (t >= 0.0) {
-                if (depth > 0u) { left = drunk(left, inside_of[depth - 1u], t); }
+                if (depth > 0u) { drink(&gone, inside_of[depth - 1u], t); }
                 o += d * (t * 0.98 - s.tiny);
                 break;
             }
@@ -2045,7 +2102,10 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
         let k = s.sides_at + h.side * 6u;
         let who = bitcast<u32>(quad(k).w);
         let at = o + d * h.t;
-        if (depth > 0u) { left = drunk(left, inside_of[depth - 1u], h.t); }
+        if (depth > 0u) {
+            drink(&gone, inside_of[depth - 1u], h.t);
+            if (all(gone.left < vec3f(0.01))) { gone.full = true; break; }
+        }
         var n = unit(quad(k + 3u).xyz * (1.0 - h.u - h.v) + quad(k + 4u).xyz * h.u + quad(k + 5u).xyz * h.v);
         var face = unit(cross(quad(k + 1u).xyz - quad(k).xyz, quad(k + 2u).xyz - quad(k).xyz));
         if (dot(face, n) < 0.0) { face = -face; }
@@ -2053,6 +2113,7 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
         if (!gone.hit) {
             gone.hit = true;
             gone.at = at;
+            gone.who = who;
             gone.n = select(-n, n, entering);
         }
         if (entering != (dot(n, d) < 0.0)) { n = unit(n - d * (dot(n, d) * 1.02)); }
@@ -2068,7 +2129,7 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
             }
             if (out_of != NONE) { after = depth - 1u; }
         }
-        let own = quad(s.kinds_at + who * 2u);
+        let own = quad(s.kinds_at + who * 3u);
         var after_bend = 1.0;
         if (entering && depth < 6u) {
             after_bend = own.w;
@@ -2083,11 +2144,16 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
         let k2 = 1.0 - e * e * (1.0 - c * c);
         if (k2 < 0.0) {
             d = unit(d + n * (2.0 * c));
-            left *= 0.96;
+            gone.left *= 0.96;
         } else {
+            let back = d + n * (2.0 * c);
             d = unit(d * e + n * (e * c - sqrt(k2)));
             if (entering && depth < 6u) {
-                inside_of[depth] = Inside(who, own.w, own.xyz, quad(s.kinds_at + who * 2u + 1u).x);
+                let more = quad(s.kinds_at + who * 3u + 1u);
+                let cloudy = more.y > 0.0;
+                var lit = vec3f(0.0);
+                if (cloudy) { lit = lit_drink(at, n, own.xyz, quad(s.kinds_at + who * 3u + 2u).w, more.x); }
+                inside_of[depth] = Inside(who, own.w, select(own.xyz, vec3f(1.0), cloudy), more.x, lit, more.y);
             } else if (out_of != NONE) {
                 for (var i = out_of; i + 1u < depth; i++) { inside_of[i] = inside_of[i + 1u]; }
             }
@@ -2095,57 +2161,112 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
             if (turn > 0 && abs(now - after_bend) > 1e-4) {
                 let r0 = sq((now - after_bend) / (now + after_bend));
                 let m = max(1.0 - min(c, 1.0), 0.0);
-                left *= 1.0 - (r0 + (1.0 - r0) * sq(sq(m)) * m) * 0.6;
+                let r = r0 + (1.0 - r0) * sq(sq(m)) * m;
+                if (r > 0.05) { gone.gain += gone.left * studio(back, 0.97, 2.0 / 3.0) * ((r - 0.05) * 0.8); }
+                gone.left *= 1.0 - r * 0.6;
             }
         }
         o = at + d * (s.tiny * 2.0);
     }
     gone.o = o;
     gone.d = d;
-    gone.left = left;
     return gone;
+}
+
+fn bent_tone(x: f32, y: f32) -> vec3f {
+    let gone = through(s.eye, look_at(x, y));
+    if (!gone.hit) { return tone_at(x, y); }
+    let view = unit(s.eye - gone.at);
+    let facing = clamp(dot(gone.n, view), 0.0, 1.0);
+    let bounce = gone.n * (2.0 * dot(gone.n, view)) - view;
+    var env = studio(bounce, 0.97, 2.0 / 3.0);
+    if (!has(s.airs[0].has, PANO)) {
+        let k = s.kinds_at + gone.who * 3u;
+        env += s.lamp * boxes(unit(bounce + (gone.at - quad(k + 2u).xyz) * (0.16 / quad(k + 1u).x)));
+    }
+    let spark = power(max(dot(gone.n, unit(s.airs[0].sun + view)), 0.0), 260.0) * 1.6;
+    let m = 1.0 - facing;
+    let fr = 0.04 + 0.96 * sq(sq(m)) * m;
+    var seen = vec3f(0.0);
+    if (!gone.full) {
+        let q = seen_at(gone.o);
+        if (gone.solid) {
+            if (q.z >= 0.0) { seen = tone_at(q.x, q.y); } else { seen = beyond(gone.o, gone.d); }
+        } else {
+            seen = found(gone.o, gone.d);
+        }
+    }
+    return (seen * gone.left + gone.gain) * (1.0 - fr) + env * fr * 0.85 + max(env - 1.3, vec3f(0.0)) * 0.16 + spark * s.airs[0].sunlight;
 }
 
 @compute @workgroup_size(8, 4) fn bend(@builtin(global_invocation_id) here: vec3u) {
     let at = here.xy;
     if (at.x >= s.w || at.y >= rows()) { return; }
-    let many = s.ss * s.ss;
     let first = at * s.ss;
     var sum = vec2f(0.0);
     var n = 0.0;
-    var id = NONE;
-    for (var k = 0u; k < many; k++) {
-        let v = textureLoad(vis, first + spot(k), 0).x;
-        if (v == NONE) { continue; }
+    for (var k = 0u; k < s.ss * s.ss; k++) {
+        if (textureLoad(vis, first + spot(k), 0).x == NONE) { continue; }
         sum += vec2f(spot(k)) + 0.5;
         n += 1.0;
-        if (id == NONE) { id = v; }
     }
     if (n == 0.0) {
-        for (var k = 0u; k < many; k++) { textureStore(px_to, first + spot(k), textureLoad(px, first + spot(k), 0)); }
+        textureStore(px_to, at, vec4f(0.0));
         return;
     }
     let g = vec2f(at) + vec2f(0.0, f32(s.first)) + sum / n / f32(s.ss);
-    let gone = through(s.eye, look_at(g.x, g.y));
-    var col = vec3f(0.0);
-    if (gone.hit) {
-        let view = unit(s.eye - gone.at);
-        let facing = clamp(dot(gone.n, view), 0.0, 1.0);
-        let env = studio(gone.n * (2.0 * dot(gone.n, view)) - view, 0.97, 0.0);
-        let spark = power(max(dot(gone.n, unit(s.airs[0].sun + view)), 0.0), 260.0) * 1.6;
-        let m = 1.0 - facing;
-        let fr = 0.04 + 0.96 * sq(sq(m)) * m;
-        var seen = vec3f(0.0);
-        let q = seen_at(gone.o);
-        if (gone.solid && q.z >= 0.0) { seen = tone_at(q.x, q.y); } else { seen = found(gone.o, gone.d); }
-        col = seen * gone.left * (1.0 - fr) + env * fr * 0.85 + max(env - 1.3, vec3f(0.0)) * 0.16 + spark * s.airs[0].sunlight;
-    } else {
-        col = tone_at(g.x, g.y);
+    textureStore(px_to, at, vec4f(bent_tone(g.x, g.y), 1.0));
+}
+
+fn differs(a: vec3f, b: vec4f) -> bool {
+    return b.w > 0.0 && any(abs(a - b.xyz) > 0.03 + 0.06 * max(a, b.xyz));
+}
+fn sown(k: u32) -> u32 {
+    if (s.ss == 4u) {
+        var four = array<u32, 16>(1u, 7u, 8u, 14u, 3u, 5u, 10u, 12u, 0u, 6u, 9u, 15u, 2u, 4u, 11u, 13u);
+        return four[k];
     }
+    if (s.ss == 3u) {
+        var three = array<u32, 9>(0u, 5u, 7u, 4u, 2u, 6u, 1u, 3u, 8u);
+        return three[k];
+    }
+    return k;
+}
+
+@compute @workgroup_size(8, 4) fn mend(@builtin(global_invocation_id) here: vec3u) {
+    let at = here.xy;
+    if (at.x >= s.w || at.y >= rows()) { return; }
+    let many = s.ss * s.ss;
+    let first = at * s.ss;
+    let had = textureLoad(solids, at, 0);
+    let light = light_on(at);
+    if (had.w == 0.0) {
+        for (var k = 0u; k < many; k++) { textureStore(px_to, first + spot(k), lighted(first + spot(k), light)); }
+        return;
+    }
+    var col = had.xyz;
+    var rough = at.x > 0u && differs(col, textureLoad(solids, at - vec2u(1u, 0u), 0));
+    rough = rough || (at.x + 1u < s.w && differs(col, textureLoad(solids, at + vec2u(1u, 0u), 0)));
+    rough = rough || (at.y > 0u && differs(col, textureLoad(solids, at - vec2u(0u, 1u), 0)));
+    rough = rough || (at.y + 1u < rows() && differs(col, textureLoad(solids, at + vec2u(0u, 1u), 0)));
+    if (rough && s.ss > 1u) {
+        var sum = vec3f(0.0);
+        var n = 0.0;
+        for (var k = 0u; k < many && n < 8.0; k++) {
+            let o = spot(sown(k));
+            if (textureLoad(vis, first + o, 0).x == NONE) { continue; }
+            let g = vec2f(at) + vec2f(0.0, f32(s.first)) + (vec2f(o) + 0.5) / f32(s.ss);
+            sum += bent_tone(g.x, g.y);
+            n += 1.0;
+        }
+        col = sum / n;
+    }
+    var id = NONE;
+    for (var k = 0u; k < many && id == NONE; k++) { id = textureLoad(vis, first + spot(k), 0).x; }
     let a = clamp(things[tris[id].who].fade, 0.0, 1.0);
     for (var k = 0u; k < many; k++) {
         let o = first + spot(k);
-        var d = textureLoad(px, o, 0);
+        var d = lighted(o, light);
         if (textureLoad(vis, o, 0).x != NONE) {
             if (d.w == 0.0) {
                 let b = back_at(vec2f(o) + vec2f(0.5, 0.5 + f32(s.first * s.ss)));
