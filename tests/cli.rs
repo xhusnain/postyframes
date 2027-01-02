@@ -23953,7 +23953,7 @@ fn a_git_lfs_stand_in_in_a_project_is_named_and_not_copied() {
     for name in ["photo.png", "ground.png", "song.wav"] {
         std::fs::write(p.join("assets").join(name), stand_in).unwrap();
     }
-    std::fs::write(p.join("index.html"), r#"<html><head><style>#root { width: 640px; height: 360px; background-image: url(assets/ground.png) }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><h1>Open late</h1><img src="assets/photo.png"><audio src="assets/song.wav" data-start="0" data-duration="1"></audio></div></body></html>"#).unwrap();
+    std::fs::write(p.join("index.html"), r#"<html><head><style>#root { width: 640px; height: 360px; padding: 40px; background-image: url(assets/ground.png) }</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="2"><h1>Open late</h1><img src="assets/photo.png"><audio src="assets/song.wav" data-start="0" data-duration="1"></audio></div></body></html>"#).unwrap();
     let out = d.join("out/film.html");
     let (code, said) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
     assert_eq!(code, 0, "{said}");

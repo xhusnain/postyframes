@@ -191,13 +191,13 @@ Two small differences from a browser: the outer corners of a solid `border` are 
 
 ## Scenes
 
-`duration` is required. `enter` is how the scene arrives: `cut` (default), `fade`, `push up`, `wipe`, `open #button`, `through #door`, `sheet`, `punch 0.35s` and 34 more, told by what they are good for in `postyframes guide changes`. Two scenes overlap during the change, so the film gets that much shorter. A scene is a centred column with a gap and side padding. Blocks include `div`, `p`, `section`, `header`, `footer`, `nav`, `main`, `article`, `aside`, `address`, `h1`–`h6`, lists, `figure`, `blockquote`, `pre`, `button` and `hr`. Animation times start at the beginning of the scene. For a grid, `grid-template-areas: 'a a' 'b c'` and `grid-area: a` name the cells.
+`duration` is required. `enter` is how the scene arrives: `cut` (default), `fade`, `push up`, `wipe`, `open #button`, `through #door`, `sheet`, `punch 0.35s` and 34 more, told by what they are good for in `postyframes guide changes`. Scenes overlap in a change, which shortens the film. A scene is a centred column with gap and side padding. Its blocks: `div`, `p`, `section`, `header`, `footer`, `nav`, `main`, `article`, `aside`, `address`, `h1`–`h6`, lists, `figure`, `blockquote`, `pre`, `button` and `hr`. Animation times start at the beginning of the scene. For a grid, `grid-template-areas: 'a a' 'b c'` and `grid-area: a` name the cells.
 
 **Ready-made scenes.** `postyframes scene` lists 129 by kind: titles, name bars over a clip, callouts, charts that move, app screens, changes from one scene to the next, scenes that act out a verb, scenes for shops and offers, endings. **When a line says that somebody does something, show it being done:** `postyframes scene verb` lists pack, load, drive, unpack, deliver, clean, open, pour, book, bake, light and save. Several in a row read as one story with `enter="push left 0.45s"`. For an offer, `postyframes scene shop` has a price that falls, a day torn from a calendar, a stamp card, a bag with one price and customer voices (only quotes, names and scores that are real); `title-three` tells three reasons and changes the drawing with each. `postyframes scene transition` finds by kind or word, `postyframes scene data-race` prints the code to paste, `postyframes scene all title` prints a kind as one film: look at its `sheet` to choose. Name bars and `callout-ring` go inside a scene, all others are scenes. They fit tall, square and wide, and take `--accent` from the film. Change the words, the colours and one idea in the picture, so that it is your film.
 
 `<film for="tiktok reels shorts">` (also `stories`) says where a tall film goes. `check` then names each word and logo under their buttons, and how far to move it; `facts` lists them for every tall film, `look` the first three. Outline for words on footage: `-webkit-text-stroke: 8px #000; paint-order: stroke fill`.
 
-**Say what happens: `<story>`.** For an app demo, a launch, a how-to: build the scene as normal HTML with everything in it, in flex columns and rows, and write one line for each event. The engine lays the scene out before and after each event and works out the places, times and curves. What stays makes room or closes the gap, no `at`, no px, no `@keyframes`.
+**Say what happens: `<story>`.** For an app demo, launch or how-to: build the scene as normal HTML with everything in it, in flex columns and rows, and write one line per event. The engine lays it out before and after each event and works out places, times and curves. What stays makes room or closes the gap, no `at`, no px, no `@keyframes`.
 
 ```html
 <scene duration="story" style="gap: 5fu">
@@ -230,9 +230,9 @@ Two small differences from a browser: the outer corners of a solid `border` are 
 - `&` joins events that happen together. End a line with `for 0.8s` to set how long it takes. Start it with `at 2.4s: ` or `at "spoken words": ` to pin it. `feel` on the film makes everything slower or quicker.
 - `duration="story"` makes the scene as long as the story. `motion` prints every line with its times, distances and boxes, and `facts` the one running at a moment: read them, then change the line.
 
-**Carry an object over.** `join="#jar"` on a thing of the new scene takes over `#jar` of the scene before, and you cut between them. It starts at the same place, size, turn and speed, and travels to its own place in 0.65 s. This is the best change there is: the thing stays, everything around it is new. It goes on an element, an `<svg>`, a `<g>` or `<thing>` in it, and a `<thing>`, `<group>` or `<mesh>` in a `<world>`, from flat to 3D and back. So cut while it still moves: `<thing name="jar" id="jar2" join="#jar" pos="0 0 0"/>`. It must be there in the first frame of its scene, in its last state of the scene before. `motion` tells for every cut what it carries, where and how fast, and the `join` that is missing.
+**Carry an object over.** `join="#jar"` on a thing of the new scene takes over `#jar` of the scene before, and you cut between them. It starts at the same place, size, turn and speed and reaches its own place in 0.65 s. The best change there is: the thing stays, all around it is new. It goes on an element, an `<svg>`, a `<g>` or `<thing>` in it, and a `<thing>`, `<group>` or `<mesh>` in a `<world>`, from flat to 3D and back. So cut while it still moves: `<thing name="jar" id="jar2" join="#jar" pos="0 0 0"/>`. It must be there in the first frame of its scene, in its last state of the scene before. `motion` tells for every cut what it carries, where and how fast, and the `join` that is missing.
 
-**Camera.** One scene shows several things one after another, each large.
+**Camera.** One scene shows several things in turn, each large.
 
 ```html
 <scene duration="7s" camera="1.1">                    pushes in slowly by 10% while the scene lasts
@@ -246,9 +246,9 @@ Two small differences from a browser: the outer corners of a solid `border` are 
 ```
 
 - `to` takes `#id`, `.class`, `all`, or a place like `"50% 30%"`. `at` takes seconds or words of the voice. `ease` as for animations.
-- The camera never shows anything outside the scene, so a thing at the edge stays near that edge.
+- The camera never shows outside the scene, so a thing at an edge stays near it.
 - `depth` on any element sets how much it follows the camera: `depth="0"` stays fixed on the screen (a logo, a badge; captions do this already), `depth="0.4"` is far away and moves less, `depth="1.5"` is near and moves more. Use two or three depths for a feeling of space.
-- Lay the scene out so it reads well as a whole first: `check` judges the text sizes there, and the camera only makes things larger.
+- First lay the scene out to read well as a whole: `check` judges text sizes there, and the camera only enlarges.
 - `facts --at 2` shows where the camera is.
 
 Tables, films that loop, cards that turn over, motion blur, grain, a see-through ground, gradient sizes, other frame shapes (`--size`) and a film from a web page: `postyframes guide work`.
@@ -281,9 +281,9 @@ One thing that travels through several places needs no cut. It stays where it is
 - A typed line: `<h1 split="letters" stagger="0.05s" style="animation: type 0.01s">`.
 - Your own `@keyframes` may change `width` and `height` too: `@keyframes fill { from { width: 0% } to { width: 70% } }` fills a bar, and what stands beside it moves along. Start and end in the same unit; not in a scene with a `<story>`.
 - Several on one element add up: `pop 0.5s, zoom 4s linear`. Enter and exit: `rise 0.6s, leave 0.4s 2.5s`.
-- Your own `@keyframes` win over a ready movement of the same name. Add `both` when there is a delay.
+- Your `@keyframes` win over a ready movement of that name. With a delay add `both`.
 - **Time by cause.** Write what follows what, sound too, and the engine works out the seconds: `at="#lid lands"`, `at="#steam ends + 0.3s"`, `at="#ball meets #cup"`. Change the first and the rest follows. More: `postyframes guide causes`.
-- One line with `until="2.4s"` and the next with `at="2.4s"` change places cleanly.
+- A line with `until="2.4s"` and the next with `at="2.4s"` swap cleanly.
 - `split="words"` or `"letters"` plays it on each in turn, `stagger="0.08s"` sets the gap. `count-from="0" count-duration="1.5s"` counts up to the number in the text when the element enters. Its unit stands in the same element, not in a `<span>`. `count-ease="linear"` counts evenly.
 - **Along a way.** `path` moves an element's middle along a line, `at` when, `time` how long (1s): `<div class="coin" path="#you #shop" at="1.4s"/>` flies in an arc from one to the other. Stops are `#id`, `here` (its own place), `50%,30%` or `540px,900px`; three or more make a curve. `arc="0.5"` bends more, `"0"` not at all, negative the other way. Or follow a line you drew, `<path id="route">` in an `<svg>`: with `path="#route"` a van drives along the road while it draws itself (`animation: draw`, same time), and `<camera follow="#van"/>` stays on it. Or a line in film px: `path="M 100 700 C 300 300 800 1100 980 600"`. `turn` points it along the way; also `loop` and `ease`. It halts at `stops="30% 65%"` for `rest="0.4s"`. Inside a drawing too: `<g path="#route" turn stops="#stop-1 #stop-2" tip="50% 100%" at="2s" time="6s">` drives along the `<path id="route">` beside it, its wheels (`tip`) on the line. `at="#bus passes"` lights a window as it goes by. A pointer needs `tip`: its upper left end, not its middle, lands on `#id` where a hand presses (`tip="50% 0%"` is another point of its box); `<icon name="mouse-pointer-2" path="80%,90% #buy"/>` does so by itself. Use `position: absolute`.
 - A card, phone or picture can tilt in depth: `transform: rotateY(-25deg) rotateX(10deg)`, also in `@keyframes`, up to 80deg.
@@ -307,12 +307,12 @@ A time at the end sets the length: `motion="fall 1.2s"`. `motion` takes the plac
 
 - Over 2,100 line icons: `<icon name="mic" style="width: 60fu; color: #ee5230; animation: draw 0.8s"/>`, with `fill`, `stroke-width` and `stagger`. Find names with `postyframes icons mic clock bag`.
 - `<svg viewBox>` with path, circle, ellipse, rect, line, polyline, polygon, g, and gradients in `<defs>` (`fill="url(#id)"`). Repeat one thing with `<use href="#id" x="40"/>`. Cut a shape or group to an outline with `<clipPath id="b">` (plain shapes) in `<defs>` and `clip-path="url(#b)"`: what is inside may move, and the clip's own shapes take formulas (`<rect width="{200 * t}" height="400"/>` wipes a picture in; a circle with `r="{300 * t}"` opens it). Dashed and dotted lines: `stroke-dasharray="24 14"`. Words along a path: `<text font-size="40" text-anchor="middle"><textPath href="#id" startOffset="50%">Round we go</textPath></text>`. `transform` takes translate, scale, rotate, skewX, skewY, matrix.
-- Any shape or `<g>` can have its own `animation` and `at`. It turns around its own centre unless you set `transform-origin` in viewBox units. Lengths in it are viewBox units.
+- Any shape or `<g>` can have its own `animation` and `at`. It turns around its own centre unless you set `transform-origin` in viewBox units. Its lengths are viewBox units.
 - Words in a drawing: `<text x="50" y="20" text-anchor="middle" font-size="9">8 am</text>`. Its x, y and words take formulas: `<text ...>{round(100*p)}%</text>`, `${n:,}` for 12,400 and `{n:,.2}` for 12.50. So a number and its bar follow the same value.
 - Liquid that rises or falls inside any shape, with a moving surface: `<path d="..." fill="#fff" level="0% 70%" liquid="#6b3a1e" at="0.5s" level-time="3s"/>`.
 - A Lottie file plays with `<lottie src="party.json" loop/>`: `postyframes guide js` says what it can hold.
-- `<img src="photo.jpg">` and `<video src="clip.mp4">` (`skip`, `start`, `speed`, `loop`, `until`) are local files. A video is silent until you add `volume="1"`. Keep words off faces: `check` warns, naming a free place. `object-fit: cover` fills the box and cuts the rest away; `object-position: right` or `30% 50%` chooses which part stays. `object-fit: fill` stretches it. A GIF plays and repeats by itself, with its clear parts kept clear: `<img src="sticker.gif">` (it takes `start` and `speed` too). A `.webm` keeps its clear background too: put it after the words to have them behind it. A logo can stay an SVG, sharp at every size: `<img src="logo.svg" style="width: 480px">`. `currentColor` in it takes the colour of the words around. `check` names what in it can't be drawn (soft masks, patterns, its own animation) and where it looks different. To move or colour parts, paste the shapes as inline `<svg>`.
-- To point at something, never place a ring or an arrow by numbers. Name what it belongs to and it stays on the ink in every frame: `<mark on="'10 minutes'" look="ring"/>`, `on="#list row 2" look="box"`, `on="#lamp" look="arrow" label="dimmer"`. All looks and targets: `postyframes guide marks`.
+- `<img src="photo.jpg">` and `<video src="clip.mp4">` (`skip`, `start`, `speed`, `loop`, `until`) are local files. A video is silent until you add `volume="1"`. Keep words off faces: `check` warns, naming a free place. `object-fit: cover` fills the box and cuts the rest away; `object-position: right` or `30% 50%` chooses which part stays. `object-fit: fill` stretches it. A GIF plays and repeats by itself, clear parts kept: `<img src="sticker.gif">` (it takes `start` and `speed` too). A `.webm` keeps its clear background too: put it after the words to have them behind it. A logo can stay a sharp SVG: `<img src="logo.svg" style="width: 480px">`. `currentColor` in it takes the colour of the words around. `check` names what in it can't be drawn (soft masks, patterns, its own animation) and where it looks different. To move or colour parts, paste the shapes as inline `<svg>`.
+- Never place a ring or arrow by numbers: name what it points at and it stays on the ink in every frame: `<mark on="'10 minutes'" look="ring"/>`, `on="#list row 2" look="box"`, `on="#lamp" look="arrow" label="dimmer"`. All looks and targets: `postyframes guide marks`.
 
 ## Marks: point at a word, a row or a thing
 
@@ -360,11 +360,11 @@ In an `<svg>` any number of a shape, `transform`, `opacity` and `stroke-width` c
 - **People.** `<person look="bun" x="300" y="900" size="600" does="walk 700 at 0.5s, wave, talk at 5s for 2s"/>` in an `<svg>` is a drawn person, feet at x, y. `does="say at 0s"` moves the mouth to the `<voice>` of the scene. They also `sit`, `reach 560 420`, `hold`; shapes inside lie in the hand. `wears="headphones until 5s"`, `face="calm, smile at 3s"`, `faces="you"`. More: `things person`.
 - **Hands.** `<hand does="tap #buy at 1.2s, leave at 2s" size="500"/>` over the scene: the fingertip touches `#buy` then. Also `swipe`, `thumb`, and `hold`, a phone with your shapes on it: `postyframes things hand`.
 - **A name written in one line** (thread, chalk), **cloth, wood, leather**: `<write>`, `filter: denim()` in `postyframes guide effects`.
-- `<curve>` draws one line from formulas: `u` runs from the first number of `u="0 1"` to the second, and `x` and `y` say where the line is at each `u`, in the units of the drawing. This arch goes from (100, 300) up to (400, 100) and down to (700, 300):
+- `<curve>` draws one line from formulas of `u`. An arch:
 ```html
-<svg viewBox="0 0 800 400"><curve u="0 1" x="100 + 600*u" y="300 - 200*sin(3.14*u)" fill="none" stroke="#1d1a16" stroke-width="8"/></svg>
+<svg viewBox="0 0 800 400"><curve u="0 1" x="100+600*u" y="300-200*sin(3.14*u)" fill="none" stroke="#000" stroke-width="8"/></svg>
 ```
-`close` makes it a shape. `thick="{10 + 80*sin(3.14*u)}"` gives it a changing thickness, filled with `fill`: a crescent, a flame, a leaf. `morph` changes a path into the next one, several split by `|`: `each` is how long one change takes, `hold="0.8s"` how long every shape rests before the next (clay, a bowl, a vase). Give each the same number of outlines. Never cross-fade.
+`close` makes a shape. `thick="{10 + 80*sin(3.14*u)}"` gives it a changing thickness, filled with `fill`: a crescent, a flame, a leaf. `morph` changes a path into the next one, several split by `|`: `each` is how long one change takes, `hold="0.8s"` how long every shape rests before the next (clay, a bowl, a vase). Give each the same number of outlines. Never cross-fade.
 - **A drawing becomes another** (two calendars become one, a slot grows into a card): groups in the same `<svg>`, `becomes` on the new one: `<g id="month" becomes="#week-a #week-b" at="2s" time="1s">…</g>`. The new comes at `at`, the old go: write no opacity. Backgrounds slide into one, then each shape flows into the nearest like it. Give each group a background (a card, a page).
 - **Shadow and glow** follow the outline, also while it turns or `becomes` another part. `shadow` alone fits itself to the size, one number is its softness; `glow="60"` shines in the part's own colours. Shadow goes on the whole `<g>`, glow only on what shines (the windows, not the house).
 - **A ready place:** `<set name="street" colors="#0e1530 #ffb347 #d6353b" clear="0.32" floor="0.86" lights="{ramp(t, 1, 4)}"/>` fills the `viewBox` of its `<svg>`. Colours: the ground behind your words, the light, two more. `clear` stays calm for words, things stand at `floor`, `pan="{60*t}"` travels.
@@ -1111,7 +1111,7 @@ Before you write, answer in one line each: what is the one object of this film, 
 - One giant thing in a film: a number or price of 400 px, alone on a full ground, with a drawing under it that grows with it.
 - Labels look good at 56 px, never under 44 px. Few of them.
 - Leave half a line between two texts, and 60 px between a text and a drawing. Texts never cross each other or a drawing. Never squeeze a line in at the bottom.
-- In a wide film the words stand on one side and the drawing on the other, each near half of the width. Show one line at a time there too, at 110 px or more: never a list of small lines that grows beside one fixed drawing.
+- In a wide film the words stand on one side and the drawing on the other, each about half the width. Show one line at a time there too, at 110 px or more: never a list of small lines that grows beside one fixed drawing.
 - The numbered steps of a "how it works" are main lines, not captions: 88 px or more, right next to what they explain.
 
 **Drawings**
@@ -1125,7 +1125,7 @@ Before you write, answer in one line each: what is the one object of this film, 
 **Words, numbers, time**
 - Lines are short, like a person speaks. Words that arrive one by one (`split="words"`, stagger 0.12 s to 0.2 s) feel spoken.
 - Reading time is 0.35 s plus 0.2 s a word, after the last word has arrived.
-- A number that grows does so together with the drawing that shows it, from the same value.
+- A number grows together with the drawing that shows it, from the same value.
 - One typeface in two weights, or a second one for one small part. One accent colour for what matters.
 
 **The close**
