@@ -84,25 +84,25 @@ pub fn find(film: &Film, file: &str, src: Option<&str>, wishes: &str, sheet: boo
     let start = std::time::Instant::now();
     let _small = crate::clip::Small::on();
     crate::clear::BARE.set(old.is_some());
-    let whole = check::whole(film, !sheet);
+    let whole = crate::lens::watch("WHOLE", || check::whole(film, !sheet));
     crate::clear::BARE.set(false);
     let passed = crate::clear::passed();
     let mut list = whole.list;
-    list.extend(crate::clear::hanging(film));
-    list.extend(crate::clear::clashing(film));
-    list.extend(crate::behind::find(film));
-    list.extend(crate::clear::beaded(film));
-    list.extend(crate::clear::sheets(film));
-    list.extend(crate::clear::flips(film));
-    list.extend(crate::clear::misses(film));
-    list.extend(crate::clear::grounded(film));
+    list.extend(crate::lens::watch("clear.hanging", || crate::clear::hanging(film)));
+    list.extend(crate::lens::watch("clear.clashing", || crate::clear::clashing(film)));
+    list.extend(crate::lens::watch("behind.find", || crate::behind::find(film)));
+    list.extend(crate::lens::watch("clear.beaded", || crate::clear::beaded(film)));
+    list.extend(crate::lens::watch("clear.sheets", || crate::clear::sheets(film)));
+    list.extend(crate::lens::watch("clear.flips", || crate::clear::flips(film)));
+    list.extend(crate::lens::watch("clear.misses", || crate::clear::misses(film)));
+    list.extend(crate::lens::watch("clear.grounded", || crate::clear::grounded(film)));
     let extra = list.len();
-    let (kept, broken) = crate::expect::answers(film);
+    let (kept, broken) = crate::lens::watch("expect", || crate::expect::answers(film));
     list.extend(broken);
     let first = || film.scenes.first().map_or(String::new(), |s| s.id.clone());
-    let (_, _, [closing, opening], worded) = crate::read(film);
+    let (_, _, [closing, opening], worded) = crate::lens::watch("read-words", || crate::read(film));
     if !src.unwrap_or(wishes).contains("shape=\"text\"") {
-        list.extend(crate::lull::wordless(film, &worded));
+        list.extend(crate::lens::watch("lull.wordless", || crate::lull::wordless(film, &worded)));
     }
     let speaks = film.cues.iter().any(|c| c.speech && c.start < 1.0) && film.scenes.first().is_some_and(|s| s.nodes.iter().any(|n| matches!(n.kind, crate::film::Kind::Clip(_)) && n.rect.area() > film.w as f64 * film.h as f64 * 0.5));
     if let Some((said, at, size)) = opening.filter(|l| film.dur >= 4.0 && l.2 < film.w.min(film.h) as f64 * if speaks { 0.055 } else { 0.12 }) {
@@ -112,7 +112,7 @@ pub fn find(film: &Film, file: &str, src: Option<&str>, wishes: &str, sheet: boo
         let place = film.scenes.iter().rfind(|s| s.start <= at).map_or(String::new(), |s| s.id.clone());
         list.push(Problem { error: false, code: "small-close", text: format!("the closing words \"{}\" are {size:.0} px. They are the largest words of the close. In well rated films the close is large: about {:.0} px here, or as large as the width allows, on two lines if the name is long", said.chars().take(40).collect::<String>(), film.w.min(film.h) as f64 * 0.2), place, time: Some((at, at)) });
     }
-    let (asked, aside) = crate::past::brief(film, Path::new(file));
+    let (asked, aside) = crate::lens::watch("past", || crate::past::brief(film, Path::new(file)));
     let mut aside: Vec<String> = aside.into_iter().chain(passed).collect();
     if let Some(src) = src.filter(|_| !asked.is_empty()) {
         let mine = crate::past::follows(film, Path::new(file), &asked);
@@ -121,14 +121,14 @@ pub fn find(film: &Film, file: &str, src: Option<&str>, wishes: &str, sheet: boo
         aside.extend(unnamed.into_iter().map(|p| p.text));
     }
     let aside = aside.into_iter().reduce(|a, b| format!("{a}\n{b}"));
-    list.extend(crate::seam::problems(film));
-    list.extend(crate::veil::problems(film, Path::new(file)));
-    list.extend(crate::early::problems(film, src.unwrap_or(wishes)));
-    list.extend(crate::meant::problems(film, wishes));
-    list.extend(crate::zones::problems(film, if asked.is_empty() { vec![] } else { crate::past::apps(Path::new(file)) }));
-    list.extend(crate::wish::problems(film, wishes));
+    list.extend(crate::lens::watch("seam.problems", || crate::seam::problems(film)));
+    list.extend(crate::lens::watch("veil.problems", || crate::veil::problems(film, Path::new(file))));
+    list.extend(crate::lens::watch("early.problems", || crate::early::problems(film, src.unwrap_or(wishes))));
+    list.extend(crate::lens::watch("meant.problems", || crate::meant::problems(film, wishes)));
+    list.extend(crate::lens::watch("zones.problems", || crate::zones::problems(film, if asked.is_empty() { vec![] } else { crate::past::apps(Path::new(file)) })));
+    list.extend(crate::lens::watch("wish.problems", || crate::wish::problems(film, wishes)));
     let away = film.notes.iter().any(|p| p.code == "voice-away");
-    list.extend(crate::flicker::seen(film));
+    list.extend(crate::lens::watch("flicker.seen", || crate::flicker::seen(film)));
     if away {
         film::guessed(&mut list);
     }
