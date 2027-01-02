@@ -1633,9 +1633,9 @@ impl Loader<'_> {
             }
             if s.origin.0 == style::Len::Pct(0.5) && a.dur <= 3.0 && flattened(&frames) {
                 let how = if boxed {
-                    "In real depth: perspective: 1200px on the parent, transform-style: preserve-3d on the card, backface-visibility: hidden on its two faces, rotateY(180deg) on the back, and @keyframes from rotateY(0deg) to rotateY(180deg) on the card"
+                    crate::thin::BOXED
                 } else {
-                    "In real depth: <g flip=\"{180*ramp(t, 1, 1.6)}\">, with <g side=\"front\"> and <g side=\"back\"> inside"
+                    crate::thin::DRAWN
                 };
                 self.problems.push(Problem { error: false, code: "squash", text: format!("the movement \"{}\" squeezes it to a line and opens it again, which looks like paper and not like a card that turns. {how}", a.name), place: place.to_string(), time: None });
             }
@@ -2849,7 +2849,7 @@ impl Loader<'_> {
             });
             let flip = own.get("flip").cloned();
             if let Some(v) = own.get("transform").filter(|v| v.contains("scale(") && { let v = v.replace(' ', ""); v.contains("abs(cos(") || v.contains("scale({cos(") }) {
-                self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" only squeezes it flat, which looks like paper and not like a card that turns. In real depth: <g flip=\"{{180*ramp(t, 1, 1.6)}}\">, with <g side=\"front\"> and <g side=\"back\"> inside"), place: name.clone(), time: None });
+                self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" only squeezes it flat, which looks like paper and not like a card that turns. {}", crate::thin::DRAWN), place: name.clone(), time: None });
             }
             let hinged = own.get("transform").filter(|v| v.contains("scale(")).and_then(|_| hinge(e)).filter(|_| live.as_ref().is_some_and(|l| {
                 let wide = |i: usize| {
@@ -2992,6 +2992,9 @@ impl Loader<'_> {
                     let (mut behind, front) = (who.parts(0.0), who.front());
                     let arm = behind.split_off(front);
                     parts(out, behind, &chain, &|i| Some(vector::Alive::Person(who.clone(), i)));
+                    if who.turns() && e.child_elements().next().is_some() {
+                        self.fail("svg", place, "<person>: what lies in the hand can't go round with somebody who does twirl or turn. Draw it beside them, or leave the turn out");
+                    }
                     if e.child_elements().next().is_some() {
                         let mut inner = chain.clone();
                         inner.push(out.groups.len());

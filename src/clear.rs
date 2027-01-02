@@ -839,7 +839,7 @@ const PACES: [f64; 7] = [1.0, 0.89, 0.78, 0.67, 0.5, 0.33, 0.2];
 
 fn faces(line: &str) -> bool {
     let Some(name) = crate::things::value(line, "name").filter(|_| line.trim_start().starts_with("<thing")) else { return false };
-    crate::things::solids().into_iter().find(|s| s.name == name).is_some_and(|s| {
+    crate::things::every().into_iter().find(|s| s.name == name).is_some_and(|s| {
         let parts = s.note.split("Colours: ").nth(1).unwrap_or("");
         !s.note.contains("side view") && parts.split(|c: char| !c.is_alphabetic()).any(|w| ["face", "dial", "screen", "label", "display", "emblem"].contains(&w))
     })

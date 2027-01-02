@@ -428,6 +428,7 @@ struct Stage<'a> {
     edge: Option<(usize, bool)>,
     absent: Vec<String>,
     strange: Vec<String>,
+    somebody: bool,
     on: Vec<(String, String)>,
     course: Option<(f64, bool)>,
 }
@@ -1321,6 +1322,11 @@ impl Stage<'_> {
             self.strange.push(clause.trim().to_string());
             return None;
         }
+        let falls = crate::walkon::itself(&all, &met.iter().map(|m| m.0).collect::<Vec<_>>()) || subject.is_none() && self.somebody && crate::walkon::goes_on(&all);
+        self.somebody = falls || subject.is_none() && all.iter().any(|w| matches!(w.as_str(), "he" | "she") || crate::walkon::human(w));
+        if falls {
+            return None;
+        }
         let given = all.iter().position(|w| ["drops", "drop", "puts", "places"].contains(&w.as_str())).filter(|v| *v > 0 && (["he", "she", "they"].contains(&all[v - 1].as_str()) || crate::walkon::human(&one(&all[v - 1]))));
         let handed = given.and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
         let goal = all.iter().position(|w| w == "into").and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
@@ -1962,7 +1968,7 @@ pub fn build(ask: &Ask) -> Made {
     } else {
         Hour::Bright
     };
-    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], strange: vec![], on: vec![], course: heads };
+    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], somebody: false, strange: vec![], on: vec![], course: heads };
     s.cast_all(&sentences, chess);
     if sees(&["stem", "leaf"]) && sees(&["grow"]) {
         if let Some(i) = s.cast.iter().position(|a| a.kind == "pot" && !a.extra) {
@@ -2141,17 +2147,10 @@ pub fn build(ask: &Ask) -> Made {
     for a in s.cast.iter_mut().filter(|a| crate::meant::stays(&a.kind)) {
         (a.go, a.from) = (Default::default(), None);
     }
-    let mut used: String = s.cast.iter().flat_map(|a| a.go.iter().flatten().chain(a.joints.iter().map(|j| &j.1)).chain(&a.grow)).fold(s.props.clone(), |a, b| a + " " + b);
     let trim = s.cast.iter().any(|a| crate::meant::stays(&a.kind));
     if crate::meant::stays(&s.cast[s.hero].kind) {
         s.did.clear();
     }
-    let named = |text: &str, name: &str| text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name);
-    let mut open: Vec<&(String, String)> = s.lets.iter().collect();
-    while let Some(k) = open.iter().position(|l| named(&used, &l.0)) {
-        used = used + " " + &open.remove(k).1;
-    }
-    s.lets.retain(|l| !trim || named(&used, &l.0));
     let kinds: Vec<(String, Vec<String>)> = s.cast.iter().map(|a| (a.kind.clone(), a.joints.iter().filter(|j| !j.1.contains(|c: char| c.is_alphabetic())).map(|j| j.0.clone()).collect())).collect();
     for (i, joint, v) in crate::meant::drives(&kinds, &sentences, &starts, ask.main) {
         missed.retain(|c| !s.cast[i].kind.split('-').any(|k| words(c).iter().any(|w| one(w) == k)));
@@ -2430,6 +2429,13 @@ pub fn build(ask: &Ask) -> Made {
     let set = s.set();
     s.cast.iter_mut().filter(|a| a.kind == "surfboard").for_each(|a| a.face *= 0.6);
     let rained = if sees(&["rain", "rainy", "wet", "puddle"]) && outside { " wet=\"0.7\"" } else { "" };
+    let mut used: String = s.cast.iter().flat_map(|a| a.go.iter().flatten().chain(a.joints.iter().map(|j| &j.1)).chain(&a.grow)).fold(s.props.clone(), |a, b| a + " " + b);
+    let named = |text: &str, name: &str| text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == name);
+    let mut open: Vec<&(String, String)> = s.lets.iter().collect();
+    while let Some(k) = open.iter().position(|l| named(&used, &l.0)) {
+        used = used + " " + &open.remove(k).1;
+    }
+    s.lets.retain(|l| !trim || named(&used, &l.0));
     let world = format!("  <world light=\"{light}\" finish=\"filmed\" gloss=\"soft\"{attrs}{rained} focus=\"soft\" fov=\"34\" style=\"position: absolute; inset: 0px\">\n{}{set}{}{cams}  </world>\n", s.moods, s.write());
     let [_, _, third] = s.brand();
     let world = crate::meant::finish(world);

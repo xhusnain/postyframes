@@ -347,6 +347,7 @@ pub struct Whole {
     pub reads: Vec<Read>,
     pub covers: Vec<crate::over::Cover>,
     pub unread: Option<String>,
+    pub close: Option<(f64, f64)>,
 }
 
 struct Pressed {
@@ -436,6 +437,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     let mut out: Vec<Problem> = film.notes.clone();
     out.extend(crate::judge::check(film));
     out.extend(crate::lensed::told(film));
+    out.extend(crate::thin::find(film));
     let mut hits: BTreeMap<(u8, Id, Id), Seen> = BTreeMap::new();
     let mut shown: BTreeMap<Id, (f64, f64, f64, f64, usize)> = BTreeMap::new();
     let mut raised: BTreeMap<Id, (f64, String, Option<&str>)> = BTreeMap::new();
@@ -1354,6 +1356,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
         }
     }
     out.extend(centred(film, &all));
+    let close = crate::close::begins(film, &shown).map(|c| (c.1, film.end())).filter(|c| c.0 > c.1 * 0.4);
     out.extend(crate::close::late(film, &shown).filter(|c| !out.iter().any(|p| p.code == "too-fast" && p.place == c.place)));
     rests.iter().for_each(|(id, t)| {
         if let Some(s) = shown.get_mut(id) {
@@ -1392,7 +1395,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
     }
     out.extend(mixed_changes(film));
     out.extend(double_words(film, &all));
-    Whole { list: out, moments: if keep { all.every() } else { vec![] }, reads, covers, unread: crate::over::unread(film, &letters) }
+    Whole { list: out, moments: if keep { all.every() } else { vec![] }, reads, covers, unread: crate::over::unread(film, &letters), close }
 }
 
 fn mixed_changes(film: &Film) -> Option<Problem> {

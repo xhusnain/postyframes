@@ -32,6 +32,7 @@ mod melting;
 mod loft;
 mod strand;
 mod trek;
+mod acts;
 mod sight;
 pub use sight::Sight;
 pub use land::Field;
@@ -3672,7 +3673,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
         crate::film::hash(text.as_bytes())
     });
     made.settle_rides();
-    made.treks(long)?;
+    made.treks(long, true)?;
     made.ties(long)?;
     made.strides(long)?;
     made.takes(long)?;
@@ -3681,7 +3682,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
     crate::memo::beside(dir, || fall::settle(&mut made, e.value().attr("gravity"), long, &kinds))?;
     let pull = crate::physics::pull(e.value().attr("gravity").map(Into::into)).ok().filter(|g| *g > 0.1).unwrap_or(9.81);
     made.flows(long, pull)?;
-    made.treks(long)?;
+    made.treks(long, false)?;
     made.ties(long)?;
     made.looks(long)?;
     made.slides()?;
@@ -4208,8 +4209,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
                 Some(v) => crate::style::color(v).map(|c| c.components).map_err(|m| format!("{place} skin: {m}"))?,
                 None => [0.75, 0.57, 0.48, 1.0],
             };
-            let px = crate::palm::toned([skin[0], skin[1], skin[2]]);
-            mesh.mats[0].texture = Some(std::sync::Arc::new(Tex { w: crate::palm::TONED.0, h: crate::palm::TONED.1, px: Ink::small(std::sync::Arc::new(px), [1.0; 3]), a: None }));
+            crate::palm::dress(&mut mesh.mats[0], [skin[0], skin[1], skin[2]]);
         }
         let disc = g("shape") == Some("disc");
         let (mut live, mut shows) = (None, None);
@@ -4387,6 +4387,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         let shine = match g("shine") {
             None if glass.is_some() => Some(0.95),
             Some(v) => Some(v.parse::<f32>().map_err(|_| format!("{place} shine=\"{v}\" is a number from 0 to 1"))?.clamp(0.0, 1.0)),
+            None if palm.is_some() => None,
             None if sea.is_some() => Some(0.55),
             None if tag == "mesh" => Some(match skin {
                 Some(Skin::Crust) => 0.12,
@@ -8517,7 +8518,7 @@ pub fn schema() -> serde_json::Value {
         "pour": "<pour from into at over color/>",
         "press": "<press on by soft/>: dent",
         "set": "<set name=\"meadow\" colors seed without light wind/> postyframes sets",
-        "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> phone, laptop: screen=\"app.mp4\" (or .png; also screen-start -skip -loop -volume -glare -fit=contain) or <skin> inside. postyframes things 3d [name]",
+        "thing": "<thing name=\"desk-lamp\" id=\"lamp\" pos turn scale colors=\"#main #second\"/> smartphone, laptop: screen=\"app.mp4\" (or .png; screen-start -skip -loop -volume -glare -fit=contain) or <skin> inside. postyframes things 3d [name]",
         "mesh": {"shape": {"box": "round=0.08", "torus": "tube=0.1 arc=180", "disc": "inner=0.6", "for places": "grass flowers ferns stones (n, tones, clear) leaves fir hills woods curtain sweep", "lathe": "profile=\"radius height, …\"", "body": "cuts=\"x wide high lift, …\" round", "limb": "path=\"#body 0.3 1 0, #cup\" size bend tip; strand: many bends, wave curl", "pipe": "path=\"x y z, …\" tube sharp", "leaf": "bend", "cut": "d=\"M0 0 …\" round", "pressed": "d=outline, then shapes, deep=0.04 ink=#floor", "mountain": "seed snow", "cloth, rope, chain": "moves=\"flag\": guide falls", "flag": "wave wind", "sea": "length wind shore", "plain": "sphere cylinder capsule cone wedge pyramid plane"}, "size": "wide high deep", "detail": "8 to 256", "surface": surfaces, "wet": "plane", "grain": "pattern size", "texture": "label.png", "fur": "0.03", "flat": "sharp faces", "thin": "light passes", "inside it": "<skin width=\"1024\" height=\"512\">HTML</skin>"},
         "mesh, model, text": {"color": "#a, or #a #b {ramp(t, 1, 2)}", "shine, metal, opacity": "0 to 1", "glass": "or glass=water", "glow": "bright, or {0 to 1}", "from, to": "seconds/words", "avoid": "words: keeps off", "id": "name"},
         "path": "on any thing: path=\"0 0 0, 3 0 1 2s, #id\" time at loop ease, turn: faces its way (front +x), lean: into curves, ground: over hills. A point twice waits. {travelled}",

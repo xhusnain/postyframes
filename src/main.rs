@@ -134,6 +134,7 @@ mod tidy;
 mod same;
 mod reuse;
 mod stretch;
+mod thin;
 mod tint;
 mod scenery;
 mod script;
@@ -1025,6 +1026,7 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     let wishes = past::text(Path::new(file)).map(|t| past::whole(Path::new(file), &t)).unwrap_or_default();
     let all = found::find(&film, file, src.as_deref(), &wishes, true, None);
     memo::close();
+    let close = all.close;
     let (list, fine, took, sheet, line, kept, promised, aside) = (all.told(), all.fine, all.took, all.sheet, all.line, all.kept, film.pledges.len(), all.aside.into_iter().chain(all.unread));
     let n = (film.dur * film.fps as f64).round();
     let times = render::moments(&film);
@@ -1045,6 +1047,9 @@ fn check_read(film: Film, file: &str, json: bool, size: Option<(u32, u32)>, numb
     let doubts = doubt::lines(&doubt::ask(&film, Path::new(file), &list, true));
     let errors = list.iter().filter(|p| p.error).count();
     let head = format!("{file}: {n} frames checked in {took:.0} ms, film length {:.2} s", film.dur);
+    if !json {
+        close::line(&list, close).iter().for_each(|l| println!("{l}"));
+    }
     if number {
         numbered(&list);
         println!("{head}: {errors} error{}, {} warning{}", if errors == 1 { "" } else { "s" }, list.len() - errors, if list.len() - errors == 1 { "" } else { "s" });
@@ -1612,16 +1617,20 @@ fn run() -> Result<bool, String> {
         }
         if asked.first().is_some_and(|a| a.eq_ignore_ascii_case("3d")) {
             asked.remove(0);
-            let all = things::solids();
+            let all = things::every();
             if !asked.is_empty() {
                 let words = asked.join(" ");
                 let (mut found, more) = (things::find_solids(&words), objects::list(&words));
                 found.retain(|s| !objects::other(&words, s.name));
                 let made = things::made_3d(&words);
+                let ready = recipe::named(&words);
+                if found.is_empty() {
+                    print!("{ready}");
+                }
                 if let Some(m) = &made {
                     println!("{m}");
                 }
-                if made.is_some() && found.is_empty() && more.is_none() {
+                if (made.is_some() || !ready.is_empty()) && found.is_empty() && more.is_none() {
                     return Ok(true);
                 }
                 if found.is_empty() && more.is_none() {
@@ -1633,8 +1642,11 @@ fn run() -> Result<bool, String> {
                     println!("Built in, plain smooth shapes with colours and joints to set:");
                 }
                 let screens = found.iter().any(|s| s.screen.is_some());
-                for s in found {
+                for s in &found {
                     println!("{}\n  {} {}", s.tag(s.name), s.note, s.faces());
+                }
+                if !found.is_empty() {
+                    print!("{ready}");
                 }
                 if screens {
                     println!("On the screen of the {}: screen=\"app.mp4\" or screen=\"app.png\" instead of the sample app, or your own HTML in a <skin> inside the <thing>. It fills the screen from the middle (screen-fit=\"contain\" keeps all of it) and shines by itself. For a video: screen-start (when it runs), screen-skip, screen-loop, screen-volume (silent without it). screen-glare=\"0.3\" adds a reflection. The plain words loop, volume and sound mean the thing itself. HTML has 390 x 838 px on the phone and 1280 x 780 on the laptop. What moves in it moves on the screen: animations, formulas in an <svg>, a <story> with tap, type and mark. Ready to copy, an app that is tapped and scrolls:\n{}", things::with_screens(), things::APP);
@@ -1934,6 +1946,7 @@ fn run() -> Result<bool, String> {
         }
         let one = |pick: Option<usize>, out: &str| -> Result<(String, bool), String> {
             let Drafted { film, mut said, lively, more, wishes, told } = drafted(&text, pick, Path::new(out))?;
+            let film = things::newest(film);
             let solid = film.contains("<world");
             if solid {
                 let fetched = |n: &str| n.split("<thing name=\"").nth(1).and_then(|r| r.split('"').next()).is_some_and(|k| told.iter().any(|t| t.contains(&format!("name=\"{k}\""))));
@@ -1955,7 +1968,7 @@ fn run() -> Result<bool, String> {
             film::room_for(Path::new(out))?;
             std::fs::write(out, &film).map_err(|e| format!("can't write {out}: {e}"))?;
             past::start(Path::new(out), Path::new(file));
-            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{}{offer}", if solid { recipe::told(brief::section(&text, pick)?.as_ref(), &film) } else { String::new() });
+            let mut text_out = format!("Wrote {out}. {said}{more}{lively}{}{offer}", if solid { close::plaque(&film) + &recipe::told(brief::section(&text, pick)?.as_ref(), &film) } else { String::new() });
             if !open.is_empty() {
                 let more = open.len().saturating_sub(12);
                 let _ = writeln!(text_out, "  Numbers and addresses of the brief that are not on screen: {}{}. start places only words in quotation marks or after `Words:`, so add what the film should say.", open.iter().take(12).map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });

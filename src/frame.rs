@@ -86,7 +86,7 @@ fn tags(film: &str) -> Vec<(&str, &str)> {
 fn library(word: &str, film: &str) -> Option<String> {
     let fits = |name: &str| name == word || name.split('-').next_back() == Some(word);
     tags(film).into_iter().find(|(name, id)| {
-        fits(name) || fits(id.trim_end_matches(|c: char| c.is_ascii_digit())) || crate::things::all().iter().any(|t| t.0 == *name && t.1.split(' ').any(|a| a == word)) || crate::things::solids().iter().any(|s| s.name == *name && s.also.split(' ').any(|a| a == word))
+        fits(name) || fits(id.trim_end_matches(|c: char| c.is_ascii_digit())) || crate::things::all().iter().any(|t| t.0 == *name && t.1.split(' ').any(|a| a == word)) || crate::things::every().iter().any(|s| s.name == *name && s.also.split(' ').any(|a| a == word))
     }).map(|t| t.0.to_string())
 }
 

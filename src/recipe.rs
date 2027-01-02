@@ -55,6 +55,14 @@ pub fn thing(said: &[String]) -> Option<(String, Recipe)> {
     all.into_iter().nth(k).map(|r| (word, r))
 }
 
+pub fn named(asked: &str) -> String {
+    let low = asked.to_lowercase();
+    let said: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && *w != "that" && !GAIT.contains(w)).collect();
+    let Some(last) = said.last() else { return String::new() };
+    let still = |r: &Recipe| if r.goes { " For one that sits or lies, take an object instead." } else { "" };
+    all().iter().filter(|r| r.size.is_some() && r.words.contains(last)).map(|r| format!("Ready recipe, copy it into the <world> and change the numbers: {}.{}\n{}\n", r.what, still(r), r.code)).collect()
+}
+
 pub fn told(brief: &str, film: &str) -> String {
     let low = brief.to_lowercase();
     let said: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();

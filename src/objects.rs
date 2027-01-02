@@ -440,7 +440,7 @@ pub fn list(words: &str) -> Option<String> {
     let first = found[0];
     let shown: Vec<&Object> = real.iter().take(4).chain(low.iter().take(4)).copied().collect();
     let mut out = String::from("Can be fetched, once, one at a time:\n");
-    if let Some(what) = first.toy().filter(|_| first.name != words.trim() && shown.iter().all(|o| o.toy().is_some()) && !crate::things::find_solids(words).iter().any(|s| s.name == words.trim())) {
+    if let Some(what) = first.toy().filter(|_| first.name != words.trim() && shown.iter().all(|o| o.toy().is_some()) && !crate::things::find_solids(words).iter().any(|s| s.name == words.trim()) && crate::recipe::named(words).is_empty()) {
         out = format!("There is no natural \"{}\". The nearest is {}, {what}. {}\n", words.trim(), first.name, rather(first.name.starts_with("character-")));
     }
     shown.iter().for_each(|o| out += &o.about());
@@ -917,10 +917,10 @@ mod tests {
         for word in ["horse", "pony", "bison", "bird", "barn", "shark", "sheep", "dragon", "farmer"] {
             assert!(names(word).is_empty(), "{word}: {:?}", names(word));
         }
-        for word in ["person", "people", "woman", "man", "cow", "cat"] {
+        for word in ["person", "people", "woman", "man", "cow"] {
             assert!(list(word).unwrap().starts_with(&format!("There is no natural \"{word}\"")), "{word}");
         }
-        for word in ["dog", "tree", "fish", "boat"] {
+        for word in ["dog", "cat", "tree", "fish", "boat"] {
             assert!(!list(word).unwrap().contains("There is no natural"), "{word}");
         }
         for (word, wrong) in [("dog", "hot-"), ("person", "vampire"), ("man", "gingerbread"), ("fish", "bones"), ("tree", "decorated"), ("sailing ship", "cargo")] {
@@ -957,7 +957,7 @@ mod tests {
         assert_eq!((all.len(), FINISHED.lines().count()), (102, 102));
         let hosts = ["https://dl.polyhaven.org/", "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/", "https://raw.githubusercontent.com/KhronosGroup/", "https://huggingface.co/datasets/allenai/objaverse/resolve/"];
         for o in &all {
-            assert!(SHELF.all.iter().filter(|x| x.name == o.name).count() == 1 && crate::things::solids().iter().all(|s| s.name != o.name), "{}", o.name);
+            assert!(SHELF.all.iter().filter(|x| x.name == o.name).count() == 1 && crate::things::every().iter().all(|s| s.name != o.name), "{}", o.name);
             assert!(o.credit().contains("CC0 1.0") || o.credit().contains("CC BY 4.0") && o.credit().contains("changed"), "{}", o.name);
             assert!(o.files.iter().all(|f| hosts.iter().any(|h| f.url.starts_with(h)) && f.sum.len() == 64 && f.bytes > 0) && o.files.iter().map(|f| f.bytes).sum::<u64>() == o.bytes, "{}", o.name);
             assert!(o.files.iter().skip(1).all(|f| !f.at.is_empty() && !f.at.contains("..")) && o.long() > 0.04 && o.long() < 6.0 && o.turn.is_some(), "{}", o.name);

@@ -65,18 +65,19 @@ fn ratio(words: Color, back: Color) -> f64 {
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
 
-fn ground(film: &Film, i: usize, node: usize, words: &[Color], need: f64) -> Option<String> {
+fn ground(film: &Film, i: usize, node: usize, before: &str, words: &[Color], need: f64) -> Option<String> {
     let s = &film.scenes[i];
     let style = &s.nodes[node].style;
     let named = style.vars.get("--card").and_then(|v| crate::style::color(v.trim()).ok());
-    let shadow = style.casts.first().map(|c| c.1);
+    let shadow = style.casts.first().map(|c| c.1).filter(|c| c.components[3] > 0.9);
+    let world = before.rfind("<world").and_then(|a| crate::things::value(&before[a..], "background")).and_then(|v| v.split_whitespace().find_map(|w| crate::style::color(w).ok()));
     let behind = s.nodes[0].style.fills.iter().find_map(|f| if let Fill::Solid(c) = f { Some(*c) } else { None });
     let mixed = |c: Color, to: f32, part: f32| {
         let m = |i: usize| c.components[i] * part + to * (1.0 - part);
         Color::new([m(0), m(1), m(2), 1.0])
     };
-    let own = behind.unwrap_or(Color::from_rgb8(30, 30, 30));
-    [named, shadow, behind, Some(mixed(own, 0.0, 0.2)), Some(mixed(own, 1.0, 0.12))].into_iter().flatten().map(|c| {
+    let own = world.or(behind).unwrap_or(Color::from_rgb8(30, 30, 30));
+    [named, shadow, world, behind, Some(mixed(own, 0.0, 0.2)), Some(mixed(own, 1.0, 0.12))].into_iter().flatten().map(|c| {
         let c = c.to_rgba8();
         Color::from_rgb8(c.r, c.g, c.b)
     }).find(|c| words.iter().all(|w| ratio(*w, *c) >= need)).map(|c| {
@@ -178,8 +179,8 @@ fn steady(x: &Text) -> bool {
     !x.split && x.count.is_none() && x.caret.is_none() && x.stagger.iter().all(|d| *d <= 0.0) && x.spans.iter().all(|s| s.moves.is_empty())
 }
 
-fn padded(ink: Rect, size: f64) -> Rect {
-    Rect::new(ink.x0 - size * (ACROSS + 0.05), ink.y0 - size * DOWN, ink.x1 + size * (ACROSS + 0.05), ink.y1 + size * DOWN)
+fn padded(ink: Rect, size: f64, pad: [f64; 4]) -> Rect {
+    Rect::new(ink.x0 - size * pad[0], ink.y0 - size * pad[1], ink.x1 + size * pad[2], ink.y1 + size * pad[3])
 }
 
 struct Ground<'a> {
@@ -187,6 +188,7 @@ struct Ground<'a> {
     place: Vec<Rect>,
     taken: Vec<Vec<Rect>>,
     safe: Rect,
+    pad: [f64; 4],
 }
 
 impl Ground<'_> {
@@ -209,7 +211,7 @@ impl Ground<'_> {
                     let (dx, dy) = (f64::from(a) * 0.04 * w, f64::from(b) * 0.02 * h);
                     let c = ink.center();
                     let now = Rect::new(c.x + dx - wide / 2.0, c.y + dy - tall / 2.0, c.x + dx + wide / 2.0, c.y + dy + tall / 2.0);
-                    let card = padded(now, size * k);
+                    let card = padded(now, size * k, self.pad);
                     if card.x0 >= self.safe.x0 && card.y0 >= self.safe.y0 && card.x1 <= self.safe.x1 && card.y1 <= self.safe.y1 {
                         tries.push(((dy.abs() + dx.abs() * 1.5) / h + (1.0 - k) * 1.2, k, now));
                     }
@@ -219,7 +221,7 @@ impl Ground<'_> {
         tries.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = self.place.len();
         let order: Vec<usize> = (0..n).step_by(n.div_ceil(9).max(1)).chain(0..n).collect();
-        tries.par_iter().find_first(|(_, k, now)| order.iter().all(|m| self.free(*m, padded(*now, size * k)).is_some())).map(|t| (t.1, t.2))
+        tries.par_iter().find_first(|(_, k, now)| order.iter().all(|m| self.free(*m, padded(*now, size * k, self.pad)).is_some())).map(|t| (t.1, t.2))
     }
 }
 
@@ -247,63 +249,72 @@ pub fn card(film: &Film, (i, j): (usize, usize), node: usize, (src, path): (&str
     let Kind::Clip(crate::clip::Clip { spots: Some(spots), .. }) = &s.nodes[j].kind else { return None };
     let held = spots.world.get();
     let world = held.as_ref().as_ref()?;
-    let settled: Vec<&Moment> = seen.iter().filter(|m| own(&m.facts, i, node).is_some_and(|f| (f.scale - 1.0).abs() < 0.02 && f.opacity > 0.9)).collect();
+    let settled: Vec<&Moment> = seen.iter().filter(|m| own(&m.facts, i, node).is_some_and(|f| (f.scale - 1.0).abs() < 0.02 && f.opacity > 0.9 && around(&f.ink).is_some_and(|r| (r.center() - ink.center()).hypot() < 3.0))).collect();
+    if settled.is_empty() {
+        return None;
+    }
     let times: Vec<f64> = settled.iter().map(|m| m.k as f64 * PACE).collect();
     let laid = world.coverage(&times);
-    let mut ground_of = Ground { laid: &laid, place: vec![], taken: vec![], safe: Rect::new(w * edge[0], h * edge[1], w * (1.0 - edge[0]), h * (1.0 - edge[1])) };
+    let mut ground_of = Ground { laid: &laid, place: vec![], taken: vec![], safe: Rect::new(w * edge[0], h * edge[1], w * (1.0 - edge[0]), h * (1.0 - edge[1])), pad: [ACROSS + 0.05, DOWN, ACROSS + 0.05, DOWN] };
     for m in &settled {
         let stage = own(&m.facts, i, j)?;
         ground_of.place.push(crate::style::seat(stage.rect, (w, h), &s.nodes[j].style).transform_rect_bbox(Rect::new(0.0, 0.0, w, h)));
         ground_of.taken.push(m.facts.iter().filter(|f| f.scene == i && f.order > stage.order && f.node != node && f.opacity > 0.1 && !n.parents.contains(&f.node)).flat_map(|f| if f.ink.is_empty() { vec![f.rect].into_iter().filter(|r| r.area() > 0.0 && r.area() < w * h * 0.5).collect() } else { f.ink.clone() }).collect());
     }
-    let (k, want) = ground_of.spot(ink, size, (w, h))?;
-    let back = ground(film, i, node, &words, if size * k / h > 0.05 { 3.0 } else { 4.5 })?;
-    let tag = if x.fit { without(&src[from..to], "fit") } else { src[from..to].to_string() };
-    let set = if x.fit || k < 1.0 { format!("font-size: {:.1}px; ", style.size * grown * k) } else { String::new() };
-    let width = (want.width() + size * k * 0.1).ceil();
-    let mut at = [want.center().x - width / 2.0 - size * k * ACROSS, want.y0 - size * k * DOWN];
-    for _ in 0..4 {
-        let css = format!("position: absolute; left: {:.0}px; top: {:.0}px; width: {width:.0}px; height: auto; margin: 0px; {set}box-sizing: content-box; padding: {DOWN}em {ACROSS}em; border-radius: 0.2em; background: {back}", at[0], at[1]);
-        let mut card = Card { from, to, line: styled(&tag, &css), told: String::new() };
-        let read = crate::clear::quick(|| crate::film::read(&card.put(src), path));
-        crate::clear::source(src, path);
-        crate::world::keep::source(src);
-        let after = read.ok()?.0;
-        let new = after.scenes.get(i)?.nodes.get(node)?;
-        if new.label != n.label || after.scenes[i].nodes.len() != s.nodes.len() {
-            return None;
-        }
-        let facts = shot(&after, moment(&after, i, seen[late].k)).facts;
-        let now = own(&facts, i, node)?;
-        let moved = around(&now.ink)?;
-        if now.ink.len() != rest.ink.len() || (moved.width() - want.width()).abs() > 0.02 * want.width() + 3.0 || (moved.height() - want.height()).abs() > 0.02 * want.height() + 3.0 {
-            return None;
-        }
-        let off = [want.center().x - moved.center().x, want.center().y - moved.center().y];
-        if off[0].abs() > 1.5 || off[1].abs() > 1.5 {
-            at = [at[0] + off[0], at[1] + off[1]];
-            continue;
-        }
-        let mut most: Vec<f32> = vec![];
-        for (k, m) in settled.iter().enumerate() {
-            let facts = shot(&after, moment(&after, i, m.k)).facts;
-            let words = own(&facts, i, node)?;
-            let (card, ink) = (words.rect, around(&words.ink)?);
-            let out = (card.x0 - ink.x0).max(ink.x1 - card.x1).max(card.y0 - ink.y0).max(ink.y1 - card.y1);
-            let loose = (card.height() - ink.height()).max(card.width() - ink.width());
-            if !words.solid || out > 3.0 || loose > size * 1.6 {
+    for _ in 0..3 {
+        let (part, want) = ground_of.spot(ink, size, (w, h))?;
+        let back = ground(film, i, node, &src[..from], &words, if size * part / h > 0.05 { 3.0 } else { 4.5 })?;
+        let tag = if x.fit { without(&src[from..to], "fit") } else { src[from..to].to_string() };
+        let set = if x.fit || part < 1.0 { format!("font-size: {:.1}px; ", style.size * grown * part) } else { String::new() };
+        let width = (want.width() + size * part * 0.1).ceil();
+        let mut at = [want.center().x - width / 2.0 - size * part * ACROSS, want.y0 - size * part * DOWN];
+        'place: for _ in 0..4 {
+            let css = format!("position: absolute; left: {:.0}px; top: {:.0}px; width: {width:.0}px; height: auto; margin: 0px; {set}box-sizing: content-box; padding: {DOWN}em {ACROSS}em; border-radius: 0.2em; background: {back}", at[0], at[1]);
+            let mut card = Card { from, to, line: styled(&tag, &css), told: String::new() };
+            let read = crate::clear::quick(|| crate::film::read(&card.put(src), path));
+            crate::clear::source(src, path);
+            crate::world::keep::source(src);
+            let after = read.ok()?.0;
+            let new = after.scenes.get(i)?.nodes.get(node)?;
+            if new.label != n.label || after.scenes[i].nodes.len() != s.nodes.len() {
                 return None;
             }
-            let under = ground_of.free(k, card.inset(-2.0))?;
-            most.resize(under.len(), 0.0);
-            most.iter_mut().zip(under).for_each(|(a, b)| *a = a.max(b));
+            let facts = shot(&after, moment(&after, i, seen[late].k)).facts;
+            let now = own(&facts, i, node)?;
+            let moved = around(&now.ink)?;
+            if now.ink.len() != rest.ink.len() || (moved.width() - want.width()).abs() > 0.02 * want.width() + 3.0 || (moved.height() - want.height()).abs() > 0.02 * want.height() + 3.0 {
+                return None;
+            }
+            let off = [want.center().x - moved.center().x, want.center().y - moved.center().y];
+            if off[0].abs() > 1.5 || off[1].abs() > 1.5 {
+                at = [at[0] + off[0], at[1] + off[1]];
+                continue;
+            }
+            let mut most: Vec<f32> = vec![];
+            for (k, m) in settled.iter().enumerate() {
+                let facts = shot(&after, moment(&after, i, m.k)).facts;
+                let words = own(&facts, i, node)?;
+                let (card, ink) = (words.rect, around(&words.ink)?);
+                let out = (card.x0 - ink.x0).max(ink.x1 - card.x1).max(card.y0 - ink.y0).max(ink.y1 - card.y1);
+                let loose = (card.height() - ink.height()).max(card.width() - ink.width());
+                if !words.solid || out > 3.0 || loose > size * 1.6 {
+                    return None;
+                }
+                let Some(under) = ground_of.free(k, card.inset(-2.0)) else {
+                    let real = [ink.x0 - card.x0, ink.y0 - card.y0, card.x1 - ink.x1, card.y1 - ink.y1];
+                    ground_of.pad = [0, 1, 2, 3].map(|e| ground_of.pad[e].max((real[e] + 4.0) / (size * part)));
+                    break 'place;
+                };
+                most.resize(under.len(), 0.0);
+                most.iter_mut().zip(under).for_each(|(a, b)| *a = a.max(b));
+            }
+            if crate::clear::runs_into(&after, (i, j), node) {
+                return None;
+            }
+            let place = if part < 1.0 || (want.center() - ink.center()).hypot() > 2.0 { "It stands where it hides no head and no main thing" } else { "It stays where the words are" };
+            card.told = format!("{place}. {}", laid.told(&most));
+            return Some(card);
         }
-        if crate::clear::runs_into(&after, (i, j), node) {
-            return None;
-        }
-        let place = if k < 1.0 || (want.center() - ink.center()).hypot() > 2.0 { "It stands where it hides no head and no main thing" } else { "It stays where the words are" };
-        card.told = format!("{place}. {}", laid.told(&most));
-        return Some(card);
     }
     None
 }

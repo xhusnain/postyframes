@@ -31,7 +31,7 @@ const OF: [(&str, &str); 12] = [
     ("wood", "chair table stool bench pencil ruler guitar chess-pawn chess-rook chess-bishop chess-queen chess-king chess-knight chess-board sailboat house shop tower brush broom door window basket tree palm pine plant deck-chair clipboard parasol campfire bird-feeder marble-run menu-board pottery-wheel"),
     ("ceramic", "cup mug pot vase bowl piggy-bank pet-bowl teapot succulent tooth"),
     ("glass", "glass-of-water bottle drinking-glass glass wineglass light-bulb lightbulb magnifier jar perfume dropper-bottle glasses"),
-    ("plastic", "laptop phone headphones camera megaphone game-controller robot-vacuum robot-dock dice toothbrush paint-brush pump-bottle spray-bottle pill-bottle cream-jar blender globe clock surfboard watering-can turntable loudspeaker suitcase card credit-card candle lamp"),
+    ("plastic", "laptop smartphone phone headphones camera megaphone game-controller robot-vacuum robot-dock dice toothbrush paint-brush pump-bottle spray-bottle pill-bottle cream-jar blender globe clock surfboard watering-can turntable loudspeaker suitcase card credit-card candle lamp"),
     ("paper", "book cardboard-box box gift shopping-bag bag takeaway-cup envelope receipt calendar ticket tag price-tag"),
     ("rubber", "basketball sneaker boot tennis-racket tyre"),
     ("leather", "football"),

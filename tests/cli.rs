@@ -16388,12 +16388,12 @@ fn a_phone_and_a_laptop_show_your_own_screen() {
     };
     let near = |p: [u8; 3], q: [u8; 3], by: i32| p.iter().zip(q).all(|(a, b)| (*a as i32 - b as i32).abs() <= by);
     let phone = "0 0.65 2.6\" look=\"0 0.65 0";
-    for (more, high, low) in [("screen=\"tall.png\"", [255, 255, 255], [20, 90, 200]), ("screen=\"wide.png\"", [230, 40, 40], [230, 40, 40])] {
-        put(&format!("<thing name=\"phone\" id=\"p\" {more}/>"), phone, "");
+    for (name, more, high, low) in [("phone", "screen=\"tall.png\"", [255, 255, 255], [20, 90, 200]), ("phone", "screen=\"wide.png\"", [230, 40, 40], [230, 40, 40]), ("smartphone", "screen=\"tall.png\"", [255, 255, 255], [20, 90, 200])] {
+        put(&format!("<thing name=\"{name}\" id=\"p\" {more}/>"), phone, "");
         for way in ["plain", "processor", "chip"] {
             let p = draw(way);
             let at = |x: u32, y: u32| p.get_pixel(p.width() * x / 100, p.height() * y / 100).0;
-            assert!(near(at(50, 40), high, 3) && near(at(50, 60), low, 3), "{more} {way}: {:?} {:?}", at(50, 40), at(50, 60));
+            assert!(near(at(50, 40), high, 3) && near(at(50, 60), low, 3), "{name} {more} {way}: {:?} {:?}", at(50, 40), at(50, 60));
         }
     }
     put("<thing name=\"phone\" id=\"p\"><skin><div style=\"position:absolute;inset:0px;background:#28a0f0\"></div></skin></thing>", phone, "");
@@ -16420,6 +16420,26 @@ fn a_phone_and_a_laptop_show_your_own_screen() {
         let (code, text) = run(&["check", f.to_str().unwrap()]);
         assert!(code != 0 && text.contains(says), "{thing}: {text}");
     }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_smartphone_comes_before_the_older_phone_and_its_back_mirrors_the_light() {
+    let (code, told) = run(&["things", "3d", "phone"]);
+    let at = |name: &str| told.find(&format!("<thing name=\"{name}\" id=\"{name}\"")).expect(&told);
+    assert!(code == 0 && at("smartphone") < at("phone"), "{told}");
+    let d = temp("smartphone");
+    let f = d.join("a.html");
+    let back = |angle: i32| {
+        std::fs::write(&f, format!(r##"<film width="400" height="400" fps="10"><scene duration="1s" style="padding:0px"><world light="studio" finish="filmed" background="#d9dce2" style="position:absolute;inset:0px"><thing name="smartphone" id="p" turn="0 180 0"/><shot on="p" angle="{angle}" height="6" fill="0.9" still/></world></scene></film>"##)).unwrap();
+        let png = d.join("a.png");
+        let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        let p = image::open(&png).unwrap().to_rgba8();
+        light_of(p.get_pixel(p.width() / 2, p.height() * 6 / 10))
+    };
+    let (dark, lit) = (back(0), back(-20));
+    assert!(lit > dark + 200, "the lamp is seen in the glass from one side only: {dark} {lit}");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -18605,6 +18625,52 @@ fn a_door_squeezed_shut_is_named_and_a_bar_that_shrinks_is_not() {
 }
 
 #[test]
+fn a_figure_or_card_pressed_flat_is_named_by_any_route_and_a_blink_is_not() {
+    let d = temp("pressed-flat");
+    let f = d.join("f.html");
+    let p = f.to_str().unwrap();
+    let said = |more: &str, inner: &str| {
+        std::fs::write(&f, format!(r##"<film width="600" height="600" fps="30">{more}<scene id="s" duration="3s" style="padding: 0px; background: #ffffff">{inner}</scene></film>"##)).unwrap();
+        let (_, text) = run(&["check", p]);
+        assert!(text.contains(" 0 errors"), "{inner}: {text}");
+        text
+    };
+    let svg = |inner: &str| format!(r##"<svg id="art" viewBox="0 0 600 600" style="position: absolute; left: 0px; top: 0px; width: 600px; height: 600px">{inner}</svg>"##);
+    let body = r##"<circle cx="0" cy="-150" r="50" fill="#f2c19e"/><circle cx="-18" cy="-150" r="6"/><circle cx="18" cy="-150" r="6"/><path d="M-60 -100H60L90 80H-90Z" fill="#f48fb1"/><rect x="-40" y="80" width="25" height="90" fill="#333333"/><rect x="15" y="80" width="25" height="90" fill="#333333"/>"##;
+    let card = r##"<rect x="-100" y="-140" width="200" height="280" rx="12" fill="#3355cc"/><circle r="50" fill="#ffffff"/>"##;
+    let turn = "max(0.62, abs(1 - 2*ramp(t, 1, 1.8)))";
+    let script = |drawn: &str| format!("<script>const body = `{drawn}`; function whirl(t) {{ const p = Math.max(0, Math.min(1, (t - 1) / 0.9)); const k = Math.max(0.62, Math.abs(Math.cos(p * Math.PI * 4))); const arm = `<circle cx=\"${{90 * Math.sin(t * 3)}}\" cy=\"-60\" r=\"12\"/>`; return `<g transform=\"translate(300 300)\">` + (k < 1 ? `<g transform=\"translate(10 0) scale(${{k}} 1) translate(-10 0)\">${{body}}${{arm}}</g>` : body + arm) + `</g>`; }}</script>");
+    for (more, inner, cure) in [
+        (script(body), svg("<draw js=\"whirl\"/>"), "<person does=\"twirl at"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="translate(300 300) scale({{{turn}}} 1)">{body}</g>"##)), "<person does=\"twirl at"),
+        (String::new(), svg(&format!(r##"<g id="ana" transform="matrix({{{turn}}} 0 0 1 300 300)">{body}</g>"##)), "<person does=\"twirl at"),
+        ("<style>@keyframes whirl { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.5) } 100% { transform: scaleX(1) } } #ana { animation: whirl 0.8s 1s both }</style>".into(), svg(&format!(r##"<g transform="translate(300 300)"><g id="ana">{body}</g></g>"##)), "<person does=\"twirl at"),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale(1 {{{turn}}})">{card}</g>"##)), "flip="),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 300) scale({{1 - ramp(t, 1, 1.4)}} 1)">{card}</g><g transform="translate(300 300) scale({{ramp(t, 1.4, 1.8)}} 1)">{card}</g>"##)), "flip="),
+        (String::new(), svg(&format!(r##"<g transform="translate(300 0) scale({{{turn}}} 1)"><person id="ana" x="0" y="560" size="500"/></g>"##)), "does=\"twirl at 1.0s\""),
+        ("<style>@keyframes half { 0% { transform: scaleX(1) } 50% { transform: scaleX(0.4) } 100% { transform: scaleX(1) } } .c { position: absolute; left: 150px; top: 150px; width: 300px; height: 300px; background: #cc2020; color: #ffffff; animation: half 1s 1s both }</style>".into(), "<div class=\"c\"><p>Hello</p></div>".into(), "preserve-3d"),
+    ] {
+        let text = said(&more, &inner);
+        assert_eq!(text.matches("warning squash").count(), 1, "{inner}: {text}");
+        assert!(text.contains(cure), "{inner}: {text}");
+    }
+    let eye = r##"<ellipse rx="70" ry="50" fill="#ffffff" stroke="#000000"/><circle r="34" fill="#4477aa"/><circle r="18"/><circle cx="8" cy="-8" r="6" fill="#ffffff"/><path d="M-70 -30Q0 -80 70 -30" stroke="#000000" fill="none"/>"##;
+    for fine in [
+        format!(r##"<g transform="translate(300 300) scale(1 {{1 - 0.95*ramp(t, 1, 1.08) + 0.95*ramp(t, 1.1, 1.2)}})">{eye}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{1 - 0.18*sin(t*6)}} {{1 + 0.18*sin(t*6)}})">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{{turn}}})">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{t < 1.5 ? 1 : -1}} 1)">{body}</g>"##),
+        format!(r##"<g transform="translate(300 300) scale({{0.1 + 0.9*ramp(t, 0.5, 1)}} 1)">{body}</g>"##),
+        r##"<g transform="translate(300 500) scale({1 - 0.6*ramp(t, 1, 1.5) + 0.6*ramp(t, 1.5, 2)} 1)"><ellipse rx="180" ry="20" fill="#cccccc"/></g>"##.to_string(),
+        r##"<g transform="translate(60 100) scale({1 - 0.6*ramp(t, 1, 2)} 1)"><rect width="400" height="100" fill="#cc2020"/><rect y="120" width="380" height="100" fill="#20cc20"/><rect y="240" width="300" height="100" fill="#2020cc"/><rect y="360" width="200" height="40"/><rect y="410" width="100" height="40"/></g>"##.to_string(),
+    ] {
+        let text = said("", &svg(&fine));
+        assert!(!text.contains("squash"), "{fine}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn rows_go_from_one_list_to_the_other_and_never_cross() {
     let d = temp("transfer");
     let f = d.join("f.html");
@@ -19590,6 +19656,7 @@ fn a_thin_thing_that_turns_never_shows_only_its_edge() {
         let film = std::fs::read_to_string(d.join("a.html")).unwrap();
         let turn = film.split(&format!("id=\"{id}\"")).nth(1).and_then(|t| t.split(" turn=\"0 {").nth(1)).and_then(|t| t.split(' ').next()).and_then(|t| t.parse::<f64>().ok()).expect(&film);
         assert!(turn > -50.0, "{turn} {film}");
+        assert!(id != "phone" || film.contains("<thing name=\"smartphone\" id=\"phone\"") && !film.contains("<thing name=\"phone\""), "{film}");
         assert!(!film.contains("data-stand-in") && !film.contains("data-empty"), "a part of the thing is no thing of its own: {film}");
         let first = film.lines().find(|l| l.trim_start().starts_with("<shot")).unwrap();
         assert_eq!(first.contains(" move=\"orbit\"") && first.contains(" fill=\"0.86\"") && first.contains(" clear=\"top\""), ["surfboard", "phone"].contains(&id), "{first}");
@@ -22859,6 +22926,40 @@ fn a_hand_in_a_world_says_what_is_wrong_and_when_its_arm_ends_in_the_picture() {
 }
 
 #[test]
+fn the_skin_of_a_hand_in_a_world_has_folds_and_redder_fingertips() {
+    let d = temp("palm-skin");
+    let f = d.join("f.html");
+    let seen = |way: &str, skin: &str, side: &str| {
+        std::fs::write(&f, format!(r##"<film width="640" height="640" fps="30"><scene duration="2s"><world light="day" finish="filmed" fov="26" camera="0 0.66 1.9" look="0 0.66 0" style="position:absolute;inset:0"><hand skin="{skin}" side="{side}"/></world></scene></film>"##)).unwrap();
+        let png = d.join("p.png");
+        let (code, text, _) = drawn_by(way, &["still", f.to_str().unwrap(), "--at", "1", "--big", "-o", png.to_str().unwrap()]);
+        assert_eq!(code, 0, "{text}");
+        image::open(&png).unwrap().to_rgb8()
+    };
+    let red = |p: &image::RgbImage, x: u32, y: u32| {
+        let sum = |c: usize| (x - 6..x + 6).flat_map(|x| (y - 6..y + 6).map(move |y| (x, y))).map(|(x, y)| p.get_pixel(x, y)[c] as f64).sum::<f64>();
+        sum(0) / sum(1)
+    };
+    for (skin, side) in [("2", "right"), ("5", "right"), ("2", "left")] {
+        let p = seen("processor", skin, side);
+        let on = |x: u32, y: u32| { let c = p.get_pixel(x, y); c[0] as i32 > c[2] as i32 + 15 };
+        let light = |x: u32, y: u32| p.get_pixel(x, y).0.iter().map(|v| *v as f64).sum::<f64>();
+        let hand: Vec<(u32, u32)> = (0..640).flat_map(|x| (6..394).map(move |y| (x, y))).filter(|(x, y)| on(*x, *y)).collect();
+        let folds = hand.iter().filter(|(x, y)| on(*x, y - 6) && on(*x, y + 6) && light(*x, *y) * 1.1 < light(*x, y - 6).min(light(*x, y + 6))).count();
+        assert!(folds * 100 > hand.len() * 2, "{skin} {side}: {folds} of {} dots lie in a fold", hand.len());
+        if side == "right" && skin == "2" {
+            assert!(red(&p, 294, 85) > red(&p, 294, 146) + 0.02, "tip {:.3}, finger {:.3}", red(&p, 294, 85), red(&p, 294, 146));
+        }
+        for way in ["chip", "shared"] {
+            let other = seen(way, skin, side);
+            let mean = other.as_raw().iter().zip(p.as_raw()).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / p.as_raw().len() as f64;
+            assert!(mean < 0.5, "{way} {skin} {side}: mean {mean}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_hand_closes_around_what_stands_inside_it() {
     let d = temp("palm-hold");
     let s = |n: &str| d.join(n).to_str().unwrap().to_string();
@@ -24367,6 +24468,37 @@ fn loose_words_beside_an_element_in_a_flex_box_are_named_where_flex_would_part_t
 }
 
 #[test]
+fn check_says_what_is_wrong_at_the_close_before_the_rest() {
+    let d = temp("closefirst");
+    let f = d.join("f.html");
+    let see = |at: &str| {
+        std::fs::write(&f, format!(r##"<film width="1000" height="1000"><style>h1, p {{ position: absolute; margin: 0; left: 100px; width: 800px; color: #fff; line-height: 1 }} h1 {{ top: 300px; font-size: 180px }} p {{ top: 100px; font-size: 14px }} .o {{ position: absolute; left: 300px; top: 700px; width: 400px; height: 200px; background: #e83 }}</style><scene duration="8s" camera="1.06" style="background: #123"><div class="o"></div><p until="4s">Fresh from the press each morning</p><h1 at="{at}">Brinkberry Soda</h1></scene></film>"##)).unwrap();
+        run(&["check", f.to_str().unwrap()]).1
+    };
+    let told = see("7.1s");
+    let at = |what: &str| told.find(what).unwrap_or_else(|| panic!("{what}\n{told}"));
+    assert!(at("The close, from 7.1 s on") < at("warning late-close") && at("warning late-close") < at("warning too-small"), "{told}");
+    assert!(!see("5s").contains("The close, from"), "{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_3d_draft_closes_on_a_large_name_and_brings_a_plaque_for_it() {
+    let d = temp("plaque");
+    let (b, f) = (d.join("brief.md"), d.join("f.html"));
+    std::fs::write(&b, "# Brief\nEach film is a real 3D scene.\n\n## 1. Oxenby Careful Movers (removals)\n- **Shape:** Square (1080x1080). **Length:** 9 seconds.\n- **On-screen words, in order:** \"Precious cargo?\" / \"Oxenby Careful Movers\"\n- **Mood:** Warm\n- **Colours:** Blue (#1f3f78), cream (#f4eee0), red (#b3241b)\n- **What is seen and moves:** A mug stands on a desk beside a laptop. Steam rises from the mug. The camera comes closer and holds for the close.\n").unwrap();
+    let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+    let film = std::fs::read_to_string(&f).unwrap();
+    let name = film.lines().find(|l| l.contains("id=\"name\"")).unwrap();
+    assert!(code == 0 && name.contains("fit=\"2\""), "{name}\n{said}");
+    let look = said.split("give it a plaque, in its style: ").nth(1).and_then(|l| l.lines().next()).unwrap_or_else(|| panic!("{said}"));
+    std::fs::write(&f, film.replace(name, &name.replace("style=\"", &format!("style=\"{look}; ")))).unwrap();
+    let (_, told) = run(&["check", f.to_str().unwrap()]);
+    assert!(["bar-over-3d", "contrast", "small-close", "words-over-3d", "cut-text", "spills"].iter().all(|c| !told.contains(&format!(" {c} ["))), "{look}\n{told}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_name_that_comes_too_late_to_be_read_is_named() {
     let d = temp("closing");
     let f = d.join("f.html");
@@ -24867,4 +24999,83 @@ fn a_card_is_found_for_words_that_fit_their_box_and_stand_in_two_scenes() {
     let film = format!("<film width=\"1080\" height=\"1920\" fps=\"30\">\n<style>\n.w {{ position: absolute; left: 60px; top: 150px; width: 960px; height: 330px; margin: 0px; font-weight: 800; line-height: 1; text-align: center; color: #fdf6e3; text-shadow: 0 0 24px #1b2a1a }}\n.gold {{ color: #ffd879 }}\n</style>\n{}{}</film>\n", scene("<mesh shape=\"plane\" size=\"40 1 40\" color=\"#a98f74\"/>\n"), scene(&wall));
     let (line, _) = carded(&film);
     assert!(line.starts_with("<h1 class=\"w\" style=\"animation: rise 0.4s both; ") && line.contains("font-size: ") && !line.contains("fit="), "{line}");
+}
+
+#[test]
+fn who_asks_for_an_animal_or_gears_gets_the_recipe_the_engine_has() {
+    for (word, has) in [("cat", "a cat that walks"), ("walking dog", "a dog that walks"), ("octopus", "eight soft arms"), ("gears", "three gears that mesh"), ("snake", "a snake that crawls"), ("noodles", "a bowl full of soft noodles")] {
+        let mut ask = vec!["things", "3d"];
+        ask.extend(word.split(' '));
+        let (code, said) = run(&ask);
+        assert!(code == 0 && said.contains("Ready recipe") && said.contains(has) && said.contains("<group"), "{word}\n{said}");
+        assert!(!said.contains("There is no natural"), "{word}\n{said}");
+    }
+    for word in ["horse", "ice cream", "cat bed", "dog bowl", "jam jar lid"] {
+        let mut ask = vec!["things", "3d"];
+        ask.extend(word.split(' '));
+        assert!(!run(&ask).1.contains("Ready recipe"), "{word}");
+    }
+    let (_, said) = run(&["things", "3d", "bottle"]);
+    assert!(said.find("<thing name=\"bottle\"").unwrap() < said.find("Ready recipe").unwrap(), "{said}");
+    assert!(run(&["things", "3d", "dog"]).1.contains("For one that sits or lies, take an object instead"));
+}
+
+#[test]
+fn a_person_dives_falls_lies_kneels_hangs_and_swings_with_the_whole_body() {
+    let d = temp("whole-body");
+    let f = d.join("f.html");
+    let film = |goes: &str, more: &str| format!(r##"<film width="320" height="180" fps="10"><scene id="main" duration="5s"><world light="day" camera="0 2 8" look="0 1 0" style="position:absolute; inset:0"><mesh id="ground" shape="box" size="30 0.1 30" pos="0 -0.05 0" color="#9fc27a"/><mesh id="bar" shape="cylinder" size="0.08 1 0.08" turn="0 0 90" pos="0 2.4 0" color="#555"/><mesh id="cup" shape="cylinder" size="0.3 0.4 0.3" lands="1.4s" pos="0.6 0.2 1.5" color="#c33"/><mesh id="block" shape="box" size="1 1 1" pos="0 0.5 -3" color="#777"/><mesh id="vase" shape="sphere" size="0.3" pos="1 0.15 0" color="#2f6fed"/><mesh id="bolt" shape="sphere" size="0.1" pos="0 5 0" color="#222"/><person id="ana" goes="{goes}" {more}/></world></scene></film>"##);
+    for (goes, asks) in [
+        ("-2 0 0, dive #vase at 1s", vec![("ana-right-arm", "vase"), ("ana-left-arm", "vase"), ("ana-body", "ground")]),
+        ("-1.5 0 1.5, catch #cup at 0.4s, -2 0 0 at 2.6s", vec![("ana-right-arm", "cup"), ("ana-left-arm", "cup")]),
+        ("-2 0 0, kneel #block at 0.4s", vec![("ana-right-arm", "block"), ("ana-left-arm", "block"), ("ana-right-leg", "ground")]),
+        ("0 2 0, fall 1 0 0 at 1s", vec![("ana-body", "ground"), ("ana-right-arm", "ground")]),
+        ("0 0 0, lie 0 0 0 at 1s", vec![("ana-body", "ground"), ("ana-left-leg", "ground")]),
+        ("0 0 0, kneel 0 0 0 at 1s", vec![("ana-right-leg", "ground"), ("ana-left-leg", "ground")]),
+        ("0 0 0, hang #bar at 1s", vec![("ana-right-arm", "bar"), ("ana-left-arm", "bar")]),
+        ("1.5 3 0, swing #bolt at 1s", vec![("rope", "ana-body")]),
+    ] {
+        let rope = if goes.contains("swing") { r##"<mesh id="rope" shape="strand" path="#bolt, #ana-body 0 0 0.12" size="0.05"/>"## } else { "" };
+        let asks: String = asks.iter().map(|(a, b)| format!("<expect what=\"#{a}\" touches=\"#{b}\" at=\"3.5s\"/>")).collect();
+        std::fs::write(&f, film(goes, "").replace("</world>", &format!("{rope}</world>{asks}"))).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        let n = asks.matches("<expect").count();
+        assert!(said.contains(": 0 errors") && said.contains(&format!("Promises: {n} of {n} kept")) && !said.contains("out-of-reach"), "{goes}\n{said}");
+    }
+    std::fs::write(&f, film("-6 0 0, catch #cup at 1s", "")).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("nobody can catch #cup") && said.contains("or earlier"), "{said}");
+    std::fs::write(&f, film("0 0 0, dive #vase at 1s", r#"lean="10 0 0""#)).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("Take lean away"), "{said}");
+}
+
+#[test]
+fn a_draft_lets_a_person_dive_for_a_thing_and_fall() {
+    let draft = |words: &str| {
+        let d = temp("draft-acts");
+        let (brief, film) = (d.join("b.txt"), d.join("f.html"));
+        std::fs::write(&brief, words).unwrap();
+        let (code, said) = run(&["start", brief.to_str().unwrap(), "-o", film.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&film).unwrap()
+    };
+    let caught = draft("A 3D film, 8 seconds, 16:9. A mover stands beside a sofa. A vase falls from the sofa. The mover dives and catches the vase. Text: Nothing breaks.");
+    assert!(caught.contains("catch #vase at "), "{caught}");
+    let fell = draft("A 3D film, 8 seconds, 16:9. A chair stands in a room. A man walks to the chair, then he slips and falls. Text: Take care.");
+    assert!(fell.contains(", fall "), "{fell}");
+}
+
+#[test]
+fn a_time_made_for_one_thing_and_read_by_another_stays_written() {
+    for (n, seen) in ["On a kitchen counter there is a bird and a menu-board. The bird spins. The menu-board lifts out.", "A bird stands on a table beside a menu-board. When the bird lands, the menu-board floats up."].into_iter().enumerate() {
+        let d = temp(&format!("read-by-another{n}"));
+        let (b, f) = (d.join("brief.md"), d.join("f.html"));
+        std::fs::write(&b, format!("# One 3D film\n\n## 1. Blue Star\n- **Shape:** Portrait (1080x1920). **Length:** 6 seconds.\n- **On-screen words, in order:** \"Hello\" / \"Blue Star\"\n- **Mood:** Playful\n- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)\n- **What is seen and moves:** {seen}\n")).unwrap();
+        let (code, said) = run(&["start", b.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        let checked = run(&["check", f.to_str().unwrap()]).1;
+        assert!(!checked.contains("is not known"), "{seen}\n{checked}\n{}", std::fs::read_to_string(&f).unwrap());
+        std::fs::remove_dir_all(d).unwrap();
+    }
 }
