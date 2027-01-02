@@ -278,14 +278,14 @@ fn adrift(film: &Film) -> Vec<Problem> {
 }
 
 pub fn problems(film: &Film) -> Vec<Problem> {
-    let mut out = lost(film);
-    out.extend(stumps(film));
+    let mut out = crate::lens::watch("lost", || lost(film));
+    out.extend(crate::lens::watch("stumps", || stumps(film)));
     if film.dur <= 3.0 {
         return out;
     }
-    out.extend(braked(film));
-    out.extend(adrift(film));
-    let all = read(film);
+    out.extend(crate::lens::watch("braked", || braked(film)));
+    out.extend(crate::lens::watch("adrift", || adrift(film)));
+    let all = crate::lens::watch("read", || read(film));
     let last = film.scenes.len() - 1;
     for l in &all {
         let s = &film.scenes[l.scene];
@@ -345,5 +345,12 @@ pub fn tell(film: &Film) -> String {
         }
         out.push('\n');
     }
+    out
+}
+
+pub fn watch<T>(name: &str, f: impl FnOnce() -> T) -> T {
+    let at = std::time::Instant::now();
+    let out = f();
+    eprintln!("WATCH {name} {} ms", at.elapsed().as_millis());
     out
 }

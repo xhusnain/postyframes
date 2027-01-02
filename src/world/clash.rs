@@ -16,6 +16,9 @@ const MOST: [usize; 2] = [120, 40];
 
 type Bounds = (V3, V3);
 type Spans = Vec<Vec<(f32, f32)>>;
+static SEEN_N: [std::sync::atomic::AtomicU64; 8] = [const { std::sync::atomic::AtomicU64::new(0) }; 8];
+fn tick(k: usize, v: u64) { SEEN_N[k].fetch_add(v, std::sync::atomic::Ordering::Relaxed); }
+fn us(t: std::time::Instant) -> u64 { t.elapsed().as_micros() as u64 }
 
 pub struct Clash {
     pub from: f64,
@@ -159,16 +162,23 @@ impl World {
     }
 
     fn lap(&self, t: f64, a: &[usize], b: &[usize]) -> (f32, f32, f32) {
+        let t0 = std::time::Instant::now();
         let walls = self.walls_of(t, &a.iter().chain(b).copied().collect());
+        tick(0, 1); tick(1, us(t0));
         let of = |who: &[usize]| who.iter().filter_map(|k| walls.get(k)).flatten().copied().collect::<Vec<_>>();
         let (p, q) = (of(a), of(b));
+        tick(2, (p.len() + q.len()) as u64);
+        let t1 = std::time::Instant::now();
         let around = |v: &[(usize, [V3; 3])]| bounds(v.iter().flat_map(|l| &l.1));
         let Some(area) = around(&p).zip(around(&q)).and_then(|(x, y)| common(&x, &y)) else { return (0.0, 0.0, 0.0) };
         let (much, deep) = shared(&p, &q, &area);
+        tick(3, us(t1));
         if much <= 0.0 {
             return (0.0, 0.0, 0.0);
         }
+        let t2 = std::time::Instant::now();
         let least = bulk(&p).min(bulk(&q)).max(1e-9);
+        tick(4, us(t2));
         ((much / least).min(1.0), deep, least.cbrt())
     }
 
@@ -374,7 +384,16 @@ impl World {
         let mut weighed: Vec<(bool, f32, (usize, usize))> = all.into_par_iter().filter_map(weigh).collect();
         weighed.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.2.cmp(&y.2)));
         let pairs: Vec<(usize, usize)> = [false, true].into_iter().flat_map(|u| weighed.iter().filter(move |w| w.0 == u).take(MOST[usize::from(u)])).map(|w| w.2).collect();
-        let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(meet).collect();
+        let t3 = std::time::Instant::now();
+        { let a = std::time::Instant::now(); let p = self.poses(1.0); let b = us(a); let a = std::time::Instant::now(); let f = self.fades(1.0); let c = us(a); let a = std::time::Instant::now(); let w = self.walls_of(1.0, &[firm[0]].into_iter().collect()); eprintln!("WATCH one-poses {b} us, one-fades {c} us, one-walls {} us, groups {} things {} firm {} parts {} busy {} first {}", us(a), p.len(), f.len(), firm.len(), parts.len(), self.busy(), w.len()); }
+        let slow: std::sync::Mutex<Vec<(u64, String)>> = std::sync::Mutex::new(vec![]);
+        let count = pairs.len();
+        let met: Vec<((Option<usize>, Option<usize>), Clash)> = pairs.into_par_iter().filter_map(|p| { let a = std::time::Instant::now(); let out = meet(p); let tri = |k: usize| parts[k].iter().map(|x| self.things[firm[*x]].mesh.tri.len()).sum::<usize>(); slow.lock().unwrap().push((us(a) / 1000, format!("{} [{} tri] and {} [{} tri]", self.told(&[firm[parts[p.0][0]]], false), tri(p.0), self.told(&[firm[parts[p.1][0]]], false), tri(p.1)))); out }).collect();
+        let n: Vec<u64> = SEEN_N.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed)).collect();
+        eprintln!("WATCH clashes pairs {count} laps {} walls {} ms tris {} shared {} ms bulk {} ms all {} ms", n[0], n[1] / 1000, n[2], n[3] / 1000, n[4] / 1000, us(t3) / 1000);
+        let mut slow = slow.into_inner().unwrap();
+        slow.sort_by(|a, b| b.0.cmp(&a.0));
+        slow.iter().take(14).for_each(|(ms, who)| eprintln!("WATCH pair {ms} ms {who}"));
         let name = |k: Option<usize>| k.map_or(String::new(), |k| self.told(&[k], false));
         let kind = |n: &str| n.split([',', '(']).nth(usize::from(n.contains('('))).unwrap_or(n).split(" in line").next().unwrap_or("").to_lowercase();
         let mut out: Vec<Clash> = met.into_iter().map(|(who, c)| Clash { a: name(who.0), b: name(who.1), ..c }).filter(|c| !(c.a.contains("sphere") && kind(&c.a) == kind(&c.b))).collect();
