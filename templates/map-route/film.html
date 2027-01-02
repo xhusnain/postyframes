@@ -45,7 +45,7 @@ const first = ways[0][0];
 const head = [0, 1, 2].map((c) => { let from = first; return `{${n(first[c] + (c === 1 ? lift : 0))}` + marks.map(([a, b, p]) => { const d = p[c] - from[c]; from = p; return Math.abs(d) < 0.002 ? "" : ` + ${n(d)}*line(t, ${n(a)}, ${n(b)})`; }).join("") + "}"; });
 const spots = F.stops.map((s, i) => i ? ways[i - 1][ways[i - 1].length - 1] : first);
 const wide = `ramp(t, ${n(end - 0.5)}, ${n(end + 1.5)})`;
-const eye = (c) => `(${n(spots[0][c])}` + spots.slice(1).map((p, i) => ` + ${n(p[c] - spots[i][c])}*ramp(t, ${n(start(i) + 0.1)}, ${n(stop(i) + 0.35)})`).join("") + ")";
+const eye = (c) => `keys(t, ${n(start(0) + 0.1)}, ${n(spots[0][c])}${spots.slice(1).map((p, i) => `, ${n(stop(i) + 0.35)}, ${n(p[c])}`).join("")})`;
 const blend = (near, far) => `{${near}*(1 - ${wide}) + ${far}*${wide}}`;
 const big = 2.7, letter = 0.44, view = (() => {
   const from = [0.4, 21.9 - 0.3 * (last - end - 0.8), 14.6], to = [0.2, 0, -0.75], unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
