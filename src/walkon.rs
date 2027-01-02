@@ -3,15 +3,19 @@ use crate::plot::{Plot, num};
 use crate::track;
 use std::path::Path;
 
-const TRADES: [&str; 46] = ["baker", "cook", "chef", "barista", "postman", "courier", "messenger", "rider", "cyclist", "keeper", "fisherman", "fisher", "sailor", "captain", "builder", "carpenter", "painter", "artist", "potter", "climber", "hiker", "mechanic", "nurse", "doctor", "librarian", "shopkeeper", "astronaut", "explorer", "camper", "tailor", "florist", "beekeeper", "photographer", "musician", "pianist", "skater", "player", "scientist", "engineer", "clerk", "owner", "designer", "writer", "reader", "dancer", "figure"];
+const TRADES: [&str; 56] = ["baker", "cook", "chef", "barista", "postman", "courier", "messenger", "rider", "cyclist", "keeper", "fisherman", "fisher", "sailor", "captain", "builder", "carpenter", "painter", "artist", "potter", "climber", "hiker", "mechanic", "nurse", "doctor", "librarian", "shopkeeper", "astronaut", "explorer", "camper", "tailor", "florist", "beekeeper", "photographer", "musician", "pianist", "skater", "player", "scientist", "engineer", "clerk", "owner", "designer", "writer", "reader", "dancer", "figure", "mover", "goalkeeper", "firefighter", "diver", "gymnast", "acrobat", "repairer", "clockmaker", "glassblower", "helper"];
 const SEATS: [&str; 6] = ["bicycle", "chair", "armchair", "stool", "bench", "sofa"];
 const GO: [&str; 20] = ["walks", "walk", "strolls", "wanders", "arrives", "enters", "comes", "goes", "runs", "hurries", "rushes", "jogs", "approaches", "steps", "passes", "returns", "crosses", "walking", "running", "marches"];
 const UP: [&str; 9] = ["climbs", "climb", "jumps", "hops", "leaps", "stands", "balances", "mounts", "gets"];
 const SIT: [&str; 7] = ["sits", "sit", "sitting", "seated", "rests", "relaxes", "settles"];
 const RIDE: [&str; 6] = ["rides", "ride", "riding", "cycles", "pedals", "cycling"];
 
+const ACTS: [(&str, &str); 22] = [("dives", "dive"), ("dive", "dive"), ("lunges", "dive"), ("plunges", "dive"), ("falls", "fall"), ("slips", "fall"), ("tumbles", "fall"), ("topples", "fall"), ("trips", "fall"), ("collapses", "fall"), ("lies", "lie"), ("lie", "lie"), ("lying", "lie"), ("kneels", "kneel"), ("kneel", "kneel"), ("kneeling", "kneel"), ("crouches", "kneel"), ("squats", "kneel"), ("ducks", "kneel"), ("hangs", "hang"), ("hang", "hang"), ("dangles", "hang")];
+const CATCH: [&str; 4] = ["catches", "catch", "grabs", "saves"];
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Deed {
+    Act(&'static str),
     Go,
     Up,
     Sit,
@@ -32,6 +36,7 @@ struct Beat {
     to: Option<String>,
     at: f64,
     still: bool,
+    caught: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -101,6 +106,22 @@ fn words(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
+pub fn goes_on(all: &[String]) -> bool {
+    all.iter().find(|w| *w != "then").is_some_and(|w| ACTS.iter().any(|a| a.0 == w && a.1 != "hang"))
+}
+
+pub fn itself(all: &[String], things: &[usize]) -> bool {
+    let Some(v) = all.iter().position(|w| ACTS.iter().any(|a| a.0 == w && a.1 != "hang")) else { return false };
+    all[..v].iter().rposition(|w| matches!(w.as_str(), "he" | "she" | "they") || human(w)).is_some_and(|who| !things.iter().any(|t| (who..v).contains(t)))
+}
+
+fn lands_later(text: &str, id: &str, least: f64) -> Option<String> {
+    let line = text.lines().find(|l| value(l, "id") == Some(id) && l.contains(" lands=\""))?;
+    let was = value(line, "lands")?;
+    let (at, rest) = was.split_once('s')?;
+    (at.parse::<f64>().ok()? < least).then(|| text.replacen(line, &line.replacen(&format!("lands=\"{was}\""), &format!("lands=\"{}s{rest}\"", num(least)), 1), 1))
+}
+
 pub fn human(w: &str) -> bool {
     crate::actor::human(w) || TRADES.contains(&w)
 }
@@ -146,19 +167,23 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)], who: &Who) -> Par
             let verb = c.iter().enumerate().find_map(|(j, w)| {
                 let w = w.as_str();
                 let noun = j > 0 && matches!(c[j - 1].as_str(), "the" | "a" | "an" | "two" | "three" | "four" | "five" | "of" | "its" | "their" | "his" | "her");
-                let deed = if RIDE.contains(&w) { Deed::Ride } else if SIT.contains(&w) { Deed::Sit } else if UP.contains(&w) { Deed::Up } else if GO.contains(&w) { Deed::Go } else { return None };
+                let deed = if RIDE.contains(&w) { Deed::Ride } else if SIT.contains(&w) { Deed::Sit } else if UP.contains(&w) { Deed::Up } else if GO.contains(&w) { Deed::Go } else if let Some(a) = ACTS.iter().find(|a| a.0 == w).filter(|_| !c.get(j + 1).is_some_and(|n| matches!(n.as_str(), "asleep" | "silent" | "in" | "apart" | "behind"))) { Deed::Act(a.1) } else { return None };
                 (!noun).then_some((j, deed))
             });
             let named = (0..c.len()).find(|j| who.named(c, *j));
             let again = c.iter().take(2).any(|w| who.meant(w, ours));
+            let was = on;
             on = named.is_some_and(|j| verb.is_none_or(|v| j < v.0)) || again || on && named.is_none() && verb.is_some_and(|v| v.0 <= 1);
             if let Some(j) = (0..c.len()).rev().find(|j| who.named(c, *j) || human(&c[*j])) {
                 ours = who.named(c, j);
             }
             let met = c.iter().enumerate().filter(|(j, _)| verb.is_none_or(|v| *j > v.0)).find_map(|(_, w)| cast.iter().find(|t| t.1.iter().any(|n| n == w || w.strip_suffix('s') == Some(n))).map(|t| t.0.clone()));
+            let caught = c.iter().any(|w| CATCH.contains(&w.as_str())).then(|| met.clone()).flatten();
+            on |= was && named.is_none() && caught.is_some();
             if on {
                 let seat = |id: &String| cast.iter().any(|t| t.0 == *id && SEATS.contains(&t.1[0].as_str()));
                 match verb {
+                    None if caught.is_some() && part.beats.last().is_some_and(|b| b.deed == Deed::Act("dive") && (b.to.is_none() || b.to == caught)) => { let b = part.beats.last_mut().unwrap(); (b.to, b.caught) = (caught, true) }
                     None => part.left.push(c.join(" ")),
                     Some((j, deed)) => {
                         let to = met.clone().or_else(|| last.clone().filter(|l| c[j..].iter().any(|w| w == "it") || c[j..].iter().any(|w| matches!(w.as_str(), "on" | "off" | "down")) && seat(l)));
@@ -176,10 +201,10 @@ fn read(seen: &str, long: f64, cast: &[(String, Vec<String>)], who: &Who) -> Par
                             d => d,
                         };
                         let at = now.0 + (now.1 - now.0) * k as f64 / clauses.len() as f64;
-                        if deed == Deed::Up && to.is_none() {
+                        if matches!(deed, Deed::Up | Deed::Act("hang")) && to.is_none() {
                             part.left.push(c.join(" "));
                         } else if part.beats.last().is_none_or(|b: &Beat| b.to != to || deed != Deed::Go && b.deed == Deed::Go) {
-                            part.beats.push(Beat { deed, to, at, still: still && deed == Deed::Sit });
+                            part.beats.push(Beat { deed, to, at, still: still && deed == Deed::Sit, caught: false });
                         }
                         if c.iter().any(|w| matches!(w.as_str(), "steps" | "stairs" | "ladder")) && met.is_none() && deed != Deed::Up {
                             part.left.push(c.join(" "));
@@ -382,7 +407,10 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
             let need = 0.4 + (tall / 1.75).sqrt() * (2.9 + 1.5 * i as f64);
             b.to.as_ref().and_then(|id| later(&text, &film, id, need)).and_then(|t| crate::film::read(&t, out).ok().map(|f| (t, f.0))).unwrap_or((text, film))
         }
-        _ => (text, film),
+        _ => match part.beats.iter().find(|b| b.caught).and_then(|b| lands_later(&text, b.to.as_ref()?, (film.scenes[0].dur * 0.3).max(1.8))) {
+            Some(t) => crate::film::read(&t, out).map(|f| (t, f.0)).unwrap_or((text, film)),
+            None => (text, film),
+        },
     };
     let moves = |id: &str| track::find(&film, &format!("#{id}"), 0).and_then(|w| track::life(&film, w).goes.first().copied()).filter(|g| !g.open).map(|g| g.from);
     let others = |but: &str, t: f64| -> Vec<Bounds> { cast.iter().map(|c| &c.0).chain(there.iter().map(|p| &p.id)).filter(|c| *c != but).filter_map(|c| bounds(&film, c, t)).collect() };
@@ -413,7 +441,7 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
     let mut sat: Option<String> = None;
     let mut fixed: Option<[f64; 3]> = None;
     for b in &part.beats {
-        if own && b.to.is_none() && b.deed != Deed::Go {
+        if own && b.to.is_none() && !matches!(b.deed, Deed::Go | Deed::Act(_)) {
             continue;
         }
         let id = b.to.clone().unwrap_or(hero.clone());
@@ -435,11 +463,11 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
             }
             continue;
         }
-        let need = pace * match b.deed { Deed::Sit | Deed::Ride => 2.9, _ => 1.5 };
+        let need = pace * match b.deed { Deed::Sit | Deed::Ride => 2.9, Deed::Act("dive" | "lie" | "kneel") => 2.2, _ => 1.5 };
         let sits = matches!(b.deed, Deed::Sit | Deed::Ride);
-        let gone = moves(&id).filter(|_| sits);
-        let at = if goes.is_empty() && b.at < film.scenes[0].dur * 0.4 { 0.3 } else { b.at.max(busy).max(0.3) };
-        let at = gone.map_or(at, |g| at.min(g - need - 0.1));
+        let gone = moves(&id).filter(|_| sits || b.caught);
+        let at = if goes.is_empty() && (b.at < film.scenes[0].dur * 0.4 && !b.caught || matches!(b.deed, Deed::Act("kneel" | "lie" | "hang"))) { 0.3 } else { b.at.max(busy).max(0.3) };
+        let at = gone.map_or(at, |g| if b.caught { g } else { at.min(g - need - 0.1) });
         if b.deed == Deed::Up {
             let inside = bounds(&film, &id, at + need).is_none_or(|a| {
                 let mid = [(a.0[0] + a.1[0]) / 2.0, (a.0[2] + a.1[2]) / 2.0];
@@ -469,9 +497,25 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
             continue;
         }
         if goes.is_empty() {
-            goes.push(place(dry(&id, start(&id))));
+            let sides = bounds(&film, &id, at).filter(|_| b.caught).map(|v| [v.1[0] + tall * 0.9, v.0[0] - tall * 0.9].map(|x| dry(&id, [x, 0.0, (v.0[2] + v.1[2]) / 2.0 + tall * 0.15])));
+            let near = others(&id, 0.0);
+            goes.push(place(sides.map_or_else(|| dry(&id, start(&id)), |[p, q]| if room(&near, q, q) > room(&near, p, p).min(tall * 0.25) { q } else { p })));
         }
+        let stood = goes.last().and_then(|g| point(g)).map(|p| p.0);
         let to = match b.deed {
+            Deed::Act(a) => {
+                let side = stood.map_or(1.0, |p| if p[0] > (box_.0[0] + box_.1[0]) / 2.0 { -1.0 } else { 1.0 });
+                let here = stood.unwrap_or_else(|| dry(&id, beside(&id, at, -side)));
+                let bed = b.to.as_ref().and_then(|t| cast.iter().find(|c| c.0 == *t)).is_some_and(|c| matches!(c.1[0].as_str(), "bed" | "sofa" | "bench" | "mattress"));
+                match a {
+                    "dive" if b.caught => format!("catch #{id}"),
+                    "dive" | "hang" | "kneel" if b.to.is_some() => format!("{a} #{id}"),
+                    "lie" if bed => format!("lie #{id}"),
+                    "dive" => format!("dive {}", place([here[0] + side * tall * 1.5, here[1], here[2]])),
+                    "fall" => format!("fall {}", place([here[0] - side * tall * 0.4, here[1], here[2]])),
+                    _ => format!("{a} {}", place(here)),
+                }
+            }
             Deed::Go if id == word => spot.as_ref().map_or(String::new(), |p| p.pos.clone()),
             Deed::Go => {
                 let side = if goes[0].split(' ').next().and_then(|x| x.parse::<f64>().ok()).is_some_and(|x| x > bounds(&film, &id, at).map_or(0.0, |b| (b.0[0] + b.1[0]) / 2.0)) { 1.0 } else { -1.0 };
@@ -485,10 +529,16 @@ fn one(text: String, seen: &str, plot: &mut Plot, out: &Path, who: Who, there: &
             Deed::Go if id == word => format!("walks in at {} s", num(at)),
             Deed::Go => format!("walks to #{id} at {} s", num(at)),
             Deed::Up => format!("gets onto #{id} at {} s", num(at)),
+            Deed::Act(a) => format!("{} at {} s", match a { "dive" if b.caught => "catches it", "dive" => "dives", "fall" => "falls", "lie" => "lies down", "kneel" => "kneels", _ => "hangs" }, num(at)),
             _ => format!("sits down on #{id} at {} s", num(at)),
         });
         sat = sits.then_some(id);
         busy = at + need;
+        let up = if b.caught { at + pace * 3.2 } else { f64::MAX };
+        if let Some(p) = stood.filter(|_| up + 1.5 < film.scenes[0].dur) {
+            goes.push(format!("{} {} {} at {}s", num(p[0]), num(p[1]), num(p[2] + tall * 0.3), num(up)));
+            busy = up + need;
+        }
     }
     if goes.is_empty() && spot.is_none() && fixed.is_none() {
         let busy = |id: &String| moves(id).is_some() || text.lines().any(|l| value(l, "id") == Some(id) && l.contains("lands="));

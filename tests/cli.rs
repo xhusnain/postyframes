@@ -24787,3 +24787,49 @@ fn who_asks_for_an_animal_or_gears_gets_the_recipe_the_engine_has() {
     assert!(said.find("<thing name=\"bottle\"").unwrap() < said.find("Ready recipe").unwrap(), "{said}");
     assert!(run(&["things", "3d", "dog"]).1.contains("For one that sits or lies, take an object instead"));
 }
+
+#[test]
+fn a_person_dives_falls_lies_kneels_hangs_and_swings_with_the_whole_body() {
+    let d = temp("whole-body");
+    let f = d.join("f.html");
+    let film = |goes: &str, more: &str| format!(r##"<film width="320" height="180" fps="10"><scene id="main" duration="5s"><world light="day" camera="0 2 8" look="0 1 0" style="position:absolute; inset:0"><mesh id="ground" shape="box" size="30 0.1 30" pos="0 -0.05 0" color="#9fc27a"/><mesh id="bar" shape="cylinder" size="0.08 1 0.08" turn="0 0 90" pos="0 2.4 0" color="#555"/><mesh id="cup" shape="cylinder" size="0.3 0.4 0.3" lands="1.4s" pos="0.6 0.2 1.5" color="#c33"/><mesh id="block" shape="box" size="1 1 1" pos="0 0.5 -3" color="#777"/><mesh id="vase" shape="sphere" size="0.3" pos="1 0.15 0" color="#2f6fed"/><mesh id="bolt" shape="sphere" size="0.1" pos="0 5 0" color="#222"/><person id="ana" goes="{goes}" {more}/></world></scene></film>"##);
+    for (goes, asks) in [
+        ("-2 0 0, dive #vase at 1s", vec![("ana-right-arm", "vase"), ("ana-left-arm", "vase"), ("ana-body", "ground")]),
+        ("-1.5 0 1.5, catch #cup at 0.4s, -2 0 0 at 2.6s", vec![("ana-right-arm", "cup"), ("ana-left-arm", "cup")]),
+        ("-2 0 0, kneel #block at 0.4s", vec![("ana-right-arm", "block"), ("ana-left-arm", "block"), ("ana-right-leg", "ground")]),
+        ("0 2 0, fall 1 0 0 at 1s", vec![("ana-body", "ground"), ("ana-right-arm", "ground")]),
+        ("0 0 0, lie 0 0 0 at 1s", vec![("ana-body", "ground"), ("ana-left-leg", "ground")]),
+        ("0 0 0, kneel 0 0 0 at 1s", vec![("ana-right-leg", "ground"), ("ana-left-leg", "ground")]),
+        ("0 0 0, hang #bar at 1s", vec![("ana-right-arm", "bar"), ("ana-left-arm", "bar")]),
+        ("1.5 3 0, swing #bolt at 1s", vec![("rope", "ana-body")]),
+    ] {
+        let rope = if goes.contains("swing") { r##"<mesh id="rope" shape="strand" path="#bolt, #ana-body 0 0 0.12" size="0.05"/>"## } else { "" };
+        let asks: String = asks.iter().map(|(a, b)| format!("<expect what=\"#{a}\" touches=\"#{b}\" at=\"3.5s\"/>")).collect();
+        std::fs::write(&f, film(goes, "").replace("</world>", &format!("{rope}</world>{asks}"))).unwrap();
+        let (code, said) = run(&["check", f.to_str().unwrap()]);
+        let n = asks.matches("<expect").count();
+        assert!(said.contains(": 0 errors") && said.contains(&format!("Promises: {n} of {n} kept")) && !said.contains("out-of-reach"), "{goes}\n{said}");
+    }
+    std::fs::write(&f, film("-6 0 0, catch #cup at 1s", "")).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("nobody can catch #cup") && said.contains("or earlier"), "{said}");
+    std::fs::write(&f, film("0 0 0, dive #vase at 1s", r#"lean="10 0 0""#)).unwrap();
+    let (code, said) = run(&["check", f.to_str().unwrap()]);
+    assert!(code != 0 && said.contains("Take lean away"), "{said}");
+}
+
+#[test]
+fn a_draft_lets_a_person_dive_for_a_thing_and_fall() {
+    let draft = |words: &str| {
+        let d = temp("draft-acts");
+        let (brief, film) = (d.join("b.txt"), d.join("f.html"));
+        std::fs::write(&brief, words).unwrap();
+        let (code, said) = run(&["start", brief.to_str().unwrap(), "-o", film.to_str().unwrap()]);
+        assert_eq!(code, 0, "{said}");
+        std::fs::read_to_string(&film).unwrap()
+    };
+    let caught = draft("A 3D film, 8 seconds, 16:9. A mover stands beside a sofa. A vase falls from the sofa. The mover dives and catches the vase. Text: Nothing breaks.");
+    assert!(caught.contains("catch #vase at "), "{caught}");
+    let fell = draft("A 3D film, 8 seconds, 16:9. A chair stands in a room. A man walks to the chair, then he slips and falls. Text: Take care.");
+    assert!(fell.contains(", fall "), "{fell}");
+}

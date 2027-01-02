@@ -428,6 +428,7 @@ struct Stage<'a> {
     edge: Option<(usize, bool)>,
     absent: Vec<String>,
     strange: Vec<String>,
+    somebody: bool,
     on: Vec<(String, String)>,
     course: Option<(f64, bool)>,
 }
@@ -1321,6 +1322,11 @@ impl Stage<'_> {
             self.strange.push(clause.trim().to_string());
             return None;
         }
+        let falls = crate::walkon::itself(&all, &met.iter().map(|m| m.0).collect::<Vec<_>>()) || subject.is_none() && self.somebody && crate::walkon::goes_on(&all);
+        self.somebody = falls || subject.is_none() && all.iter().any(|w| matches!(w.as_str(), "he" | "she") || crate::walkon::human(w));
+        if falls {
+            return None;
+        }
         let given = all.iter().position(|w| ["drops", "drop", "puts", "places"].contains(&w.as_str())).filter(|v| *v > 0 && (["he", "she", "they"].contains(&all[v - 1].as_str()) || crate::walkon::human(&one(&all[v - 1]))));
         let handed = given.and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
         let goal = all.iter().position(|w| w == "into").and_then(|v| met.iter().find(|m| m.0 > v)).map(|m| m.1);
@@ -1962,7 +1968,7 @@ pub fn build(ask: &Ask) -> Made {
     } else {
         Hour::Bright
     };
-    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], strange: vec![], on: vec![], course: heads };
+    let mut s = Stage { ready, ask, cast: vec![], lets: vec![], props: String::new(), moods: String::new(), place, hour, hero: 0, legs: vec![], start: [0.0; 2], did: vec![], dusk: None, acts: vec![], plot: Default::default(), starts: vec![], fell: vec![], edge: None, absent: vec![], somebody: false, strange: vec![], on: vec![], course: heads };
     s.cast_all(&sentences, chess);
     if sees(&["stem", "leaf"]) && sees(&["grow"]) {
         if let Some(i) = s.cast.iter().position(|a| a.kind == "pot" && !a.extra) {

@@ -32,6 +32,7 @@ mod melting;
 mod loft;
 mod strand;
 mod trek;
+mod acts;
 mod sight;
 pub use sight::Sight;
 pub use land::Field;
@@ -3672,7 +3673,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
         crate::film::hash(text.as_bytes())
     });
     made.settle_rides();
-    made.treks(long)?;
+    made.treks(long, true)?;
     made.ties(long)?;
     made.strides(long)?;
     made.takes(long)?;
@@ -3681,7 +3682,7 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
     crate::memo::beside(dir, || fall::settle(&mut made, e.value().attr("gravity"), long, &kinds))?;
     let pull = crate::physics::pull(e.value().attr("gravity").map(Into::into)).ok().filter(|g| *g > 0.1).unwrap_or(9.81);
     made.flows(long, pull)?;
-    made.treks(long)?;
+    made.treks(long, false)?;
     made.ties(long)?;
     made.looks(long)?;
     made.slides()?;
