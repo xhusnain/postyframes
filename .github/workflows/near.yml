@@ -1,48 +1,16 @@
 name: near
-run-name: near ${{ (github.event_name == 'schedule' || inputs.warm == 'yes') && 'cache' || inputs.tests || 'check' }} on ${{ github.ref_name }}
+run-name: stopwatch slow
 on:
-  schedule:
-    - cron: "20 3 * * *"
   workflow_dispatch:
     inputs:
       tests:
-        description: "Parts of test names, separated by spaces. Empty: only the type check"
         default: ""
-      film:
-        description: "A film in the repository to check and draw, for example examples/kite.html"
-        default: ""
-      browser:
-        description: "yes: also build the version for the browser"
-        default: "no"
-      warm:
-        description: "yes: only build the libraries and keep them for later runs"
-        default: "no"
-      os:
-        description: "The system to run on"
-        type: choice
-        options: [ubuntu-latest, windows-latest, macos-latest]
-        default: ubuntu-latest
 permissions:
   contents: read
-concurrency:
-  group: near-${{ github.event_name }}-${{ github.ref }}-${{ inputs.os }}
-  cancel-in-progress: true
 jobs:
   near:
-    if: github.event_name != 'schedule' || github.repository == 'xhusnain/postyframes'
-    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
-    env:
-      CARGO_PROFILE_RELEASE_LTO: "false"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-      CARGO_INCREMENTAL: "0"
-      PYTHONUTF8: "1"
-      TESTS: ${{ inputs.tests }}
-      FILM: ${{ inputs.film }}
-      WARM: ${{ (github.event_name == 'schedule' || inputs.warm == 'yes') && 'yes' || 'no' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -52,63 +20,52 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      - name: Get the built libraries
-        id: libraries
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
             ~/.cargo/registry
             target
-          key: built-libraries-${{ runner.os != 'Linux' && format('{0}-', runner.os) || '' }}${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
+          key: built-libraries-${{ hashFiles('Cargo.lock') }}-${{ steps.rust.outputs.version }}
           restore-keys: |
-            built-libraries-${{ runner.os != 'Linux' && format('{0}-', runner.os) || '' }}${{ hashFiles('Cargo.lock') }}-
-            built-libraries-${{ runner.os != 'Linux' && format('{0}-', runner.os) || '' }}
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-      - if: runner.os == 'macOS'
-        run: brew install ffmpeg
-      - if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
-      - name: Build the libraries
-        if: env.WARM == 'yes' && steps.libraries.outputs.cache-hit != 'true'
-        run: cargo check --release --locked --tests && cargo test --release --locked --no-run
-      - name: Check the types
-        if: env.WARM != 'yes' && inputs.tests == ''
-        run: cargo check --release --locked --tests
-      - if: inputs.browser == 'yes'
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked --lib --target wasm32-unknown-unknown
-      - name: Run the tests that are asked for
-        id: tests
-        if: env.WARM != 'yes' && inputs.tests != ''
-        shell: bash
-        run: |
-          read -ra names <<< "$TESTS"
-          python3 -B tools/near_test.py
-          python3 -B tools/race_test.py
-          python3 -B tools/spread_test.py
-          python3 -B tools/near.py "${names[@]}"
-      - if: inputs.film != ''
-        run: |
-          set +o pipefail
-          cargo build --release --locked --bin postyframes
+            built-libraries-${{ hashFiles('Cargo.lock') }}-
+            built-libraries-
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
+          python3 measure/patch.py .
+          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
+          mkdir -p bin && cp target/release/postyframes bin/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: binary
+          path: bin
+          retention-days: 1
+  time:
+    needs: near
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        brief: [0-van-clock, 1-hammer-shoe, 2-hammer-guitar, 3-ring, 4-balloon, 5-bed, 6-flower, 7-plant]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: binary
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1
+          chmod +x postyframes
           mkdir -p seen
-          target/release/postyframes check "$FILM" | tee seen/check.txt
-          target/release/postyframes sheet "$FILM" -o seen/sheet.png
-      - if: inputs.film != ''
+          z=$(date +%s)
+          timeout 900 ./postyframes start measure/b/${{ matrix.brief }}.md -o /tmp/f.html > seen/out.txt 2> seen/err.txt || true
+          echo "$(( $(date +%s) - z )) s" > seen/secs.txt
+          grep -E '^(T|R) ' seen/err.txt | grep -vE '^T (world:spots|draw:shot) ' > seen/steps.txt
+          rm seen/err.txt
+      - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: seen
+          name: seen-${{ matrix.brief }}
           path: seen
-          retention-days: 5
-      - name: Leave out what belongs to one branch
-        id: tidy
-        if: "!cancelled() && ((env.WARM == 'yes' && success() && steps.libraries.outputs.cache-hit != 'true') || (steps.tests.outputs.built == 'yes' && steps.libraries.outputs.cache-matched-key == ''))"
-        run: cargo clean --release --locked -p postyframes && du -sh target
-      - name: Keep the built libraries
-        if: "!cancelled() && steps.tidy.outcome == 'success'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: ${{ steps.libraries.outputs.cache-primary-key }}
+          retention-days: 2
