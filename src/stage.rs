@@ -2246,7 +2246,9 @@ pub fn build(ask: &Ask) -> Made {
     let beside = s.on.iter().find(|p| p.0 != me && p.1 != me).map(|p| p.1.clone()).filter(|to| !tall && !first_on.split(' ').any(|w| w == to));
     let first_on = beside.map_or(first_on.clone(), |to| format!("{first_on} {to}"));
     let waits = empty || s.cast[hero].fall.as_ref().is_some_and(|f| f.1 > 0.9);
-    let there: Vec<usize> = stays.iter().copied().filter(|i| *i != hero && s.cast[*i].fall.is_none() && s.cast[*i].from.is_none()).take(3).collect();
+    let mut near: Vec<usize> = stays.iter().copied().filter(|i| *i != hero).collect();
+    near.sort_by(|a, b| s.cast[*a].at[0].abs().total_cmp(&s.cast[*b].at[0].abs()));
+    let there: Vec<usize> = near.iter().copied().filter(|i| s.cast[*i].fall.is_none() && s.cast[*i].from.is_none()).take(2).collect();
     let first_on = if waits && opening.is_none() && first_on == me && !there.is_empty() { ids(&[vec![hero], there.clone()].concat()) } else { first_on };
     let kind = if tall && boxed_in && opening.is_some() { "orbit" } else { kind };
     let soon = (pair.is_some() && !ride && kind == "approach" && !boxed_in).then_some(1.3);
@@ -2258,7 +2260,7 @@ pub fn build(ask: &Ask) -> Made {
         let far = s.cast.iter().find(|a| what.contains(a.id.as_str()) && a.id != s.cast[hero].id || sentences[*j].to_lowercase().contains(a.id.as_str()) && a.kind == "planet").map(|a| a.id.clone());
         let far = far.map(|f| (f, "approach"));
         let who: Vec<usize> = (0..s.cast.len()).filter(|i| *i == hero || s.cast[*i].kind == "frame" || heroes.len() > 1 && s.cast[*i].kind == "cup" && heroes.contains(i)).collect();
-        let who = if empty && who == [hero] { [who, stays.iter().copied().filter(|i| *i != hero).take(4).collect()].concat() } else { who };
+        let who = if empty && who == [hero] { [who, near.iter().copied().take(3).collect()].concat() } else { who };
         let (on, c) = far.unwrap_or((ids(&who), if c == "follow" { "approach" } else { c }));
         mids.push((*t, on, c, h, if place == Place::Terrace { -14.0 } else { 26.0 }));
     }
