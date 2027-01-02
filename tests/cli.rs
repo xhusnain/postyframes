@@ -24693,3 +24693,81 @@ fn slices_of_bread_come_from_one_loaf_that_every_shot_holds() {
     assert!(film.contains("id=\"toaster-place\"") && film.split("id=\"toaster-place\"").nth(1).unwrap().split("/>").next().unwrap().contains("opacity=\"0.35\""), "a missing thing is in the picture\n{film}");
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn survey_of_five() {
+    let d = temp("counters");
+    let all = std::sync::Mutex::new(String::new());
+    let briefs: Vec<&str> = vec![r####"# One 3D film
+
+## 1. Morning Crumb
+- **Shape:** Landscape (1920x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Warm bread" / "Morning Crumb"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A toaster stands on a kitchen table between a red mug and a jar of jam. Two slices of bread pop up out of the toaster. When the slices pop up, a cat behind the table lifts its head. The camera slowly moves closer to the toaster.
+"####, r####"# One 3D film
+
+## 1. Pedal Club
+- **Shape:** Portrait (1080x1920). **Length:** 10 seconds.
+- **On-screen words, in order:** "Ride with us" / "Pedal Club"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A woman rides a green bicycle past a row of three trees. A cafe table with two chairs stands in front of the middle tree. A man sits on one chair and waves as she passes. Low camera, fixed.
+"####, r####"# One 3D film
+
+## 1. Summit Pals
+- **Shape:** Portrait (1080x1920). **Length:** 13 seconds.
+- **On-screen words, in order:** "Go higher" / "Summit Pals"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** Two hikers climb a hill toward a flag. The first hiker reaches the top and holds the flag, and the second waves from halfway up. A wooden cabin stands at the foot of the hill and a mountain rises behind it. The camera rises slowly from the bottom to the top.
+"####, r####"# One 3D film
+
+## 1. Tick and Tock
+- **Shape:** Square (1080x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Open every day" / "Tick and Tock"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A shop counter has a cash register on it and a glass jar of sweets next to the register. A boy stands in front of the counter and a shopkeeper stands behind it. When the boy puts a coin on the counter, the drawer of the register slides open. Close view, camera still.
+"####, r####"# One 3D film
+
+## 1. Corner Bean
+- **Shape:** Square (1080x1080). **Length:** 10 seconds.
+- **On-screen words, in order:** "Fresh at seven" / "Corner Bean"
+- **Mood:** Warm
+- **Colours:** red (#e4572e), cream (#fff4e0), dark blue (#1d2a44)
+- **What is seen and moves:** A cafe counter has a coffee grinder on it and a tip jar next to the grinder. A woman stands behind the counter and a man stands in front of it. Close view, camera still.
+"####];
+    std::thread::scope(|s| {
+        for k in 0..2 {
+            let (d, briefs, all) = (&d, &briefs, &all);
+            s.spawn(move || {
+                for (i, b) in briefs.iter().enumerate().filter(|(i, _)| i % 2 == k) {
+                    let (bf, f) = (d.join(format!("b{i}.md")), d.join(format!("f{i}.html")));
+                    std::fs::write(&bf, b).unwrap();
+                    let (_, said) = run(&["start", bf.to_str().unwrap(), "-o", f.to_str().unwrap()]);
+                    let film = std::fs::read_to_string(&f).unwrap_or_default();
+                    let mut out = String::new();
+                    for l in film.lines().filter(|l| ["<set ", "<thing ", "<shot ", "<person ", "<let ", "<group id"].iter().any(|t| l.trim_start().starts_with(t))) {
+                        out += &format!("SURVEY {:02} {}\n", i + 1, l.trim().chars().take(230).collect::<String>());
+                    }
+                    if film.is_empty() { out += &format!("SURVEY {:02} NOTHING {said}\n", i + 1); }
+                    for l in film.lines() { out += &format!("FILM{:02}|{l}\n", i + 1); }
+                    for l in run(&["check", f.to_str().unwrap()]).1.lines().filter(|l| l.contains("3d") || l.contains("contrast") || l.contains("read") || l.contains("error") || l.contains("warn") || l.contains("small") || l.contains("cut")) { out += &format!("SURVEY {:02} CHECK {}\n", i + 1, l.trim().chars().take(330).collect::<String>()); }
+                    let png = d.join(format!("s{i}.png"));
+                    let _ = run(&["sheet", f.to_str().unwrap(), "-o", png.to_str().unwrap()]);
+                    if let Ok(img) = image::open(&png) {
+                        let small = img.resize(720, 720, image::imageops::FilterType::Triangle).to_rgb8();
+                        let jpg = d.join(format!("s{i}.jpg"));
+                        image::codecs::jpeg::JpegEncoder::new_with_quality(std::fs::File::create(&jpg).unwrap(), 70).encode_image(&small).unwrap();
+                        let hex: String = std::fs::read(&jpg).unwrap().iter().map(|b| format!("{b:02x}")).collect();
+                        for c in hex.as_bytes().chunks(6000) { out += &format!("PICT{:02}|{}\n", i + 1, std::str::from_utf8(c).unwrap()); }
+                    }
+                    all.lock().unwrap().push_str(&out);
+                }
+            });
+        }
+    });
+    panic!("printed on purpose\n{}", all.into_inner().unwrap());
+}
