@@ -24145,6 +24145,32 @@ h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 40px; colo
 }
 
 #[test]
+fn a_hyperframes_style_that_is_dropped_leaves_no_half_of_it_and_no_broken_script() {
+    let d = temp("hyperframes-dropped");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+#t {
+  font-family: sans-serif;
+  font-feature-settings: "tnum", "ss01";
+  color: #ffffff; font-size: 40px;
+}
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="t">Before</div></div>
+<script>
+const narrow = { width: "0ch" };
+document.getElementById("t").style.width = narrow.width;
+document.getElementById("t").style.width = "300px";
+document.getElementById("t").textContent = "It ran";
+</script></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(!text.contains("can't be used") && !text.contains("Unexpected token"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
+    assert!(facts.contains("It ran"), "{text}\n{facts}");
+}
+
+#[test]
 fn a_radial_gradient_on_a_canvas_may_start_off_the_centre() {
     let d = temp("canvas-off-centre");
     let f = d.join("f.html");

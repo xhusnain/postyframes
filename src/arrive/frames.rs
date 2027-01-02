@@ -178,9 +178,18 @@ pub(super) fn without(film: &str, line: usize, name: &str) -> Option<String> {
             continue;
         }
         let mut depth = 0;
+        let attribute = !out[..k].rsplit('<').next().unwrap_or("").contains('>');
+        let mut quote = None;
         let end = out[k..].char_indices().find(|(_, c)| {
+            if let Some(q) = quote {
+                quote = quote.filter(|_| *c != q);
+                return false;
+            }
+            if *c == '\'' || *c == '"' && !attribute {
+                quote = Some(*c);
+            }
             depth += i32::from(*c == '(') - i32::from(*c == ')');
-            depth == 0 && matches!(c, ';' | '}' | '"')
+            depth == 0 && matches!(c, ';' | '}') || depth == 0 && *c == '"' && attribute
         });
         let end = end.map_or(out.len(), |(i, c)| k + i + usize::from(c == ';'));
         let lines = "\n".repeat(out[k..end].matches('\n').count());
@@ -254,6 +263,16 @@ pub(super) fn dropped(film: &str, place: &str, said: &str, name: &str) -> Option
     if at.is_empty() {
         at = (1..=lines.len()).filter(|n| lines[n - 1].contains(name)).collect();
     }
+    let mut inside = false;
+    let code: Vec<bool> = lines
+        .iter()
+        .map(|l| {
+            let script = inside || l.contains("<script");
+            inside = script && !l.contains("</script>");
+            script && !l.starts_with("[\"")
+        })
+        .collect();
+    at.retain(|n| !code.get(n - 1).copied().unwrap_or(false));
     let mut out: Option<String> = None;
     let webkit = format!("-webkit-{name}");
     for n in at {
