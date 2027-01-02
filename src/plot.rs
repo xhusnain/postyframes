@@ -571,6 +571,7 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
         let mut lowered = vec![];
         for (n, told) in wrong {
             let line = text.lines().nth(n.wrapping_sub(1)).unwrap_or("").to_string();
+            lowered.push(line.clone());
             text = match lower(&line, told) {
                 Some(l) if l != line => {
                     lowered.push(l.clone());
@@ -596,6 +597,16 @@ pub fn renew(text: String, out: &Path) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_promise_written_twice_is_mended_twice() {
+        let broken = "<expect what=\"#box\" at=\"1s\" fills=\"60%\"/>\n".repeat(2);
+        let text = format!("<film width=\"400\" height=\"400\">\n<scene duration=\"2s\">\n<div id=\"box\" style=\"position:absolute; left:0px; top:0px; width:200px; height:200px; background:#f00\"></div>\n{broken}</scene>\n</film>\n");
+        let (mended, _) = renew(text, Path::new(""));
+        let (film, _) = film::read(&mended, Path::new("")).unwrap();
+        assert!(expect::answers(&film).1.is_empty(), "{mended}");
+        assert_eq!(mended.matches("fills=\"22%\"").count(), 2, "{mended}");
+    }
 
     #[test]
     fn every_broken_promise_is_mended_however_many_there_are() {
