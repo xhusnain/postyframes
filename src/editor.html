@@ -159,6 +159,7 @@
     r.style.width = `${Math.max(box[2] * k, 4) + 6}px`; r.style.height = `${Math.max(box[3] * k, 4) + 6}px`
     $('grip').hidden = !pick || pick.loose || pick.kind === 'scene' || pick.kind === '3D'
   }
+  const calm = () => { if ($('said').className === 'bad') say('') }
   const spots = async more => fetch(`/at?t=${t.toFixed(3)}${more}`).then(r => r.json()).catch(() => [])
   const find = async () => {
     if (!pick || pick.tag == null && !pick.key || pick.kind === 'scene') { box = null; key = null; return ring() }
@@ -216,6 +217,7 @@
     await under(x, y, mine)
   }
   const under = async (x, y, mine) => {
+    calm()
     const n = ++asked, found = (await spots(`&x=${x.toFixed(1)}&y=${y.toFixed(1)}`))
     if (n !== asked) return
     const near = spot && stack.length > 1 && Math.hypot(spot.x - x, spot.y - y) < 12
@@ -235,8 +237,9 @@
     if (pick?.tag == null || pick.loose || pick.kind === '3D') { if (!hold.told) say(pick?.kind === '3D' ? 'A 3D picture can’t be moved by hand. Write a note on the right, your agent can' : 'This part is made by a rule in the film, so it can’t be moved by hand. Write a note on the right, your agent can', true); hold.told = true; return }
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
     const cx = hold.box[0] + hold.box[2] / 2 + dx, cy = hold.box[1] + hold.box[3] / 2 + dy
-    if (!e.altKey && Math.abs(cx - info.width / 2) < 6 * hold.k) dx -= cx - info.width / 2
-    if (!e.altKey && Math.abs(cy - info.height / 2) < 6 * hold.k) dy -= cy - info.height / 2
+    const near = 6 * hold.k, still = v => !e.altKey && Math.abs(v) < near
+    if (still(dx) && Math.abs(dy) > near) dx = 0; else if (still(cx - info.width / 2)) dx -= cx - info.width / 2
+    if (still(dy) && Math.abs(dx) > near) dy = 0; else if (still(cy - info.height / 2)) dy -= cy - info.height / 2
     hold.moved = true; hold.d = [dx, dy]; dragged(dx, dy, 1)
   }
   $('picture').onpointerup = async () => {
@@ -320,7 +323,7 @@
     b.onpointerup = async () => {
       const h = g; g = null
       if (!h) return
-      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { choose(i, true); return }
+      if (!h.moved || h.part === 'none' || Math.abs(h.d) < 0.004) { calm(); choose(i, true); return }
       pick = i
       const zero = i.scene != null ? map.scenes[i.scene].from : 0
       if (i.kind === 'scene') {
@@ -374,7 +377,7 @@
       if (map.values.length) { const s = el('section'); s.append(el('h2', '', 'What this film says')); map.values.forEach((v, n) => s.append(field(v.name.replace(/_/g, ' '), /^#[0-9a-f]{6}$/i.test(v.value) ? typed('color', v.value, to => send({ do: 'value', name: v.name, to })) : typed('text', v.value, to => send({ do: 'value', name: v.name, to }), { id: `v-${n}` })))); out.push(s) }
     } else {
       const i = pick, zero = i.scene != null ? map.scenes[i.scene]?.from ?? 0 : 0
-      if (i.value) top.append(el('h2', '', i.name), el('p', 'hint', 'Words'), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to: to.replace(/\s*\n\s*/g, ' ') }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done'))
+      if (i.value) top.append(el('h2', '', i.name), field('Words', typed('area', i.words, to => send({ do: 'value', name: i.value, to: to.replace(/\s*\n\s*/g, ' ') }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done'))
       else top.append(el('h2', '', i.name), el('p', 'hint', i.loose ? 'This part is made by a rule in the film, so it can’t be changed by hand. Write a note, your agent can.' : `${{ words: 'Words', picture: 'Picture', video: 'Video', drawing: 'Drawing', box: 'Box', scene: 'Scene', music: 'Music or sound file', sound: 'Sound', voice: 'Voice' }[i.kind] || i.kind}, ${i.line}`))
       if (i.tag != null && !i.loose) {
         if (i.words != null && !i.value) top.append(field('Words', typed('area', i.words, to => send({ do: 'words', tag: i.tag, to }), { id: 'words' }), 'tall'), el('p', 'hint', 'Enter when done, Shift+Enter for a new line'))
