@@ -262,8 +262,8 @@ static float3 tinted(const device Thing &th, float3 p, float3 n, float blur) {
         }
         case 20: {
             float k = fine(b, 76.0f);
-            float fold = k > 0.0f ? (cracks(q) - 0.86f) * k : 0.0f;
-            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.1f + fold * 0.34f + crease(q, b) * 0.05f);
+            float fold = k > 0.0f ? (cracks(q) - 0.74f) * k : 0.0f;
+            return float3(0.97f + cloud(q * 2.0f, 3, b * 2.0f) * 0.1f + fold * 0.5f + crease(q, b) * 0.05f);
         }
         case 10: {
             float h = 0.51f + (stitch(q, n) - 0.51f) * fine(b, 36.0f);
@@ -339,7 +339,7 @@ static float high(const device Thing &th, float3 p, float3 n, float blur) {
         case 7: return hair(float3(q.x * 38.0f, q.y * 8.0f, q.z * 38.0f), b, 38.0f) * 0.012f;
         case 20: {
             float k = fine(b, 140.0f);
-            return (k > 0.0f ? cracks(q) * k * 0.0044f : 0.0f) + crease(q, b) * 0.0032f;
+            return (k > 0.0f ? cracks(q) * k * 0.0066f : 0.0f) + crease(q, b) * 0.0032f;
         }
         case 19: {
             float2 u = abs(n.y) > 0.7f ? q.xz : float2(q.x + q.z, q.y);

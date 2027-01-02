@@ -339,8 +339,8 @@ fn tinted(who: u32, p: vec3f, n: vec3f, blur: f32) -> vec3f {
         case 20u: {
             let k = fine(b, 76.0);
             var fold = 0.0;
-            if (k > 0.0) { fold = (cracks(q) - 0.86) * k; }
-            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.1 + fold * 0.34 + crease(q, b) * 0.05);
+            if (k > 0.0) { fold = (cracks(q) - 0.74) * k; }
+            return vec3f(0.97 + cloud(q * 2.0, 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, b) * 0.05);
         }
         case 10u: {
             let h = 0.51 + (stitch(q, n) - 0.51) * fine(b, 36.0);
@@ -430,7 +430,7 @@ fn high(who: u32, p: vec3f, n: vec3f, blur: f32) -> f32 {
         case 20u: {
             let k = fine(b, 140.0);
             var fold = 0.0;
-            if (k > 0.0) { fold = cracks(q) * k * 0.0044; }
+            if (k > 0.0) { fold = cracks(q) * k * 0.0066; }
             return fold + crease(q, b) * 0.0032;
         }
         case 19u: {

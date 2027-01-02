@@ -406,8 +406,8 @@ fn tint<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>) -> V<S> {
         }
         Skin::Worn => {
             let k = fine(76.0);
-            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (cracks(s, q) - 0.86) * k };
-            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.1 + fold * 0.34 + crease(s, q, fine(18.0), &mut None) * 0.05; 3]
+            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { (cracks(s, q) - 0.74) * k };
+            [0.97 + fog(times(q, [2.0; 3]), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(s, q, fine(18.0), &mut None) * 0.05; 3]
         }
         Skin::Turned => {
             let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -575,7 +575,7 @@ fn high<S: Simd>(s: S, sf: &Surface, p: V<S>, n: V<S>, blur: F<S>, held: &mut Cu
         Skin::Velvet => hair(times(q, [70.0; 3]), 70.0, 0.0006),
         Skin::Worn => {
             let k = fine(140.0);
-            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0044 };
+            let fold = if k.simd_le(0.0).all_true() { all(s, 0.0) } else { cracks(s, q) * k * 0.0066 };
             fold + crease(s, q, fine(18.0), &mut held[0]) * 0.0032
         }
         Skin::Leather => {

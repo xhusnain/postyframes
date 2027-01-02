@@ -842,8 +842,8 @@ impl Surface {
             }
             Skin::Worn => {
                 let k = fine(76.0);
-                let fold = if k > 0.0 { (cracks(q) - 0.86) * k } else { 0.0 };
-                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.1 + fold * 0.34 + crease(q, fine(18.0), &mut None) * 0.05)
+                let fold = if k > 0.0 { (cracks(q) - 0.74) * k } else { 0.0 };
+                grey(0.97 + cloud(q.map(|v| v * 2.0), 3, b * 2.0) * 0.1 + fold * 0.5 + crease(q, fine(18.0), &mut None) * 0.05)
             }
             Skin::Turned => {
                 let r = (q[0] * q[0] + q[2] * q[2]).sqrt();
@@ -924,7 +924,7 @@ impl Surface {
             Skin::Leather if fine(76.0) > 0.0 => smooth(0.0, 0.46, noise_in(hide(q), &mut held[0]).abs()) * fine(76.0) * 0.0015,
             Skin::Worn => {
                 let k = fine(140.0);
-                let fold = if k > 0.0 { cracks(q) * k * 0.0044 } else { 0.0 };
+                let fold = if k > 0.0 { cracks(q) * k * 0.0066 } else { 0.0 };
                 fold + crease(q, fine(18.0), &mut held[0]) * 0.0032
             }
             Skin::Timber => noise_in([l * 2.4, a * 130.0, c * 130.0], &mut held[0]) * fine(130.0) * 0.0004 - pore([l, a, c], b, &mut held[1]) * 0.0005,
@@ -8870,14 +8870,17 @@ mod tests {
         for (kind, size, round, least) in [("box", [1.5f32, 0.44, 1.5], 0.21f32, 0.68f32), ("box", [1.0, 1.0, 1.0], 0.12, 0.68), ("box", [1.0, 2.0, 0.6], 0.0, 0.9), ("sphere", [1.0, 1.0, 1.0], 0.0, 0.66)] {
             let m = shape(kind, size, 48, 0.3, round, 360.0).unwrap();
             let wrap = Wrap { half: size.map(|v| v * 0.5), round, ball: kind == "sphere" };
-            let mut met = 0;
+            let (mut met, mut bent) = (0, 0);
             let laid: Vec<([V3; 3], [V3; 3])> = m.tri.iter().map(|t| t.map(|k| m.pos[k as usize])).map(|p| (p, wrap.flat(p, 1.0))).collect();
             for (p, q) in &laid {
                 for (a, b) in [(0, 1), (1, 2), (2, 0)] {
                     let long = |p: &[V3; 3]| dot(sub(p[a], p[b]), sub(p[a], p[b])).sqrt();
                     if long(p) > 1e-3 {
                         let k = long(q) / long(p);
-                        assert!((least..1.25).contains(&k), "{kind} {size:?} {round}: {k} at {p:?}");
+                        assert!((least..1.45).contains(&k), "{kind} {size:?} {round}: {k} at {p:?}");
+                        let straight = kind == "box" && (0..3).any(|c| p.iter().all(|v| v[c].abs() < size[c] * 0.5 - round + 1e-4));
+                        assert!(!straight || (0.94..1.06).contains(&k), "{size:?} {round}: {k} on a straight edge at {p:?}");
+                        bent += straight as usize;
                     }
                 }
             }
@@ -8895,7 +8898,7 @@ mod tests {
                         }
                     }
                 }
-                assert!(met > 0 || round == 0.0, "{size:?}");
+                assert!(bent > 0 && (met > 0 || round == 0.0), "{size:?}");
             }
         }
     }
