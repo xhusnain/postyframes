@@ -284,7 +284,7 @@ pub fn problems(film: &Film) -> Vec<Problem> {
         return out;
     }
     out.extend(braked(film));
-    out.extend(adrift(film));
+    let clock = std::time::Instant::now(); out.extend(adrift(film)); eprintln!("APARTTIME {} ms", clock.elapsed().as_millis());
     let all = read(film);
     let last = film.scenes.len() - 1;
     for l in &all {
