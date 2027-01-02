@@ -10,7 +10,7 @@ permissions:
 jobs:
   near:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -31,41 +31,18 @@ jobs:
             built-libraries-
       - run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1-dev pkg-config
-          python3 measure/patch.py .
-          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
-          mkdir -p bin && cp target/release/postyframes bin/
+          CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=false RUSTFLAGS="-C force-frame-pointers=yes" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked --bin postyframes
+          sudo apt-get install -y linux-tools-common linux-tools-$(uname -r) || sudo apt-get install -y linux-tools-generic
+          sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          P=$(ls /usr/lib/linux-tools*/*/perf /usr/lib/linux-tools/*/perf 2>/dev/null | head -1)
+          mkdir -p seen
+          for n in 0-van-clock 1-hammer-shoe 5-bed; do
+            $P record -e cpu-clock -F 199 -g -o /tmp/$n.data -- target/release/postyframes start measure/b/$n.md -o /tmp/$n.html > /dev/null 2>&1 || true
+            $P report -i /tmp/$n.data --no-children -g none --percent-limit 1.5 2>/dev/null | grep -v '^$' | head -60 > seen/$n.self.txt
+            $P report -i /tmp/$n.data --children -g none --percent-limit 4 2>/dev/null | grep -v '^$' | head -90 > seen/$n.children.txt
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: binary
-          path: bin
-          retention-days: 1
-  time:
-    needs: near
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        brief: [0-van-clock, 1-hammer-shoe, 2-hammer-guitar, 3-ring, 4-balloon, 5-bed, 6-flower, 7-plant]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: binary
-      - run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1
-          chmod +x postyframes
-          mkdir -p seen
-          z=$(date +%s)
-          timeout 900 ./postyframes start measure/b/${{ matrix.brief }}.md -o /tmp/f.html > seen/out.txt 2> seen/err.txt || true
-          echo "$(( $(date +%s) - z )) s" > seen/secs.txt
-          grep -E '^(T|R) ' seen/err.txt | grep -vE '^T (world:spots|draw:shot) ' > seen/steps.txt
-          rm seen/err.txt
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: seen-${{ matrix.brief }}
+          name: seen
           path: seen
           retention-days: 2
