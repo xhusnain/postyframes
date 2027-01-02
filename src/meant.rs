@@ -470,8 +470,8 @@ impl Main {
     }
 
     fn made(&self) -> Option<(String, crate::recipe::Recipe)> {
-        let word = crate::stage::one(self.word.split(' ').next_back()?);
-        let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![word] };
+        let word = self.word.split(' ').next_back()?;
+        let said = if self.id == "main-thing" { BRIEF.with_borrow(|b| b.clone()) } else { vec![word.to_string(), crate::stage::one(word)] };
         crate::recipe::thing(&said).filter(|_| self.own.is_none())
     }
 
@@ -798,6 +798,10 @@ pub struct Beside {
 
 const SMALL: f32 = 0.3;
 
+pub fn within(kind: &str) -> bool {
+    MAIN.with_borrow(|m| m.lacks() && m.made().is_some_and(|(_, r)| r.code.split(" id=\"").skip(1).any(|c| c.split('"').next().is_some_and(|id| id.split('-').any(|w| w == kind)))))
+}
+
 pub fn beside(seen: &str, hero: [f64; 3]) -> Vec<Beside> {
     let all = split(seen);
     let main = MAIN.with_borrow(|m| m.clone());
@@ -809,7 +813,7 @@ pub fn beside(seen: &str, hero: [f64; 3]) -> Vec<Beside> {
             let before = &all[i.saturating_sub(3)..i];
             crate::stage::one(w) == last && before.iter().any(|b| COUNTS.contains(&b.as_str())) && !before.iter().any(|b| ["no", "not", "without", "like", "of"].contains(&b.as_str()))
         });
-        if !counted || !o.here() || main.own.is_some_and(|m| m.0.name == o.name) || split(&main.word).iter().any(|w| w == last) {
+        if !counted || within(last) || !o.here() || main.own.is_some_and(|m| m.0.name == o.name) || split(&main.word).iter().any(|w| w == last) {
             return None;
         }
         let shape = match find(&word.replace(' ', "-")).or_else(|| find(last)) {
