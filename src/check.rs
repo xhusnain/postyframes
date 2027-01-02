@@ -1333,6 +1333,7 @@ pub fn whole(film: &Film, keep: bool) -> Whole {
         }
     }
     out.extend(centred(film, &all));
+    out.extend(crate::close::late(film, &shown).filter(|c| !out.iter().any(|p| p.code == "too-fast" && p.place == c.place)));
     rests.iter().for_each(|(id, t)| {
         if let Some(s) = shown.get_mut(id) {
             s.3 = t[t.len() / 2];
