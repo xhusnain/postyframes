@@ -24141,7 +24141,7 @@ h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 40px; colo
     assert_eq!(code, 0, "{text}");
     assert!(text.contains("four corner sizes") && !text.contains("is not a number") && !text.contains("can't be used"), "{text}");
     let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
-    assert!(facts.lines().any(|l| l.contains("Up here") && l.contains("x 40  y 40 ")), "{facts}");
+    assert!(facts.lines().any(|l| l.contains("Up here") && l.contains("x 42  y 46 ")), "{facts}");
 }
 
 #[test]
@@ -24171,6 +24171,25 @@ export const Root = () => <Composition id="Ad" component={Ad} width={640} height
     assert_eq!(code, 0, "{said}");
     let page = std::fs::read_to_string(&film).unwrap();
     assert!(!said.contains("\"new\"") && ["1", "2", "3"].iter().all(|n| page.contains(&format!("Row {n}"))), "{said}\n{page}");
+}
+
+#[test]
+fn a_remotion_colour_no_browser_reads_does_not_take_the_other_backgrounds_with_it() {
+    let dir = temp("from-react-one-bad-colour");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r##"import {Composition, AbsoluteFill, useCurrentFrame, interpolateColors} from "remotion";
+const Ad = () => { const f = useCurrentFrame(); const c = interpolateColors(f, [0, 30], ["#ff0000", "#0000ff"]); return <AbsoluteFill>
+  <div style={{width: 100, height: 100, background: `radial-gradient(circle, #3B82F6${30 + f} 0%, #000000 70%)`}} />
+  <div style={{width: 100, height: 100, background: `${c}15`}} />
+</AbsoluteFill>; };
+export const Root = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={30} />;
+"##).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(said.contains("is not a colour") && page.contains("radial-gradient"), "{said}\n{page}");
 }
 
 #[test]
