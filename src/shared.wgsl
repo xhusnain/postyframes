@@ -2092,7 +2092,7 @@ fn through(eye: vec3f, way: vec3f) -> Gone {
             break;
         }
         if (turn > 0 && s.busy != 0u) {
-            let t = ahead(o, d, max(h.t * 0.02, s.small * 0.02), h.t, 10);
+            let t = ahead(o, d, max(h.t * 0.02, s.small * 0.02), h.t * 0.996 - s.small * 0.002, 10);
             if (t >= 0.0) {
                 if (depth > 0u) { drink(&gone, inside_of[depth - 1u], t); }
                 o += d * (t * 0.98 - s.tiny);
