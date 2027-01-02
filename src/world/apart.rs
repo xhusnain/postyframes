@@ -188,7 +188,7 @@ impl World {
         out.into_values().collect()
     }
 
-    pub fn apart(&self, long: f64) -> Vec<Apart> {
+    pub fn strewn(&self, long: f64) -> Vec<Apart> {
         if self.things.len() > MANY * 3 {
             return vec![];
         }
@@ -205,9 +205,9 @@ impl World {
                     None => gone.push((x, y, l, seen)),
                 }
             }
-            for l in now.iter().filter(|l| !next.iter().any(|n: &(usize, usize, &Lone, f32)| n.2.who == l.who)) {
-                next.push((i, i, l, l.seen));
-            }
+            let known: Vec<&Vec<usize>> = next.iter().map(|n: &(usize, usize, &Lone, f32)| &n.2.who).collect();
+            let fresh: Vec<&Lone> = now.iter().filter(|l| !known.contains(&&l.who)).collect();
+            next.extend(fresh.into_iter().map(|l| (i, i, l, l.seen)));
             out.extend(gone);
             open = next;
         }
