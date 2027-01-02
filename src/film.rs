@@ -5201,7 +5201,36 @@ pub fn fetch(dir: &Path, src: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn film_text(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|e| if e.kind() == std::io::ErrorKind::InvalidData { crate::sound::no_film(path) } else { format!("can't read {}: {e}", path.display()) })
+    std::fs::read_to_string(path).map_err(|e| {
+        if e.kind() != std::io::ErrorKind::InvalidData {
+            return format!("can't read {}: {e}", path.display());
+        }
+        let data = std::fs::read(path).unwrap_or_default();
+        if utf16(&data) || data.trim_ascii_start().starts_with(b"<") { not_utf8(path, &data) } else { crate::sound::no_film(path) }
+    })
+}
+
+pub fn written(path: impl AsRef<Path>) -> Result<String, String> {
+    let path = path.as_ref();
+    let mut data = std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
+    if data.starts_with(b"\xef\xbb\xbf") {
+        data.drain(..3);
+    }
+    String::from_utf8(data).map_err(|e| not_utf8(path, e.as_bytes()))
+}
+
+fn utf16(data: &[u8]) -> bool {
+    data.starts_with(b"\xff\xfe") || data.starts_with(b"\xfe\xff")
+}
+
+fn not_utf8(path: &Path, data: &[u8]) -> String {
+    let how = if utf16(data) {
+        "is saved as UTF-16, as `>` and Out-File of Windows PowerShell write it".to_string()
+    } else {
+        let good = std::str::from_utf8(data).err().map_or(0, |e| e.valid_up_to());
+        format!("is not saved as UTF-8: line {} holds a letter in another encoding, as Set-Content of Windows PowerShell writes it", data[..good].iter().filter(|b| **b == b'\n').count() + 1)
+    };
+    format!("{} {how}. Save it as UTF-8. In PowerShell: Set-Content -Encoding utf8", path.display())
 }
 
 pub fn source(path: &Path, shape: Option<(u32, u32)>) -> Result<String, String> {

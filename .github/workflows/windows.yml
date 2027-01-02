@@ -37,6 +37,7 @@ jobs:
               $clock = [Diagnostics.Stopwatch]::StartNew()
               try { & $cmd 2>&1 | ForEach-Object { Say "$_" } } catch { Say "thrown: $_"; $global:LASTEXITCODE = 99 }
               $global:code = $LASTEXITCODE
+              $global:LASTEXITCODE = 0
               Say "--- exit $global:code, $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
           }
           function Must($title, [scriptblock]$cmd) {
@@ -85,7 +86,7 @@ jobs:
           Set-Location -LiteralPath $there
           [IO.File]::WriteAllText("$there\film.html", '<film width="640" height="360" fps="30"><scene duration="2s" camera="1.06"><h1>Ready</h1></scene></film>')
           Must 'npx version' { npx -y postyframes version }
-          Must 'npx guide, first lines' { npx -y postyframes guide | Select-Object -First 5 }
+          Must 'npx guide, first lines' { $all = npx -y postyframes guide; $all | Select-Object -First 5 }
           Must 'npx check' { npx -y postyframes check film.html }
           Must 'npx sheet' { npx -y postyframes sheet film.html -o sheet.png }
           Must 'npm install -g, then by name' { npm install -g postyframes; Fresh 'postyframes version; (Get-Command postyframes -All).Source' }
@@ -113,7 +114,7 @@ jobs:
           Run 'render with sound with OpenH264' { postyframes render loud.html -o loud.mp4 }
           Run 'gif without ffmpeg' { postyframes render first.html -o first.gif }
           Text 'voice.html' '<film width="640" height="360" fps="30" voice="af_heart"><scene duration="voice"><voice>Order ahead.</voice><h1>Order ahead</h1></scene></film>'
-          Run 'voice without uv' { postyframes voice voice.html }
+          Run 'hear a voice film without uv' { postyframes hear voice.html }
           Run 'render a voice film without uv' { postyframes render voice.html -o voice.mp4 }
           Run 'remove codec' { postyframes codec remove }
 
@@ -152,8 +153,8 @@ jobs:
           Set-Location -LiteralPath $work
           $env:PF_STORE = "C:\pf test $([char]0x00FC)ber\store"
           Add-Content -Encoding UTF8 $env:GITHUB_ENV "PF_STORE=$env:PF_STORE"
-          Must 'voices' { postyframes voices | Select-Object -First 8 }
-          Must 'music list' { postyframes music calm piano | Select-Object -First 3 }
+          Must 'voices' { $all = postyframes voices; $all | Select-Object -First 8 }
+          Must 'music list' { $all = postyframes music calm piano; $all | Select-Object -First 3 }
           Must 'music get' { postyframes music get compy-jazz }
           $music = (Get-ChildItem -LiteralPath $work -File | Where-Object { $_.Name -like 'compy-jazz*' -and $_.Extension -in '.mp3', '.ogg', '.flac', '.wav', '.m4a' } | Select-Object -First 1).Name
           $clip = "my clip $([char]0x00FC).mp4"
@@ -187,11 +188,11 @@ jobs:
           </film>
           "@
           Text 'film.html' $film
-          Must 'voice line, with its download' { postyframes voice film.html }
+          Must 'voice lines, with their download' { postyframes hear film.html }
           Must 'check the film' { postyframes check film.html }
-          Must 'facts' { postyframes facts film.html | Select-Object -First 30 }
+          Must 'facts' { $all = postyframes facts film.html; $all | Select-Object -First 30 }
           Must 'sheet of the film' { postyframes sheet film.html -o sheet.png }
-          Must 'hear the film' { postyframes hear film.html -o heard.png }
+          Must 'picture of the sound' { postyframes hear film.html -o heard.png }
           Must 'subtitles' { postyframes captions film.html -o film.srt; Get-Content -Encoding UTF8 film.srt }
           Must 'render' { postyframes render film.html -o film.mp4 }
           Must 'hear the MP4' { postyframes hear film.mp4 }

@@ -24,6 +24,31 @@ const FILM: &str = r#"<film width="320" height="568" fps="30"><style>film { back
 <scene id="a" duration="2s"><h1 id="t" style="animation: rise 0.5s">Hello there</h1><p id="n">One</p></scene>
 <scene id="b" duration="2s" enter="fade 0.4s"><h1 id="u" split="words" style="animation: rise 0.5s">See you soon</h1></scene></film>"#;
 
+#[test]
+fn a_file_saved_by_windows_is_read_or_told_how_to_save_it() {
+    let d = temp("windows-files");
+    let film = r#"<film width="320" height="240"><scene duration="1s"><h1>Gr\u{fc}n</h1></scene></film>"#;
+    let brief = "# Film 1: Harbor\nSquare, 4 seconds.\nWords in order: \"Invoices, sent.\" \"Harbor\"\n";
+    let put = |name: &str, data: Vec<u8>| {
+        let at = d.join(name);
+        std::fs::write(&at, data).unwrap();
+        at.to_string_lossy().into_owned()
+    };
+    let wide = |text: &str| [0xfeffu16].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let ansi: Vec<u8> = film.chars().map(|c| c as u8).collect();
+    let marked = put("marked.md", format!("\u{feff}{brief}").into_bytes());
+    let (code, said) = run(&["start", &marked, "-o", &d.join("film.html").to_string_lossy()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(!said.contains("Not used by start"), "{said}");
+    for file in [put("wide.html", wide(film)), put("wide.md", wide(brief))] {
+        let command = if file.ends_with(".html") { "check" } else { "start" };
+        let (code, said) = run(&[command, &file]);
+        assert!(code != 0 && said.contains("saved as UTF-16") && said.contains("Set-Content -Encoding utf8"), "{said}");
+    }
+    let (code, said) = run(&["check", &put("ansi.html", ansi)]);
+    assert!(code != 0 && said.contains("not saved as UTF-8: line 1"), "{said}");
+}
+
 const CAMERA: &str = r##"<film width="320" height="568" fps="30"><style>film { background: #123; color: #fff } .c { width: 120px; font-size: 30px }</style>
 <scene id="a" duration="4s"><p id="fix" depth="0" style="position:absolute; top:20px; left:20px; font-size:26px">Live</p><h1>Hello there</h1><div class="c" id="one">One</div><div class="c" id="two">Two</div>
 <camera to="#one" at="1s" time="0.5s"/><camera to="all" at="3s" time="0.5s"/></scene></film>"##;
