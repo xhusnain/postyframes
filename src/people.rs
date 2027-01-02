@@ -275,6 +275,13 @@ pub fn member(s: Point, e: Point, w: Point, wide: &[f64], bend: f64, cut: f64, c
     b
 }
 
+fn eased(from: Point, to: Point, give: f64) -> Point {
+    let (v, full) = (to - from, (THIGH + SHIN) * 0.999);
+    let (d, w) = (v.hypot(), full * give);
+    let left = (full - d) / w.max(1e-9);
+    if left >= 1.0 { to } else { from + v * ((full - w * (left + 1.0).max(0.0).powi(2) / 4.0) / d) }
+}
+
 fn two(from: Point, to: Point, a: f64, b: f64, side: f64) -> (f64, f64) {
     let v = to - from;
     let d = v.hypot().clamp((a - b).abs() + 0.05, (a + b) * 0.999);
@@ -341,7 +348,7 @@ impl Trip {
             let wave = (2.0 * PI * q).sin() * if self.run { -0.1 } else { -0.07 };
             let far = (q + wave).clamp(0.0, 1.0);
             let high = if self.run { 1.2 } else { 0.36 } * ((pos(k) - pos(k - 2)) / (2.0 * step)).clamp(0.45, 1.0) * (step / 2.6).min(1.0);
-            let hump = high * (PI * q.powf(if self.run { 0.62 } else { 0.75 })).sin().max(0.0).powf(1.3);
+            let hump = high * (PI * if self.run { q / (q + 0.55 * (1.0 - q)) } else { q.powf(0.75) }).sin().max(0.0).powf(1.3);
             let tuck = if self.run { 30.0 * (PI * q).sin() } else { 0.0 };
             let tip = off * (1.0 - soft(q / 0.55)) + set * soft((q - 0.55) / 0.45) - tuck;
             return Foot { at: Point::new(mix(p.x, r.x, far), mix(p.y, r.y, soft(q)) - hump), tip, toe: off * (1.0 - soft(q / 0.3)) };
@@ -390,6 +397,7 @@ impl Person {
         let mut front = if self.front { 1.0 } else { 0.0 };
         let now = self.trips.iter().rev().find(|w| t >= w.start && t < w.end());
         let (mut hip, mut lean, mut view, mut arms) = (Point::new(0.0, -3.308), 0.0, 1.0, stand);
+        let mut give = 0.0;
         let mut feet = [Foot { at: ankle(-APART, 0.0), tip: 0.0, toe: 0.0 }, Foot { at: ankle(APART, 0.0), tip: 0.0, toe: 0.0 }];
         if let Some(w) = now {
             let ph = w.phase(t);
@@ -403,8 +411,9 @@ impl Person {
             hip = Point::new(0.0, -3.308 + 0.038 * much - high * much);
             feet = [w.foot(ph, true), w.foot(ph, false)];
             feet.iter_mut().for_each(|f| f.at.x -= gone);
+            give = if w.run { 0.05 * much } else { 0.0 };
             let beat = if w.run { ph + 0.23 } else { ph };
-            let sharp = |x: f64| if w.run { x.signum() * x.abs().powf(0.65) } else { x };
+            let sharp = |x: f64| if w.run { x * (1.4 - 0.4 * x * x) } else { x };
             let (s, l) = (-sharp((PI * beat).cos()) * much * long, -sharp((PI * (beat - 0.13)).cos()) * much * long);
             let swing = if w.run {
                 [Arm { up: -30.0 - 48.0 * s, bend: 112.0 - 14.0 * l, hand: FIST }, Arm { up: -28.0 + 48.0 * s, bend: 112.0 + 14.0 * l, hand: FIST }]
@@ -414,7 +423,7 @@ impl Person {
             };
             arms = std::array::from_fn(|i| {
                 let arm = blend(stand[i], swing[i], much);
-                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, much.powf(if ph < 1.5 { 0.4 } else { 1.4 })), ..arm } } else { arm }
+                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, soft(ph.min(1.0)).powf(0.4) * soft((w.steps as f64 + 1.0 - ph).min(1.0)).powf(1.4)), ..arm } } else { arm }
             });
         }
         let (mut sat, mut dip, mut hot) = (0.0_f64, 0.0_f64, 0.0_f64);
@@ -539,7 +548,8 @@ impl Person {
             }
         }
         let legs = std::array::from_fn(|i| {
-            let (a, k) = two(hip + joint(i == 0), feet[i].at, THIGH, SHIN, 1.0);
+            let from = hip + joint(i == 0);
+            let (a, k) = two(from, eased(from, feet[i].at, give), THIGH, SHIN, 1.0);
             Leg { hip: a, knee: k, foot: feet[i].tip, toe: feet[i].toe }
         });
         let gap = if self.speech.is_some() { 2.4 } else { 3.1 } + (self.id % 7) as f64 * 0.13;
@@ -1324,7 +1334,7 @@ mod tests {
 
     #[test]
     fn no_joint_ever_jumps_and_no_planted_foot_slides() {
-        for does in ["walk 900 at 0.5s, wave, talk for 2s", "run 1500 at 0.3s, cheer, think", "walk 400 for 3s", "phone, walk 700 at 1s", "point 700 300 at 1s, nod, stand", "walk 260", "walk 700, sit, talk for 2s, walk 1300", "sit 110 at 0.2s, mop, stand", "sit, mop, walk 900", "hurry 800, mop at 0s, walk 1300", "hold, walk 700 at 1s, reach 800 500, stand"] {
+        for does in ["walk 900 at 0.5s, wave, talk for 2s", "run 1500 at 0.3s, cheer, think", "run 900", "run 400", "run 1700 at 0.5s", "walk 400 for 3s", "phone, walk 700 at 1s", "point 700 300 at 1s, nod, stand", "walk 260", "walk 700, sit, talk for 2s, walk 1300", "sit 110 at 0.2s, mop, stand", "sit, mop, walk 900", "hurry 800, mop at 0s, walk 1300", "hold, walk 700 at 1s, reach 800 500, stand"] {
             let p = who(does);
             let step = 1.0 / 480.0;
             let mut was = joints(&p, 0.0);
