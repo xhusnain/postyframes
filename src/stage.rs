@@ -1851,7 +1851,9 @@ pub fn build(ask: &Ask) -> Made {
         if let Some((id, size)) = crate::meant::stands() {
             (hero.id, hero.size) = (id, size);
         }
-        if raw.contains(" lands=\"") {
+        if crate::meant::going() {
+            hero.face = -12.0;
+        } else if raw.contains(" lands=\"") {
             hero.face = -16.0;
         } else if hero.size[2] < hero.size[0] * 0.35 {
             hero.go[4].push("-12 + 2*t".into());
@@ -1989,7 +1991,8 @@ pub fn build(ask: &Ask) -> Made {
             let acted = s.act(c, last, t, t + step.max(0.5), chess);
             let calms = s.did.iter().any(|d| d == "rocks") && (sways(&words(c)).is_some() || told(c, &["smaller", "swings", "upright", "steady", "still"]));
             let told_already = s.strange.len() > odd || s.did.iter().skip(done).any(|d| d == "by itself");
-            if s.unmoved(&was) && !told_already && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
+            let walked = crate::meant::going() && words(c).iter().any(|w| crate::recipe::GAIT.contains(&w.as_str()));
+            if s.unmoved(&was) && !walked && !told_already && !calms && !lit(&words(c)) && !(s.fills() && c.contains("steam")) && s.waters().is_none_or(|_| !words(c).iter().any(|w| w == "grow" || w == "grows")) && words(c).iter().any(|w| verbs.contains(&w.as_str()) || stirs.contains(&w.as_str())) {
                 missed.push(c.to_string());
             }
             if let Some(i) = acted {
@@ -1997,7 +2000,8 @@ pub fn build(ask: &Ask) -> Made {
                 s.link(&was, i, n == 0 && crate::plot::caused(x) || crate::plot::caused(c) || n > 0 && crate::plot::caused(acts[n - 1]));
             }
         }
-        if !acts.is_empty() && (busy[j] || s.did.iter().skip(before).any(|d| d == "by itself" || d == "spins its wheel")) {
+        let walked = crate::meant::going() && words(x).iter().any(|w| crate::recipe::GAIT.contains(&w.as_str()));
+        if !acts.is_empty() && (walked || busy[j] || s.did.iter().skip(before).any(|d| d == "by itself" || d == "spins its wheel")) {
             story.push(format!("{:.1} s {}", a, sentences[j].chars().take(60).collect::<String>()));
         }
     }
@@ -2064,7 +2068,7 @@ pub fn build(ask: &Ask) -> Made {
         f.1 = f.1.max(1.6);
     }
     let eased = if bears { None } else { s.settles(hero, place, &format!("{low} {} {}", ask.head, ask.body.join(" ")).to_lowercase()) };
-    if !moving && !bears && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
+    if !moving && !bears && !crate::meant::going() && place != Place::Board && lamp.is_none_or(|i| s.cast[i].kind != "shop") {
         let pace = s.pace(32.0, 4.0);
         s.cast[hero].go[4].push(format!("-12 + {}*t", num(pace)));
     }

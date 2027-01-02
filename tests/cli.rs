@@ -21867,9 +21867,13 @@ fn a_recipe_of_a_city_keeps_its_towers_in_the_picture() {
 fn a_draft_for_a_dog_that_walks_has_the_walking_dog_and_one_that_sits_keeps_its_dog() {
     let d = temp("walking-dog");
     let (text, walks, _) = draft_of(&d, "3D", "meadow", "A brown dog walks over a meadow.");
-    assert!(walks.contains("id=\"dog-body\"") && walks.contains("as=\"s\"") && !walks.contains("<thing name=\"dog\"") && !text.contains("EMPTY PLACE") && text.contains("made from a recipe of the engine"), "{text}\n{walks}");
+    assert!(walks.contains("id=\"dog-body\"") && walks.contains("as=\"s\"") && !walks.contains("<thing name=\"dog\"") && !text.contains("EMPTY PLACE") && text.contains("made from a recipe of the engine") && !text.contains("No movement of the brief") && !text.contains("nothing in the draft moves") && !walks.contains("*t}\" "), "{text}\n{walks}");
     let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
     assert!(code == 0 && !said.contains("out-of-reach") && !said.contains("silent"), "{said}\n{walks}");
+    let (text, cat, _) = draft_of(&d, "3D", "garden", "A grey cat walks along a garden path.");
+    assert!(cat.contains("id=\"cat-body\"") && !text.contains("EMPTY PLACE"), "{text}\n{cat}");
+    let (code, said) = run(&["check", d.join("f.html").to_str().unwrap()]);
+    assert!(code == 0 && !said.contains("silent"), "{said}\n{cat}");
     let (text, sits, _) = draft_of(&d, "3D", "chair", "A dog sits beside a chair.");
     assert!(sits.contains("<thing name=\"dog\"") && !sits.contains("dog-body"), "{text}\n{sits}");
     std::fs::remove_dir_all(d).unwrap();

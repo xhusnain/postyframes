@@ -856,6 +856,10 @@ pub fn kin() -> Option<(&'static str, String)> {
     MAIN.with_borrow(|m| m.ready.filter(|_| m.like.is_some()).map(|k| (k, m.id.clone())))
 }
 
+pub fn going() -> bool {
+    MAIN.with_borrow(|m| m.goes)
+}
+
 pub fn nothing() -> (String, String, [f64; 3]) {
     MAIN.with_borrow_mut(|m| {
         *m = Main { word: "main thing".into(), id: "main-thing".into(), ..Main::default() };
