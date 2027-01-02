@@ -409,7 +409,10 @@ impl Person {
                 let bent = if w.hurry { 34.0 } else { 0.0 };
                 [Arm { up: -6.0 - 28.0 * s, bend: bent + 15.0 - 11.0 * l, hand: REST }, Arm { up: -4.0 + 28.0 * s, bend: bent + 15.0 + 11.0 * l, hand: REST }]
             };
-            arms = std::array::from_fn(|i| blend(stand[i], swing[i], much));
+            arms = std::array::from_fn(|i| {
+                let arm = blend(stand[i], swing[i], much);
+                if w.run { Arm { bend: mix(stand[i].bend, swing[i].bend, much.powf(0.4)), ..arm } } else { arm }
+            });
         }
         let (mut sat, mut dip, mut hot) = (0.0_f64, 0.0_f64, 0.0_f64);
         for s in self.seats.iter().filter(|s| t > s.start && t < s.end) {
@@ -750,7 +753,8 @@ impl Person {
             fill(out, limb(s, e, w, &[0.4, 0.33, 0.29, 0.25, 0.2], 0.1, 1.0, true), skin);
             fill(out, limb(s, e, w, &[0.52, 0.5, 0.48, 0.46, 0.46], 0.1, 0.33, true), cloth);
         }
-        let put = |x: f64, y: f64| hand + turned(Point::new(x, y), -turn);
+        let closed = 1.0 - soft((a.hand[1].1 - 0.12) / 0.12);
+        let put = |x: f64, y: f64| hand + turned(Point::new(x * (1.0 + 0.08 * closed), y * (1.0 - 0.1 * closed)), -turn);
         let mut whole = round(&[(-0.11, -0.12), (-0.175, 0.05), (-0.208, 0.18), (-0.203, 0.3), (-0.06, 0.345), (0.08, 0.34), (0.19, 0.305), (0.2, 0.17), (0.17, 0.04), (0.105, -0.12)].map(|(x, y)| put(x, y)));
         let mut folds = BezPath::new();
         for (n, ((x, y, wide), (way, long))) in KNUCKLES.into_iter().zip(a.hand).enumerate() {
@@ -775,11 +779,17 @@ impl Person {
                 let (way2, long2) = a.hand[n + 1];
                 let shut = ((9.0 - (way - way2).abs()) / 5.0).clamp(0.0, 1.0);
                 let curled = 1.0 - soft((long.min(long2) - 0.12) / 0.12);
-                let m = Point::new(x - 0.045, mix(0.3, 0.17, curled));
-                let to = m + down((way + way2) / 2.0) * (mix(long.min(long2) - 0.03, long.min(long2) + 0.1, curled) * shut).max(0.001);
+                let m = Point::new(x - 0.045, mix(0.3, 0.33, curled));
+                let to = m + down((way + way2) / 2.0) * (mix(long.min(long2) - 0.03, long.min(long2) - 0.03, curled) * shut).max(0.001);
                 let pen = Stroke::new(0.028 * shut.max(0.01)).with_caps(Cap::Round);
                 folds.extend(stroke(Line::new(put(m.x, m.y), put(to.x, to.y)).path_elements(0.01), &pen, &Default::default(), 0.002));
             }
+        }
+        if closed > 0.0 {
+            let mut thumb = BezPath::new();
+            thumb.move_to(put(0.19, 0.24));
+            thumb.curve_to(put(0.12, 0.35), put(-0.1, 0.36), put(-0.11, 0.22));
+            folds.extend(stroke(thumb, &Stroke::new(0.028 * closed).with_caps(Cap::Round), &Default::default(), 0.002));
         }
         fill(out, whole, skin);
         fill(out, folds, shaded(skin, 0.24));
