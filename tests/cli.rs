@@ -9783,6 +9783,14 @@ fn a_group_with_melt_is_one_skin_that_joins_and_parts_and_says_what_it_can_not_j
     assert!(code != 0 && text.contains("shape=\"box\" can't melt with the others") && text.contains("sphere, capsule, limb and strand"), "{text}");
     std::fs::write(&f, pair(" melt=\"much\"", "0.56")).unwrap();
     assert!(run(&["check", f.to_str().unwrap()]).1.contains("melt=\"much\""));
+    for (word, moves, why) in [("texture=\"a.png\"", "", "Give each part a color"), ("fur=\"0.1\"", "", "beside that group"), ("sway=\"0.2\"", "", "strand with wave"), ("surface=\"leather\"", " turn=\"0 {t*20} 0\"", "would slide over a skin that moves")] {
+        std::fs::write(&f, world_with(&format!("<group melt=\"0.2\"{moves}><mesh shape=\"sphere\" size=\"1\" pos=\"0 1 0\" color=\"#ff0000\" {word}/></group>"))).unwrap();
+        let (code, text) = run(&["check", f.to_str().unwrap()]);
+        assert!(code != 0 && text.contains(why), "{word}: {text}");
+    }
+    let sleeve = look(world_with("<group melt=\"0.1\"><mesh shape=\"limb\" path=\"-1 1 0, 1 1 0\" size=\"0.4 0.4\" color=\"#ff0000\" tip=\"#00ff00 0.5\"/></group>"));
+    let side = |right: bool, c: usize| sleeve.enumerate_pixels().filter(|(x, _, p)| (*x > 240) == right && (0..3).all(|k| k == c || p.0[c] as i32 > p.0[k] as i32 + 60)).count();
+    assert!(side(false, 0) > 400 && side(true, 1) > 400 && side(true, 0) < side(true, 1) / 10, "{} {} {}", side(false, 0), side(true, 1), side(true, 0));
     let arm = look(world_with("<group melt=\"0.2\"><mesh shape=\"sphere\" size=\"1 1.4 1\" pos=\"0 1.2 0\" color=\"#ff0000\"/><mesh shape=\"strand\" path=\"0.3 1 0, 1 {1 + 0.2*sin(t)} 0, 1.8 1.4 0\" size=\"0.3 0.1\" color=\"#00ff00\"/></group>"));
     let of = |c: usize| arm.pixels().filter(|p| (0..3).all(|k| k == c || p.0[c] as i32 > p.0[k] as i32 + 60)).count();
     assert!(of(0) > 800 && of(1) > 200, "{} {}", of(0), of(1));

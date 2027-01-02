@@ -3656,10 +3656,13 @@ pub fn read(e: scraper::ElementRef, dir: &Path, long: f64, (w, h, fps): (usize, 
     made.flows(long, pull)?;
     made.ties(long)?;
     made.looks(long)?;
+    made.slides()?;
+    made.wefts(false);
     for (from, to) in made.heirs.clone() {
         made.things[to].inside = made.things[from].inside.clone();
     }
     made.cell = made.grid(long);
+    made.wefts(true);
     made.ready();
     Ok(made)
 }
@@ -4409,7 +4412,7 @@ fn built(e: scraper::ElementRef, dir: &Path, long: f64, wide: f32, texts: &[Lett
         }
         let pot = c.ancestors().filter_map(scraper::ElementRef::wrap).take_while(|a| a.value().name() == "group").find(|a| a.value().attr("melt").is_some());
         if let Some(pot) = pot {
-            melting::join(&mut melts, pot, me, &place, g("shape").filter(|_| tag == "mesh"))?;
+            melting::join(&mut melts, pot, me, &place, g("shape").filter(|_| tag == "mesh"), &|k| if k == "<skin>" { c.children().filter_map(scraper::ElementRef::wrap).any(|x| x.value().name() == "skin").then(String::new) } else { g(k).map(str::to_string) }, long)?;
         }
         for name in std::iter::once(c).chain(c.ancestors().filter_map(scraper::ElementRef::wrap).take_while(|a| a.value().name() == "group")).filter_map(|x| x.value().attr("id")).filter(|_| !scenery) {
             let name = format!("#{name}");

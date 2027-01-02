@@ -376,9 +376,10 @@ impl Limb {
         near.chain(mid.iter().copied()).chain(far).collect()
     }
 
-    pub fn spine(&self, t: f64) -> Vec<(V3, f32)> {
+    pub fn spine(&self, t: f64) -> Vec<(V3, f32, bool)> {
         let all = self.hoops(t);
-        all[CAP..all.len() - CAP].iter().map(|(p, _, r, _)| (*p, *r)).collect()
+        let far = |k: usize| self.tip.is_some_and(|from| self.cuts.get(k).is_none_or(|u| *u >= from - 1e-6));
+        all[CAP..all.len() - CAP].iter().enumerate().map(|(k, (p, _, r, _))| (*p, *r, far(k))).collect()
     }
 
     pub fn bend(&self, t: f64) -> (Vec<V3>, Vec<V3>) {

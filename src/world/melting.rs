@@ -1,7 +1,11 @@
-use super::{Lit, Lits, Pose, Run, Spin, V3, World, add, dot, melt, mul, sub};
+use super::{Lit, Lits, Pose, Run, Spin, V3, World, add, dot, melt, mul, norm, sub};
 use std::sync::OnceLock;
 
-const FINE: f32 = 110.0;
+const FINE: f32 = 120.0;
+const PIECE: f32 = 2.5;
+const DOT: f32 = 12.0;
+const FINEST: [f32; 2] = [70.0, 160.0];
+const LOOKS: usize = 16;
 pub(super) const TOLD: &str = "melt=\"0.1\" on a <group> joins its parts into one smooth skin: the number is how far, in units, two parts reach for each other";
 
 enum Lump {
@@ -14,10 +18,23 @@ pub(super) struct Melt {
     from: usize,
     soft: f32,
     parts: Vec<(usize, Lump)>,
+    long: f64,
+    grained: Option<String>,
+    cell: f32,
     still: OnceLock<Vec<Lit>>,
 }
 
-pub(super) fn join(all: &mut Vec<Melt>, group: scraper::ElementRef, who: usize, place: &str, shape: Option<&str>) -> Result<(), String> {
+const LOST: [(&str, &str); 7] = [
+    ("texture", "a picture has no place on a skin that several parts share. Give each part a color"),
+    ("fur", "hairs grow on a part that stands alone. Put the furry part beside that group"),
+    ("hair", "hairs grow on a part that stands alone. Put the hairy part beside that group"),
+    ("end", "the hand or shoe would be missing. Put a sphere where the limb ends, like pos=\"…\" with the same formula as the end of its path"),
+    ("arc", "only whole shapes join"),
+    ("sway", "a part that sways in itself does not join. Move it with pos or turn, or use a strand with wave"),
+    ("soft", "a soft part that gives way needs its own skin. Let it stand alone"),
+];
+
+pub(super) fn join(all: &mut Vec<Melt>, group: scraper::ElementRef, who: usize, place: &str, shape: Option<&str>, g: &dyn Fn(&str) -> Option<String>, long: f64) -> Result<(), String> {
     let said = group.value().attr("melt").unwrap_or("").trim();
     let soft = if said.is_empty() { Some(0.1) } else { said.parse::<f32>().ok().filter(|v| (0.0..=2.0).contains(v)) }.ok_or_else(|| format!("<group> melt=\"{said}\" is a number from 0 to 2: {TOLD}"))?;
     let lump = match shape {
@@ -26,16 +43,29 @@ pub(super) fn join(all: &mut Vec<Melt>, group: scraper::ElementRef, who: usize, 
         Some("limb" | "strand") => Lump::Line,
         _ => return Err(format!("{place}{} can't melt with the others: a <group melt> joins sphere, capsule, limb and strand. Put everything else, like eyes of another shape, beside that group in a <group> around both", shape.map_or(String::new(), |s| format!(" shape=\"{s}\"")))),
     };
+    if let Some((word, why)) = LOST.iter().find(|(word, _)| g(word).is_some()) {
+        return Err(format!("{place} {word}=\"{}\" does nothing in a <group melt>: {why}", g(word).unwrap_or_default()));
+    }
+    if g("<skin>").is_some() {
+        return Err(format!("{place} has a <skin> inside, which does nothing in a <group melt>: {}", LOST[0].1));
+    }
+    if g("bend").is_some() && !matches!(lump, Lump::Line) {
+        return Err(format!("{place} bend= does nothing in a <group melt>: use shape=\"strand\" or \"limb\" for a part that bends"));
+    }
+    let grained = g("surface").map(|v| format!("{place} surface=\"{v}\""));
     let from = group.value() as *const _ as usize;
     match all.iter_mut().find(|m| m.from == from) {
-        Some(m) => m.parts.push((who, lump)),
-        None => all.push(Melt { from, soft, parts: vec![(who, lump)], still: OnceLock::new() }),
+        Some(m) => {
+            m.parts.push((who, lump));
+            m.grained = m.grained.take().or(grained);
+        }
+        None => all.push(Melt { from, soft, parts: vec![(who, lump)], long, grained, cell: 0.0, still: OnceLock::new() }),
     }
     Ok(())
 }
 
 impl World {
-    fn lump(&self, who: usize, lump: &Lump, of: usize, t: f64, at: &[Pose]) -> Vec<melt::Bone> {
+    fn lump(&self, who: usize, lump: &Lump, (of, cell): (usize, f32), t: f64, at: &[Pose]) -> Vec<melt::Bone> {
         let th = &self.things[who];
         let now = |v: &[super::Num]| -> V3 { [0, 1, 2].map(|i| v[i].at(t)) };
         let (pos, spin, scale) = (now(&th.pos), Spin::new(now(&th.turn)), now(&th.scale));
@@ -46,11 +76,16 @@ impl World {
             let Some(l) = &th.limb else { return vec![] };
             let all = l.spine(t);
             let last = all.len().saturating_sub(1);
-            let spots: Vec<(V3, f32)> = all.iter().enumerate().filter(|(k, _)| k % 3 == 0 || *k == last).map(|(_, (p, r))| {
+            let seam = all.iter().position(|p| p.2).unwrap_or(last);
+            let mut spots: Vec<(V3, f32, bool)> = vec![];
+            for (k, (p, r, far)) in all.iter().enumerate() {
                 let here = put(*p);
-                (here, [0, 1, 2].map(|c| long(sub(put(std::array::from_fn(|i| p[i] + if i == c { *r } else { 0.0 })), here))).iter().sum::<f32>() / 3.0)
-            }).collect();
-            return spots.windows(2).map(|w| melt::Bone { from: w[0].0, to: w[1].0, thick: [w[0].1, w[1].1], of, round: None }).collect();
+                if k == last || k == seam || spots.last().is_none_or(|s| long(sub(s.0, here)) >= PIECE * cell) {
+                    spots.push((here, [0, 1, 2].map(|c| long(sub(put(std::array::from_fn(|i| p[i] + if i == c { *r } else { 0.0 })), here))).iter().sum::<f32>() / 3.0, *far));
+                }
+            }
+            let ways: Vec<V3> = (0..spots.len()).map(|k| if k == 0 || k + 1 == spots.len() { [0.0; 3] } else { norm(sub(spots[k + 1].0, spots[k - 1].0)) }).collect();
+            return spots.windows(2).enumerate().map(|(k, w)| melt::Bone { from: w[0].0, to: w[1].0, thick: [w[0].1, w[1].1], of, mark: w[0].2 as u16, along: [ways[k], ways[k + 1]], round: None }).collect();
         }
         let (lo, hi) = self.bulk[who];
         let mid = mul(add(lo, hi), 0.5);
@@ -63,33 +98,73 @@ impl World {
         if let Lump::Pill = lump {
             let thick = x.min(z).min(y);
             let way = mul(axes[1], (y - thick) / y);
-            return vec![melt::Bone { from: sub(here, way), to: add(here, way), thick: [thick; 2], of, round: None }];
+            return vec![melt::Bone { from: sub(here, way), to: add(here, way), thick: [thick; 2], of, mark: 0, along: [[0.0; 3]; 2], round: None }];
         }
         let (least, most) = (x.min(y).min(z), x.max(y).max(z));
-        vec![melt::Bone { from: here, to: here, thick: [most; 2], of, round: (most > least * 1.01).then_some(axes) }]
+        vec![melt::Bone { from: here, to: here, thick: [most; 2], of, mark: 0, along: [[0.0; 3]; 2], round: (most > least * 1.01).then_some(axes) }]
+    }
+
+    pub(super) fn wefts(&mut self, near: bool) {
+        let cells: Vec<f32> = self.melts.iter().map(|m| {
+            let looks: Vec<(f32, f32)> = (0..=LOOKS).filter_map(|k| {
+                let t = m.long * k as f64 / LOOKS as f64;
+                let at = self.poses(t);
+                let all = m.parts.iter().flat_map(|(who, lump)| self.lump(*who, lump, (0, 0.0), t, &at));
+                let (lo, hi) = all.map(|b| b.room(0.0)).reduce(|a, b| ([0, 1, 2].map(|i| a.0[i].min(b.0[i])), [0, 1, 2].map(|i| a.1[i].max(b.1[i]))))?;
+                let wide = (0..3).map(|i| hi[i] - lo[i]).fold(0.0, f32::max);
+                let dot_wide = if near {
+                    let v = self.view(t, 1000, 1000);
+                    let gap = [0, 1, 2].map(|i| v.eye[i] - v.eye[i].clamp(lo[i], hi[i]));
+                    dot(gap, gap).sqrt() / (500.0 * v.f)
+                } else {
+                    0.0
+                };
+                Some((wide, dot_wide))
+            }).collect();
+            let wide = looks.iter().fold(1e-3, |a: f32, l| a.max(l.0));
+            let close = looks.iter().fold(f32::MAX, |a, l| a.min(l.1));
+            if near { (close * DOT).clamp(wide / FINEST[1], wide / FINEST[0]) } else { wide / FINE }
+        }).collect();
+        for (m, cell) in self.melts.iter_mut().zip(cells) {
+            m.cell = cell;
+            m.still = OnceLock::new();
+        }
+    }
+
+    pub(super) fn slides(&self) -> Result<(), String> {
+        for m in &self.melts {
+            if let Some(what) = m.grained.as_ref().filter(|_| !m.parts.iter().all(|(who, _)| self.steady(&self.things[*who]))) {
+                return Err(format!("{what} would slide over a skin that moves: a <group melt> with parts that move takes colors only. Leave surface out, or let the group rest and move the camera"));
+            }
+        }
+        Ok(())
     }
 
     fn skin_of(&self, m: &Melt, t: f64, fades: &[f32]) -> Vec<Lit> {
         let at = self.poses(t);
-        let mut bones: Vec<melt::Bone> = m.parts.iter().enumerate().filter(|(_, p)| fades[p.0] > 0.0).flat_map(|(k, (who, lump))| self.lump(*who, lump, k, t, &at)).collect();
-        let Some((lo, hi)) = bones.iter().map(|b| b.room(0.0)).reduce(|a, b| ([0, 1, 2].map(|i| a.0[i].min(b.0[i])), [0, 1, 2].map(|i| a.1[i].max(b.1[i])))) else { return vec![] };
-        let cell = (0..3).map(|i| hi[i] - lo[i]).fold(0.0, f32::max) / FINE;
+        let mut bones: Vec<melt::Bone> = m.parts.iter().enumerate().filter(|(_, p)| fades[p.0] > 0.0).flat_map(|(k, (who, lump))| self.lump(*who, lump, (k, m.cell), t, &at)).collect();
+        if bones.is_empty() {
+            return vec![];
+        }
+        let cell = m.cell;
         bones.iter_mut().filter(|b| b.round.is_none()).for_each(|b| b.thick = b.thick.map(|r| r.max(cell * 0.75)));
         let home = bones[0].from;
         let s = melt::skin(&bones, m.soft / 3.0, cell);
         let mut out: Vec<Lit> = s.tri.iter().map(|k| {
             let k = k.map(|k| k as usize);
-            let of = if s.of[k[1]] == s.of[k[2]] { s.of[k[1]] } else { s.of[k[0]] };
+            let own = |k: usize| (s.of[k], s.mark[k]);
+            let (of, mat) = if own(k[1]) == own(k[2]) { own(k[1]) } else { own(k[0]) };
             let p = k.map(|k| s.pos[k]);
-            Lit { p, rest: p.map(|p| sub(p, home)), n: k.map(|k| s.nor[k]), uv: [[0.0; 2]; 3], who: m.parts[of].0, mat: 0 }
+            Lit { p, rest: p.map(|p| sub(p, home)), n: k.map(|k| s.nor[k]), uv: [[0.0; 2]; 3], who: m.parts[of].0, mat }
         }).collect();
         out.sort_by_key(|l| l.who);
         out
     }
 
     pub(super) fn melted(&self, t: f64, fades: &[f32]) -> Vec<Lit> {
+        let first = self.fades(0.0);
         self.melts.iter().flat_map(|m| {
-            let rests = m.parts.iter().all(|(who, _)| self.steady(&self.things[*who]) && fades[*who] == self.fades(0.0)[*who] && self.things[*who].show.is_none());
+            let rests = m.parts.iter().all(|(who, _)| self.steady(&self.things[*who]) && fades[*who] == first[*who] && self.things[*who].show.is_none());
             if rests { m.still.get_or_init(|| self.skin_of(m, t, fades)).clone() } else { self.skin_of(m, t, fades) }
         }).collect()
     }
