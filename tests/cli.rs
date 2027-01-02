@@ -24744,7 +24744,15 @@ fn nobody_stands_idle_beside_a_thing_that_already_lifts_itself() {
     assert!(!film.contains("<person") && said.contains("The brief shows a woman, and the draft has none"), "{said}\n{film}");
     let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A blue kettle stands next to a cup. A woman holds the kettle.");
     assert!(film.contains("<person id=\"woman\"") && film.contains("-hand=\"#kettle\""), "{said}\n{film}");
-    let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A woman lifts a cup and drinks. A kettle stands beside it.");
-    assert!(film.contains("<person id=\"woman\" pos=\"0 0 0\"") && film.contains("-hand=\"#cup\""), "who lifts a thing does not rise herself\n{said}\n{film}");
+    for head in ["Blue Kettle", "Morning", "Woman"] {
+        let (said, film, _) = draft_of(&d, "3D", head, "A woman lifts a cup and drinks. A kettle stands beside it.");
+        let line = |id: &str| film.lines().find(|l| l.contains(&format!(" id=\"{id}\""))).unwrap_or_default().to_string();
+        let height = |id: &str| line(id).split(" pos=\"").nth(1).and_then(|p| p.split(' ').nth(1)).unwrap_or_default().to_string();
+        assert!(line("woman").contains("<person") && height("woman") == "0", "who lifts a thing does not rise herself, {head}\n{said}\n{film}");
+        assert!(line("woman").contains("-hand=\"#cup\""), "{head}\n{said}\n{film}");
+        assert_eq!(height("kettle"), "0", "the kettle only stands there, {head}\n{said}\n{film}");
+    }
+    let (said, film, _) = draft_of(&d, "3D", "Blue Kettle", "A blue kettle stands on a table. A woman lifts a zither.");
+    assert!(!film.contains("lift*"), "what a person lifts is not the kettle\n{said}\n{film}");
     std::fs::remove_dir_all(d).unwrap();
 }

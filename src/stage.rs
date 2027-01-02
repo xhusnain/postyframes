@@ -1530,6 +1530,13 @@ impl Stage<'_> {
             }
             return Some(i);
         }
+        let raiser = all.iter().position(|w| w == "lifts").filter(|v| subject.is_none() && all[..*v].iter().any(|w| crate::walkon::human(&one(w))));
+        if let Some(v) = raiser {
+            let other = met.iter().find(|m| m.0 > v).map(|m| m.1);
+            if other.map_or_else(|| all.get(v + 1).is_some_and(|w| w == "a" || w == "an"), |o| o != i) {
+                return other;
+            }
+        }
         if says(&["lifts out", "lift out", "lifts", "floats up"]) {
             let go = self.beat("lift", a, end);
             let down = self.beat("set_down", self.ask.main - 2.2, self.ask.main - 1.1);
