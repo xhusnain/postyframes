@@ -260,8 +260,8 @@ fn solid(film: &str, seen: &str, all: &[Thing]) -> Option<String> {
     let asked = crate::sets::seen(seen);
     let indoors = all.iter().any(person) && asked.as_ref().is_some_and(|set| AT_TABLE.contains(&set.name));
     let set = asked.filter(|_| !indoors);
-    let ground_is = set.as_ref().and_then(|set| all.iter().find(|t| t.drawn.is_none() && set.place.contains(&t.word.as_str())).map(|t| t.word.clone()));
-    let place = set.and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
+    let place = set.as_ref().and_then(|_| inner.lines().find(|l| l.contains("<set ")).map(str::to_string));
+    let ground_is = set.filter(|_| place.is_some()).and_then(|set| all.iter().find(|t| t.drawn.is_none() && set.place.contains(&t.word.as_str())).map(|t| t.word.clone()));
     let (mut s, _) = beats(seen, main, "    ");
     let bare = if indoors { room(film, ground) } else { format!("    <mesh id=\"ground\" shape=\"plane\" size=\"40 1 40\" color=\"#{ground}\"/>") };
     let _ = writeln!(s, "{}", place.unwrap_or(bare));
