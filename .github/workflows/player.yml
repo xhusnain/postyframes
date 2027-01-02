@@ -1,0 +1,49 @@
+name: player
+on:
+  push:
+    branches: [help/player]
+permissions:
+  contents: read
+concurrency:
+  group: player-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  player:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            browsers: firefox
+          - os: windows-latest
+            browsers: firefox
+          - os: macos-latest
+            browsers: safari firefox
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      BROWSERS: ${{ matrix.browsers }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfontconfig1
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - if: runner.os == 'macOS'
+        run: sudo safaridriver --enable
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - run: bash .github/player/run.sh
+        shell: bash
+      - if: "!cancelled()"
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: player-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/player/shots
+            ${{ runner.temp }}/player/numbers.json
+          retention-days: 7

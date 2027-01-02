@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#222}postyframes-film{width:min(640px,100vw);flex:none}</style>
+<body><script type="module">
+const q = new URLSearchParams(location.search), f = q.get("f"), tag = q.get("tag") + "-" + f.slice(4);
+const out = { ua: navigator.userAgent, secure: isSecureContext, gpuApi: !!navigator.gpu, decoder: !!globalThis.VideoDecoder, errors: [], frames: [] }, shots = {};
+const send = (step) => { out.step = step; return fetch("report/" + tag, { method: "POST", body: JSON.stringify({ ...out, shots }) }); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+try {
+  let audio = null, submits = 0, engine = null;
+  const A = window.Audio;
+  window.Audio = function (u) { return (audio = new A(u)); };
+  if (globalThis.GPUQueue) { const s = GPUQueue.prototype.submit; GPUQueue.prototype.submit = function (...a) { submits++; return s.apply(this, a); }; }
+  if (navigator.gpu) { const ad = await navigator.gpu.requestAdapter(); out.adapter = ad ? { vendor: ad.info?.vendor, architecture: ad.info?.architecture, fallback: ad.info?.isFallbackAdapter } : null; }
+  const { Engine } = await import(`./${f}/postyframes.js`);
+  const ready = Engine.prototype.ready;
+  Engine.prototype.ready = function (...a) { engine = this; return ready.apply(this, a); };
+  const chip = Engine.prototype.chip;
+  Engine.prototype.chip = function () { engine = this; return chip.call(this); };
+  const el = document.createElement("postyframes-film");
+  el.addEventListener("error", (e) => out.errors.push(String(e.detail?.message || e.detail)));
+  el.setAttribute("controls", ""); el.setAttribute("src", f);
+  document.body.appendChild(el);
+  await el.ready;
+  const seek = (t) => new Promise((good, bad) => { const to = setTimeout(() => bad(new Error("no seeked at " + t)), 60000); el.addEventListener("seeked", () => { clearTimeout(to); good(); }, { once: true }); el.currentTime = t; });
+  const grab = () => el.shadowRoot.querySelector("canvas").toDataURL("image/png");
+  await seek(0.1); await wait(6000);
+  const times = f === "web-clip" ? [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2], ["1.2", 1.2], ["0.5b", 0.5]] : [["0.5", 0.5], ["2.5", 2.5], ["4.2", 4.2]];
+  for (const [k, t] of times) {
+    const before = submits;
+    await seek(t); await wait(300);
+    shots[k] = grab();
+    out.frames.push({ k, submits: submits - before, gpu: !!engine?.gpu, why: engine?.why || null });
+    await send("frame " + k);
+  }
+  if (f === "web-clip") {
+    const bytes = await (await fetch(f + "/sound.m4a")).arrayBuffer();
+    const pcm = await new Promise((g, b) => new OfflineAudioContext(1, 48000, 48000).decodeAudioData(bytes, g, b));
+    const d = pcm.getChannelData(0);
+    out.soundFile = { seconds: pcm.duration, rms: Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length) };
+    await seek(0);
+    let drawn = 0;
+    const frame = Engine.prototype.frame;
+    Engine.prototype.frame = function (t) { drawn = t; return frame.call(this, t); };
+    const played = new Promise((r) => el.addEventListener("play", r, { once: true }));
+    await send("tap");
+    await Promise.race([played, wait(90000).then(() => { throw new Error("nobody tapped"); })]);
+    const t0 = performance.now(), round = (v) => (v == null ? null : +v.toFixed(3));
+    let waits = 0;
+    el.addEventListener("waiting", () => waits++);
+    const state = () => ({ ms: Math.round(performance.now() - t0), film: round(el.currentTime), picture: round(drawn), audio: round(audio?.currentTime), filmPaused: el.paused, audioPaused: audio?.paused, muted: el.muted, audioError: audio?.error?.code || null });
+    out.series = [];
+    while (!el.paused && el.currentTime < 4.2 && performance.now() - t0 < 20000) { await wait(100); out.series.push(state()); }
+    out.at3 = out.series.find((s) => s.film >= 3) || null;
+    out.waits = waits;
+    el.currentTime = 1; await wait(900); out.afterSeek = state();
+    el.pause(); await seek(3.5); await wait(300); shots["3.5"] = grab();
+  }
+  await send("done");
+} catch (e) { out.errors.push(String(e.stack || e)); await send("failed"); }
+</script>
