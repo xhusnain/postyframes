@@ -341,7 +341,7 @@ pub fn instead(title: &str, seen: &str, film: &str, said: &str) -> Option<(Strin
     let out = if world { solid(film, seen, &all)? } else { flat(film, seen, &all)? };
     let out: String = out.split_inclusive('\n').filter(|l| {
         let l = l.trim_start();
-        !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && l.contains("Stand-in."))
+        !(l.starts_with("<expect ") && !l.contains("#name")) && !(l.starts_with("<note ") && (l.contains("Stand-in.") || l.contains(">Empty place. Meant as:")))
     }).collect();
     let ready: Vec<&str> = all.iter().filter(|t| t.drawn.is_some()).map(|t| t.word.as_str()).collect();
     let open: Vec<&str> = all.iter().filter(|t| t.drawn.is_none() && !folk(&t.word)).map(|t| t.word.as_str()).collect();
