@@ -13,7 +13,7 @@ pub fn patient<T>(mut act: impl FnMut() -> std::io::Result<T>) -> std::io::Resul
     let mut left = if cfg!(windows) { 60 } else { 0 };
     loop {
         match act() {
-            Err(e) if left > 0 && e.kind() == ErrorKind::PermissionDenied => {
+            Err(e) if left > 0 && (e.kind() == ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(32 | 33))) => {
                 left -= 1;
                 std::thread::sleep(Duration::from_millis(25));
             }
@@ -220,7 +220,11 @@ mod tests {
         let mut tries = 0;
         let done = patient(|| {
             tries += 1;
-            if tries < 4 { Err(std::io::Error::from(ErrorKind::PermissionDenied)) } else { Ok(tries) }
+            match tries {
+                1 | 2 => Err(std::io::Error::from(ErrorKind::PermissionDenied)),
+                3 => Err(std::io::Error::from_raw_os_error(32)),
+                _ => Ok(tries),
+            }
         });
         assert_eq!((done.ok(), tries), if cfg!(windows) { (Some(4), 4) } else { (None, 1) });
         let mut tries = 0;
