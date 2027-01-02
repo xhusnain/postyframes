@@ -292,9 +292,9 @@ impl Person {
             if look == "curly" {
                 out[first].path = curls(true);
             } else {
-                out[first].path = wrapped(&out[first].path, h, &|y| crown(y).max(0.05));
+                out[first].path = wrapped(&out[first].path, h, &skull);
             }
-            if !seen {
+            if !seen && look != "curly" {
                 hide(&mut out[first..], Point::ZERO);
             }
         }

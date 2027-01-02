@@ -770,7 +770,7 @@ impl Person {
             let r = turned(Point::new(x - 0.3, y - 0.25), toe * k);
             let q = turned(Point::new(r.x + 0.3, r.y + 0.25), -foot);
             let across = (x - 0.2) * 0.6 * foot.to_radians().cos() + (y - 0.06) * foot.to_radians().sin().abs();
-            end + Vec2::new(q.x * wide + blunt * across, q.y)
+            end + Vec2::new(q.x * wide + blunt * across * wide.signum(), q.y)
         };
         fill(out, round(&[(-0.2, -0.1), (-0.24, 0.08), (-0.24, 0.2), (0.0, 0.22), (0.2, 0.22), (0.4, 0.22), (0.62, 0.21), (0.64, 0.1), (0.5, 0.0), (0.3, -0.06), (0.18, -0.14), (0.0, -0.16)].map(bent)), shoe);
         let [r, g, b, _] = shoe.components;
@@ -1484,6 +1484,7 @@ mod tests {
             let hue = |t: f64, c: Color| p.parts(t).iter().filter(|x| x.fill == Some(c) && x.path.bounding_box().area() > 1.0).count();
             let ink = Color::new([0.169, 0.102, 0.078, 1.0]);
             assert!(hue(0.5, ink) > 0 && hue(4.5, ink) == 0, "{look} {faces}: the back of a head has no eyes");
+            assert!(look != "curly" || hue(4.5, p.colors[1]) == 2, "{faces}: curls cover the back of the head");
             if faces == "you" {
                 let box_of = |t: f64| p.parts(t).iter().filter(|x| x.opacity > 0.5 && x.path.bounding_box().area() > 1.0).map(|x| x.path.bounding_box()).reduce(|a, b| a.union(b)).unwrap();
                 let (a, b) = (box_of(2.9999), box_of(3.01));
