@@ -24127,6 +24127,70 @@ fn a_figma_file_and_an_exported_drawing_become_films_whose_words_stay_words() {
 }
 
 #[test]
+fn a_hyperframes_root_without_a_size_fills_the_film_and_four_corner_clips_come_through() {
+    let d = temp("hyperframes-root");
+    let p = d.join("project");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(p.join("index.html"), r##"<!doctype html><html><head><style>
+html, body { margin: 0; width: 640px; height: 360px; background: #101820 }
+#box { position: absolute; left: 100px; top: 100px; width: 200px; height: 100px; background: #ffffff; clip-path: inset(0px 10px 0px 10px round 0px 0px 25px 25px) }
+h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 40px; color: #ffffff }
+</style></head><body><div id="main" data-composition-id="main" data-duration="2" data-width="640" data-height="360"><div id="box"></div><h1>Up here</h1></div></body></html>"##).unwrap();
+    let out = d.join("film.html");
+    let (code, text) = run(&["start", p.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("four corner sizes") && !text.contains("is not a number") && !text.contains("can't be used"), "{text}");
+    let (_, facts) = run(&["facts", out.to_str().unwrap(), "--at", "0.5"]);
+    assert!(facts.lines().any(|l| l.contains("Up here") && l.contains("x 40  y 40 ")), "{facts}");
+}
+
+#[test]
+fn a_radial_gradient_on_a_canvas_may_start_off_the_centre() {
+    let d = temp("canvas-off-centre");
+    let f = d.join("f.html");
+    std::fs::write(&f, r##"<film width="400" height="400" fps="30"><scene id="s" duration="1s" style="padding: 0px"><canvas id="c" width="400" height="400" style="width: 400px; height: 400px"></canvas><script>const c = document.getElementById("c").getContext("2d"); const g = c.createRadialGradient(100, 100, 10, 200, 200, 300); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, 400, 400);</script></scene></film>"##).unwrap();
+    let out = d.join("o.png");
+    let (code, text) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{text}");
+    let i = image::open(out).unwrap().to_rgb8();
+    let (at_first, at_middle) = (i.get_pixel(100, 100).0[0], i.get_pixel(200, 200).0[0]);
+    assert!(at_first > 240 && at_middle < 220, "{at_first} {at_middle}");
+}
+
+#[test]
+fn a_remotion_list_written_with_new_array_is_read() {
+    let dir = temp("from-react-new-array");
+    std::fs::create_dir_all(dir.join("shop/src")).unwrap();
+    std::fs::write(dir.join("shop/package.json"), r#"{"dependencies":{"remotion":"4.0.0"}}"#).unwrap();
+    std::fs::write(dir.join("shop/src/Root.tsx"), r#"import {Composition, AbsoluteFill} from "remotion";
+const Ad = () => <AbsoluteFill>{new Array(3).fill(0).map((_, i) => <p key={i} style={{fontSize: 40}}>Row {i + 1}</p>)}</AbsoluteFill>;
+export const Root = () => <Composition id="Ad" component={Ad} width={640} height={360} fps={30} durationInFrames={30} />;
+"#).unwrap();
+    let film = dir.join("ad.html");
+    let (code, said) = run(&["start", dir.join("shop").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(!said.contains("\"new\"") && ["1", "2", "3"].iter().all(|n| page.contains(&format!("Row {n}"))), "{said}\n{page}");
+}
+
+#[test]
+fn a_figma_plugin_export_finds_its_pictures_and_draws_straight_lines() {
+    let dir = temp("from-figma-plugin");
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    image::RgbImage::from_pixel(8, 8, image::Rgb([200, 30, 30])).save(dir.join("images/abc123.png")).unwrap();
+    std::fs::write(dir.join("file.json"), r##"{"document":{"type":"DOCUMENT","children":[{"type":"CANVAS","children":[{"type":"FRAME","name":"One","absoluteBoundingBox":{"x":0,"y":0,"width":640,"height":360},"children":[
+{"type":"RECTANGLE","name":"Photo","absoluteBoundingBox":{"x":40,"y":40,"width":200,"height":100},"fills":[{"type":"IMAGE","imageHash":"abc123"}]},
+{"type":"LINE","name":"Rule","absoluteBoundingBox":{"x":40,"y":200,"width":400,"height":0},"strokeWeight":4,"strokes":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}]},
+{"type":"LINE","name":"Slant","absoluteBoundingBox":{"x":40,"y":250,"width":100,"height":50},"strokeWeight":4,"strokes":[{"type":"SOLID","color":{"r":0,"g":0,"b":0,"a":1}}]}]}]}]}}"##).unwrap();
+    let film = dir.join("out/film.html");
+    let (code, said) = run(&["start", dir.join("file.json").to_str().unwrap(), "-o", film.to_str().unwrap()]);
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("\"Slant\"") && !said.contains("\"Rule\"") && !said.contains("picture is not on disk"), "{said}");
+    let page = std::fs::read_to_string(&film).unwrap();
+    assert!(page.contains("images/abc123.png") && page.contains("left: 40px; top: 198px; width: 400px; height: 4px"), "{page}");
+}
+
+#[test]
 fn a_remotion_project_that_builds_without_end_stops_with_the_file_and_line() {
     let dir = temp("from-greedy");
     std::fs::create_dir_all(&dir).unwrap();

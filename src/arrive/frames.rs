@@ -719,6 +719,32 @@ fn mark(all: &mut [Node], comp: &str, root: &str, fresh: &str) {
     }
 }
 
+fn sized(all: &mut [Node]) -> bool {
+    all.iter_mut().any(|n| match n {
+        Node::El(e) if e.get("data-composition-id").is_some() => {
+            e.set("data-pf-size", "");
+            true
+        }
+        Node::El(e) => sized(&mut e.kids),
+        Node::Text(_) => false,
+    })
+}
+
+fn evened(film: &str) -> String {
+    let mut parts = film.split("round ");
+    let mut out = parts.next().unwrap_or("").to_string();
+    for part in parts {
+        let end = part.find([')', ';', '"', '\'', '`', '\n']).unwrap_or(0);
+        let four: Option<Vec<f64>> = part[..end].split_whitespace().map(|v| v.strip_suffix("px").unwrap_or(v).parse().ok()).collect();
+        out += "round ";
+        match four.filter(|f| f.len() == 4) {
+            Some(f) => out += &format!("{}px{}", short(f.into_iter().fold(0.0, f64::max)), &part[end..]),
+            None => out += part,
+        }
+    }
+    out
+}
+
 fn search(dir: &Path, name: &str, deep: usize) -> Option<String> {
     let mut all: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().take(2000).collect();
     all.sort_by_key(|e| e.file_name());
@@ -778,6 +804,8 @@ pub fn start(index: &Path, to: &Path) -> Result<String, String> {
     let ids = room.times(&body);
     room.walk(&mut body, "", (0.0, total), &ids, None);
     room.spaced(&mut body, false);
+    sized(&mut body);
+    room.css.insert_str(0, &format!("[data-pf-size] {{ position: relative; width: {w}px; height: {h}px }}\n"));
     let mut film = format!("<film width=\"{w}\" height=\"{h}\" fps=\"{}\">\n<style>\n{}.pf-off {{ visibility: hidden !important }}\n</style>\n", short(fps), room.css);
     for s in &room.sounds {
         film += &format!("<audio src=\"{}\"", s.src.replace('"', "&quot;"));
@@ -816,6 +844,7 @@ pub fn start(index: &Path, to: &Path) -> Result<String, String> {
     if film.contains("round ") && film.contains("inset(") {
         room.report.lose("rounded clips with four corner sizes (inset(… round a b c d)): all corners get the largest");
     }
+    film = evened(&film);
     let lines = serde_json::to_string(&room.timelines).unwrap_or("[]".into()).replace("</", "<\\/");
     film += &format!("\n<script>\n{}\n</script>\n</scene>\n</film>\n", SHIM.replace("TIMELINES", &lines));
     for (from, to) in &room.fonts {

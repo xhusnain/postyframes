@@ -54,9 +54,11 @@ globalThis.__canvas = ({ HTMLElement, call, no, short, quoted, mark, wide, inked
     svg(id, m) {
       let [a, b, c, d, e, f] = this.n, stops = this.stops.slice().sort((x, y) => x[0] - y[0]);
       if (this.kind === "radial") {
-        if (Math.hypot(a - d, b - e) > 1e-6) no("a radial gradient with two different centres", "Give both circles of createRadialGradient the same centre");
-        stops = stops.map(([o, v]) => [(c + (f - c) * o) / (f || 1), v]);
-        return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${short(a)}" cy="${short(b)}" r="${short(f)}" gradientTransform="matrix(${m.map(short).join(" ")})">${stops.map(([o, v]) => `<stop offset="${short(o)}" stop-color="${quoted(v)}"/>`).join("")}</radialGradient>`;
+        const apart = Math.hypot(a - d, b - e), off = apart > 1e-6;
+        if (off && apart + c >= f) no("a radial gradient whose first circle is not inside the second", "Give createRadialGradient a first circle that lies inside the second one");
+        if (!off) stops = stops.map(([o, v]) => [(c + (f - c) * o) / (f || 1), v]);
+        const inner = off ? ` fx="${short(a)}" fy="${short(b)}" fr="${short(c)}"` : "";
+        return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${short(d)}" cy="${short(e)}" r="${short(f)}"${inner} gradientTransform="matrix(${m.map(short).join(" ")})">${stops.map(([o, v]) => `<stop offset="${short(o)}" stop-color="${quoted(v)}"/>`).join("")}</radialGradient>`;
       }
       return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${short(a)}" y1="${short(b)}" x2="${short(c)}" y2="${short(d)}" gradientTransform="matrix(${m.map(short).join(" ")})">${stops.map(([o, v]) => `<stop offset="${short(o)}" stop-color="${quoted(v)}"/>`).join("")}</linearGradient>`;
     }
