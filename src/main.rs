@@ -42,6 +42,7 @@ mod carried;
 mod carry;
 mod cause;
 mod check;
+mod close;
 mod clear;
 mod cloth;
 mod clip;
@@ -164,6 +165,7 @@ mod state;
 mod stale;
 mod steam;
 mod vapor;
+mod walkon;
 mod steps;
 mod stray;
 mod style;
@@ -1487,7 +1489,7 @@ fn drafted(text: &str, pick: Option<usize>, out: &Path) -> Result<Drafted, Strin
 }
 
 fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<Drafted, String> {
-    let (film, said, plot) = brief::start(text, pick, flat)?;
+    let (film, mut said, mut plot) = brief::start(text, pick, flat)?;
     let film = drawn::own_colours(&film);
     let part = brief::section(text, pick)?;
     if let Some((film, said)) = board::instead(&brief::labelled(&part, "seen"), &film, &said) {
@@ -1503,6 +1505,8 @@ fn draft_as(text: &str, pick: Option<usize>, out: &Path, flat: bool) -> Result<D
     world::trying(true);
     let mut done = vec![];
     let film = loft::raise(film, &plot.deeds, &mut done, out);
+    let (film, who) = walkon::enter(film, &brief::labelled(&part, "seen"), &mut plot, out);
+    said += &who;
     let film = plot::settle(film, &plot, out);
     let (film, laid) = grounds::lay(film, out, sets::stands(&crate::actor::quiet(&brief::labelled(&part, "seen"))), &sets::journey(&brief::labelled(&part, "seen")));
     let (film, wishes) = wish::first(&film, &asked::around(text, pick)?, &part);

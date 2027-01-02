@@ -14,7 +14,7 @@ struct Ridden {
     grips: Option<[V3; 2]>,
 }
 
-const RIDDEN: [Ridden; 1] = [Ridden { name: "bicycle", seat: [-0.44, 1.33, 0.0], pedals: Some(("crank", [[0.0, -0.15, 0.16], [0.0, 0.21, -0.16]])), grips: Some([[0.49, 1.44, 0.35], [0.49, 1.44, -0.35]]) }];
+const RIDDEN: [Ridden; 1] = [Ridden { name: "bicycle", seat: [-0.41, 1.3, 0.0], pedals: Some(("crank", [[0.0, -0.15, 0.16], [0.0, 0.21, -0.16]])), grips: Some([[0.49, 1.44, 0.35], [0.49, 1.44, -0.35]]) }];
 
 #[derive(Clone)]
 enum Goal {
@@ -289,9 +289,25 @@ impl World {
         Pose { at, yaw: toward(a.yaw, b.yaw, soft(u * 3.0)), feet, seated: soft(part(u, 0.3, 0.9)), lift: 0.0, swing: 0.0 }
     }
 
-    fn beside(&self, s: &Stop, from: V3) -> Option<Stop> {
-        s.grips.as_ref()?;
+    fn lowers(&self, a: &Pose, b: &Pose, u: f32, tall: f32) -> Pose {
+        let k = soft(part(u, 0.15, 1.0));
+        let feet = [0, 1].map(|i| add(mix(a.feet[i], b.feet[i], soft(part(u, 0.3 * i as f32, 0.4 + 0.3 * i as f32))), [0.0, 0.025 * tall * arc(part(u, 0.3 * i as f32, 0.4 + 0.3 * i as f32)), 0.0]));
+        Pose { at: mix(a.at, b.at, k), yaw: toward(a.yaw, b.yaw, k), feet, seated: k, lift: 0.0, swing: 0.0 }
+    }
+
+    fn beside(&self, s: &Stop, last: &Stop, tall: f32) -> Option<Stop> {
+        let from = self.hooked(&last.place, s.at);
         let here = |at: V3| Hook { thing: s.place.thing, chain: s.place.chain.clone(), at };
+        if s.grips.is_none() {
+            let seat = self.hooked(&s.place, s.at);
+            let high = (seat[1] - s.floor) / tall;
+            if !s.sits || last.sits || !(0.1..0.5).contains(&high) || (from[1] - s.floor).abs() > 0.34 * tall {
+                return None;
+            }
+            let mut spot = add(seat, turn(self.front_of(s, s.at), [0.0, 0.0, 0.36 * tall]));
+            spot[1] = s.floor;
+            return Some(Stop { at: s.at, long: 0.1, sits: false, place: here(self.unhooked(s.place.thing, &s.place.chain, s.at, spot)), feet: None, grips: None, front: s.front, floor: s.floor, beside: 1.0 });
+        }
         let to = self.unhooked(s.place.thing, &s.place.chain, s.at, from);
         let side = if to[2] < -0.05 { -1.0 } else { 1.0 };
         Some(Stop { at: s.at, long: 0.1, sits: false, place: here([s.place.at[0] + 0.1, 0.0, side * 0.52]), feet: None, grips: None, front: s.front, floor: s.floor, beside: side })
@@ -308,15 +324,21 @@ impl World {
         let faces = |k: usize| given.unwrap_or_else(|| if k > 0 { way(k) } else if stops.len() > 1 { way(1) } else { 0.0 });
         let now = stops.iter().rposition(|s| s.at <= t).unwrap_or(0);
         if now == 0 || t >= stops[now].at + stops[now].long {
-            return self.stands_at(&stops[now], t, tall, faces(now));
+            let rest = (t - stops[now].at - stops[now].long) as f32;
+            let yaw = if now > 0 && now + 1 == stops.len() && given.is_none() { toward(way(now), 0.0, soft(part(rest, 0.25, 0.95))) } else { faces(now) };
+            return self.stands_at(&stops[now], t, tall, yaw);
         }
         let s = &stops[now];
         let u = ((t - s.at) / s.long) as f32;
         let (a, b) = (self.stands_at(&stops[now - 1], t, tall, faces(now - 1)), self.stands_at(s, t, tall, faces(now)));
         if stops[now - 1].beside != 0.0 && s.sits {
-            return self.mounts(&a, &b, u, tall, stops[now - 1].beside);
+            return if s.grips.is_some() { self.mounts(&a, &b, u, tall, stops[now - 1].beside) } else { self.lowers(&a, &b, u, tall) };
         }
-        self.between(&a, &b, u, tall, self.strides_of(&stops[now - 1], s, tall), s.grips.is_some() || stops[now - 1].grips.is_some(), given.is_none().then(|| way(now)))
+        let mut pose = self.between(&a, &b, u, tall, self.strides_of(&stops[now - 1], s, tall), s.grips.is_some() || stops[now - 1].grips.is_some(), given.is_none().then(|| way(now)));
+        if s.beside != 0.0 {
+            pose.yaw = toward(pose.yaw, b.yaw, soft(part(u, 0.65, 1.0)));
+        }
+        pose
     }
 
     fn strides_of(&self, a: &Stop, b: &Stop, tall: f32) -> usize {
@@ -350,9 +372,9 @@ impl World {
                     }
                 }.min((next - s.at).max(0.1));
                 let mut stop = self.stop_of(&me, s, long, s.at + long)?;
-                let way = stops.last().and_then(|last| { let mut b = self.beside(&stop, self.hooked(&last.place, s.at))?; b.long = self.pace(self.strides_of(last, &b, goes.tall), goes.tall); Some(b) });
+                let way = stops.last().and_then(|last| { let mut b = self.beside(&stop, last, goes.tall)?; b.long = self.pace(self.strides_of(last, &b, goes.tall), goes.tall); Some(b) });
                 if let Some(mut b) = way {
-                    let (walk, mount) = (b.long, self.pace(0, goes.tall) * 2.0);
+                    let (walk, mount) = (b.long, self.pace(0, goes.tall) * if stop.grips.is_some() { 2.0 } else { 1.5 });
                     let whole = s.long.unwrap_or(walk + mount).min((next - s.at).max(0.1));
                     b.long = whole * walk / (walk + mount);
                     (stop.at, stop.long) = (s.at + b.long, whole - b.long);
