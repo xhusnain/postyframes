@@ -24001,3 +24001,34 @@ fn a_git_lfs_stand_in_in_a_project_is_named_and_not_copied() {
     assert_eq!(code, 0, "{said}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_tilted_element_that_reaches_past_the_frame_fills_it_and_keeps_its_own_clip() {
+    let d = temp("tilt-past");
+    let f = d.join("f.html");
+    let shot = |w: u32, h: u32, body: &str| {
+        std::fs::write(&f, format!(r##"<film width="{w}" height="{h}" fps="30"><scene duration="1s" style="background: #eeeeee; padding: 0px">{body}</scene></film>"##)).unwrap();
+        let o = d.join("o.png");
+        let (code, said) = run(&["still", f.to_str().unwrap(), "--at", "0.5", "--big", "-o", o.to_str().unwrap()]);
+        assert!(code == 0, "{said}");
+        image::open(o).unwrap().to_rgb8()
+    };
+    let green = |p: &image::RgbImage, at: &[(u32, u32)]| {
+        let bare: Vec<_> = at.iter().filter(|a| { let c = p.get_pixel(a.0, a.1).0; !(c[1] > c[0].saturating_add(40) && c[1] < 190) }).collect();
+        assert!(bare.is_empty(), "no element at {bare:?}");
+    };
+
+    let stripes = shot(960, 540, r##"<div style="position: absolute; left: -600px; top: -600px; width: 2200px; height: 1800px; background: repeating-linear-gradient(90deg, #44aa88 0px, #44aa88 40px, #228855 40px, #228855 80px); transform: perspective(1200px) rotateX(38deg) rotateZ(-14deg)"></div>"##);
+    green(&stripes, &[(1, 1), (480, 1), (958, 1), (1, 270), (958, 270), (1, 538), (480, 538), (958, 538), (200, 40), (800, 40), (200, 530), (800, 530)]);
+
+    let tall = shot(960, 540, r##"<div style="position: absolute; left: 350px; top: 20px; width: 260px; height: 500px; background: #228855; transform: perspective(1200px) translate(0px, -300px) rotateY(-12deg) rotateX(4deg) scale(1.75)"></div>"##);
+    green(&tall, &[(300, 0), (400, 0), (480, 0), (560, 0), (620, 0), (480, 12)]);
+
+    let floor = shot(960, 540, r##"<div style="position: absolute; left: -5000px; top: -5000px; width: 10960px; height: 10540px; background: #228855; transform: perspective(800px) rotateX(70deg)"></div>"##);
+    green(&floor, &[(1, 40), (480, 40), (958, 40), (1, 300), (958, 300), (1, 538), (480, 538), (958, 538)]);
+
+    let card = shot(320, 180, r##"<div style="position: absolute; left: 0px; top: 0px; width: 320px; height: 180px; overflow: hidden; transform: rotateY(20deg)"><div style="position: absolute; left: -200px; top: -200px; width: 720px; height: 580px; background: #228855"></div></div>"##);
+    green(&card, &[(160, 90), (5, 90), (280, 90)]);
+    let spilt: Vec<_> = [(300, 8), (314, 5), (305, 90), (314, 90), (314, 174), (300, 172)].into_iter().filter(|a| card.get_pixel(a.0, a.1).0 != [0xee; 3]).collect();
+    assert!(spilt.is_empty(), "the card is drawn outside its box at {spilt:?}");
+}
