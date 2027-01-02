@@ -85,7 +85,7 @@ impl Made<'_> {
                 }
                 "GRADIENT_RADIAL" => layers.push(format!("radial-gradient(circle, {})", stops.join(", "))),
                 "IMAGE" => {
-                    let name = p["imageRef"].as_str().unwrap_or("");
+                    let name = p["imageRef"].as_str().or(p["imageHash"].as_str()).unwrap_or("");
                     let file = ["png", "jpg", "jpeg", "webp"].iter().find_map(|end| self.home.take("", &format!("images/{name}.{end}")));
                     match file {
                         Some(f) => layers.push(format!("url('{f}') center / cover no-repeat")),
@@ -168,6 +168,12 @@ impl Made<'_> {
         if matches!(kind, "VECTOR" | "BOOLEAN_OPERATION" | "STAR" | "LINE" | "REGULAR_POLYGON") {
             let paths: Vec<&str> = node["fillGeometry"].as_array().into_iter().flatten().chain(node["strokeGeometry"].as_array().into_iter().flatten()).filter_map(|p| p["path"].as_str()).collect();
             if paths.is_empty() {
+                let wide = number(node, "strokeWeight", 1.0);
+                if let Some(s) = shown(&node["strokes"]).find(|s| s["type"] == "SOLID").filter(|_| (w < 0.5) != (h < 0.5)) {
+                    let (dx, dy) = if w < 0.5 { (wide / 2.0, 0.0) } else { (0.0, wide / 2.0) };
+                    *out += &format!("<div style=\"position: absolute; left: {}px; top: {}px; width: {}px; height: {}px; opacity: {}; background: {}\"></div>\n", short(x - from.0 - dx), short(y - from.1 - dy), short(w.max(wide)), short(h.max(wide)), short(fade), colour(&s["color"], number(s, "opacity", 1.0)));
+                    return;
+                }
                 self.lose(node, "a drawn shape without its outline. Fetch the file with geometry=paths, or export it as SVG");
                 return;
             }

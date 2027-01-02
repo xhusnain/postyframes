@@ -689,6 +689,7 @@ impl<'a> P<'a> {
             "null" => E::Null,
             "undefined" => E::Undefined,
             "function" => E::Func(Rc::new(self.function()?.1)),
+            "new" if self.peek() == "Array" => E::Ident(self.word()?, line),
             "new" => {
                 let _ = self.postfix()?;
                 E::New(line)

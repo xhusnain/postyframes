@@ -78,6 +78,14 @@ fn flattened(frames: &[Frame]) -> bool {
     (0..wide.len()).any(|i| wide[i].abs() < 0.12 && open(&wide[..i]) && open(&wide[i + 1..])) || wide.windows(2).any(|w| w[0] * w[1] < 0.0 && w[0].abs().min(w[1].abs()) > 0.6)
 }
 
+fn hinge(e: ElementRef) -> Option<&'static str> {
+    let num = |k: ElementRef, n: &str| k.value().attr(n).unwrap_or("0").trim().parse::<f64>().ok();
+    let panel = e.child_elements().next().filter(|k| k.value().name() == "rect")?;
+    let (x, wide) = (num(panel, "x")?, num(panel, "width")?);
+    let handle = e.child_elements().any(|k| k.value().name() == "circle" && num(k, "cx").is_some_and(|c| c > x && c < x + wide) && num(k, "r").is_some_and(|r| r < wide / 6.0));
+    [("left", x), ("right", x + wide)].into_iter().find(|s| handle && s.1.abs() < wide * 0.03).map(|s| s.0)
+}
+
 fn tints(moves: &[Move], from: usize) -> Vec<(usize, Move)> {
     let only = |m: &Move| (from, Move { anim: m.anim.clone(), frames: Arc::new(Frames(m.frames.0.iter().map(|f| Frame { at: f.at, color: f.color, ..Default::default() }).collect())) });
     moves.iter().filter(|m| m.frames.0.iter().any(|f| f.color.is_some())).map(only).collect()
@@ -2842,6 +2850,17 @@ impl Loader<'_> {
             let flip = own.get("flip").cloned();
             if let Some(v) = own.get("transform").filter(|v| v.contains("scale(") && { let v = v.replace(' ', ""); v.contains("abs(cos(") || v.contains("scale({cos(") }) {
                 self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" only squeezes it flat, which looks like paper and not like a card that turns. In real depth: <g flip=\"{{180*ramp(t, 1, 1.6)}}\">, with <g side=\"front\"> and <g side=\"back\"> inside"), place: name.clone(), time: None });
+            }
+            let hinged = own.get("transform").filter(|v| v.contains("scale(")).and_then(|_| hinge(e)).filter(|_| live.as_ref().is_some_and(|l| {
+                let wide = |i: usize| {
+                    let t = i as f64 * 0.1;
+                    let c = l.at(&Now { t, u: 0.0, slots: &out.slots(t) }).get("transform").and_then(|v| vector::transform(v).ok())?.as_coeffs();
+                    (c[1] == 0.0 && c[2] == 0.0).then(|| (c[0].abs(), c[3].abs()))
+                };
+                wide(0).is_some_and(|(x, y)| (1..=100).any(|i| wide(i).is_some_and(|w| w.0 < x * 0.3 && (w.1 - y).abs() < y * 0.01)))
+            }));
+            if let (Some(edge), Some(v)) = (hinged, own.get("transform")) {
+                self.problems.push(Problem { error: false, code: "squash", text: format!("transform=\"{v}\" squeezes a panel with a handle flat, which looks like paper and not like a door that opens. In real depth: fold=\"{edge} 80\" at=\"1s\" time=\"0.8s\" on this <g>, without the scale"), place: name.clone(), time: None });
             }
             let side = own.get("side").map(|v| v == "back");
             if let Some(v) = own.get("side").filter(|v| !["front", "back"].contains(&v.as_str())) {
