@@ -1,7 +1,7 @@
 use super::{V3, World, cross, dot, sub};
 use std::collections::BTreeMap;
 
-const PACE: f64 = 0.5;
+const PACE: f64 = 0.8;
 const MANY: usize = 900;
 const TOUCH: f32 = 0.08;
 const REACH: f32 = 0.35;
@@ -91,35 +91,84 @@ fn bridge(a: V3, b: V3, c: V3, d: V3) -> V3 {
     [0, 1, 2].map(|i| c[i] + v[i] * t - a[i] - u[i] * s)
 }
 
-fn between(a: &[[V3; 3]], b: &[[V3; 3]], limit: f32) -> Option<(f32, V3)> {
-    let mut best: Option<(f32, V3)> = None;
-    let mut least = limit * limit;
-    for (from, to, sign) in [(a, b, 1.0), (b, a, -1.0)] {
-        let boxes: Vec<Bounds> = to.iter().map(held).collect();
-        let Some(all) = boxes.iter().copied().reduce(|x, y| join(x, &y)) else { return None };
-        for tri in from.iter().filter(|t| room(&held(t), &all) < limit) {
-            for (x, y) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
-                let edge = held(&[x, y, y]);
-                for (q, bound) in to.iter().zip(&boxes) {
-                    let off = room(&edge, bound);
-                    if off * off >= least {
-                        continue;
-                    }
-                    if off == 0.0 && pierces(x, y, q) {
-                        return Some((0.0, [0.0; 3]));
-                    }
-                    let ways = [sub(closest(x, q), x), bridge(x, y, q[0], q[1]), bridge(x, y, q[1], q[2]), bridge(x, y, q[2], q[0])];
-                    for d in ways {
-                        if dot(d, d) < least {
-                            least = dot(d, d);
-                            best = Some((least.sqrt(), d.map(|v| v * sign)));
-                        }
-                    }
-                }
-            }
+fn between(p: &[V3; 3], q: &[V3; 3], best: &mut Option<(f32, V3)>, least: &mut f32) {
+    const SIDES: [(usize, usize); 3] = [(0, 1), (1, 2), (2, 0)];
+    let mut keep = |d: V3| {
+        let far = dot(d, d).sqrt();
+        if far < *least {
+            *least = far;
+            *best = Some((far, d));
         }
+    };
+    if SIDES.iter().any(|(x, y)| pierces(p[*x], p[*y], q) || pierces(q[*x], q[*y], p)) {
+        keep([0.0; 3]);
+        return;
     }
-    best
+    p.iter().for_each(|v| keep(sub(closest(*v, q), *v)));
+    q.iter().for_each(|v| keep(sub(*v, closest(*v, p))));
+    SIDES.iter().for_each(|(a, b)| SIDES.iter().for_each(|(c, d)| keep(bridge(p[*a], p[*b], q[*c], q[*d]))));
+}
+
+struct Hive {
+    faces: Vec<[V3; 3]>,
+    cells: Vec<(Bounds, usize, usize, Option<(usize, usize)>)>,
+}
+
+impl Hive {
+    fn new(faces: Vec<[V3; 3]>) -> Hive {
+        let mut h = Hive { cells: Vec::with_capacity(faces.len()), faces };
+        if !h.faces.is_empty() {
+            h.split(0, h.faces.len());
+        }
+        h
+    }
+
+    fn split(&mut self, from: usize, to: usize) -> usize {
+        let Some(all) = self.faces[from..to].iter().map(held).reduce(|a, b| join(a, &b)) else { return 0 };
+        let me = self.cells.len();
+        self.cells.push((all, from, to, None));
+        if to - from > 4 {
+            let axis = (0..3).max_by(|a, b| (all.1[*a] - all.0[*a]).total_cmp(&(all.1[*b] - all.0[*b]))).unwrap_or(0);
+            let middle = |f: &[V3; 3]| f[0][axis] + f[1][axis] + f[2][axis];
+            let half = (to - from) / 2;
+            self.faces[from..to].select_nth_unstable_by(half, |a, b| middle(a).total_cmp(&middle(b)));
+            let (a, b) = (self.split(from, from + half), self.split(from + half, to));
+            self.cells[me].3 = Some((a, b));
+        }
+        me
+    }
+
+    fn gap(&self, other: &Hive, limit: f32, enough: f32) -> Option<(f32, V3)> {
+        if self.cells.is_empty() || other.cells.is_empty() {
+            return None;
+        }
+        let (mut best, mut least) = (None, limit);
+        let mut open = vec![(room(&self.cells[0].0, &other.cells[0].0), 0, 0)];
+        while let Some((off, i, j)) = open.pop() {
+            if off >= least {
+                continue;
+            }
+            let (a, b) = (&self.cells[i], &other.cells[j]);
+            let pairs = match (a.3, b.3) {
+                (None, None) => {
+                    for p in &self.faces[a.1..a.2] {
+                        other.faces[b.1..b.2].iter().for_each(|q| between(p, q, &mut best, &mut least));
+                    }
+                    if least <= enough {
+                        return best;
+                    }
+                    continue;
+                }
+                (Some((x, y)), other) if other.is_none() || size(&a.0) >= size(&b.0) => [(x, j), (y, j)],
+                (_, Some((x, y))) => [(i, x), (i, y)],
+                (Some((x, y)), None) => [(x, j), (y, j)],
+            };
+            let mut next = pairs.map(|(i, j)| (room(&self.cells[i].0, &other.cells[j].0), i, j));
+            next.sort_by(|a, b| b.0.total_cmp(&a.0));
+            open.extend(next);
+        }
+        best
+    }
 }
 
 fn root(up: &mut [usize], mut i: usize) -> usize {
@@ -168,31 +217,49 @@ impl World {
         if parts.len() < 2 || parts.len() > MANY {
             return vec![];
         }
-        let pick: Vec<bool> = { let mut p = vec![false; self.things.len()]; parts.iter().flat_map(|x| &x.0).for_each(|k| p[*k] = true); p };
-        let mut part = vec![usize::MAX; self.things.len()];
-        parts.iter().enumerate().for_each(|(i, x)| x.0.iter().for_each(|k| part[*k] = i));
-        let mut walls: Vec<Vec<[V3; 3]>> = vec![vec![]; parts.len()];
-        self.set_of(t, false, Some(&pick)).iter().filter(|l| part[l.who] != usize::MAX).for_each(|l| walls[part[l.who]].push(l.p));
         let within = |a: &Bounds, b: &Bounds| (0..3).all(|c| { let m = (a.0[c] + a.1[c]) / 2.0; m >= b.0[c] && m <= b.1[c] });
         let mut up: Vec<usize> = (0..parts.len()).collect();
-        let mut near: Vec<(usize, usize, f32, V3)> = vec![];
+        let mut close: Vec<(f32, usize, usize)> = vec![];
         for i in 0..parts.len() {
             for j in i + 1..parts.len() {
                 let (a, b) = (&parts[i], &parts[j]);
-                let small = size(&a.1).min(size(&b.1));
-                let reach = small * REACH;
-                if room(&a.1, &b.1) > reach || a.2 && b.2 || root(&mut up, i) == root(&mut up, j) {
+                let (small, off) = (size(&a.1).min(size(&b.1)), room(&a.1, &b.1));
+                if off > small * REACH || a.2 && b.2 {
                     continue;
                 }
-                let tied = !a.2 && !b.2 && (within(&a.1, &b.1) || within(&b.1, &a.1)) || walls[i].is_empty() || walls[j].is_empty();
-                let found = if tied { Some((0.0, [0.0; 3])) } else { between(&walls[i], &walls[j], reach) };
-                let Some((gap, way)) = found else { continue };
-                if gap <= small * TOUCH {
+                if !a.2 && !b.2 && (within(&a.1, &b.1) || within(&b.1, &a.1)) {
                     let (x, y) = (root(&mut up, i), root(&mut up, j));
                     up[x] = y;
                 } else {
-                    near.push((i, j, gap, way));
+                    close.push((off / small, i, j));
                 }
+            }
+        }
+        close.retain(|c| root(&mut up, c.1) != root(&mut up, c.2));
+        close.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut part = vec![usize::MAX; self.things.len()];
+        close.iter().flat_map(|c| [c.1, c.2]).for_each(|i| parts[i].0.iter().for_each(|k| part[*k] = i));
+        let pick: Vec<bool> = part.iter().map(|i| *i != usize::MAX).collect();
+        let mut walls: BTreeMap<usize, Vec<[V3; 3]>> = BTreeMap::new();
+        if !close.is_empty() {
+            self.set_of(t, false, Some(&pick)).iter().filter(|l| pick[l.who]).for_each(|l| walls.entry(part[l.who]).or_default().push(l.p));
+        }
+        let walls: BTreeMap<usize, Hive> = walls.into_iter().map(|(i, w)| (i, Hive::new(w))).collect();
+        let mut near: Vec<(usize, usize, f32, V3)> = vec![];
+        for (_, i, j) in close {
+            let (x, y) = (root(&mut up, i), root(&mut up, j));
+            if x == y {
+                continue;
+            }
+            let small = size(&parts[i].1).min(size(&parts[j].1));
+            let found = match (walls.get(&i), walls.get(&j)) {
+                (Some(a), Some(b)) => a.gap(b, small * REACH, small * TOUCH),
+                _ => Some((0.0, [0.0; 3])),
+            };
+            match found {
+                Some((gap, _)) if gap <= small * TOUCH => up[x] = y,
+                Some((gap, way)) => near.push((i, j, gap, way)),
+                None => {}
             }
         }
         let mut sets: BTreeMap<usize, (Vec<usize>, Bounds, bool)> = BTreeMap::new();
@@ -230,7 +297,7 @@ impl World {
         if self.things.len() > MANY * 3 {
             return vec![];
         }
-        let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).take(40).collect();
+        let times: Vec<f64> = (0..(long / PACE).ceil() as usize).map(|k| k as f64 * PACE + 0.02).filter(|t| *t < long).take(24).collect();
         let all: Vec<Vec<Lone>> = times.iter().map(|t| self.lone(*t)).collect();
         let mut open: Vec<(usize, usize, &Lone, f32)> = vec![];
         let mut out: Vec<(usize, usize, &Lone, f32)> = vec![];
@@ -253,5 +320,30 @@ impl World {
         let mut out: Vec<Apart> = out.into_iter().filter(|r| r.1 - r.0 >= 2 && r.3 > 0.006).map(|(x, y, l, seen)| Apart { who: self.told(&l.who[..1], false), from_what: self.told(&l.near[..1], false), gap: l.gap, way: l.way, from: times[x] - 0.02, to: (times[y] - 0.02 + PACE).min(long), seen }).collect();
         out.sort_by(|a, b| b.seen.total_cmp(&a.seen));
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_gap_between_two_parts_is_the_one_every_pair_of_faces_gives() {
+        let mut seed = 7u32;
+        let mut dice = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) as f32 / (1 << 24) as f32
+        };
+        for round in 0..40 {
+            let away = round as f32 * 0.06;
+            let mut cloud = |from: f32| -> Vec<[V3; 3]> {
+                (0..60).map(|_| { let at = [from + dice(), dice(), dice()]; [0, 1, 2].map(|_| [at[0] + dice() * 0.2, at[1] + dice() * 0.2, at[2] + dice() * 0.2]) }).collect()
+            };
+            let (a, b) = (cloud(0.0), cloud(away));
+            let (mut best, mut least) = (None, 9.0);
+            a.iter().for_each(|p| b.iter().for_each(|q| between(p, q, &mut best, &mut least)));
+            let (gap, way) = Hive::new(a).gap(&Hive::new(b), 9.0, 0.0).unwrap();
+            assert!((gap - best.unwrap().0).abs() < 1e-5 && (dot(way, way).sqrt() - gap).abs() < 1e-5, "{round}: {gap} {best:?}");
+        }
     }
 }
